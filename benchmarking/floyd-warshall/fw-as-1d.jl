@@ -17,6 +17,8 @@ function fw_as_1d_finch_kernel(edges)
         end
     end
 
+    # Active set is to indicate that an incoming edge on the node has
+    # changed in weight
     active = Tensor(SparseByteMap(Pattern()), n)
     active_next = Tensor(SparseByteMap(Pattern()), n)
     any_active = Scalar(false)
@@ -28,8 +30,10 @@ function fw_as_1d_finch_kernel(edges)
     for t in 1:n
         @finch begin
             for j = _
-                for i = _
-                    dists[i,j] = dists_prev[i,j]
+                if active[j]
+                    for i = _
+                        dists[i,j] = dists_prev[i,j]
+                    end
                 end
             end
         end
