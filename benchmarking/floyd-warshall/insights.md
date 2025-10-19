@@ -134,3 +134,30 @@ Benchmark results for Pajek/Roget (time taken(s))
 fw_base_adv_finch_kernel: 0.979622355 [Correct: true]
 fw_as_1d_finch_kernel: 0.960380164 [Correct: true]
 ------
+
+## Using a short circuit for base
+------
+Benchmark results for Pajek/GD06_Java (time taken(s))
+fw_base_adv_finch_kernel: 1.286582499 [Correct: true]
+fw_as_1d_finch_kernel: 0.91662772 [Correct: true]
+------
+------
+Benchmark results for Pajek/California (time taken(s))
+fw_base_adv_finch_kernel: 6.683555541 [Correct: true]
+fw_as_1d_finch_kernel: 5.479239208 [Correct: true]
+------
+------
+Benchmark results for Pajek/EVA (time taken(s))
+fw_base_adv_finch_kernel: 2.227770352 [Correct: true]
+fw_as_1d_finch_kernel: 1.596136417 [Correct: true]
+------
+------
+Benchmark results for vanHeukelum/cage8 (time taken(s))
+fw_base_adv_finch_kernel: 4.172507944 [Correct: true]
+fw_as_1d_finch_kernel: 2.680139409 [Correct: true]
+------
+------
+Benchmark results for Pajek/Roget (time taken(s))
+fw_base_adv_finch_kernel: 1.070188376 [Correct: true]
+fw_as_1d_finch_kernel: 1.055522215 [Correct: true]
+------

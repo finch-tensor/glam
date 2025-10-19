@@ -50,7 +50,7 @@ for g in graphs
         [
             fw_base_adv_finch_kernel,
             fw_as_1d_finch_kernel,
-            # fw_as_2d_finch_kernel
+            fw_as_2d_finch_kernel
         ], 
         fw_base_adv_finch_kernel
     )
