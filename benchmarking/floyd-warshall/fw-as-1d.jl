@@ -40,11 +40,9 @@ function fw_as_1d_finch_kernel(edges)
                 for k = _
                     if (dists_prev[k, j] < Inf) && (active[j] || active[k])
                         for i = _
-                            if dists_prev[i, k] < Inf
-                                let d = dists_prev[i,k] + dists_prev[k,j]
-                                    dists[i,j] <<min>>= d
-                                    active_next[j] |= d < dists_prev[i,j]
-                                end
+                            let d = dists_prev[i,k] + dists_prev[k,j]
+                                dists[i,j] <<min>>= d
+                                active_next[j] |= d < dists_prev[i,j]
                             end
                         end
                     end
