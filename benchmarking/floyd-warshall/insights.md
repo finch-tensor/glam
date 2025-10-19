@@ -53,3 +53,57 @@ Benchmark results for Pajek/Roget (time taken(s))
 fw_base_adv_finch_kernel: 1.12241618 [Correct: true]
 fw_as_1d_finch_kernel: 4.280367266 [Correct: true]
 ------
+
+## Without the active set check
+------
+Benchmark results for Pajek/GD06_Java (time taken(s))
+fw_base_adv_finch_kernel: 1.195033889 [Correct: true]
+fw_as_1d_finch_kernel: 4.318638431 [Correct: true]
+------
+------
+Benchmark results for Pajek/California (time taken(s))
+fw_base_adv_finch_kernel: 6.632691018 [Correct: true]
+fw_as_1d_finch_kernel: 17.058519004 [Correct: true]
+------
+------
+Benchmark results for Pajek/EVA (time taken(s))
+fw_base_adv_finch_kernel: 2.234933334 [Correct: true]
+fw_as_1d_finch_kernel: 2.615044397 [Correct: true]
+------
+------
+Benchmark results for vanHeukelum/cage8 (time taken(s))
+fw_base_adv_finch_kernel: 4.047149449 [Correct: true]
+fw_as_1d_finch_kernel: 15.120861737 [Correct: true]
+------
+------
+Benchmark results for Pajek/Roget (time taken(s))
+fw_base_adv_finch_kernel: 0.99520418 [Correct: true]
+fw_as_1d_finch_kernel: 4.324732854 [Correct: true]
+------
+
+## With the active set update moved to the end of the loop
+------
+Benchmark results for Pajek/GD06_Java (time taken(s))
+fw_base_adv_finch_kernel: 1.199435375 [Correct: true]
+fw_as_1d_finch_kernel: 0.92433006 [Correct: true]
+------
+------
+Benchmark results for Pajek/California (time taken(s))
+fw_base_adv_finch_kernel: 6.630009059 [Correct: true]
+fw_as_1d_finch_kernel: 5.747601218 [Correct: true]
+------
+------
+Benchmark results for Pajek/EVA (time taken(s))
+fw_base_adv_finch_kernel: 2.206258684 [Correct: true]
+fw_as_1d_finch_kernel: 1.851829578 [Correct: true]
+------
+------
+Benchmark results for vanHeukelum/cage8 (time taken(s))
+fw_base_adv_finch_kernel: 3.633992787 [Correct: true]
+fw_as_1d_finch_kernel: 2.496534032 [Correct: true]
+------
+------
+Benchmark results for Pajek/Roget (time taken(s))
+fw_base_adv_finch_kernel: 0.962683929 [Correct: true]
+fw_as_1d_finch_kernel: 1.080874122 [Correct: true]
+------
