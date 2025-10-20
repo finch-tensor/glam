@@ -1,5 +1,3 @@
-# Note this code is incorrect
-
 using Finch
 using MatrixDepot
 using BenchmarkTools

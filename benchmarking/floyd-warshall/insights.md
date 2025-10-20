@@ -14,9 +14,13 @@ Questions
 2. Arent we introducing additional storage constraints by maintaining two active sets
    1. Maybe the answer to both these questions is that the active sets are sparse
 
-Plots to do
-1. Ablation plot showing performance of the various versions with various graphs
-2. ablation plot showing the reduction in search space with the varying active set options
+## TODO
+1. Plots to do
+   1. Ablation plot showing performance of the various versions with various graphs
+   2. ablation plot showing the reduction in search space with the varying active set options
+2. Do the same thing for connected components
+3. Look into paper for push-pull
+4. Read the linear solvers paper
 
 ## Plots
 
