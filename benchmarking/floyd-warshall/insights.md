@@ -21,6 +21,7 @@ Questions
 2. Do the same thing for connected components
 3. Look into paper for push-pull
 4. Read the linear solvers paper
+5. benchmark memory as well to see benefit of using sparse compiler
 
 ## Plots
 
