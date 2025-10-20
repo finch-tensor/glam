@@ -8,13 +8,17 @@ Floyd-Warshall is an all-pairs shortest path algorithm.
    1. If we start out with a sparse-dense structure then this will automatically skip edges that cannot be relazed since it processes over only non-zeros (or non-infinities in this case). 
 3. Ideas for GLAM
     1. We could start out with a sparse graph and as it becomes more dense we could change it from sparse to dense.
- 
+
 Questions
-1. Am I benchmarking this correctly on my machine?
-2. how does this perform on graphs of different sizes
+1. Why use a sparse compiler
+2. Arent we introducing additional storage constraints by maintaining two active sets
+   1. Maybe the answer to both these questions is that the active sets are sparse
 
+Plots to do
+1. Ablation plot showing performance of the various versions with various graphs
+2. ablation plot showing the reduction in search space with the varying active set options
 
-Plots
+## Plots
 
 | Graph | Density (`num(E)/(num(v)^2)`) | Base Time Taken (s) | 1D Time Taken (s) |
 |-|-|-|-|
@@ -135,29 +139,34 @@ fw_base_adv_finch_kernel: 0.979622355 [Correct: true]
 fw_as_1d_finch_kernel: 0.960380164 [Correct: true]
 ------
 
-## Using a short circuit for base
+## Using 2D active set with 1D active set
 ------
 Benchmark results for Pajek/GD06_Java (time taken(s))
-fw_base_adv_finch_kernel: 1.286582499 [Correct: true]
-fw_as_1d_finch_kernel: 0.91662772 [Correct: true]
+fw_base_adv_finch_kernel: 1.215471631 [Correct: true]
+fw_as_1d_finch_kernel: 0.977012172 [Correct: true]
+fw_as_2d_finch_kernel: 0.694843358 [Correct: true]
 ------
 ------
 Benchmark results for Pajek/California (time taken(s))
-fw_base_adv_finch_kernel: 6.683555541 [Correct: true]
-fw_as_1d_finch_kernel: 5.479239208 [Correct: true]
+fw_base_adv_finch_kernel: 7.05847635 [Correct: true]
+fw_as_1d_finch_kernel: 5.773399249 [Correct: true]
+fw_as_2d_finch_kernel: 4.359403936 [Correct: true]
 ------
 ------
 Benchmark results for Pajek/EVA (time taken(s))
-fw_base_adv_finch_kernel: 2.227770352 [Correct: true]
-fw_as_1d_finch_kernel: 1.596136417 [Correct: true]
+fw_base_adv_finch_kernel: 2.209304468 [Correct: true]
+fw_as_1d_finch_kernel: 1.591473165 [Correct: true]
+fw_as_2d_finch_kernel: 2.048024116 [Correct: true]
 ------
 ------
 Benchmark results for vanHeukelum/cage8 (time taken(s))
-fw_base_adv_finch_kernel: 4.172507944 [Correct: true]
-fw_as_1d_finch_kernel: 2.680139409 [Correct: true]
+fw_base_adv_finch_kernel: 3.756728746 [Correct: true]
+fw_as_1d_finch_kernel: 2.796154619 [Correct: true]
+fw_as_2d_finch_kernel: 2.347927561 [Correct: true]
 ------
 ------
 Benchmark results for Pajek/Roget (time taken(s))
-fw_base_adv_finch_kernel: 1.070188376 [Correct: true]
-fw_as_1d_finch_kernel: 1.055522215 [Correct: true]
+fw_base_adv_finch_kernel: 1.016835232 [Correct: true]
+fw_as_1d_finch_kernel: 1.080405809 [Correct: true]
+fw_as_2d_finch_kernel: 0.885068513 [Correct: true]
 ------

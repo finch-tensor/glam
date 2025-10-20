@@ -39,7 +39,6 @@ function fw_as_1d_finch_kernel(edges)
         end
         
         @finch begin
-            active_next .= 0
             for j = _
                 for k = _
                     if (dists_prev[k, j] < Inf) && (active[j] || active[k])
@@ -53,6 +52,7 @@ function fw_as_1d_finch_kernel(edges)
 
         @finch begin
             any_active .= false
+            active_next .= false
             for j = _
                 for i = _
                     let is_active = (dists[i,j] != dists_prev[i,j])

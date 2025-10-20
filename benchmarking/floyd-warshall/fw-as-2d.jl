@@ -1,3 +1,5 @@
+# Note this code is incorrect
+
 using Finch
 using MatrixDepot
 using BenchmarkTools
@@ -19,6 +21,8 @@ function fw_as_2d_finch_kernel(edges)
 
     active = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     active_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
+    active_mid = Tensor(SparseByteMap(Pattern()), n)
+    active_mid_next = Tensor(SparseByteMap(Pattern()), n)
     any_active = Scalar(false)
 
     @finch begin
@@ -38,16 +42,14 @@ function fw_as_2d_finch_kernel(edges)
             end
         end
         
-        @finch mode=:fast begin
-            active_next .= 0
+        @finch begin
             for j = _
                 for k = _
-                    if active[k,j]
+                    # Its important to have the dist_prev check here because otherwise active_mid will start
+                    # doing some unnecessary computations over edges with Inf distances.
+                    if  (dists_prev[k, j] < Inf) && (active[k,j] || active_mid[k])
                         for i = _
-                            let d_ij = dists_prev[i,k] + dists_prev[k,j]
-                                dists[i,j] <<min>>= d_ij
-                                active_next[i,j] |= d_ij < dists_prev[i,j]
-                            end
+                            dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
                         end
                     end
                 end
@@ -56,9 +58,15 @@ function fw_as_2d_finch_kernel(edges)
 
         @finch begin
             any_active .= false
+            active_next .= false
+            active_mid_next .= false
             for j = _
                 for i = _
-                    any_active[] |= active_next[i,j]
+                    let is_active = (dists[i,j] != dists_prev[i,j])
+                        active_next[i,j] = is_active
+                        active_mid_next[j] |= is_active
+                        any_active[] |= is_active
+                    end
                 end
             end
         end
@@ -68,6 +76,7 @@ function fw_as_2d_finch_kernel(edges)
 
         dists_prev, dists = dists, dists_prev
         active, active_next = active_next, active
+        active_mid, active_mid_next = active_mid_next, active_mid
     end
 
     return dists
