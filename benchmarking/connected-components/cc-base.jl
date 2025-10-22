@@ -32,7 +32,7 @@ function cc_base_finch_kernel(edges)
             for j = _
                 for k = _
                     for i = _
-                        G_next[i,j] = G[i,k] & G[k,j]
+                        G_next[i,j] |= G[i,k] & G[k,j]
                     end
                 end
             end
