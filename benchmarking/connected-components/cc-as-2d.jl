@@ -32,10 +32,8 @@ function cc_as_2d_finch_kernel(edges)
     while any_active[]
         @finch begin
             for j = _
-                if active_mid[j]
-                    for i = _
-                        G_next[i,j] = G[i,j]
-                    end
+                for i = _
+                    G_next[i,j] = G[i,j]
                 end
             end
         end
@@ -43,7 +41,7 @@ function cc_as_2d_finch_kernel(edges)
         @finch begin
             for j = _
                 for k = _
-                    if (active[k,j] || active_mid[k])
+                    if (active_mid[k] || active[k,j])
                         for i = _
                             G_next[i,j] |= G[i,k] & G[k,j]
                         end
