@@ -1,178 +1,178 @@
 # Insights
 
-Floyd-Warshall is an all-pairs shortest path algorithm.
-1. Challenges
-   1. The Floyd Warshall algorithm may start of with a sparse graph but continues to become dense as the iterations continue.
-   2. Floyd Warshall is known to perform asymptotically better on dense graphs (as compared to other algos). However, it performs well on hardware because of predicatable memory access patterns and lesser control flow.
-2. What are the benefits of using a sparse compiler
-   1. If we start out with a sparse-dense structure then this will automatically skip edges that cannot be relazed since it processes over only non-zeros (or non-infinities in this case). 
-3. Ideas for GLAM
-    1. We could start out with a sparse graph and as it becomes more dense we could change it from sparse to dense.
-
-Questions
-1. Why use a sparse compiler
-2. Arent we introducing additional storage constraints by maintaining two active sets
-   1. Maybe the answer to both these questions is that the active sets are sparse
-
-## TODO
-1. Plots to do
-   1. Ablation plot showing performance of the various versions with various graphs
-   2. ablation plot showing the reduction in search space with the varying active set options
-2. Do the same thing for connected components
-3. Look into paper for push-pull
-4. Read the linear solvers paper
-5. benchmark memory as well to see benefit of using sparse compiler
-6. Benchmark against SuiteSparse.jl
 
 ## Plots
 
-| Graph | Density (`num(E)/(num(v)^2)`) | Base Time Taken (s) | 1D Time Taken (s) |
+| Graph | Density (`num(E)/(num(v)^2)`) | 
 |-|-|-|-|
-| Pajek/EVA | 0.000093 | 2.25 | 1.51 |
-| Pajek/California | 0.00017 | 7.28 | 7.25 |
-| Pajek/GD06_Java | 0.0034 | 1.28 | 2.23 |
-| Pajek/Roget | 0.0049 | 1.22 | 6.67 |
-| vanHeukelum/cage8 | 0.011 | 4.50 | 13.96 |
+| Pajek/EVA | 0.000093 | 
+| Pajek/California | 0.00017 |
+| Pajek/GD06_Java | 0.0034 |
+| Pajek/Roget | 0.0049 |
+| vanHeukelum/cage8 | 0.011 |
 
-![alt text](plots/assets/base-v-1d.png)
+![alt text](image.png)
+
+![alt text](image-1.png)
+
+![alt text](image-2.png)
+
+![alt text](image-3.png)
 
 
-## Results after removing the unnecessary innermost if
+# Logs
+```
 ------
-Benchmark results for Pajek/GD06_Java (time taken(s))
-fw_base_adv_finch_kernel: 1.191531101 [Correct: true]
-fw_as_1d_finch_kernel: 3.326044088 [Correct: true]
-------
-------
-Benchmark results for Pajek/California (time taken(s))
-fw_base_adv_finch_kernel: 6.620521774 [Correct: true]
-fw_as_1d_finch_kernel: 13.918914625 [Correct: true]
+[Floyd Warshall] Benchmark results for Pajek/GD06_Java (time taken(s))
+fw_base_adv_finch_kernel: 1.202452966 [Correct: true]
+fw_as_1d_finch_kernel: 0.932297051 [Correct: true]
+fw_as_2d_finch_kernel: 0.67719702 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/EVA (time taken(s))
-fw_base_adv_finch_kernel: 2.225207473 [Correct: true]
-fw_as_1d_finch_kernel: 1.844659651 [Correct: true]
+[Floyd Warshall] Benchmark results for Pajek/California (time taken(s))
+fw_base_adv_finch_kernel: 6.988542202 [Correct: true]
+fw_as_1d_finch_kernel: 5.727197839 [Correct: true]
+fw_as_2d_finch_kernel: 4.243203003 [Correct: true]
 ------
 ------
-Benchmark results for vanHeukelum/cage8 (time taken(s))
-fw_base_adv_finch_kernel: 3.600132447 [Correct: true]
-fw_as_1d_finch_kernel: 10.541730197 [Correct: true]
+[Floyd Warshall] Benchmark results for Pajek/EVA (time taken(s))
+fw_base_adv_finch_kernel: 2.185517741 [Correct: true]
+fw_as_1d_finch_kernel: 1.782003172 [Correct: true]
+fw_as_2d_finch_kernel: 2.074386314 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/Roget (time taken(s))
-fw_base_adv_finch_kernel: 1.12241618 [Correct: true]
-fw_as_1d_finch_kernel: 4.280367266 [Correct: true]
-------
-
-## Without the active set check
-------
-Benchmark results for Pajek/GD06_Java (time taken(s))
-fw_base_adv_finch_kernel: 1.195033889 [Correct: true]
-fw_as_1d_finch_kernel: 4.318638431 [Correct: true]
+[Floyd Warshall] Benchmark results for vanHeukelum/cage8 (time taken(s))
+fw_base_adv_finch_kernel: 4.24443501 [Correct: true]
+fw_as_1d_finch_kernel: 2.786684878 [Correct: true]
+fw_as_2d_finch_kernel: 2.823534577 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/California (time taken(s))
-fw_base_adv_finch_kernel: 6.632691018 [Correct: true]
-fw_as_1d_finch_kernel: 17.058519004 [Correct: true]
+[Floyd Warshall] Benchmark results for Pajek/Roget (time taken(s))
+fw_base_adv_finch_kernel: 1.248844111 [Correct: true]
+fw_as_1d_finch_kernel: 1.046162051 [Correct: true]
+fw_as_2d_finch_kernel: 1.011476791 [Correct: true]
+------
+[ Info: verify download of index files...
+[ Info: reading database
+EOFError()
+┌ Warning: recreating database file
+└ @ MatrixDepot ~/.julia/packages/MatrixDepot/4S7Oa/src/download.jl:59
+[ Info: reading index files
+[ Info: adding metadata...
+[ Info: adding svd data...
+[ Info: writing database
+┌ Warning: exception during initialization: 'KeyError(MatrixDepot)'
+└ @ MatrixDepot ~/.julia/packages/MatrixDepot/4S7Oa/src/MatrixDepot.jl:125
+------
+[Connected Components] Benchmark results for Pajek/GD06_Java (time taken(s))
+cc_base_finch_kernel: 1.126553215 [Correct: true]
+cc_as_1d_finch_kernel: 0.931280661 [Correct: true]
+cc_as_2d_finch_kernel: 0.99793212 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/EVA (time taken(s))
-fw_base_adv_finch_kernel: 2.234933334 [Correct: true]
-fw_as_1d_finch_kernel: 2.615044397 [Correct: true]
+[Connected Components] Benchmark results for Pajek/California (time taken(s))
+cc_base_finch_kernel: 0.239100623 [Correct: true]
+cc_as_1d_finch_kernel: 0.335698276 [Correct: true]
+cc_as_2d_finch_kernel: 0.617695415 [Correct: true]
 ------
 ------
-Benchmark results for vanHeukelum/cage8 (time taken(s))
-fw_base_adv_finch_kernel: 4.047149449 [Correct: true]
-fw_as_1d_finch_kernel: 15.120861737 [Correct: true]
+[Connected Components] Benchmark results for vanHeukelum/cage8 (time taken(s))
+cc_base_finch_kernel: 5.218576707 [Correct: true]
+cc_as_1d_finch_kernel: 5.155449681 [Correct: true]
+cc_as_2d_finch_kernel: 5.500844757 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/Roget (time taken(s))
-fw_base_adv_finch_kernel: 0.99520418 [Correct: true]
-fw_as_1d_finch_kernel: 4.324732854 [Correct: true]
-------
-
-## With the active set update moved to the end of the loop
-------
-Benchmark results for Pajek/GD06_Java (time taken(s))
-fw_base_adv_finch_kernel: 1.199435375 [Correct: true]
-fw_as_1d_finch_kernel: 0.92433006 [Correct: true]
+[Connected Components] Benchmark results for Pajek/Roget (time taken(s))
+cc_base_finch_kernel: 4.944109792 [Correct: true]
+cc_as_1d_finch_kernel: 3.799055291 [Correct: true]
+cc_as_2d_finch_kernel: 4.195696697 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/California (time taken(s))
-fw_base_adv_finch_kernel: 6.630009059 [Correct: true]
-fw_as_1d_finch_kernel: 5.747601218 [Correct: true]
+[Connected Components] Benchmark results for Pajek/EVA (time taken(s))
+cc_base_finch_kernel: 0.070632256 [Correct: true]
+cc_as_1d_finch_kernel: 0.179808641 [Correct: true]
+cc_as_2d_finch_kernel: 0.450348884 [Correct: true]
+------
+[ Info: verify download of index files...
+[ Info: reading database
+EOFError()
+┌ Warning: recreating database file
+└ @ MatrixDepot ~/.julia/packages/MatrixDepot/4S7Oa/src/download.jl:59
+[ Info: reading index files
+[ Info: adding metadata...
+[ Info: adding svd data...
+[ Info: writing database
+┌ Warning: exception during initialization: 'KeyError(MatrixDepot)'
+└ @ MatrixDepot ~/.julia/packages/MatrixDepot/4S7Oa/src/MatrixDepot.jl:125
+------
+[Transitive Reduction] Benchmark results for Pajek/GD06_Java (time taken(s))
+tr_base_finch_kernel: 0.02039563 [Correct: true]
+tr_as_1d_finch_kernel: 0.001658241 [Correct: true]
+tr_as_2d_finch_kernel: 0.002800348 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/EVA (time taken(s))
-fw_base_adv_finch_kernel: 2.206258684 [Correct: true]
-fw_as_1d_finch_kernel: 1.851829578 [Correct: true]
+[Transitive Reduction] Benchmark results for Pajek/California (time taken(s))
+tr_base_finch_kernel: 0.750695571 [Correct: true]
+tr_as_1d_finch_kernel: 0.052076645 [Correct: true]
+tr_as_2d_finch_kernel: 0.088039032 [Correct: true]
 ------
 ------
-Benchmark results for vanHeukelum/cage8 (time taken(s))
-fw_base_adv_finch_kernel: 3.633992787 [Correct: true]
-fw_as_1d_finch_kernel: 2.496534032 [Correct: true]
+[Transitive Reduction] Benchmark results for Pajek/EVA (time taken(s))
+tr_base_finch_kernel: 0.359532664 [Correct: true]
+tr_as_1d_finch_kernel: 0.04159656 [Correct: true]
+tr_as_2d_finch_kernel: 0.095144521 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/Roget (time taken(s))
-fw_base_adv_finch_kernel: 0.962683929 [Correct: true]
-fw_as_1d_finch_kernel: 1.080874122 [Correct: true]
-------
-
-## With active set in the initial dist = dist_prev loop
-------
-Benchmark results for Pajek/GD06_Java (time taken(s))
-fw_base_adv_finch_kernel: 1.203236641 [Correct: true]
-fw_as_1d_finch_kernel: 0.975117892 [Correct: true]
+[Transitive Reduction] Benchmark results for vanHeukelum/cage8 (time taken(s))
+tr_base_finch_kernel: 0.011402835 [Correct: true]
+tr_as_1d_finch_kernel: 0.000870723 [Correct: true]
+tr_as_2d_finch_kernel: 0.001278955 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/California (time taken(s))
-fw_base_adv_finch_kernel: 6.955142269 [Correct: true]
-fw_as_1d_finch_kernel: 5.625186994 [Correct: true]
+[Transitive Reduction] Benchmark results for Pajek/Roget (time taken(s))
+tr_base_finch_kernel: 0.008180734 [Correct: true]
+tr_as_1d_finch_kernel: 0.001051011 [Correct: true]
+tr_as_2d_finch_kernel: 0.001350612 [Correct: true]
+------
+[ Info: verify download of index files...
+[ Info: reading database
+EOFError()
+┌ Warning: recreating database file
+└ @ MatrixDepot ~/.julia/packages/MatrixDepot/4S7Oa/src/download.jl:59
+[ Info: reading index files
+[ Info: adding metadata...
+[ Info: adding svd data...
+[ Info: writing database
+┌ Warning: exception during initialization: 'KeyError(MatrixDepot)'
+└ @ MatrixDepot ~/.julia/packages/MatrixDepot/4S7Oa/src/MatrixDepot.jl:125
+------
+[Transitive Closure] Benchmark results for Pajek/GD06_Java (time taken(s))
+tc_base_finch_kernel: 1.037780399 [Correct: true]
+tc_as_1d_finch_kernel: 0.858137514 [Correct: true]
+tc_as_2d_finch_kernel: 0.926072304 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/EVA (time taken(s))
-fw_base_adv_finch_kernel: 2.189129407 [Correct: true]
-fw_as_1d_finch_kernel: 1.577436342 [Correct: true]
+[Transitive Closure] Benchmark results for Pajek/California (time taken(s))
+tc_base_finch_kernel: 0.216112558 [Correct: true]
+tc_as_1d_finch_kernel: 0.324601753 [Correct: true]
+tc_as_2d_finch_kernel: 0.609114893 [Correct: true]
 ------
 ------
-Benchmark results for vanHeukelum/cage8 (time taken(s))
-fw_base_adv_finch_kernel: 3.63997509 [Correct: true]
-fw_as_1d_finch_kernel: 2.426032392 [Correct: true]
+[Transitive Closure] Benchmark results for Pajek/EVA (time taken(s))
+tc_base_finch_kernel: 0.056420665 [Correct: true]
+tc_as_1d_finch_kernel: 0.186241064 [Correct: true]
+tc_as_2d_finch_kernel: 0.42124155 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/Roget (time taken(s))
-fw_base_adv_finch_kernel: 0.979622355 [Correct: true]
-fw_as_1d_finch_kernel: 0.960380164 [Correct: true]
-------
-
-## Using 2D active set with 1D active set
-------
-Benchmark results for Pajek/GD06_Java (time taken(s))
-fw_base_adv_finch_kernel: 1.215471631 [Correct: true]
-fw_as_1d_finch_kernel: 0.977012172 [Correct: true]
-fw_as_2d_finch_kernel: 0.694843358 [Correct: true]
+[Transitive Closure] Benchmark results for vanHeukelum/cage8 (time taken(s))
+tc_base_finch_kernel: 4.616134277 [Correct: true]
+tc_as_1d_finch_kernel: 4.768143674 [Correct: true]
+tc_as_2d_finch_kernel: 4.783478419 [Correct: true]
 ------
 ------
-Benchmark results for Pajek/California (time taken(s))
-fw_base_adv_finch_kernel: 7.05847635 [Correct: true]
-fw_as_1d_finch_kernel: 5.773399249 [Correct: true]
-fw_as_2d_finch_kernel: 4.359403936 [Correct: true]
+[Transitive Closure] Benchmark results for Pajek/Roget (time taken(s))
+tc_base_finch_kernel: 3.718695484 [Correct: true]
+tc_as_1d_finch_kernel: 3.429172454 [Correct: true]
+tc_as_2d_finch_kernel: 4.46420012 [Correct: true]
 ------
-------
-Benchmark results for Pajek/EVA (time taken(s))
-fw_base_adv_finch_kernel: 2.209304468 [Correct: true]
-fw_as_1d_finch_kernel: 1.591473165 [Correct: true]
-fw_as_2d_finch_kernel: 2.048024116 [Correct: true]
-------
-------
-Benchmark results for vanHeukelum/cage8 (time taken(s))
-fw_base_adv_finch_kernel: 3.756728746 [Correct: true]
-fw_as_1d_finch_kernel: 2.796154619 [Correct: true]
-fw_as_2d_finch_kernel: 2.347927561 [Correct: true]
-------
-------
-Benchmark results for Pajek/Roget (time taken(s))
-fw_base_adv_finch_kernel: 1.016835232 [Correct: true]
-fw_as_1d_finch_kernel: 1.080405809 [Correct: true]
-fw_as_2d_finch_kernel: 0.885068513 [Correct: true]
-------
+```
