@@ -6,23 +6,11 @@ function cc_base_finch_kernel(edges)
 
     G = Tensor(Dense(SparseByteMap(Element(false))), edges)
     G_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
-
-    C = Tensor(Dense(SparseByteMap(Pattern())), n, n)
-    C_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
-
     result = Tensor(Dense(SparseByteMap(Pattern())), n, n)
 
     @finch begin
         for i = _
-            C_next[i,i] = true
-        end
-    end
-    
-    @finch begin
-        for j = _
-            for i = _
-                C[i,j] = G[i,j] | C_next[i,j]
-            end
+            G[i,i] |= true
         end
     end
 
@@ -37,24 +25,19 @@ function cc_base_finch_kernel(edges)
                 end
             end
         end
-
-        @finch begin
-            C_next .= false
-            for j = _
-                for i = _
-                    C_next[i,j] = C[i,j] | G_next[i,j]
-                end
-            end
-        end
-
-        C_next, C = C, C_next
         G_next, G = G, G_next
+    end
+
+    @finch begin
+        for i = _
+            result[i,i] = true
+        end
     end
 
     @finch mode=:fast begin
         for j = _
             for i = _
-                result[i,j] = C[i,j] & C[j,i]
+                result[i,j] |= G[i,j] & G[j,i]
             end
         end
     end
