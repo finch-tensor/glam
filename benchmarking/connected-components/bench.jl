@@ -35,6 +35,17 @@ function connected_comp_bench(mtx_name, fn_list, expected_res)
     println("[Connected Components] Benchmark results for $mtx_name (time taken(s))")
 
     mtx = matrixdepot(mtx_name)
+
+    # We cast to boolean values
+    if mtx_name == "vanHeukelum/cage8"
+        (m,n) = size(mtx)
+        for i in 1:m
+            for j in 1:n
+                mtx[i,j] = mtx[i,j] != 0
+            end
+        end
+    end
+
     A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), false)
 
     for cc_fn in fn_list
@@ -58,18 +69,18 @@ end
 
 
 graphs = Dict(
-    # "Pajek/GD06_Java" => 1028,
-    # "Pajek/California" => 9450,
+    "Pajek/GD06_Java" => 1028,
+    "Pajek/California" => 9450,
     "Pajek/EVA" => 8482,
-    # "vanHeukelum/cage8" => 1,
-    # "Pajek/Roget" => 77
+    "vanHeukelum/cage8" => 1,
+    "Pajek/Roget" => 77
 )
 
 for (g, cc_cnt) in graphs
     connected_comp_bench(
         g, 
         [
-            # cc_base_finch_kernel
+            # cc_base_finch_kernel,
             cc_as_1d_finch_kernel,
             # cc_as_2d_finch_kernel
         ], 

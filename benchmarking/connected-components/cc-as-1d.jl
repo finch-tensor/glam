@@ -1,4 +1,3 @@
-# this gives an incorrect result
 using Finch
 
 function cc_as_1d_finch_kernel(edges)
@@ -41,21 +40,13 @@ function cc_as_1d_finch_kernel(edges)
                 if active[j]
                     for i = _
                         G_next[i,j] = G[i,j]
-                    end
-                end
-            end
-        end
-
-        @finch begin
-            for j = _
-                if active[j]
-                    for i = _
                         C_next[i,j] = C[i,j]
                     end
                 end
             end
         end
 
+        # We could use a short circuit here
         @finch begin
             for j = _
                 for k = _
@@ -81,7 +72,7 @@ function cc_as_1d_finch_kernel(edges)
             active_next .= false
             for j = _
                 for i = _
-                    let is_active = (C[i,j] != C_next[i,j])
+                    let is_active = (G[i,j] != G_next[i,j])
                         active_next[j] |= is_active
                         any_active[] |= is_active
                     end

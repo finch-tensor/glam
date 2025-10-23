@@ -26,7 +26,7 @@ function cc_base_finch_kernel(edges)
         end
     end
 
-    while (C != C_next)
+    while (G != G_next)
         @finch begin
             G_next .= false
             for j = _
