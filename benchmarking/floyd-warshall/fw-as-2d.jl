@@ -32,6 +32,7 @@ function fw_as_2d_finch_kernel(edges)
     end
 
     for t in 1:n
+        # TODO: should we add an active mid check here
         @finch begin
             for j = _
                 for i = _

@@ -80,9 +80,9 @@ for (g, cc_cnt) in graphs
     connected_comp_bench(
         g, 
         [
-            # cc_base_finch_kernel,
+            cc_base_finch_kernel,
             cc_as_1d_finch_kernel,
-            # cc_as_2d_finch_kernel
+            cc_as_2d_finch_kernel
         ], 
         cc_cnt
     )

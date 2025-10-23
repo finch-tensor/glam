@@ -6,27 +6,15 @@ function cc_as_1d_finch_kernel(edges)
 
     G = Tensor(Dense(SparseByteMap(Element(false))), edges)
     G_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
-
-    C = Tensor(Dense(SparseByteMap(Pattern())), n, n)
-    C_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
+    result = Tensor(Dense(SparseByteMap(Pattern())), n, n)
 
     active = Tensor(SparseByteMap(Pattern()), n)
     active_next = Tensor(SparseByteMap(Pattern()), n)
     any_active = Scalar(true)
 
-    result = Tensor(Dense(SparseByteMap(Pattern())), n, n)
-
-    @finch begin
+   @finch begin
         for i = _
-            C_next[i,i] = true
-        end
-    end
-    
-    @finch begin
-        for j = _
-            for i = _
-                C[i,j] = G[i,j] | C_next[i,j]
-            end
+            G[i,i] |= true
         end
     end
 
@@ -40,13 +28,11 @@ function cc_as_1d_finch_kernel(edges)
                 if active[j]
                     for i = _
                         G_next[i,j] = G[i,j]
-                        C_next[i,j] = C[i,j]
                     end
                 end
             end
         end
 
-        # We could use a short circuit here
         @finch begin
             for j = _
                 for k = _
@@ -55,14 +41,6 @@ function cc_as_1d_finch_kernel(edges)
                             G_next[i,j] |= G[i,k] & G[k,j]
                         end
                     end
-                end
-            end
-        end
-
-        @finch begin
-            for j = _
-                for i = _
-                    C_next[i,j] = C[i,j] | G_next[i,j]
                 end
             end
         end
@@ -80,7 +58,6 @@ function cc_as_1d_finch_kernel(edges)
             end
         end
 
-        C_next, C = C, C_next
         G_next, G = G, G_next
         active_next, active = active, active_next
     end
@@ -88,7 +65,7 @@ function cc_as_1d_finch_kernel(edges)
     @finch mode=:fast begin
         for j = _
             for i = _
-                result[i,j] = C[i,j] & C[j,i]
+                result[i,j] = G[i,j] & G[j,i]
             end
         end
     end

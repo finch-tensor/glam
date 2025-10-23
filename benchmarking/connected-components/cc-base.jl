@@ -28,16 +28,10 @@ function cc_base_finch_kernel(edges)
         G_next, G = G, G_next
     end
 
-    @finch begin
-        for i = _
-            result[i,i] = true
-        end
-    end
-
     @finch mode=:fast begin
         for j = _
             for i = _
-                result[i,j] |= G[i,j] & G[j,i]
+                result[i,j] = G[i,j] & G[j,i]
             end
         end
     end
