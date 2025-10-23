@@ -7,7 +7,7 @@ include("tr-base.jl")
 include("tr-as-1d.jl")
 include("tr-as-2d.jl")
 
-function floydwarshall_bench(mtx_name, fn_list, truth_fn)
+function tr_bench(mtx_name, fn_list, truth_fn)
     println("------")
     println("[Transitive Reduction] Benchmark results for $mtx_name (time taken(s))")
 
@@ -55,7 +55,7 @@ graphs = [
 ]
 
 for g in graphs
-    floydwarshall_bench(
+    tr_bench(
         g, 
         [
             tr_base_finch_kernel,
