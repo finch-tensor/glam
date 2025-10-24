@@ -35,11 +35,9 @@ function fw_base_adv_finch_kernel(edges)
         @finch begin
             for j = _
                 for k = _
-                    if dists_prev[k, j] < Inf
-                        for i = _
-                            let d = dists_prev[i,k] + dists_prev[k,j]
-                                dists[i,j] <<min>>= d
-                            end
+                    for i = _
+                        let d = dists_prev[i,k] + dists_prev[k,j]
+                            dists[i,j] <<min>>= d
                         end
                     end
                 end

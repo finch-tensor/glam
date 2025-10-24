@@ -7,15 +7,8 @@ function fw_as_1d_finch_kernel(edges)
     (n, m) = size(edges)
     @assert n == m
 
-    dists_prev = Tensor(Dense(Dense(Element(Inf))), n, n)
+    dists_prev = Tensor(Dense(Dense(Element(Inf))), edges)
     dists = Tensor(Dense(Dense(Element(Inf))), n, n)
-    @finch begin
-        for j = _ 
-            for i = _
-                dists_prev[i,j] = edges[i, j]
-            end
-        end
-    end
 
     # Active set is to indicate that an incoming edge on the node has
     # changed in weight
@@ -23,11 +16,15 @@ function fw_as_1d_finch_kernel(edges)
     active_next = Tensor(SparseByteMap(Pattern()), n)
     any_active = Scalar(false)
 
-    @finch for i = _ 
-        active[i] = true
+    @finch begin
+        for i = _
+            active[i] = true
+        end
     end
 
     for t in 1:n
+        println("[t=$t] Active count: $(sum(active))")
+
         @finch begin
             for j = _
                 if active[j]
@@ -41,7 +38,7 @@ function fw_as_1d_finch_kernel(edges)
         @finch begin
             for j = _
                 for k = _
-                    if (dists_prev[k, j] < Inf) && (active[j] || active[k])
+                    if active[j] || active[k]
                         for i = _
                             dists[i,j] <<min>>= (dists_prev[i,k] + dists_prev[k,j])
                         end

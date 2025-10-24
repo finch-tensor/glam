@@ -4,7 +4,7 @@
 ## Plots
 
 | Graph | Density (`num(E)/(num(v)^2)`) | 
-|-|-|-|-|
+|-|-|
 | Pajek/EVA | 0.000093 | 
 | Pajek/California | 0.00017 |
 | Pajek/GD06_Java | 0.0034 |
