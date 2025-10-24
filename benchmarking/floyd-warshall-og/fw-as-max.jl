@@ -3,6 +3,8 @@ using MatrixDepot
 using BenchmarkTools
 using SparseArrays
 
+## maybe we can. do the matmul option with a 1D active set to say if k has changed
+
 function fw_as_max_finch_kernel(edges)
     (n, m) = size(edges)
     @assert n == m
@@ -37,13 +39,15 @@ function fw_as_max_finch_kernel(edges)
             end
 
         else
-            println("[t=$t] Active count: $(sum(active))")
+            println("[t=$t] Active count: $(sum(active)*n)")
+            # trying moving for i above the for k
             @finch mode=:fast begin
                 for j = _
                     for i = _
-                        if active[i,j]
-                            for k = _
-                               dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
+                        for k = _
+                            if active[k,j]
+                                dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
+                                dists[k,i] <<min>>= dists_prev[k,j] + dists_prev[j,i]
                             end
                         end
                     end
@@ -82,16 +86,7 @@ function fw_as_max_finch_kernel(edges)
                 break
             end
 
-            @finch begin
-                active .= false
-                for j = _
-                    for k = _
-                        for i = _
-                            active[i,j] |= active_next[i,k] || active_next[k,j]
-                        end
-                    end
-                end
-            end
+            active, active_next = active_next, active
         end
 
         dists_prev, dists = dists, dists_prev
