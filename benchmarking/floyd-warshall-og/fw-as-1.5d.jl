@@ -17,6 +17,7 @@ function fw_as_1_5d_finch_kernel(edges)
     active_mid = Tensor(SparseByteMap(Pattern()), n)
     active_mid_next = Tensor(SparseByteMap(Pattern()), n)
     any_active = Scalar(false)
+    active_cnt = Scalar(0)
 
     # [Complexity Analysis] O(n^2)
     @finch begin
@@ -29,7 +30,16 @@ function fw_as_1_5d_finch_kernel(edges)
     end
 
     for t in 1:n
-        println("[t=$t] Active count: $(sum(active))")
+        @finch begin
+            active_cnt .= 0
+            for j = _
+                for k = _
+                    active_cnt[] += (active[k,j] || active_mid[k])
+                end
+            end
+        end
+
+        println("[t=$t] Active count: $(active_cnt[]*n)")
 
         # [Complexity Analysis] 1st iteration O(n^2) + Kiterations O(1)
         @finch begin

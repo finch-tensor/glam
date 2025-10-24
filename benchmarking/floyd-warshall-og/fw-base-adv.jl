@@ -11,16 +11,8 @@ function fw_base_adv_finch_kernel(edges)
     (n, m) = size(edges)
     @assert n == m
 
-    dists_prev = Tensor(Dense(Dense(Element(Inf))), n, n)
+    dists_prev = Tensor(Dense(Dense(Element(Inf))), edges)
     dists = Tensor(Dense(Dense(Element(Inf))), n, n)
-    @finch begin
-        for j = _ 
-            for i = _
-                dists_prev[i,j] = edges[i, j]
-            end
-        end
-    end
-
     any_active = Scalar(false)
 
     for t in 1:n
@@ -36,9 +28,7 @@ function fw_base_adv_finch_kernel(edges)
             for j = _
                 for k = _
                     for i = _
-                        let d = dists_prev[i,k] + dists_prev[k,j]
-                            dists[i,j] <<min>>= d
-                        end
+                        dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
                     end
                 end
             end

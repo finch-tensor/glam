@@ -1,5 +1,59 @@
 # Insights
 
+## NNZ analysis
+------
+[Floyd Warshall] Benchmark results for vanHeukelum/cage9 (time taken(s))
+Starting fw_as_1_5d_finch_kernel
+[t=1] Active count: 44136677304
+[t=2] Active count: 44136677304
+[t=3] Active count: 44136677304
+[t=4] Active count: 44136677304
+[t=5] Active count: 44136677304
+[t=6] Active count: 44136677304
+[t=7] Active count: 44136677304
+[t=8] Active count: 44001862272
+[t=9] Active count: 38930738370
+[t=10] Active count: 25801815282
+[t=11] Active count: 11611384614
+[t=12] Active count: 3337067850
+[t=13] Active count: 462413298
+[t=14] Active count: 99955656
+[t=15] Active count: 24985380
+------
+Starting fw_as_1d_finch_kernel
+[t=1] Active count: 44136677304
+[t=2] Active count: 44136677304
+[t=3] Active count: 44136677304
+[t=4] Active count: 44136677304
+[t=5] Active count: 44136677304
+[t=6] Active count: 44136677304
+[t=7] Active count: 44136677304
+[t=8] Active count: 44136249690
+[t=9] Active count: 43516244730
+[t=10] Active count: 36500056704
+[t=11] Active count: 20154864954
+[t=12] Active count: 6417273978
+[t=13] Active count: 919359498
+[t=14] Active count: 199600320
+[t=15] Active count: 49942488
+------
+Starting fw_as_2d_finch_kernel
+[t=1] Active count: 88273354608
+[t=2] Active count: 1348616808
+[t=3] Active count: 12027212724
+[t=4] Active count: 57185138280
+[t=5] Active count: 34812493956
+[t=6] Active count: 11631821736
+[t=7] Active count: 5039194212
+[t=8] Active count: 1919548644
+[t=9] Active count: 624655704
+[t=10] Active count: 164182572
+[t=11] Active count: 37107000
+[t=12] Active count: 6749940
+[t=13] Active count: 713868
+[t=14] Active count: 84816
+[t=15] Active count: 14136
+------
 
 ## Plots
 

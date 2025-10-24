@@ -14,6 +14,7 @@ function fw_as_1d_finch_kernel(edges)
     # changed in weight
     active = Tensor(SparseByteMap(Pattern()), n)
     active_next = Tensor(SparseByteMap(Pattern()), n)
+    active_cnt = Scalar(0)
     any_active = Scalar(false)
 
     @finch begin
@@ -23,7 +24,16 @@ function fw_as_1d_finch_kernel(edges)
     end
 
     for t in 1:n
-        println("[t=$t] Active count: $(sum(active))")
+        @finch begin
+            active_cnt .= 0
+            for j = _
+                for k = _
+                    active_cnt[] += active[j] || active[k]
+                end
+            end
+        end
+
+        println("[t=$t] Active count: $(active_cnt[]*n)")
 
         @finch begin
             for j = _

@@ -57,11 +57,11 @@ for g in graphs
         g, 
         [
             fw_as_1_5d_finch_kernel,
-            fw_as_mixed_finch_kernel,
-            fw_as_2d_opt_finch_kernel,
-            fw_base_adv_finch_kernel,
             fw_as_1d_finch_kernel,
-            fw_as_2d_finch_kernel  
+            fw_as_2d_finch_kernel,
+            # fw_as_mixed_finch_kernel,
+            # fw_base_adv_finch_kernel,
+            # fw_as_2d_opt_finch_kernel 
         ]
     )
 end

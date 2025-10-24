@@ -12,6 +12,7 @@ function fw_as_2d_finch_kernel(edges)
 
     active = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     active_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
+    active_cnt = Scalar(0)
     any_active = Scalar(false)
 
     # [Complexity Analysis] O(n^2)
@@ -24,7 +25,16 @@ function fw_as_2d_finch_kernel(edges)
     end
 
     for t in 1:n
-        println("[t=$t] Active count: $(sum(active))")
+        @finch begin
+            active_cnt .= 0
+            for j = _
+                for k = _
+                    active_cnt[] += active[k,j]*2
+                end
+            end
+        end
+
+        println("[t=$t] Active count: $(active_cnt[]*n)")
 
         # [Complexity Analysis] 1st iteration O(n^2) + Kiterations O(1)
         @finch begin
@@ -44,11 +54,6 @@ function fw_as_2d_finch_kernel(edges)
                     if  active[k,j]
                         for i = _
                             dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
-                        end
-                    end
-
-                    if  active[k,j]
-                        for i = _
                             dists[k,i] <<min>>= dists_prev[k,j] + dists_prev[j,i]
                         end
                     end
