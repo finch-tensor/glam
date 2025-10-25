@@ -41,13 +41,14 @@ function fw_as_max_finch_kernel(edges)
         else
             println("[t=$t] Active count: $(sum(active)*n)")
             # trying moving for i above the for k
-            @finch mode=:fast begin
+            # mode=:fast
+            @finch begin
                 for j = _
-                    for i = _
-                        for k = _
-                            if active[k,j]
+                    for k = _
+                        if active[k,j]
+                            for i = _
                                 dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
-                                dists[k,i] <<min>>= dists_prev[k,j] + dists_prev[j,i]
+                                # dists[k,i] <<min>>= dists_prev[k,j] + dists_prev[j,i]
                             end
                         end
                     end
