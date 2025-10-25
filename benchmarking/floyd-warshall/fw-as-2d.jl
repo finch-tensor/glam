@@ -11,6 +11,14 @@ function fw_as_2d(edges, print_as_size=false)
     active_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     any_active = Scalar(false)
 
+    @finch begin
+        for j = _
+            for i = _
+                active[i,j] = true
+            end
+        end
+    end
+
     for t in 1:n
         @finch begin
             for j = _

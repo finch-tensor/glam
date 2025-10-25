@@ -15,3 +15,59 @@ max(num_sparse_iter) = ceil(log(N,2)) + 1
 ```
 
 This worked on a 4000x4000 transportation graph, maybe because large diameter?
+
+```
+------
+[Floyd Warshall] Benchmark results for DIMACS10/luxembourg_osm(15000, 19000) (time taken(s))
+fw_base: 381.814291158
+fw_as_1d: 299.616360555
+fw_as_1_5d: 259.2969668
+fw_as_2d: 44.70678154
+------
+------
+[Floyd Warshall] Correctness Check for DIMACS10/luxembourg_osm(15000, 19000)
+[FW-Base | t=1] Active count: 64048012001
+[FW-Base | t=2] Active count: 64048012001
+[FW-Base | t=3] Active count: 64048012001
+[FW-Base | t=4] Active count: 64048012001
+[FW-Base | t=5] Active count: 64048012001
+[FW-Base | t=6] Active count: 64048012001
+[FW-Base | t=7] Active count: 64048012001
+[FW-Base | t=8] Active count: 64048012001
+[FW-Base | t=9] Active count: 64048012001
+[FW-Base | t=10] Active count: 64048012001
+[FW-1D | t=1] Active count: 64048012001
+[FW-1D | t=2] Active count: 64038009501
+[FW-1D | t=3] Active count: 63940401105
+[FW-1D | t=4] Active count: 63741019272
+[FW-1D | t=5] Active count: 62928368160
+[FW-1D | t=6] Active count: 59778588912
+[FW-1D | t=7] Active count: 51780942000
+[FW-1D | t=8] Active count: 39360817745
+[FW-1D | t=9] Active count: 17031524817
+[FW-1D | t=10] Active count: 638719640
+fw_as_1d: [Correct=true]
+[FW-1.5D | t=1] Active count: 64048012001
+[FW-1.5D | t=2] Active count: 63247611951
+[FW-1.5D | t=3] Active count: 61422699837
+[FW-1.5D | t=4] Active count: 59613795724
+[FW-1.5D | t=5] Active count: 55579779472
+[FW-1.5D | t=6] Active count: 47511746968
+[FW-1.5D | t=7] Active count: 36018002250
+[FW-1.5D | t=8] Active count: 24284137517
+[FW-1.5D | t=9] Active count: 9172584573
+[FW-1.5D | t=10] Active count: 320160020
+fw_as_1_5d: [Correct=true]
+[FW-2D | t=1] Active count: 64048012001
+[FW-2D | t=2] Active count: 45359337
+[FW-2D | t=3] Active count: 56694170
+[FW-2D | t=4] Active count: 103305820
+[FW-2D | t=5] Active count: 168354078
+[FW-2D | t=6] Active count: 248534118
+[FW-2D | t=7] Active count: 311709908
+[FW-2D | t=8] Active count: 296650144
+[FW-2D | t=9] Active count: 110915722
+[FW-2D | t=10] Active count: 440110
+fw_as_2d: [Correct=true]
+------
+```

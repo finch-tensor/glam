@@ -70,13 +70,15 @@ function main()
         fw_speed_bench(
             g,
             slice,
-            [ fw_base, fw_as_1d, fw_as_1_5d, fw_as_2d ],
+            [ #fw_base, fw_as_1d, fw_as_1_5d, 
+            fw_as_2d ],
         )
 
         fw_correctness_check(
             g,
             slice,
-            [ fw_as_1d, fw_as_1_5d, fw_as_2d ],
+            [ #fw_as_1d, fw_as_1_5d, 
+            fw_as_2d ],
             fw_base,
             true
         )
