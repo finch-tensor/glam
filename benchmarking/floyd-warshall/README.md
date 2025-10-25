@@ -15,6 +15,9 @@ max(num_sparse_iter) = ceil(log(N,2)) + 1
 ```
 
 This worked on a 4000x4000 transportation graph, maybe because large diameter?
+No actually it worked cause its sparse but its still a good example
+
+![alt text](image.png)
 
 ```
 ------

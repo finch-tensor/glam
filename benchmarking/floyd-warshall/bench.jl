@@ -21,6 +21,10 @@ function fw_speed_bench(mtx_name, slice, fn_list)
         A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
     end
 
+    @finch for i = _
+        A[i,i] = 0
+    end
+
     for fw_fn in fn_list
         fn_name = string(nameof(fw_fn)) 
         if fn_name == "fw_base"
