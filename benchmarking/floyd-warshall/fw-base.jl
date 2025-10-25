@@ -1,13 +1,6 @@
-# An implementation of Floyd Warshall with two modifications
-#   1. Skip processing of edges (k,i) that have infinite distances between each other
-#   2. Early stop based on whether there is a diff between dists_prev and dists
-
 using Finch
-using MatrixDepot
-using BenchmarkTools
-using SparseArrays
 
-function fw_base_adv_finch_kernel(edges)
+function fw_base(edges, print_as_size=false)
     (n, m) = size(edges)
     @assert n == m
 
@@ -16,6 +9,10 @@ function fw_base_adv_finch_kernel(edges)
     any_active = Scalar(false)
 
     for t in 1:n
+        if print_as_size
+            println("[FW-Base | t=$t] Active count: $(n*n*n)")
+        end
+
         @finch begin
             for j = _
                 for i = _

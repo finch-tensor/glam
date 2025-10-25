@@ -1,4 +1,4 @@
-# Ideal case gains
+# Floyd Warshall
 
 To judge ideal case gains we need to consider base v 2D active set (without the non-concordant steps). This is an incorrect implementation of the algorithm but it establishes an upper bound on the maximum gains of the algorithm.
 

@@ -1,9 +1,6 @@
 using Finch
-using MatrixDepot
-using BenchmarkTools
-using SparseArrays
 
-function fw_as_2d_opt_finch_kernel(edges)
+function fw_as_2d(edges, print_as_size=false)
     (n, m) = size(edges)
     @assert n == m
 
@@ -14,41 +11,33 @@ function fw_as_2d_opt_finch_kernel(edges)
     active_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     any_active = Scalar(false)
 
-    # [Complexity Analysis] O(n^2)
-    @finch begin
-        for j = _
-            for i = _
-                active[i,j] = true
-            end
-        end
-    end
-
     for t in 1:n
-        println("[t=$t] Active count: $(sum(active))")
-
-        # [Complexity Analysis] 1st iteration O(n^2) + Kiterations O(1)
         @finch begin
             for j = _
                 for i = _
-                    dists[i,j] = dists_prev[i,j]
+                    if active[i,j]
+                        dists[i,j] = dists_prev[i,j]
+                    end
                 end
             end
         end
 
-        # [Complexity Analysis] 1st iteration O(n^3) + Kiterations O(n^2)
+        if print_as_size
+            println("[FW-2D | t=$t] Active count: $(sum(active)*n)")
+        end
+
         @finch mode=:fast begin
             for j = _
-                for i = _
-                    if active[i,j]
-                        for k = _
+                for k = _
+                    for i = _
+                        if active[k,j] || active[i,k]
                             dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
                         end
                     end
                 end
             end
         end
-
-        # [Complexity Analysis] Kiterations O(n^2)
+        
         @finch begin
             any_active .= false
             active_next .= false
@@ -61,21 +50,12 @@ function fw_as_2d_opt_finch_kernel(edges)
                 end
             end
         end
+
         if !any_active[]
             break
         end
 
-        @finch begin
-            active .= false
-            for j = _
-                for k = _
-                    for i = _
-                        active[i,j] |= active_next[i,k] || active_next[k,j]
-                    end
-                end
-            end
-        end
-
+        active, active_next = active_next, active
         dists_prev, dists = dists, dists_prev
     end
 

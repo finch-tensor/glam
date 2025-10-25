@@ -1,44 +1,39 @@
 using Finch
-using MatrixDepot
-using BenchmarkTools
-using SparseArrays
 
-function fw_as_nnz_1d_finch_kernel(edges)
+function fw_as_1d(edges, print_as_size=false)
     (n, m) = size(edges)
     @assert n == m
 
-    dists_prev = Tensor(Dense(Dense(Element(Inf))), n, n)
+    dists_prev = Tensor(Dense(Dense(Element(Inf))), edges)
     dists = Tensor(Dense(Dense(Element(Inf))), n, n)
-    @finch begin
-        for j = _ 
-            for i = _
-                dists_prev[i,j] = edges[i, j]
-            end
-        end
-    end
 
-    # Active set is to indicate that an incoming edge on the node has
-    # changed in weight
+    # 1D active set to indicate that an incoming edge to a node
+    # has changed
     active = Tensor(SparseByteMap(Pattern()), n)
     active_next = Tensor(SparseByteMap(Pattern()), n)
-    any_active = Scalar(false)
-    active_cnt = Scalar(0)
 
-    @finch for i = _ 
-        active[i] = true
+    active_cnt = Scalar(0)
+    any_active = Scalar(false)
+
+    @finch begin
+        for i = _
+            active[i] = true
+        end
     end
 
     for t in 1:n
-        @finch begin
-            active_cnt .= 0
-            for j = _
-                for k = _
-                    active_cnt[] += dists_prev[k, j] < Inf && (active[j] || active[k])
+        if print_as_size
+            @finch begin
+                active_cnt .= 0
+                for j = _
+                    for k = _
+                        active_cnt[] += active[j] || active[k]
+                    end
                 end
             end
-        end
 
-        println("[t=$t] Active (j || k): $(active_cnt[])")
+            println("[FW-1D | t=$t] Active count: $(active_cnt[]*n)")
+        end
 
         @finch begin
             for j = _
@@ -53,7 +48,7 @@ function fw_as_nnz_1d_finch_kernel(edges)
         @finch begin
             for j = _
                 for k = _
-                    if (dists_prev[k, j] < Inf) && (active[j] || active[k])
+                    if active[j] || active[k]
                         for i = _
                             dists[i,j] <<min>>= (dists_prev[i,k] + dists_prev[k,j])
                         end

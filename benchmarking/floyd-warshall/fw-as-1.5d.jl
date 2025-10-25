@@ -1,16 +1,21 @@
 using Finch
 
-function fw_as_1_5d(edges)
+function fw_as_1_5d(edges, print_as_size=false)
     (n, m) = size(edges)
     @assert n == m
 
     dists_prev = Tensor(Dense(Dense(Element(Inf))), edges)
     dists = Tensor(Dense(Dense(Element(Inf))), n, n)
 
+    # 2D active set to indicate that an edge has changed
     active = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     active_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
+
+    # 1D active set to indicate that an incoming edge to a node
+    # has changed
     active_mid = Tensor(SparseByteMap(Pattern()), n)
     active_mid_next = Tensor(SparseByteMap(Pattern()), n)
+
     any_active = Scalar(false)
     active_cnt = Scalar(0)
 
@@ -24,16 +29,21 @@ function fw_as_1_5d(edges)
     end
 
     for t in 1:n
-        @finch begin
-            active_cnt .= 0
-            for j = _
-                for k = _
-                    active_cnt[] += (active[k,j] || active_mid[k])
+
+        # Conditionally print the size of the active set, useful for understanding
+        # performance
+        if print_as_size
+            @finch begin
+                active_cnt .= 0
+                for j = _
+                    for k = _
+                        active_cnt[] += (active[k,j] || active_mid[k])
+                    end
                 end
             end
-        end
 
-        println("[t=$t] Active count: $(active_cnt[]*n)")
+            println("[FW-1.5D | t=$t] Active count: $(active_cnt[]*n)")
+        end
 
         @finch begin
             for j = _

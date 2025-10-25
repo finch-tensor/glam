@@ -1,0 +1,86 @@
+using Finch
+using MatrixDepot
+using BenchmarkTools
+using SparseArrays
+
+include("fw-base.jl")
+include("fw-as-1d.jl")
+include("fw-as-1.5d.jl")
+include("fw-as-2d.jl")
+
+function fw_speed_bench(mtx_name, slice, fn_list)
+    println("------")
+    
+    mtx = matrixdepot(mtx_name)
+    if isempty(slice)
+        println("[Floyd Warshall] Benchmark results for $mtx_name (time taken(s))")
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)
+    else
+        println("[Floyd Warshall] Benchmark results for $mtx_name$slice (time taken(s))")
+        (n,m) = slice
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
+    end
+
+    for fw_fn in fn_list
+        fn_name = string(nameof(fw_fn)) 
+        if fn_name == "fw_base"
+            time = @belapsed fw_base($A) samples=1 evals=1
+        elseif fn_name == "fw_as_1d"
+            time = @belapsed fw_as_1d($A) samples=1 evals=1
+        elseif fn_name == "fw_as_1_5d"
+            time = @belapsed fw_as_1_5d($A) samples=1 evals=1
+        elseif fn_name == "fw_as_2d"
+            time = @belapsed fw_as_2d($A) samples=1 evals=1
+        else
+            throw("Unidentified function name!")
+        end
+
+        println("$(nameof(fw_fn)): $time")
+    end
+
+    println("------")
+end
+
+function fw_correctness_check(mtx_name, slice, fn_list, truth_fn, print_as_size)
+    println("------")
+    mtx = matrixdepot(mtx_name)
+    if isempty(slice)
+        println("[Floyd Warshall] Correctness Check for $mtx_name")
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)
+    else
+        println("[Floyd Warshall] Correctness Check for $mtx_name$slice")
+        (n,m) = slice
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
+    end
+
+    expected_out = truth_fn(A, print_as_size)
+    for fw_fn in fn_list
+        is_correct = expected_out == fw_fn(A, print_as_size)
+        println("$(nameof(fw_fn)): [Correct=$(is_correct)]")
+    end
+    println("------")
+end
+
+function main()
+    graphs = [
+        ("DIMACS10/luxembourg_osm", (15000, 19000))
+    ]
+
+    for (g, slice) in graphs
+        fw_speed_bench(
+            g,
+            slice,
+            [ fw_base, fw_as_1d, fw_as_1_5d, fw_as_2d ],
+        )
+
+        fw_correctness_check(
+            g,
+            slice,
+            [ fw_as_1d, fw_as_1_5d, fw_as_2d ],
+            fw_base,
+            true
+        )
+    end
+end
+
+main()
