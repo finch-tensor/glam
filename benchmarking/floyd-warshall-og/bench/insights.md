@@ -13,3 +13,5 @@ From the analysis so far its possible to roughly estimate that, the speedup of a
 Speedup = 1 + num_sparse_iter/num_dense_iter
 max(num_sparse_iter) = ceil(log(N,2)) + 1
 ```
+
+This worked on a 4000x4000 transportation graph, maybe because large diameter?

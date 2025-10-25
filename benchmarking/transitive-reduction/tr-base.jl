@@ -1,5 +1,7 @@
 using Finch
 
+# This code looks wrong
+
 function tr_base_finch_kernel(edges)
     (n, m) = size(edges)
     @assert n == m
