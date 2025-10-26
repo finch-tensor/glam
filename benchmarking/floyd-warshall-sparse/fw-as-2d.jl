@@ -14,7 +14,7 @@ function fw_as_2d(edges, print_as_size=false)
     @finch begin
         for j = _
             for i = _
-                active[i,j] = true
+                active[i,j] = dists_prev[i,j] < Inf
             end
         end
     end
@@ -31,15 +31,17 @@ function fw_as_2d(edges, print_as_size=false)
         end
 
         if print_as_size
-            println("[FW-2D | t=$t] Active count: $(sum(active)*n)")
+            println("[FW-2D-Sparse | t=$t] Graph Density: $(sum(active)/(n*n))")
         end
 
-        @finch mode=:fast begin
+        @finch begin
             for j = _
                 for k = _
-                    for i = _
-                        if active[k,j] || active[i,k]
-                            dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
+                    if dists_prev[k,j] < Inf
+                        for i = _
+                            if active[k,j] || active[i,k]
+                                dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
+                            end
                         end
                     end
                 end

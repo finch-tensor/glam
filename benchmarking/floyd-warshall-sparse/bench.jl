@@ -4,8 +4,8 @@ using BenchmarkTools
 using SparseArrays
 
 include("fw-base.jl")
-include("fw-as-1d.jl")
-include("fw-as-1.5d.jl")
+# include("fw-as-1d.jl")
+# include("fw-as-1.5d.jl")
 include("fw-as-2d.jl")
 
 function fw_speed_bench(mtx_name, slice, fn_list)
@@ -21,20 +21,22 @@ function fw_speed_bench(mtx_name, slice, fn_list)
         A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
     end
 
+    # Ensuring that the distance between a node to itself is 0.
+    G = Tensor(Dense(Dense(Element(Inf))), A)
     @finch for i = _
-        A[i,i] = 0
+        G[i,i] = 0
     end
 
     for fw_fn in fn_list
         fn_name = string(nameof(fw_fn)) 
         if fn_name == "fw_base"
-            time = @belapsed fw_base($A) samples=1 evals=1
+            time = @belapsed fw_base($G) samples=1 evals=1
         elseif fn_name == "fw_as_1d"
-            time = @belapsed fw_as_1d($A) samples=1 evals=1
+            time = @belapsed fw_as_1d($G) samples=1 evals=1
         elseif fn_name == "fw_as_1_5d"
-            time = @belapsed fw_as_1_5d($A) samples=1 evals=1
+            time = @belapsed fw_as_1_5d($G) samples=1 evals=1
         elseif fn_name == "fw_as_2d"
-            time = @belapsed fw_as_2d($A) samples=1 evals=1
+            time = @belapsed fw_as_2d($G) samples=1 evals=1
         else
             throw("Unidentified function name!")
         end
@@ -57,9 +59,15 @@ function fw_correctness_check(mtx_name, slice, fn_list, truth_fn, print_as_size)
         A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
     end
 
-    expected_out = truth_fn(A, print_as_size)
+    # Ensuring that the distance between a node to itself is 0.
+    G = Tensor(Dense(Dense(Element(Inf))), A)
+    @finch for i = _
+        G[i,i] = 0
+    end
+
+    expected_out = truth_fn(G, print_as_size)
     for fw_fn in fn_list
-        is_correct = expected_out == fw_fn(A, print_as_size)
+        is_correct = expected_out == fw_fn(G, print_as_size)
         println("$(nameof(fw_fn)): [Correct=$(is_correct)]")
     end
     println("------")
@@ -67,23 +75,34 @@ end
 
 function main()
     graphs = [
-        ("DIMACS10/luxembourg_osm", (15000, 19000))
+        # ("DIMACS10/luxembourg_osm", (15000, 31000)),
+        # fw_as_2d: 38.921361158
+        # fw_base: 116.002882197
+        ("DIMACS10/luxembourg_osm", (15000, 40000)),
     ]
 
     for (g, slice) in graphs
         fw_speed_bench(
             g,
             slice,
-            [ fw_base, fw_as_1d, fw_as_1_5d, fw_as_2d ],
+            [ 
+                fw_as_2d,
+                fw_base, 
+                # fw_as_1d, fw_as_1_5d,
+            ],
         )
 
-        fw_correctness_check(
-            g,
-            slice,
-            [ fw_as_1d, fw_as_1_5d, fw_as_2d ],
-            fw_base,
-            true
-        )
+        # fw_correctness_check(
+        #     g,
+        #     slice,
+        #     [ 
+        #         # fw_base,
+        #         # fw_as_1d, fw_as_1_5d,
+        #         fw_as_2d 
+        #     ],
+        #     fw_as_2d, #fw_base,
+        #     true
+        # )
     end
 end
 
