@@ -75,10 +75,36 @@ end
 
 function main()
     graphs = [
-        # ("DIMACS10/luxembourg_osm", (15000, 31000)),
-        # fw_as_2d: 38.921361158
-        # fw_base: 116.002882197
-        ("DIMACS10/luxembourg_osm", (15000, 40000)),
+        # Battery on high power mode and charging
+        # ("DIMACS10/luxembourg_osm", (15000, 20000)),
+        #     fw_as_2d: 1.415035064
+        #     fw_base: 3.963816814
+        #     Speedup: 2.80x
+        # ("DIMACS10/luxembourg_osm", (15000, 23000)),
+        #     fw_as_2d: 4.248465695
+        #     fw_base: 13.284801425
+        #     Speedup: 3.12x
+        # ("DIMACS10/luxembourg_osm", (15000, 25000)),
+        #     fw_as_2d: 8.272839405
+        #     fw_base: 26.170665596
+        #     Speedup: 3.16x
+        # ("DIMACS10/luxembourg_osm", (15000, 27000)),
+        #     fw_as_2d: 15.841487525
+        #     fw_base: 49.52151733
+        #     Speedup: 3.12x
+        # ("DIMACS10/luxembourg_osm", (15000, 30000)),
+        #     fw_as_2d: 25.383801819
+        #     fw_base: 79.552745373
+        #     Speedup: 3.13x
+        # ("DIMACS10/luxembourg_osm", (15000, 35000)),
+        #     fw_as_2d: 87.522227444
+        #     fw_base: 289.272235437
+        #     Speedup: 3.30x
+        # ("DIMACS10/luxembourg_osm", (15000, 40000)),
+        #     fw_as_2d: 363.968403971
+        #     fw_base: 863.317617048
+        #     Speedup: 2.36x
+        ("Gleich/usroads", (15000, 20000))
     ]
 
     for (g, slice) in graphs
@@ -92,17 +118,17 @@ function main()
             ],
         )
 
-        # fw_correctness_check(
-        #     g,
-        #     slice,
-        #     [ 
-        #         # fw_base,
-        #         # fw_as_1d, fw_as_1_5d,
-        #         fw_as_2d 
-        #     ],
-        #     fw_as_2d, #fw_base,
-        #     true
-        # )
+        fw_correctness_check(
+            g,
+            slice,
+            [ 
+                fw_base,
+                # fw_as_1d, fw_as_1_5d,
+                fw_as_2d 
+            ],
+            fw_as_2d,
+            true
+        )
     end
 end
 
