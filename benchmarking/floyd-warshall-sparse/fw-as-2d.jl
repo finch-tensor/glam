@@ -39,7 +39,7 @@ function fw_as_2d(edges, print_as_size=false)
                 for k = _
                     if dists_prev[k,j] < Inf
                         for i = _
-                            if active[k,j] || active[i,k]
+                            if (active[k,j] && dists_prev[i,k] < Inf) || active[i,k]
                                 dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
                             end
                         end

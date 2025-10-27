@@ -80,7 +80,7 @@ function main()
         #     fw_as_2d: 1.415035064
         #     fw_base: 3.963816814
         #     Speedup: 2.80x
-        # ("DIMACS10/luxembourg_osm", (15000, 23000)),
+        ("DIMACS10/luxembourg_osm", (15000, 23000)),
         #     fw_as_2d: 4.248465695
         #     fw_base: 13.284801425
         #     Speedup: 3.12x
@@ -104,15 +104,15 @@ function main()
         #     fw_as_2d: 363.968403971
         #     fw_base: 863.317617048
         #     Speedup: 2.36x
-        ("Gleich/usroads", (15000, 20000)),
+        # ("Gleich/usroads", (15000, 20000)),
             # fw_as_2d: 49.76917021
             # fw_base: 64.263422698
-        ("Gleich/usroads", (15000, 25000)),
+        # ("Gleich/usroads", (15000, 25000)),
             # fw_as_2d: 390.63314692
             # fw_base: 548.028899235
-        ("Gleich/usroads", (15000, 30000)),
-        ("Gleich/usroads", (15000, 35000)),
-        ("Gleich/usroads", (15000, 40000))
+        # ("Gleich/usroads", (15000, 30000)),
+        # ("Gleich/usroads", (15000, 35000)),
+        # ("Gleich/usroads", (15000, 40000))
     ]
 
     for (g, slice) in graphs
