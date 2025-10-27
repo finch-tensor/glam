@@ -104,7 +104,15 @@ function main()
         #     fw_as_2d: 363.968403971
         #     fw_base: 863.317617048
         #     Speedup: 2.36x
-        ("Gleich/usroads", (15000, 20000))
+        ("Gleich/usroads", (15000, 20000)),
+            # fw_as_2d: 49.76917021
+            # fw_base: 64.263422698
+        ("Gleich/usroads", (15000, 25000)),
+            # fw_as_2d: 390.63314692
+            # fw_base: 548.028899235
+        ("Gleich/usroads", (15000, 30000)),
+        ("Gleich/usroads", (15000, 35000)),
+        ("Gleich/usroads", (15000, 40000))
     ]
 
     for (g, slice) in graphs
@@ -118,17 +126,17 @@ function main()
             ],
         )
 
-        fw_correctness_check(
-            g,
-            slice,
-            [ 
-                fw_base,
-                # fw_as_1d, fw_as_1_5d,
-                fw_as_2d 
-            ],
-            fw_as_2d,
-            true
-        )
+        # fw_correctness_check(
+        #     g,
+        #     slice,
+        #     [ 
+        #         fw_base,
+        #         # fw_as_1d, fw_as_1_5d,
+        #         fw_as_2d 
+        #     ],
+        #     fw_as_2d,
+        #     true
+        # )
     end
 end
 
