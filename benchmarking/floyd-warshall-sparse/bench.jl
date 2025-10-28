@@ -7,6 +7,7 @@ include("fw-base.jl")
 # include("fw-as-1d.jl")
 # include("fw-as-1.5d.jl")
 include("fw-as-2d.jl")
+include("fw-as-2d-sparse.jl")
 
 function fw_speed_bench(mtx_name, slice, fn_list)
     println("------")
@@ -37,6 +38,8 @@ function fw_speed_bench(mtx_name, slice, fn_list)
             time = @belapsed fw_as_1_5d($G) samples=1 evals=1
         elseif fn_name == "fw_as_2d"
             time = @belapsed fw_as_2d($G) samples=1 evals=1
+        elseif fn_name == "fw_as_2d_sparse"
+            time = @belapsed fw_as_2d_sparse($G, true) samples=1 evals=1
         else
             throw("Unidentified function name!")
         end
@@ -80,7 +83,7 @@ function main()
         #     fw_as_2d: 1.415035064
         #     fw_base: 3.963816814
         #     Speedup: 2.80x
-        ("DIMACS10/luxembourg_osm", (15000, 23000)),
+        # ("DIMACS10/luxembourg_osm", (15000, 23000)),
         #     fw_as_2d: 4.248465695
         #     fw_base: 13.284801425
         #     Speedup: 3.12x
@@ -92,7 +95,7 @@ function main()
         #     fw_as_2d: 15.841487525
         #     fw_base: 49.52151733
         #     Speedup: 3.12x
-        # ("DIMACS10/luxembourg_osm", (15000, 30000)),
+        ("DIMACS10/luxembourg_osm", (15000, 30000)),
         #     fw_as_2d: 25.383801819
         #     fw_base: 79.552745373
         #     Speedup: 3.13x
@@ -120,8 +123,9 @@ function main()
             g,
             slice,
             [ 
-                fw_as_2d,
-                fw_base, 
+                fw_as_2d_sparse
+                # fw_as_2d,
+                # fw_base, 
                 # fw_as_1d, fw_as_1_5d,
             ],
         )

@@ -3,6 +3,8 @@ using BenchmarkTools
 using SparseArrays
 
 include("fw-base.jl")
+include("fw-base-sparse.jl")
+include("fw-as-2d-sparse.jl")
 include("fw-as-2d.jl")
 
 function fw_speed_bench(G, slice, fn_list)
@@ -20,6 +22,10 @@ function fw_speed_bench(G, slice, fn_list)
         fn_name = string(nameof(fw_fn)) 
         if fn_name == "fw_base"
             time = @belapsed fw_base($G) samples=1 evals=1
+        elseif fn_name == "fw_base_sparse"
+            time = @belapsed fw_base_sparse($G, true) samples=1 evals=1
+        elseif fn_name == "fw_as_2d_sparse"
+            time = @belapsed fw_as_2d_sparse($G, true) samples=1 evals=1
         elseif fn_name == "fw_as_2d"
             time = @belapsed fw_as_2d($G) samples=1 evals=1
         else
@@ -34,7 +40,7 @@ end
 
 function main()
     # Ensuring that the distance between a node to itself is 0.
-    n = 50000
+    n = 3000
     G = Tensor(Dense(Dense(Element(Inf))), n, n)
     for i = 1:n
         G[i,i] = 0
@@ -47,7 +53,7 @@ function main()
     end
 
     graphs = [
-        (G,(1,10000))
+        (G,())
     ]
 
     for (g, slice) in graphs
@@ -55,8 +61,10 @@ function main()
             g,
             slice,
             [ 
-                fw_as_2d,
-                fw_base,
+                # fw_as_2d,
+                # fw_base,
+                # fw_base_sparse,
+                fw_as_2d_sparse
             ],
         )
     end
