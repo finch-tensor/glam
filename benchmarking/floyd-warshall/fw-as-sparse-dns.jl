@@ -10,6 +10,8 @@ function fw_as_sparse_dns(edges, print_as_size=false)
     active = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     active_next = Tensor(Dense(SparseByteMap(Pattern())), n, n)
     active_cnt = Scalar(0)
+    any_active = Scalar(false)
+
     graph_density = 0
     is_sparse = true
 
@@ -22,24 +24,23 @@ function fw_as_sparse_dns(edges, print_as_size=false)
     end
 
     for t in 1:n
+        @finch begin
+            active_cnt .= 0
+            for j = _
+                for k = _
+                    active_cnt[] += dists_prev[k,j] < Inf
+                end
+            end
+        end
+
+        graph_density = active_cnt[]/(n*n)
+
          # Switch to dense
         if is_sparse && graph_density > 0.01
             is_sparse = false
-
-            dists = Tensor(Dense(Dense(Element(Inf))), n, n)
-            dists_new = Tensor(Dense(Dense(Element(Inf))), n, n)
-            @finch begin
-                for j = _
-                    for i = _
-                        dists[i,j] = dists_prev[i,j]
-                        dists_new[i,j] = dists_prev[i,j]
-                    end
-                end
-            end
-
-            dists_prev = dists_new
+            dists = Tensor(Dense(Dense(Element(Inf))), dists_prev)
+            dists_prev = Tensor(Dense(Dense(Element(Inf))), dists_prev)
         else
-
             @finch begin
                 for j = _
                     for i = _
@@ -49,7 +50,6 @@ function fw_as_sparse_dns(edges, print_as_size=false)
                     end
                 end
             end
-
         end
 
         if print_as_size
@@ -85,23 +85,22 @@ function fw_as_sparse_dns(edges, print_as_size=false)
         end
         
         @finch begin
-            active_cnt .= 0
+            any_active .= false
             active_next .= false
             for j = _
                 for i = _
                     let is_active = (dists[i,j] != dists_prev[i,j])
                         active_next[i,j] = is_active
-                        active_cnt[] += is_active
+                        any_active[] |= is_active
                     end
                 end
             end
         end
 
-        if active_cnt[] == 0
+        if !any_active[]
             break
         end
 
-        graph_density = active_cnt[]/(n*n)
         active, active_next = active_next, active
         dists_prev, dists = dists, dists_prev
     end

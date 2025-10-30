@@ -6,6 +6,8 @@ using SparseArrays
 include("fw-base-sparse.jl")
 include("fw-as-sparse.jl")
 include("fw-as-sparse-dns.jl")
+include("fw-base-sparse-dns.jl")
+include("fw-as-sparse-int.jl")
 
 function fw_speed_bench(mtx_name, slice, fn_list)
     println("------")
@@ -17,8 +19,11 @@ function fw_speed_bench(mtx_name, slice, fn_list)
     else
         println("[Floyd Warshall] Benchmark results for $mtx_name$slice (time taken(s))")
         (n,m) = slice
-        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
+        mtx_slice = mtx[n:m,n:m]
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx_slice)), Inf)
     end
+
+    println("Zeroing edges from nodes to themselves.")
 
     # Ensuring that the distance between a node to itself is 0.
     G = Tensor(Dense(Dense(Element(Inf))), A)
@@ -26,14 +31,20 @@ function fw_speed_bench(mtx_name, slice, fn_list)
         G[i,i] = 0
     end
 
+    println("Triggering benchmark function")
+
     for fw_fn in fn_list
         fn_name = string(nameof(fw_fn)) 
         if fn_name == "fw_base_sparse"
-            time = @belapsed fw_base_sparse($G) samples=1 evals=1
+            time = @belapsed fw_base_sparse($G, true) samples=1 evals=1
+        elseif fn_name == "fw_as_sparse_int"
+            time = @belapsed fw_as_sparse_int($G, true) samples=1 evals=1
+        elseif fn_name == "fw_base_sparse_dns"
+            time = @belapsed fw_base_sparse_dns($G, true) samples=1 evals=1
         elseif fn_name == "fw_as_sparse_dns"
-            time = @belapsed fw_as_sparse_dns($G) samples=1 evals=1
+            time = @belapsed fw_as_sparse_dns($G, true) samples=1 evals=1
         elseif fn_name == "fw_as_sparse"
-            time = @belapsed fw_as_sparse($G) samples=1 evals=1
+            time = @belapsed fw_as_sparse($G, true) samples=1 evals=1
         else
             throw("Unidentified function name!")
         end
@@ -77,13 +88,18 @@ function main()
         # fw_base_sparse: 8.76264316
         # fw_base_sparse_bm: 10.203250345
         # fw_base_dense: 60.804198965
+        # fw_as_sparse_int: 7.988869831
 
         # ("DIMACS10/luxembourg_osm", (15000, 35000)),
+        # fw_as_sparse_int: 50.216948766
         # fw_as_sparse: 52.56271152
         # fw_base_sparse: 45.498728303
         # fw_base_sparse_bm: 74.460184381
 
         ("DIMACS10/luxembourg_osm", (15000, 40000)),
+        # fw_as_sparse: 349.168100095
+        # fw_as_sparse_dns: 362.12404634
+        # fw_as_sparse_int: 317.180480431
     ]
 
     for (g, slice) in graphs
@@ -91,9 +107,11 @@ function main()
             g,
             slice,
             [ 
-                fw_as_sparse_dns,
-                fw_as_sparse,
+                # fw_as_sparse_dns,
+                # fw_as_sparse,
+                # fw_base_sparse_dns
                 fw_base_sparse
+                # fw_as_sparse_int
             ],
         )
 
