@@ -100,6 +100,7 @@ function main()
         # fw_as_sparse: 349.168100095
         # fw_as_sparse_dns: 362.12404634
         # fw_as_sparse_int: 317.180480431
+        # fw_base_sparse: 421.116985901
     ]
 
     for (g, slice) in graphs

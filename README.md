@@ -15,7 +15,7 @@ We argue that it is possible to get around 10x speedup on certain graphs when us
 2. **Speedup in active set optimization is more apparent for dense graphs**
    1. As we iterate through Floyd-Warshall algorithm, with each iteration the distance matrix becomes more and more dense. This is where we start seeing benefits of active set optimization shine, since a naive implementation will have a lot more shortest paths to iterate over while the active version focuses on the ones that matter.
 3. **Sparsity-aware datastructures matter**
-   1. Using a sparse datastructure to hold dense data can kill performance. This has two implications for Floyd-Warshall algorithm
+   1. Using a sparse datastructure to hold dense data can kill performance (anything over 0.1 density) This has two implications for Floyd-Warshall algorithm
       1. _Distance matrix:_ Over time the distance matrix gets dense, so using a sparse representation of the distance matrix will perform poorly as the graph densifies
       2. _Active set:_ Similarly if the active set contains dense data then just the active set lookups itself will kill performance
 
