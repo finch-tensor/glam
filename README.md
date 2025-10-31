@@ -20,3 +20,53 @@ We argue that it is possible to get around 10x speedup on certain graphs when us
       2. _Active set:_ Similarly if the active set contains dense data then just the active set lookups itself will kill performance
 
 So the ideal experiment is to run floyd-warshall on a sparse graph with long diameter which is capable of switching between sparse and dense datastructure types as the density of the graph changes.
+
+```
+------
+[Floyd Warshall] Benchmark results for Gleich/usroads(40000, 44000) (time taken(s))
+Zeroing edges from nodes to themselves.
+Triggering benchmark function
+[FW-Base-Sparse | t=1] Graph Density: 0.0008621313804265755
+[FW-Base-Sparse | t=2] Graph Density: 0.0018521363160834386
+[FW-Base-Sparse | t=3] Graph Density: 0.005129122618120776
+[FW-Base-Sparse | t=4] Graph Density: 0.01703054616250961
+[FW-Base-Sparse | t=5] Graph Density: 0.05182127362435822
+[FW-Base-Sparse | t=6] Graph Density: 0.11895170421341178
+[FW-Base-Sparse | t=7] Graph Density: 0.21085087388487794
+[FW-Base-Sparse | t=8] Graph Density: 0.3554490657515576
+[FW-Base-Sparse | t=9] Graph Density: 0.5955801102211326
+[FW-Base-Sparse | t=10] Graph Density: 0.7365771029124748
+[FW-Base-Sparse | t=1] Graph Density: 0.0008621313804265755
+[FW-Base-Sparse | t=2] Graph Density: 0.0018521363160834386
+[FW-Base-Sparse | t=3] Graph Density: 0.005129122618120776
+[FW-Base-Sparse | t=4] Graph Density: 0.01703054616250961
+[FW-Base-Sparse | t=5] Graph Density: 0.05182127362435822
+[FW-Base-Sparse | t=6] Graph Density: 0.11895170421341178
+[FW-Base-Sparse | t=7] Graph Density: 0.21085087388487794
+[FW-Base-Sparse | t=8] Graph Density: 0.3554490657515576
+[FW-Base-Sparse | t=9] Graph Density: 0.5955801102211326
+[FW-Base-Sparse | t=10] Graph Density: 0.7365771029124748
+fw_base_sparse: 262.017998195
+[FW-AS-Sparse | t=1] [is_sparse: true] [Graph Density: 0.0008621313804265755] [Active Set Density: 0.0008621313804265755]
+[FW-AS-Sparse | t=2] [is_sparse: true] [Graph Density: 0.0018521363160834386] [Active Set Density: 0.000990004935656863]
+[FW-AS-Sparse | t=3] [is_sparse: true] [Graph Density: 0.005129122618120776] [Active Set Density: 0.0032769863020373374]
+[FW-AS-Sparse | t=4] [is_sparse: true] [Graph Density: 0.01703054616250961] [Active Set Density: 0.011901423544388834]
+[FW-AS-Sparse | t=5] [is_sparse: true] [Graph Density: 0.05182127362435822] [Active Set Density: 0.03479072746184861]
+[FW-AS-Sparse | t=6] [is_sparse: false] [Graph Density: 0.11895170421341178] [Active Set Density: 0.06713043058905356]
+[FW-AS-Sparse | t=7] [is_sparse: false] [Graph Density: 0.21085087388487794] [Active Set Density: 0.09189916967146616]
+[FW-AS-Sparse | t=8] [is_sparse: false] [Graph Density: 0.3554490657515576] [Active Set Density: 0.14459819186667966]
+[FW-AS-Sparse | t=9] [is_sparse: false] [Graph Density: 0.5955801102211326] [Active Set Density: 0.24013104446957492]
+[FW-AS-Sparse | t=10] [is_sparse: false] [Graph Density: 0.7365771029124748] [Active Set Density: 0.14099699269134228]
+[FW-AS-Sparse | t=1] [is_sparse: true] [Graph Density: 0.0008621313804265755] [Active Set Density: 0.0008621313804265755]
+[FW-AS-Sparse | t=2] [is_sparse: true] [Graph Density: 0.0018521363160834386] [Active Set Density: 0.000990004935656863]
+[FW-AS-Sparse | t=3] [is_sparse: true] [Graph Density: 0.005129122618120776] [Active Set Density: 0.0032769863020373374]
+[FW-AS-Sparse | t=4] [is_sparse: true] [Graph Density: 0.01703054616250961] [Active Set Density: 0.011901423544388834]
+[FW-AS-Sparse | t=5] [is_sparse: true] [Graph Density: 0.05182127362435822] [Active Set Density: 0.03479072746184861]
+[FW-AS-Sparse | t=6] [is_sparse: false] [Graph Density: 0.11895170421341178] [Active Set Density: 0.06713043058905356]
+[FW-AS-Sparse | t=7] [is_sparse: false] [Graph Density: 0.21085087388487794] [Active Set Density: 0.09189916967146616]
+[FW-AS-Sparse | t=8] [is_sparse: false] [Graph Density: 0.3554490657515576] [Active Set Density: 0.14459819186667966]
+[FW-AS-Sparse | t=9] [is_sparse: false] [Graph Density: 0.5955801102211326] [Active Set Density: 0.24013104446957492]
+[FW-AS-Sparse | t=10] [is_sparse: false] [Graph Density: 0.7365771029124748] [Active Set Density: 0.14099699269134228]
+fw_as_sparse_dns: 88.713006214
+------
+```
