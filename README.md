@@ -1,72 +1,56 @@
-# glam.jl
+# GLAM
 
-## Active Set Optimization
+GLAM is domain-specific language for representing graph algorithms in the language of linear algebra. Apart from being able to compile represent these algorithms in a concise format, GLAM also applies a number of optimizations to the code to make it more performant.
 
-Active set optimization is based on the idea that not all nodes in a graph need to be processed in each iteration of an iterative graph algorithm. It is known to provides large gains for the Belman-Ford algorithm. In this work we explore the benefits it can provide to other algorithms as well.
+## Syntax
+GLAM supports `while` loops and `einsum` expressions. Using such a restricted syntax we can represent a number of complex algorithms in just a few lines of code. As an example, the following GLAM code computes the all-pair shortest path distance using Floyd-Warshall algorithm.
+```
+   n, _ = size(G)
+   t = 0
+   while t < n
+      G[i,j] <<min>>= G[i,k] + G[k,j]
+      t += 1
+   end
+```
+
+Examples of other graph algorithms can be found in the `examples\EinsumGraphAlgorithms.jl`.
+
+## Optimizations
+
+### Active Set Optimization
+
+Active set optimization for an iterative graph algorithm is based on the idea that not all nodes in a graph need to be processed in each iteration. It provides large gains for algorithms like Belman-Ford and Floyd-Warshall. GLAM is capable of automatically applying active set optimization wherever applicable.
+
+#### Benchmarking
 
 ### Floyd-Warshall Algorithm
-Floyd Warshall algorithm is an all-pair shortest path algorithm that performs as many iterations as there are vertices in the graph (although the graph usually converges much sooner, and we can break early by checking if the distance matrix has not changed since the previous iteration). Floyd-Warshall could benefit from the active set optimization since updates in a given iteration of the algorithm are based on a shortest path update from the previoud iteration.
+Floyd Warshall algorithm is an all-pair shortest path algorithm. It can benefit from the active set optimization since updates in a given iteration of the algorithm are based on a shortest path update from the previous iteration. We present two case studies where active set optimization provides large benefits
 
-We argue that it is possible to get around 10x speedup on certain graphs when using active set optimization. This work attempts to identify such cases. The complexity in identifying a case comes from the following observations
-1. **Speedup in active set optimization increases with more iterations of the algorithm**
-   1. An active set optimized and unoptimized version perform almost equally for the first few iterations since most shortest paths are changing. But active set optimization should provide large gains for subsequent iterations. 
-   2. When dealing with graphs of low diameter the number of iterations are not sufficient to produce large gains.
-   3. On the other hand graphs with larger diameters, run for a larger number of iterations and gains are more apparent. Additionally, the number of iterations required for a graph does increases only logarithimically to the diameter of the graph. So there is a limit to how many iterations we can get out of just increasing the diameter.
-2. **Speedup in active set optimization is more apparent for dense graphs**
-   1. As we iterate through Floyd-Warshall algorithm, with each iteration the distance matrix becomes more and more dense. This is where we start seeing benefits of active set optimization shine, since a naive implementation will have a lot more shortest paths to iterate over while the active version focuses on the ones that matter.
-3. **Sparsity-aware datastructures matter**
-   1. Using a sparse datastructure to hold dense data can kill performance (anything over 0.1 density) This has two implications for Floyd-Warshall algorithm
-      1. _Distance matrix:_ Over time the distance matrix gets dense, so using a sparse representation of the distance matrix will perform poorly as the graph densifies
-      2. _Active set:_ Similarly if the active set contains dense data then just the active set lookups itself will kill performance
+#### Sparse Graphs with large diameter
+Graphs of this type run for a longer number of iterations and densify over time, the use of the active set in these cases allows us to iterate over only the vertices that have changed since the previous iteration.
 
-So the ideal experiment is to run floyd-warshall on a sparse graph with long diameter which is capable of switching between sparse and dense datastructure types as the density of the graph changes.
-
+The following is data collected from running the Floyd-Warshall algorithm on the `Gleich/usroads` network for a 3000x3000 sample.
 ```
-------
-[Floyd Warshall] Benchmark results for Gleich/usroads(40000, 44000) (time taken(s))
-Zeroing edges from nodes to themselves.
-Triggering benchmark function
-[FW-Base-Sparse | t=1] Graph Density: 0.0008621313804265755
-[FW-Base-Sparse | t=2] Graph Density: 0.0018521363160834386
-[FW-Base-Sparse | t=3] Graph Density: 0.005129122618120776
-[FW-Base-Sparse | t=4] Graph Density: 0.01703054616250961
-[FW-Base-Sparse | t=5] Graph Density: 0.05182127362435822
-[FW-Base-Sparse | t=6] Graph Density: 0.11895170421341178
-[FW-Base-Sparse | t=7] Graph Density: 0.21085087388487794
-[FW-Base-Sparse | t=8] Graph Density: 0.3554490657515576
-[FW-Base-Sparse | t=9] Graph Density: 0.5955801102211326
-[FW-Base-Sparse | t=10] Graph Density: 0.7365771029124748
-[FW-Base-Sparse | t=1] Graph Density: 0.0008621313804265755
-[FW-Base-Sparse | t=2] Graph Density: 0.0018521363160834386
-[FW-Base-Sparse | t=3] Graph Density: 0.005129122618120776
-[FW-Base-Sparse | t=4] Graph Density: 0.01703054616250961
-[FW-Base-Sparse | t=5] Graph Density: 0.05182127362435822
-[FW-Base-Sparse | t=6] Graph Density: 0.11895170421341178
-[FW-Base-Sparse | t=7] Graph Density: 0.21085087388487794
-[FW-Base-Sparse | t=8] Graph Density: 0.3554490657515576
-[FW-Base-Sparse | t=9] Graph Density: 0.5955801102211326
-[FW-Base-Sparse | t=10] Graph Density: 0.7365771029124748
-fw_base_sparse: 262.017998195
-[FW-AS-Sparse | t=1] [is_sparse: true] [Graph Density: 0.0008621313804265755] [Active Set Density: 0.0008621313804265755]
-[FW-AS-Sparse | t=2] [is_sparse: true] [Graph Density: 0.0018521363160834386] [Active Set Density: 0.000990004935656863]
-[FW-AS-Sparse | t=3] [is_sparse: true] [Graph Density: 0.005129122618120776] [Active Set Density: 0.0032769863020373374]
-[FW-AS-Sparse | t=4] [is_sparse: true] [Graph Density: 0.01703054616250961] [Active Set Density: 0.011901423544388834]
-[FW-AS-Sparse | t=5] [is_sparse: true] [Graph Density: 0.05182127362435822] [Active Set Density: 0.03479072746184861]
-[FW-AS-Sparse | t=6] [is_sparse: false] [Graph Density: 0.11895170421341178] [Active Set Density: 0.06713043058905356]
-[FW-AS-Sparse | t=7] [is_sparse: false] [Graph Density: 0.21085087388487794] [Active Set Density: 0.09189916967146616]
-[FW-AS-Sparse | t=8] [is_sparse: false] [Graph Density: 0.3554490657515576] [Active Set Density: 0.14459819186667966]
-[FW-AS-Sparse | t=9] [is_sparse: false] [Graph Density: 0.5955801102211326] [Active Set Density: 0.24013104446957492]
-[FW-AS-Sparse | t=10] [is_sparse: false] [Graph Density: 0.7365771029124748] [Active Set Density: 0.14099699269134228]
-[FW-AS-Sparse | t=1] [is_sparse: true] [Graph Density: 0.0008621313804265755] [Active Set Density: 0.0008621313804265755]
-[FW-AS-Sparse | t=2] [is_sparse: true] [Graph Density: 0.0018521363160834386] [Active Set Density: 0.000990004935656863]
-[FW-AS-Sparse | t=3] [is_sparse: true] [Graph Density: 0.005129122618120776] [Active Set Density: 0.0032769863020373374]
-[FW-AS-Sparse | t=4] [is_sparse: true] [Graph Density: 0.01703054616250961] [Active Set Density: 0.011901423544388834]
-[FW-AS-Sparse | t=5] [is_sparse: true] [Graph Density: 0.05182127362435822] [Active Set Density: 0.03479072746184861]
-[FW-AS-Sparse | t=6] [is_sparse: false] [Graph Density: 0.11895170421341178] [Active Set Density: 0.06713043058905356]
-[FW-AS-Sparse | t=7] [is_sparse: false] [Graph Density: 0.21085087388487794] [Active Set Density: 0.09189916967146616]
-[FW-AS-Sparse | t=8] [is_sparse: false] [Graph Density: 0.3554490657515576] [Active Set Density: 0.14459819186667966]
-[FW-AS-Sparse | t=9] [is_sparse: false] [Graph Density: 0.5955801102211326] [Active Set Density: 0.24013104446957492]
-[FW-AS-Sparse | t=10] [is_sparse: false] [Graph Density: 0.7365771029124748] [Active Set Density: 0.14099699269134228]
-fw_as_sparse_dns: 88.713006214
-------
+[Graph Density: 0.00113] [Active Set Density: 0.00113]
+[Graph Density: 0.00239] [Active Set Density: 0.00126]
+[Graph Density: 0.00643] [Active Set Density: 0.00403]
+[Graph Density: 0.02032] [Active Set Density: 0.01389]
+[Graph Density: 0.05686] [Active Set Density: 0.03653]
+[Graph Density: 0.11987] [Active Set Density: 0.06301]
+[Graph Density: 0.19889] [Active Set Density: 0.07901]
+[Graph Density: 0.29498] [Active Set Density: 0.09608]
+[Graph Density: 0.33018] [Active Set Density: 0.03520]
 ```
+
+The base implementation in this case uses `Dense(SparseByteMap(..))`. We perform an evalation on three samples of the graph and we can see that the speedup increases as the size of the graph increases. This speed up is a result of a few factors
+   1. Active set optimization
+   2. Switching distance matrix from sparse to dense as the algorithm gets denser
+
+| Graph(sample) | Base (time(s)) | Active set (time(s)) | Speedup |
+|-|-|-|-|
+| `Gleich/usroads(2k x 2k)` | 3.90 | 1.66 | 2.35 |
+| `Gleich/usroads(3k x 3k)` | 36.26 | 15.20 | 2.38 |
+| `Gleich/usroads(4k x 4k)` | 272.24 | 97.31 | 2.80 |
+
+#### Dense Graphs
+

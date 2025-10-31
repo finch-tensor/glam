@@ -1,16 +1,20 @@
 using Finch
 
-function fw_base_dense(edges, print_as_size=false)
+function fw_base_dense(edges, is_debug=false)
+     """
+        Base implementation of Floyd-Warshall using Finch Notation. This implementation
+        treats the distance matrix as a Dense(Dense()).
+    """
     (n, m) = size(edges)
     @assert n == m
 
     dists_prev = Tensor(Dense(Dense(Element(Inf))), edges)
     dists = Tensor(Dense(Dense(Element(Inf))), n, n)
-    any_active = Scalar(false)
     active_cnt = Scalar(0)
+    any_active = Scalar(false)
 
     for t in 1:n
-        if print_as_size
+        if is_debug
             @finch begin
                 active_cnt .= 0
                 for j = _
@@ -20,9 +24,11 @@ function fw_base_dense(edges, print_as_size=false)
                 end
             end
 
-            println("[FW-Base-Sparse | t=$t] Graph Density: $(active_cnt[]/(n*n))")
+            println("[FW-Base-Dense | t=$t] Graph Density: $(active_cnt[]/(n*n))")
         end
 
+        # Step 1: Update the current dist vector to match the dist vector from the
+        # previous iteration.
         @finch begin
             for j = _
                 for i = _
@@ -31,6 +37,7 @@ function fw_base_dense(edges, print_as_size=false)
             end
         end
         
+        # Step 2: Run the Floyd Warshall loops to identify minimum shortest paths
         @finch begin
             for j = _
                 for k = _
@@ -51,6 +58,9 @@ function fw_base_dense(edges, print_as_size=false)
                 end
             end
         end
+
+        # Step 3: Early stop if the minimum shortest paths have not changed since the
+        # previous iteration.
         if !any_active[]
             break
         end

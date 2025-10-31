@@ -3,14 +3,17 @@ using MatrixDepot
 using BenchmarkTools
 using SparseArrays
 
+include("fw-base-dense.jl")
 include("fw-base-sparse.jl")
-include("fw-as-sparse-dns.jl")
-include("fw-as-sparse-dns-1.5d.jl")
+include("fw-activeset.jl")
 
 function fw_speed_bench(mtx_name, slice, fn_list)
-    println("------")
-    
+    """
+        Speed Benchmark for Floyd-Warshall algorithm using various kernels
+    """
     mtx = matrixdepot(mtx_name)
+
+    # Slice the matrix (if specified)
     if isempty(slice)
         println("[Floyd Warshall] Benchmark results for $mtx_name (time taken(s))")
         A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)
@@ -21,7 +24,43 @@ function fw_speed_bench(mtx_name, slice, fn_list)
         A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx_slice)), Inf)
     end
 
-    println("Zeroing edges from nodes to themselves.")
+    # Ensuring that the distance between a node to itself is 0.
+    G = Tensor(Dense(Dense(Element(Inf))), A)
+    @finch for i = _
+        G[i,i] = 0
+    end
+
+    for fw_fn in fn_list
+        fn_name = string(nameof(fw_fn)) 
+        if fn_name == "fw_base_sparse"
+            time = @belapsed fw_base_sparse($G) samples=1 evals=1
+        elseif fn_name == "fw_base_dense"
+            time = @belapsed fw_base_dense($G) samples=1 evals=1
+        elseif fn_name == "fw_activeset"
+            time = @belapsed fw_activeset($G) samples=1 evals=1
+        else
+            throw("Unidentified function name!")
+        end
+
+        println("$(nameof(fw_fn)): $time")
+    end
+end
+
+function correctness_check(mtx_name, slice, test_fn, truth_fn, is_debug)
+    """
+        Compares the result of two kernels and reports true/false
+    """
+    mtx = matrixdepot(mtx_name)
+
+    # Slice the matrix (if specified)
+    if isempty(slice)
+        println("[Floyd Warshall] Correctness Check for $mtx_name")
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)
+    else
+        println("[Floyd Warshall] Correctness Check for $mtx_name$slice")
+        (n,m) = slice
+        A = redefault!(Tensor(SparseMatrixCSC{Float64}(mtx)), Inf)[n:m,n:m]
+    end
 
     # Ensuring that the distance between a node to itself is 0.
     G = Tensor(Dense(Dense(Element(Inf))), A)
@@ -29,64 +68,29 @@ function fw_speed_bench(mtx_name, slice, fn_list)
         G[i,i] = 0
     end
 
-    println("Triggering benchmark function")
-
-    for fw_fn in fn_list
-        fn_name = string(nameof(fw_fn)) 
-        if fn_name == "fw_base_sparse"
-            time = @belapsed fw_base_sparse($G, true) samples=1 evals=1
-        elseif fn_name == "fw_as_sparse_dns"
-            time = @belapsed fw_as_sparse_dns($G, true) samples=1 evals=1
-        elseif fn_name == "fw_as_sparse_dns_1_5d"
-            time = @belapsed fw_as_sparse_dns_1_5d($G, true) samples=1 evals=1
-        # elseif fn_name == "fw_as_sparse"
-        #     time = @belapsed fw_as_sparse($G, true) samples=1 evals=1
-        # elseif fn_name == "fw_as_sparse_dns_1d"
-        #     time = @belapsed fw_as_sparse_dns_1d($G, true) samples=1 evals=1
-        # elseif fn_name == "fw_as_sparse_dns_dualsparse_opt"
-        #     time = @belapsed fw_as_sparse_dns_dualsparse_opt($G, true) samples=1 evals=1
-        # elseif fn_name == "fw_as_sparse_dns_dualdense_opt"
-        #     time = @belapsed fw_as_sparse_dns_dualdense_opt($G, true) samples=1 evals=1
-        else
-            throw("Unidentified function name!")
-        end
-
-        println("$(nameof(fw_fn)): $time")
-    end
-
-    println("------")
+    is_correct = test_fn(G, is_debug) == truth_fn(G, is_debug)
+    println("$(nameof(test_fn)) == $(nameof(truth_fn)) : $(is_correct)")
 end
 
 function main()
+    #####
+    ## Case 1: Floyd-Warshall on a sparse graphs
+    #####
     graphs = [
-        # ("Gleich/usroads", (40000, 42000))
-        # fw_base_sparse: 3.784792969
-        # fw_as_sparse_dns: 1.771532166
-        # fw_as_sparse_dns_1d: 11.975052624
-
-        # ("Gleich/usroads", (40000, 43000))
-        # fw_base_sparse: 38.102044169
-        # fw_as_sparse_dns: 14.368012527
-        # fw_as_sparse: 26.396009381
-        # fw_as_sparse_dns_1d: 62.089887141
-        # fw_as_sparse_dns_dualsparse_opt: 15.148576775
-
+        ("Gleich/usroads", (40000, 42000)),
+        ("Gleich/usroads", (40000, 43000)),
         ("Gleich/usroads", (40000, 44000))
-        #fw_base_sparse: 262.017998195
-        #fw_as_sparse_dns: 88.713006214
     ]
 
     for (g, slice) in graphs
-        fw_speed_bench(
-            g,
-            slice,
-            [ 
-                # fw_base_sparse,
-                # fw_as_sparse_dns,
-                fw_as_sparse_dns_1_5d
-            ],
-        )
+        fw_speed_bench(g, slice, [fw_base_sparse, fw_activeset])
+        correctness_check(g, slice, fw_base_sparse, fw_activeset, true)
     end
+
+    #####
+    ## Case 2: Floyd-Warshall on a dense graphs
+    #####
+    # Pending
 end
 
 main()

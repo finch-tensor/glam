@@ -1,6 +1,10 @@
 using Finch
 
-function fw_base_sparse(edges, print_as_size=false)
+function fw_base_sparse(edges, is_debug=false)
+    """
+        Base implementation of Floyd-Warshall using Finch Notation. This implementation
+        treats the distance matrix as a Dense(SparseByteMap()).
+    """
     (n, m) = size(edges)
     @assert n == m
 
@@ -10,7 +14,7 @@ function fw_base_sparse(edges, print_as_size=false)
     any_active = Scalar(false)
 
     for t in 1:n
-        if print_as_size
+        if is_debug
             @finch begin
                 active_cnt .= 0
                 for j = _
@@ -23,6 +27,8 @@ function fw_base_sparse(edges, print_as_size=false)
             println("[FW-Base-Sparse | t=$t] Graph Density: $(active_cnt[]/(n*n))")
         end
 
+        # Step 1: Update the current dist vector to match the dist vector from the
+        # previous iteration.
         @finch begin
             for j = _
                 for i = _
@@ -31,11 +37,14 @@ function fw_base_sparse(edges, print_as_size=false)
             end
         end
         
+        # Step 2: Run the Floyd Warshall loops to identify minimum shortest paths
         @finch begin
             for j = _
                 for k = _
-                    for i = _
-                        dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
+                    if dists_prev[k,j] < Inf
+                        for i = _
+                            dists[i,j] <<min>>= dists_prev[i,k] + dists_prev[k,j]
+                        end
                     end
                 end
             end
@@ -49,6 +58,9 @@ function fw_base_sparse(edges, print_as_size=false)
                 end
             end
         end
+
+        # Step 3: Early stop if the minimum shortest paths have not changed since the
+        # previous iteration.
         if !any_active[]
             break
         end
