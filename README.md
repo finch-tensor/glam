@@ -23,10 +23,9 @@ Active set optimization for an iterative graph algorithm is based on the idea th
 
 #### Benchmarking
 
-### Floyd-Warshall Algorithm
 Floyd Warshall algorithm is an all-pair shortest path algorithm. It can benefit from the active set optimization since updates in a given iteration of the algorithm are based on a shortest path update from the previous iteration. We present two case studies where active set optimization provides large benefits
 
-#### Sparse Graphs with large diameter
+##### Sparse Graphs with large diameter
 Graphs of this type run for a longer number of iterations and densify over time, the use of the active set in these cases allows us to iterate over only the vertices that have changed since the previous iteration.
 
 The following is data collected from running the Floyd-Warshall algorithm on the `Gleich/usroads` network for a 3000x3000 sample.
@@ -52,5 +51,5 @@ The base implementation in this case uses `Dense(SparseByteMap(..))`. We perform
 | `Gleich/usroads(3k x 3k)` | 36.26 | 15.20 | 2.38 |
 | `Gleich/usroads(4k x 4k)` | 272.24 | 97.31 | 2.80 |
 
-#### Dense Graphs
+##### Dense Graphs
 Pending: Look for graphs in the DIMACS website
