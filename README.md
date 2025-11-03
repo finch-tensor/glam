@@ -53,3 +53,30 @@ The base implementation in this case uses `Dense(SparseByteMap(..))`. We perform
 
 ##### Dense Graphs
 Pending: Look for graphs in the DIMACS website
+
+
+## AST
+
+```
+C[i,j] = A[i,j] + B[j,i]
+```
+
+```
+Plan(
+    bodies=(
+        Einsum(
+            op=Literal(val=<function overwrite at 0x1042d4c20>), 
+            tns=Alias(name='C'), 
+            idxs=(Index(name='i'), Index(name='j')), 
+            arg=Call(
+                op=Literal(val=<built-in function add>), 
+                args=(
+                    Access(tns=Alias(name='A'), idxs=(Index(name='i'), Index(name='j'))), 
+                    Access(tns=Alias(name='B'), idxs=(Index(name='j'), Index(name='i')))
+                )
+            )
+        ), 
+        Produces(args=(Alias(name='C'),))
+    )
+)
+```
