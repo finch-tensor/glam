@@ -1,10 +1,21 @@
 import pytest
 import operator
 from finchlite.algebra import overwrite, promote_min
-from glam import parse_glam, GlamBody, GlamEinsum, Literal, Alias, GlamLoop, Call, Access, Index, Produces
+from glam import (
+    parse_glam, 
+    GlamBody, 
+    GlamEinsum, 
+    Literal, 
+    Alias, 
+    GlamLoop, 
+    Call, 
+    Access, 
+    Index, 
+    Produces
+)
 
 @pytest.mark.parametrize(
-    "prgm, expected_ast",
+    "input_prgm, expected_ast",
     [
         (
             """
@@ -16,32 +27,32 @@ from glam import parse_glam, GlamBody, GlamEinsum, Literal, Alias, GlamLoop, Cal
                 return G
             """,
             GlamBody(
-                (
-                    GlamEinsum(Literal(overwrite), Alias('t'), (), Literal(0)), 
+                bodies=(
+                    GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(0)), 
                     GlamLoop(
-                        Call(Literal(operator.lt), args=(Access(tns=Alias(name='t'), idxs=()), Access(tns=Alias(name='n'), idxs=()))), 
-                        (
+                        cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('n'), idxs=()))), 
+                        bodies=(
                             GlamEinsum(
-                                Literal(promote_min), 
-                                Alias(name='G'), 
-                                (Index(name='i'), Index(name='j')), 
-                                Call(
-                                    Literal(operator.add), 
-                                    (
-                                        Access(tns=Alias(name='G'), idxs=(Index(name='i'), Index(name='k'))), 
-                                        Access(tns=Alias(name='G'), idxs=(Index(name='k'), Index(name='j')))
+                                op=Literal(promote_min), 
+                                tns=Alias('G'), 
+                                idxs=(Index('i'), Index('j')), 
+                                arg=Call(
+                                    op=Literal(operator.add), 
+                                    args=(
+                                        Access(tns=Alias('G'), idxs=(Index('i'), Index('k'))), 
+                                        Access(tns=Alias('G'), idxs=(Index('k'), Index('j')))
                                     )
                                 )
                             ), 
-                            GlamEinsum(Literal(operator.add), Alias(name='t'), (), Literal(val=1))
+                            GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(val=1)),
                         )
                     ),
-                    Produces(Alias(name='G'))
+                    Produces(Alias('G'))
                 )
             )
         )
     ]
 )
-def test_ast_creation(prgm, expected_ast):
-    ast = parse_glam(prgm)
+def test_ast_creation(input_prgm, expected_ast):
+    ast = parse_glam(input_prgm)
     assert ast == expected_ast

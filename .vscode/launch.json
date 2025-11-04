@@ -13,5 +13,14 @@
                 "${workspaceFolder}/tests/test_parsing.py"
             ]
         },
+        {
+            "name": "test_optimize",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": [
+                "${workspaceFolder}/tests/test_optimize.py"
+            ]
+        },
     ]
 }

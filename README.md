@@ -55,45 +55,6 @@ The base implementation in this case uses `Dense(SparseByteMap(..))`. We perform
 Pending: Look for graphs in the DIMACS website
 
 
-## AST
-
-```
-t[] = 0
-while t[] < n[]
-    G[i,j] min= G[i,k] + G[k,j]
-    t[] += 1
-end
-```
-
-```
-GlamBody(
-    bodies=(
-        GlamEinsum(
-            op=Literal(val=<function overwrite at 0x111978ea0>), 
-            tns=Alias(name='t'),
-            idxs=(), 
-            arg=Literal(val=0)
-        ), 
-        GlamLoop(
-            expr=Call(op=Literal(val=<built-in function lt>), args=(Access(tns=Alias(name='t'), idxs=()), Access(tns=Alias(name='n'), idxs=()))), 
-            bodies=(
-                GlamEinsum(
-                    op=Literal(val=<function promote_min at 0x111978720>), 
-                    tns=Alias(name='G'), 
-                    idxs=(Index(name='i'), Index(name='j')), 
-                    arg=Call(op=Literal(val=<built-in function add>), args=(Access(tns=Alias(name='G'), idxs=(Index(name='i'), Index(name='k'))), Access(tns=Alias(name='G'), idxs=(Index(name='k'), Index(name='j')))))
-                ), 
-                GlamEinsum(
-                    op=Literal(val=<built-in function add>), 
-                    tns=Alias(name='t'), 
-                    idxs=(), 
-                    arg=Literal(val=1)
-                )
-            )
-        )
-    )
-)
-```
 
 ## TODOs
 - [x] Copy Einsum lark from the finch_einsum module

@@ -144,7 +144,8 @@ lark_parser = Lark("""
 
     start: prgm
     prgm: (loop | return | einop)*
-    loop: WHILE expr prgm END   
+    loop_body: (loop | einop)*
+    loop: WHILE expr loop_body END
     return: RETURN TNS
     einop: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
@@ -300,7 +301,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         case Tree("loop", [
                 Token("WHILE", _), 
                 cond_tree, 
-                Tree("prgm", loop_body),
+                Tree("loop_body", loop_body),
                 Token("END", _), 
             ]):
             cond = _parse_einop_expr(cond_tree)
