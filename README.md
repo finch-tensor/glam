@@ -58,25 +58,39 @@ Pending: Look for graphs in the DIMACS website
 ## AST
 
 ```
-C[i,j] = A[i,j] + B[j,i]
+t[] = 0
+while t[] < n[]
+    G[i,j] min= G[i,k] + G[k,j]
+    t[] += 1
+end
 ```
 
 ```
-Plan(
+GlamBody(
     bodies=(
-        Einsum(
-            op=Literal(val=<function overwrite at 0x1042d4c20>), 
-            tns=Alias(name='C'), 
-            idxs=(Index(name='i'), Index(name='j')), 
-            arg=Call(
-                op=Literal(val=<built-in function add>), 
-                args=(
-                    Access(tns=Alias(name='A'), idxs=(Index(name='i'), Index(name='j'))), 
-                    Access(tns=Alias(name='B'), idxs=(Index(name='j'), Index(name='i')))
+        GlamEinsum(
+            op=Literal(val=<function overwrite at 0x111978ea0>), 
+            tns=Alias(name='t'),
+            idxs=(), 
+            arg=Literal(val=0)
+        ), 
+        GlamLoop(
+            expr=Call(op=Literal(val=<built-in function lt>), args=(Access(tns=Alias(name='t'), idxs=()), Access(tns=Alias(name='n'), idxs=()))), 
+            bodies=(
+                GlamEinsum(
+                    op=Literal(val=<function promote_min at 0x111978720>), 
+                    tns=Alias(name='G'), 
+                    idxs=(Index(name='i'), Index(name='j')), 
+                    arg=Call(op=Literal(val=<built-in function add>), args=(Access(tns=Alias(name='G'), idxs=(Index(name='i'), Index(name='k'))), Access(tns=Alias(name='G'), idxs=(Index(name='k'), Index(name='j')))))
+                ), 
+                GlamEinsum(
+                    op=Literal(val=<built-in function add>), 
+                    tns=Alias(name='t'), 
+                    idxs=(), 
+                    arg=Literal(val=1)
                 )
             )
-        ), 
-        Produces(args=(Alias(name='C'),))
+        )
     )
 )
 ```
@@ -84,10 +98,10 @@ Plan(
 ## TODOs
 - [x] Copy Einsum lark from the finch_einsum module
 - [x] Modify the parser to support while and einsum
-- [ ] Generate AST for glam
-- [ ] Figure out what the finch notation ast should look like
-   - should we use finch logic?
-   - can we get the ast easily through julia?
+- [x] Generate AST for glam
+- [x] Figure out what the finch notation ast should look like
+   - should we use finch logic? - Likely not, it seems that finch logic is to fuse array operations like map, reduce and broadcast and we likely don't care about those
+   - can we get the ast easily through julia? - https://finch-tensor.github.io/Finch.jl/stable/docs/internals/virtualization/
 - [ ] Compile the finch notation to C to confirm it works as expected
 - [ ] Figure out how to pass inputs to it and compile the code
 - [ ] write rewriters to lower glam IR to finch notation

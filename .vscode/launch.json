@@ -5,12 +5,12 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Test Einsum",
+            "name": "test_parsing",
             "type": "debugpy",
             "request": "launch",
             "module": "pytest",
             "args": [
-                "${workspaceFolder}/tests/test_einsum.py"
+                "${workspaceFolder}/tests/test_parsing.py"
             ]
         },
     ]

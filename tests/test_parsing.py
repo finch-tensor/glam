@@ -1,7 +1,7 @@
 import glam
 
 def test():
-    stmt = glam.parse_einop(
+    stmt = glam.parse_glam(
         """
             t[] = 0
             while t[] < n[]
@@ -10,3 +10,5 @@ def test():
             end
         """
     )
+
+    print(stmt)

@@ -3,7 +3,7 @@ from typing import Any
 
 import numpy as np
 
-from lark import Lark, Tree
+from lark import Lark, Tree, Token
 
 from finchlite.algebra import overwrite, promote_max, promote_min
 from finchlite.symbolic import Namespace
@@ -210,123 +210,136 @@ lark_parser = Lark("""
 """)
 
 
-# def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
-#     match t:
-#         case Tree(
-#             "start"
-#             | "expr"
-#             | "or_expr"
-#             | "and_expr"
-#             | "not_expr"
-#             | "comparison_expr"
-#             | "bitwise_or_expr"
-#             | "bitwise_xor_expr"
-#             | "bitwise_and_expr"
-#             | "shift_expr"
-#             | "add_expr"
-#             | "mul_expr"
-#             | "unary_expr"
-#             | "power_expr"
-#             | "primary"
-#             | "literal",
-#             [child],
-#         ):
-#             return _parse_einop_expr(child)
-#         case Tree(
-#             "or_expr"
-#             | "and_expr"
-#             | "bitwise_or_expr"
-#             | "bitwise_and_expr"
-#             | "bitwise_xor_expr"
-#             | "shift_expr"
-#             | "add_expr"
-#             | "mul_expr",
-#             args,
-#         ) if len(args) > 1:
-#             expr = _parse_einop_expr(args[0])
-#             for i in range(1, len(args), 2):
-#                 arg = _parse_einop_expr(args[i + 1])
-#                 op = glm.Literal(nary_ops[args[i].value])  # type: ignore[union-attr]
-#                 expr = glm.Call(op, (expr, arg))
-#             return expr
-#         case Tree("comparison_expr", args) if len(args) > 1:
-#             # Handle Python's comparison chaining: a < b < c becomes (a < b) and (b < c)
-#             left = _parse_einop_expr(args[0])
-#             right = _parse_einop_expr(args[2])
-#             op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
-#             expr = glm.Call(op, (left, right))
-#             for i in range(2, len(args) - 2, 2):
-#                 left = _parse_einop_expr(args[i])
-#                 right = _parse_einop_expr(args[i + 2])
-#                 and_ = glm.Literal(nary_ops["and"])  # type: ignore[union-attr]
-#                 op = glm.Literal(nary_ops[args[i + 1].value])  # type: ignore[union-attr]
-#                 expr = glm.Call(and_, (expr, glm.Call(op, (left, right))))  # type: ignore[union-attr]
-#             return expr
-#         case Tree("power_expr", args) if len(args) > 1:
-#             left = _parse_einop_expr(args[0])
-#             right = _parse_einop_expr(args[2])
-#             op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
-#             return glm.Call(op, (left, right))
-#         case Tree("unary_expr" | "not_expr", [op, arg]):
-#             op = glm.Literal(unary_ops[op.value])  # type: ignore[union-attr]
-#             return glm.Call(op, (_parse_einop_expr(arg),))
-#         case Tree("access", [tns, *idxs]):
-#             return glm.Access(
-#                 glm.Alias(tns.value),  # type: ignore[union-attr]
-#                 tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
-#             )
-#         case Tree("bool_literal", (val,)):
-#             return glm.Literal(val.value == "True")  # type: ignore[union-attr]
-#         case Tree("int_literal", (val,)):
-#             return glm.Literal(int(val.value))  # type: ignore[union-attr]
-#         case Tree("float_literal", (val,)):
-#             return glm.Literal(float(val.value))  # type: ignore[union-attr]
-#         case Tree("complex_literal", (val,)):
-#             return glm.Literal(complex(val.value))  # type: ignore[union-attr]
-#         case Tree("call_func", [func, *args]):
-#             return glm.Call(func.value, (*(_parse_einop_expr(arg) for arg in args),))  # type: ignore[union-attr]
-#         case _:
-#             raise ValueError(f"Unknown tree structure: {t}")
+def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
+    match t:
+        case Tree(
+            "expr"
+            | "or_expr"
+            | "and_expr"
+            | "not_expr"
+            | "comparison_expr"
+            | "bitwise_or_expr"
+            | "bitwise_xor_expr"
+            | "bitwise_and_expr"
+            | "shift_expr"
+            | "add_expr"
+            | "mul_expr"
+            | "unary_expr"
+            | "power_expr"
+            | "primary"
+            | "literal",
+            [child],
+        ):
+            return _parse_einop_expr(child)
+        case Tree(
+            "or_expr"
+            | "and_expr"
+            | "bitwise_or_expr"
+            | "bitwise_and_expr"
+            | "bitwise_xor_expr"
+            | "shift_expr"
+            | "add_expr"
+            | "mul_expr",
+            args,
+        ) if len(args) > 1:
+            expr = _parse_einop_expr(args[0])
+            for i in range(1, len(args), 2):
+                arg = _parse_einop_expr(args[i + 1])
+                op = glm.Literal(nary_ops[args[i].value])  # type: ignore[union-attr]
+                expr = glm.Call(op, (expr, arg))
+            return expr
+        case Tree("comparison_expr", args) if len(args) > 1:
+            # Handle Python's comparison chaining: a < b < c becomes (a < b) and (b < c)
+            left = _parse_einop_expr(args[0])
+            right = _parse_einop_expr(args[2])
+            op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
+            expr = glm.Call(op, (left, right))
+            for i in range(2, len(args) - 2, 2):
+                left = _parse_einop_expr(args[i])
+                right = _parse_einop_expr(args[i + 2])
+                and_ = glm.Literal(nary_ops["and"])  # type: ignore[union-attr]
+                op = glm.Literal(nary_ops[args[i + 1].value])  # type: ignore[union-attr]
+                expr = glm.Call(and_, (expr, glm.Call(op, (left, right))))  # type: ignore[union-attr]
+            return expr
+        case Tree("power_expr", args) if len(args) > 1:
+            left = _parse_einop_expr(args[0])
+            right = _parse_einop_expr(args[2])
+            op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
+            return glm.Call(op, (left, right))
+        case Tree("unary_expr" | "not_expr", [op, arg]):
+            op = glm.Literal(unary_ops[op.value])  # type: ignore[union-attr]
+            return glm.Call(op, (_parse_einop_expr(arg),))
+        case Tree("access", [tns, *idxs]):
+            return glm.Access(
+                glm.Alias(tns.value),  # type: ignore[union-attr]
+                tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
+            )
+        case Tree("bool_literal", (val,)):
+            return glm.Literal(val.value == "True")  # type: ignore[union-attr]
+        case Tree("int_literal", (val,)):
+            return glm.Literal(int(val.value))  # type: ignore[union-attr]
+        case Tree("float_literal", (val,)):
+            return glm.Literal(float(val.value))  # type: ignore[union-attr]
+        case Tree("complex_literal", (val,)):
+            return glm.Literal(complex(val.value))  # type: ignore[union-attr]
+        case Tree("call_func", [func, *args]):
+            return glm.Call(func.value, (*(_parse_einop_expr(arg) for arg in args),))  # type: ignore[union-attr]
+        case _:
+            raise ValueError(f"Unknown tree structure: {t}")
 
+def _parse_glam_body(t: Tree) -> glm.GlamNode:
+    match t:
+        case Tree("prgm", prgm_nodes):
+            glm_nodes = []
+            for prgm_node in prgm_nodes:
+                glm_nodes.append(_parse_glam_body(prgm_node))
+            return glm.GlamBody(tuple(glm_nodes))
+        
+        case Tree("loop", [
+                Token("WHILE", _), 
+                expr_tree, 
+                Tree("prgm", loop_body),
+                Token("END", _), 
+            ]):
+            expr = _parse_einop_expr(expr_tree)
+            glm_loop_body = []
+            for looped_stmt in loop_body:
+                glm_loop_body.append(_parse_glam_body(looped_stmt))
+            return glm.GlamLoop(bodies=tuple(glm_loop_body), expr=expr)
 
-# def parse_glam(prgm: str) -> glm.GlamNode:
-#     tree = lark_parser.parse(prgm)
-#     match tree:
-#         case Tree(
-#             "start",
-#             [Tree()]
-#         )
+        # EinOp Assign
+        case Tree("einop", 
+            [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
+        ):
+            arg = _parse_einop_expr(expr_node)  # type: ignore[arg-type]
+            op = glm.Literal(overwrite)
+            return glm.GlamEinsum(
+                op,
+                glm.Alias(tns.value),  # type: ignore[union-attr]
+                tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
+                arg,
+            )
 
-def parse_einop(expr: str):
-# -> glm.GlamNode:
-    tree = lark_parser.parse(expr)
-    print(tree)
-    # match tree:
-    #     case Tree(
-    #         "start",
-    #         [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
-    #     ):
-    #         arg = _parse_einop_expr(expr_node)  # type: ignore[arg-type]
-    #         idxs_exprs = tuple(glm.Index(idx.value) for idx in idxs)  # type: ignore[union-attr]
-    #         op = glm.Literal(reduction_ops[op_token.value])  # type: ignore[union-attr]
-    #         return glm.Einsum(
-    #             op,
-    #             glm.Alias(tns.value),  # type: ignore[union-attr]
-    #             idxs_exprs,
-    #             arg,  # type: ignore[union-attr]
-    #         )
+        # EinOp Increment
+        case Tree("einop", 
+            [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
+        ):
+            arg = _parse_einop_expr(expr_node)  # type: ignore[arg-type]
+            idxs_exprs = tuple(glm.Index(idx.value) for idx in idxs)  # type: ignore[union-attr]
+            op = glm.Literal(reduction_ops[op_token.value])  # type: ignore[union-attr]
+            return glm.GlamEinsum(
+                op,
+                glm.Alias(tns.value),  # type: ignore[union-attr]
+                idxs_exprs,
+                arg,  # type: ignore[union-attr]
+            )
+        
+        case _:
+            raise ValueError(
+                f"Expected top-level einop or loop block, got {t.data}"
+            )
 
-    #     case Tree("start", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]):
-    #         arg = _parse_einop_expr(expr_node)  # type: ignore[arg-type]
-    #         op = glm.Literal(overwrite)
-    #         return glm.Einsum(
-    #             op,
-    #             glm.Alias(tns.value),  # type: ignore[union-attr]
-    #             tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
-    #             arg,
-    #         )
-
-    #     case _:
-    #         raise ValueError(
-    #             f"Expected top-level assignment or increment, got {tree.data}"
-    #         )
+def parse_glam(prgm: str) -> glm.GlamNode:
+    tree = lark_parser.parse(prgm)
+    # Strip the start rule and forward to recursive parsing function.
+    return _parse_glam_body(tree.children[0])
