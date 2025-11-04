@@ -82,12 +82,12 @@ Plan(
 ```
 
 ## TODOs
-1. Copy Einsum lark from the finch_einsum module
-2. Modify the parser to support while and einsum
-3. Generate AST for glam
-4. Figure out what the finch notation ast should look like
-   1. should we use finch logic?
-   2. can we get the ast easily through julia?
-5. Compile the finch notation to C to confirm it works as expected
-6. Figure out how to pass inputs to it and compile the code
-7. write rewriters to lower glam IR to finch notation
+- [x] Copy Einsum lark from the finch_einsum module
+- [x] Modify the parser to support while and einsum
+- [ ] Generate AST for glam
+- [ ] Figure out what the finch notation ast should look like
+   - should we use finch logic?
+   - can we get the ast easily through julia?
+- [ ] Compile the finch notation to C to confirm it works as expected
+- [ ] Figure out how to pass inputs to it and compile the code
+- [ ] write rewriters to lower glam IR to finch notation
