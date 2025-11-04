@@ -299,15 +299,15 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         
         case Tree("loop", [
                 Token("WHILE", _), 
-                expr_tree, 
+                cond_tree, 
                 Tree("prgm", loop_body),
                 Token("END", _), 
             ]):
-            expr = _parse_einop_expr(expr_tree)
+            cond = _parse_einop_expr(cond_tree)
             glm_loop_body = []
             for looped_stmt in loop_body:
                 glm_loop_body.append(_parse_glam_body(looped_stmt))
-            return glm.GlamLoop(bodies=tuple(glm_loop_body), expr=expr)
+            return glm.GlamLoop(bodies=tuple(glm_loop_body), cond=cond)
         
         case Tree("return", [Token("RETURN", _), tns]):
             return glm.Produces(glm.Alias(tns.value))

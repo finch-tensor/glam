@@ -16,11 +16,11 @@ from glam import parse_glam, GlamBody, GlamEinsum, Literal, Alias, GlamLoop, Cal
                 return G
             """,
             GlamBody(
-                bodies=(
+                (
                     GlamEinsum(Literal(overwrite), Alias('t'), (), Literal(0)), 
                     GlamLoop(
-                        expr=Call(Literal(operator.lt), args=(Access(tns=Alias(name='t'), idxs=()), Access(tns=Alias(name='n'), idxs=()))), 
-                        bodies=(
+                        Call(Literal(operator.lt), args=(Access(tns=Alias(name='t'), idxs=()), Access(tns=Alias(name='n'), idxs=()))), 
+                        (
                             GlamEinsum(
                                 Literal(promote_min), 
                                 Alias(name='G'), 

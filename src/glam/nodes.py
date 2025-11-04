@@ -184,26 +184,22 @@ class Call(GlamEinsumExpr, GlamTree):
             idxs.update(arg.get_idxs())
         return idxs
 
-# TODO: this should inherit from glam body but it errors out
 @dataclass(eq=True, frozen=True)
-class GlamLoop():
-    expr: Call
+class GlamLoop(GlamTree):
+    cond: Call
     bodies: tuple[GlamNode, ...] = ()
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
-        # The last child is the returnValues tuple, all others are bodies
-        if len(children) < 1:
-            raise ValueError("GlamBody expects at least 1 child")
-        bodies = children
-
-        return cls(
-            tuple(cast(GlamNode, b) for b in bodies),
-        )
+        if len(children) < 2:
+            raise ValueError("GlamLoop expects at least 2 child (cond + atleast 1 body)")
+        cond = cast(Call,children[0])
+        bodies = cast(tuple[GlamNode, ...], children[1:])
+        return cls(cond, bodies)
 
     @property
     def children(self):
-        return [*self.bodies]
+        return [self.conf, *self.bodies]
 
 @dataclass(eq=True, frozen=True)
 class Produces(GlamTree):
