@@ -143,8 +143,9 @@ lark_parser = Lark("""
     %ignore " " | NEWLINE
 
     start: prgm
-    prgm: (einop | loop)*
+    prgm: (loop | return | einop)*
     loop: WHILE expr prgm END   
+    return: RETURN TNS
     einop: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
@@ -201,6 +202,7 @@ lark_parser = Lark("""
 
     WHILE: "while"
     END: "end"
+    RETURN: "return"
                    
     BOOL: "True" | "False"
     COMPLEX: (SIGNED_FLOAT | SIGNED_INT) ("j" | "J")
@@ -306,6 +308,9 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
             for looped_stmt in loop_body:
                 glm_loop_body.append(_parse_glam_body(looped_stmt))
             return glm.GlamLoop(bodies=tuple(glm_loop_body), expr=expr)
+        
+        case Tree("return", [Token("RETURN", _), tns]):
+            return glm.Produces(glm.Alias(tns.value))
 
         # EinOp Assign
         case Tree("einop", 
@@ -336,7 +341,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         
         case _:
             raise ValueError(
-                f"Expected top-level einop or loop block, got {t.data}"
+                f"Expected top-level loop block, einop or return but got {t.data}"
             )
 
 def parse_glam(prgm: str) -> glm.GlamNode:
