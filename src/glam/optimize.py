@@ -16,13 +16,14 @@ def insert_double_buffers(root: glm.GlamNode):
                 current iteration which is needed for other optimizations.
     """
     def rule_0(node):
-        match node:
-            case glm.GlamEinsum() as ein:
-                if ein.arg is glm.Call and ein.tns.name in [v.tns.name for v in ein.arg.args]:
-                    return [
-                        
-                    ]
-                return node
+        return node
+        # match node:
+        #     case glm.GlamEinsum() as ein:
+        #         if ein.arg is glm.Call and ein.tns.name in [v.tns.name for v in ein.arg.args]:
+        #             return [
+
+        #             ]
+        #         return node
     return Rewrite(PostWalk(rule_0))(root)
 
 def early_loop_breaks(root: glm.GlamNode):
