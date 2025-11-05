@@ -23,10 +23,9 @@ Active set optimization for an iterative graph algorithm is based on the idea th
 
 #### Benchmarking
 
-### Floyd-Warshall Algorithm
 Floyd Warshall algorithm is an all-pair shortest path algorithm. It can benefit from the active set optimization since updates in a given iteration of the algorithm are based on a shortest path update from the previous iteration. We present two case studies where active set optimization provides large benefits
 
-#### Sparse Graphs with large diameter
+##### Sparse Graphs with large diameter
 Graphs of this type run for a longer number of iterations and densify over time, the use of the active set in these cases allows us to iterate over only the vertices that have changed since the previous iteration.
 
 The following is data collected from running the Floyd-Warshall algorithm on the `Gleich/usroads` network for a 3000x3000 sample.
@@ -52,5 +51,18 @@ The base implementation in this case uses `Dense(SparseByteMap(..))`. We perform
 | `Gleich/usroads(3k x 3k)` | 36.26 | 15.20 | 2.38 |
 | `Gleich/usroads(4k x 4k)` | 272.24 | 97.31 | 2.80 |
 
-#### Dense Graphs
+##### Dense Graphs
 Pending: Look for graphs in the DIMACS website
+
+
+
+## TODOs
+- [x] Copy Einsum lark from the finch_einsum module
+- [x] Modify the parser to support while and einsum
+- [x] Generate AST for glam
+- [x] Figure out what the finch notation ast should look like
+   - should we use finch logic? - Likely not, it seems that finch logic is to fuse array operations like map, reduce and broadcast and we likely don't care about those
+   - can we get the ast easily through julia? - https://finch-tensor.github.io/Finch.jl/stable/docs/internals/virtualization/
+- [ ] Compile the finch notation to C to confirm it works as expected
+- [ ] Figure out how to pass inputs to it and compile the code
+- [ ] write rewriters to lower glam IR to finch notation
