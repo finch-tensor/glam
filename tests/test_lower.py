@@ -195,7 +195,7 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
         (
             GlamBody(
                 bodies=(
-                    GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(0)), 
+                    GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
                     GlamLoop(
                         cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('N'), idxs=()))), 
                         bodies=(
@@ -211,7 +211,7 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
                                     )
                                 )
                             ), 
-                            GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(val=1)),
+                            GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(np.int64(1))),
                         )
                     ),
                     Produces(Alias('G'))

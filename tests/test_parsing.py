@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 import operator
 from finchlite.algebra import overwrite, promote_min
 from glam import (
@@ -28,7 +29,7 @@ from glam import (
             """,
             GlamBody(
                 bodies=(
-                    GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(0)), 
+                    GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
                     GlamLoop(
                         cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('n'), idxs=()))), 
                         bodies=(
@@ -44,7 +45,7 @@ from glam import (
                                     )
                                 )
                             ), 
-                            GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(val=1)),
+                            GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(np.int64(1))),
                         )
                     ),
                     Produces(Alias('G'))

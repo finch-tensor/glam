@@ -55,7 +55,7 @@ class GlamCompiler:
                             ntn.Variable(tns.name, self.var_type[tns.name]),
                             ntn.Call(
                                 self._einsum_lower(op),
-                                (ntn.Variable(tns.name, self.var_type[tns.name]), self._einsum_lower(op)),
+                                (ntn.Variable(tns.name, self.var_type[tns.name]), self._einsum_lower(arg)),
                             )
                         )
                     )
@@ -144,8 +144,12 @@ class GlamCompiler:
             case glm.GlamEinsum(op, tns, idxs, arg):
                 ntn_prgm = self._einsum_lower(root)
                 asm_prgm = self.notation_compiler(ntn_prgm)
+
                 # Strip the module/function/block header and trailing return
-                return asm_prgm.children[0].children[2].children[:-2]
+                if isinstance(root.arg, glm.Literal):
+                    return asm_prgm.children[0].children[2].children[:-1]
+                else:
+                    return asm_prgm.children[0].children[2].children[:-2]
             case glm.Access(tns, idxs):
                 # TODO: This only supports 1D at the moment
                 return asm.Variable(tns.name, self.var_type[tns.name])

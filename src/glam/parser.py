@@ -280,7 +280,7 @@ def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
         case Tree("bool_literal", (val,)):
             return glm.Literal(val.value == "True")  # type: ignore[union-attr]
         case Tree("int_literal", (val,)):
-            return glm.Literal(int(val.value))  # type: ignore[union-attr]
+            return glm.Literal(np.int64(val.value))  # type: ignore[union-attr]
         case Tree("float_literal", (val,)):
             return glm.Literal(float(val.value))  # type: ignore[union-attr]
         case Tree("complex_literal", (val,)):
