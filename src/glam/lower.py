@@ -25,6 +25,8 @@ class GlamCompiler:
             case glm.Literal(value):
                 return ntn.Literal(value)
             case glm.Access(tns, idxs):
+                if tns.name not in self.var_unpack_map:
+                    self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name)
                 return ntn.Unwrap(
                     ntn.Access(
                         ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), 
@@ -42,35 +44,9 @@ class GlamCompiler:
                 assert isinstance(arg, glm.Call)
 
                 einsum_body = []
-
-                # [Step 1] Instantiate a variable to be the nums of vertices
-                # TODO: Should we account for the case of non-square matrices?
-                loop_bound_var = self.namespace.freshen("n")
-                einsum_body.append(
-                    ntn.Assign(
-                        ntn.Variable(loop_bound_var, ExtentFType(np.int64, np.int64)), 
-                        ntn.Call(ntn.Literal(dimension), (ntn.Variable(tns.name, self.graph_ftype), ntn.Literal(0)))
-                    )
-                )
-
-                # [Step 2] Unpack the result and all operands
                 self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name)
-                einsum_body.append(
-                    ntn.Unpack(
-                        ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), 
-                        ntn.Variable(tns.name, self.graph_ftype))
-                )
-                for arg in arg.args:
-                    if arg.tns.name not in self.var_unpack_map:
-                        self.var_unpack_map[arg.tns.name] = self.namespace.freshen(arg.tns.name)
-                        einsum_body.append(
-                            ntn.Unpack(
-                                ntn.Slot(self.var_unpack_map[arg.tns.name], self.graph_ftype), 
-                                ntn.Variable(arg.tns.name, self.graph_ftype)
-                            )
-                        )
 
-                # [Step 3] Identify the loop body
+                # [Step 1] Identify the loop body
                 # TODO: Confirm if using ntn.Increment here is correct always (should we use assign for =)?
                 loop_body = ntn.Block(
                     tuple(
@@ -84,6 +60,25 @@ class GlamCompiler:
                         )
                     )
                 )
+
+                # [Step 2] Instantiate a variable to be the nums of vertices
+                # TODO: Should we account for the case of non-square matrices?
+                loop_bound_var = self.namespace.freshen("n")
+                einsum_body.append(
+                    ntn.Assign(
+                        ntn.Variable(loop_bound_var, ExtentFType(np.int64, np.int64)), 
+                        ntn.Call(ntn.Literal(dimension), (ntn.Variable(tns.name, self.graph_ftype), ntn.Literal(0)))
+                    )
+                )
+
+                # [Step 3] Unpack the result and all operands
+                for tns_to_unpack in self.var_unpack_map:
+                    einsum_body.append(
+                        ntn.Unpack(
+                            ntn.Slot(self.var_unpack_map[tns_to_unpack.name], self.graph_ftype), 
+                            ntn.Variable(tns_to_unpack.name, self.graph_ftype)
+                        )
+                    )
                 
                 # [Step 4] Walk through the einsum expression and build a list of indices
                 index_list = []
