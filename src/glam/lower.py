@@ -9,15 +9,16 @@ class GlamCompiler:
         self.graph_ftype = graph_ftype
         self.namespace = Namespace()
         self.var_unpack_map = {}
+        self.index_set = set()
     
-    def _generate_loop_nest(self, index_list, loop_bound_var, loop_body):
-        if len(index_list) == 0:
+    def _generate_loop_nest(self, idx_list, loop_bound_var, loop_body):
+        if len(idx_list) == 0:
             return loop_body
         
         return ntn.Loop(
-            ntn.Variable(index_list[0], np.int64),
+            ntn.Variable(idx_list[0], np.int64),
             ntn.Variable(loop_bound_var, ExtentFType(np.int64, np.int64)),
-            self._generate_loop_nest(index_list[1:], loop_bound_var, loop_body)
+            self._generate_loop_nest(idx_list[1:], loop_bound_var, loop_body)
         )
 
     def __call__(self, root):
@@ -26,7 +27,11 @@ class GlamCompiler:
                 return ntn.Literal(value)
             case glm.Access(tns, idxs):
                 if tns.name not in self.var_unpack_map:
-                    self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name)
+                    self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name, "prime")
+                
+                for idx in idxs:
+                    self.index_set.add(idx.name)
+
                 return ntn.Unwrap(
                     ntn.Access(
                         ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), 
@@ -36,7 +41,7 @@ class GlamCompiler:
                 )
             case glm.Call(op, args):
                 return ntn.Call(
-                    op,
+                    self(op),
                     tuple([self(arg) for arg in args])
                 )
             case glm.GlamEinsum(op, tns, idxs, arg):
@@ -44,20 +49,23 @@ class GlamCompiler:
                 assert isinstance(arg, glm.Call)
 
                 einsum_body = []
-                self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name)
+                self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name, "prime")
 
                 # [Step 1] Identify the loop body
+                # This step is also responsible for populating the var_unpack_map and index_set
                 # TODO: Confirm if using ntn.Increment here is correct always (should we use assign for =)?
                 loop_body = ntn.Block(
                     tuple(
-                        ntn.Increment(
-                            ntn.Access(
-                                ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype),
-                                ntn.Update(op),
-                                tuple([ntn.Variable(idx.name, np.int64) for idx in idxs]),
-                            ),
-                            self(arg)
-                        )
+                        [
+                            ntn.Increment(
+                                ntn.Access(
+                                    ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype),
+                                    ntn.Update(self(op)),
+                                    tuple([ntn.Variable(idx.name, np.int64) for idx in idxs]),
+                                ),
+                                self(arg)
+                            )
+                        ]
                     )
                 )
 
@@ -75,39 +83,43 @@ class GlamCompiler:
                 for tns_to_unpack in self.var_unpack_map:
                     einsum_body.append(
                         ntn.Unpack(
-                            ntn.Slot(self.var_unpack_map[tns_to_unpack.name], self.graph_ftype), 
-                            ntn.Variable(tns_to_unpack.name, self.graph_ftype)
+                            ntn.Slot(self.var_unpack_map[tns_to_unpack], self.graph_ftype), 
+                            ntn.Variable(tns_to_unpack, self.graph_ftype)
                         )
-                    )
-                
-                # [Step 4] Walk through the einsum expression and build a list of indices
-                index_list = []
-                for idx in idxs:
-                    index_list.append(idx.name)
-                for arg in arg.args:
-                    for idx in arg.idxs:
-                        index_list.append(idx.name)
+                    )   
+
+                index_list = list(self.index_set)
+                index_list.sort()
                 einsum_body.append(
                     self._generate_loop_nest(index_list, loop_bound_var, loop_body)
                 )
 
                 # [Step 5] Freeze unpacked output
                 einsum_body.append(
-                    ntn.Freeze(ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), op)
+                    ntn.Freeze(ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), self(op))
                 )
 
                 # [Step 6] Repack all unpacked tensors and clear the map
                 for unpacked_tns in self.var_unpack_map:
                     einsum_body.append(
-                        ntn.Repack(self.var_unpack_map[unpacked_tns], unpacked_tns)
+                        ntn.Repack(ntn.Slot(self.var_unpack_map[unpacked_tns], self.graph_ftype), ntn.Variable(unpacked_tns, self.graph_ftype))
                     )
                 self.var_unpack_map.clear()
 
                 # [Step 7] Return
                 einsum_body.append(
-                    ntn.Return(tns.name)
+                    ntn.Return(ntn.Variable(tns.name, self.graph_ftype))
                 )
 
-                return ntn.Block(tuple(einsum_body))
+                return ntn.Module(
+                    tuple([
+                            ntn.Function(
+                                ntn.Variable("einsum_kernel", self.graph_ftype),
+                                tuple([ntn.Variable(tns.name, self.graph_ftype)]), 
+                                ntn.Block(tuple(einsum_body))
+                            )
+                        ])
+                )
+                        
             case _:
                 raise Exception(f"Unrecognized node: {root}")

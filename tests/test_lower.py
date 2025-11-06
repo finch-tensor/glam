@@ -50,21 +50,21 @@ a_format = ftype(BufferizedNDArray(a))
                                     ntn.Variable("n", ExtentFType(np.int64, np.int64)), 
                                     ntn.Call(ntn.Literal(dimension), (ntn.Variable("A", a_format), ntn.Literal(0)))
                                 ),
-                                ntn.Unpack(ntn.Slot("A_", a_format), ntn.Variable("A", a_format)),
+                                ntn.Unpack(ntn.Slot("A_prime", a_format), ntn.Variable("A", a_format)),
                                 ntn.Loop(
                                     ntn.Variable("i", np.int64),
                                     ntn.Variable("n", ExtentFType(np.int64, np.int64)),
                                     ntn.Loop(
-                                        ntn.Variable("k", np.int64),
+                                        ntn.Variable("j", np.int64),
                                         ntn.Variable("n", ExtentFType(np.int64, np.int64)),
                                         ntn.Loop(
-                                            ntn.Variable("j", np.int64),
+                                            ntn.Variable("k", np.int64),
                                             ntn.Variable("n", ExtentFType(np.int64, np.int64)),
                                             ntn.Block(
                                                 (
                                                     ntn.Increment(
                                                         ntn.Access(
-                                                            ntn.Slot("A_", a_format),
+                                                            ntn.Slot("A_prime", a_format),
                                                             ntn.Update(
                                                                 ntn.Literal(promote_min)
                                                             ),
@@ -74,10 +74,10 @@ a_format = ftype(BufferizedNDArray(a))
                                                             ntn.Literal(operator.add),
                                                             (
                                                                 ntn.Unwrap(
-                                                                    ntn.Access(ntn.Slot("A_", a_format), ntn.Read(), (ntn.Variable("i", np.int64), ntn.Variable("k", np.int64)))
+                                                                    ntn.Access(ntn.Slot("A_prime", a_format), ntn.Read(), (ntn.Variable("i", np.int64), ntn.Variable("k", np.int64)))
                                                                 ),
                                                                 ntn.Unwrap(
-                                                                    ntn.Access(ntn.Slot("A_", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
+                                                                    ntn.Access(ntn.Slot("A_prime", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
                                                                 ),
                                                             ),
                                                         ),
@@ -87,8 +87,8 @@ a_format = ftype(BufferizedNDArray(a))
                                         ),
                                     ),
                                 ),
-                                ntn.Freeze(ntn.Slot("A_", a_format), ntn.Literal(promote_min)),
-                                ntn.Repack(ntn.Slot("A_", a_format), ntn.Variable("A", a_format)),
+                                ntn.Freeze(ntn.Slot("A_prime", a_format), ntn.Literal(promote_min)),
+                                ntn.Repack(ntn.Slot("A_prime", a_format), ntn.Variable("A", a_format)),
                                 ntn.Return(ntn.Variable("A", a_format)),
                             )
                         ),
@@ -126,71 +126,55 @@ a_format = ftype(BufferizedNDArray(a))
                                     ntn.Variable("n", ExtentFType(np.int64, np.int64)), 
                                     ntn.Call(ntn.Literal(dimension), (ntn.Variable("A", a_format), ntn.Literal(0)))
                                 ),
-                                ntn.Unpack(ntn.Slot("A_", a_format), ntn.Variable("A", a_format)),
-                                ntn.Unpack(ntn.Slot("B_", a_format), ntn.Variable("B", a_format)),
+                                ntn.Unpack(ntn.Slot("A_prime", a_format), ntn.Variable("A", a_format)),
+                                ntn.Unpack(ntn.Slot("B_prime", a_format), ntn.Variable("B", a_format)),
                                 ntn.Loop(
                                     ntn.Variable("i", np.int64),
                                     ntn.Variable("n", ExtentFType(np.int64, np.int64)),
                                     ntn.Loop(
-                                        ntn.Variable("k", np.int64),
+                                        ntn.Variable("j", np.int64),
                                         ntn.Variable("n", ExtentFType(np.int64, np.int64)),
                                         ntn.Loop(
-                                            ntn.Variable("j", np.int64),
+                                            ntn.Variable("k", np.int64),
                                             ntn.Variable("n", ExtentFType(np.int64, np.int64)),
                                             ntn.Block(
                                                 (
-                                                    ntn.Assign(
-                                                        ntn.Variable("a_ik", np.float64),
-                                                        ntn.Unwrap(
-                                                            ntn.Access(ntn.Slot("A_", a_format), ntn.Read(), (ntn.Variable("i", np.int64), ntn.Variable("k", np.int64)))
-                                                        ),
-                                                    ),
-                                                    ntn.Assign(
-                                                        ntn.Variable("a_kj", np.float64),
-                                                        ntn.Unwrap(
-                                                            ntn.Access(ntn.Slot("A_", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
-                                                        ),
-                                                    ),
-                                                    ntn.Assign(
-                                                        ntn.Variable("b_kj", np.float64),
-                                                        ntn.Unwrap(
-                                                            ntn.Access(ntn.Slot("B_", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
-                                                        ),
-                                                    ),
-                                                    ntn.Assign(
-                                                        ntn.Variable("a_ij", np.float64),
-                                                        ntn.Call(
-                                                            ntn.Literal(operator.add),
-                                                            (
-                                                                ntn.Variable("a_ik", np.float64),
-                                                                ntn.Call(
-                                                                    ntn.Literal(operator.mul),
-                                                                    (
-                                                                        ntn.Variable("a_kj", np.float64),
-                                                                        ntn.Variable("b_kj", np.float64)
-                                                                    )
-                                                                )
-                                                            ),
-                                                        ),
-                                                    ),
                                                     ntn.Increment(
                                                         ntn.Access(
-                                                            ntn.Slot("A_", a_format),
+                                                            ntn.Slot("A_prime", a_format),
                                                             ntn.Update(
                                                                 ntn.Literal(promote_min)
                                                             ),
                                                             (ntn.Variable("i", np.int64), ntn.Variable("j", np.int64)),
                                                         ),
-                                                        ntn.Variable("a_ij", np.float64),
+                                                        ntn.Call(
+                                                            ntn.Literal(operator.add),
+                                                            (
+                                                                ntn.Unwrap(
+                                                                    ntn.Access(ntn.Slot("A_prime", a_format), ntn.Read(), (ntn.Variable("i", np.int64), ntn.Variable("k", np.int64)))
+                                                                ),
+                                                                ntn.Call(
+                                                                    ntn.Literal(operator.mul),
+                                                                    (
+                                                                        ntn.Unwrap(
+                                                                            ntn.Access(ntn.Slot("A_prime", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
+                                                                        ),
+                                                                        ntn.Unwrap(
+                                                                            ntn.Access(ntn.Slot("B_prime", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
+                                                                        ),
+                                                                    )
+                                                                )
+                                                            ),
+                                                        ),
                                                     ),
                                                 )
                                             ),
                                         ),
                                     ),
                                 ),
-                                ntn.Freeze(ntn.Slot("A_", a_format), ntn.Literal(promote_min)),
-                                ntn.Repack(ntn.Slot("A_", a_format), ntn.Variable("A", a_format)),
-                                ntn.Repack(ntn.Slot("B_", a_format), ntn.Variable("B", a_format)),
+                                ntn.Freeze(ntn.Slot("A_prime", a_format), ntn.Literal(promote_min)),
+                                ntn.Repack(ntn.Slot("A_prime", a_format), ntn.Variable("A", a_format)),
+                                ntn.Repack(ntn.Slot("B_prime", a_format), ntn.Variable("B", a_format)),
                                 ntn.Return(ntn.Variable("A", a_format)),
                             )
                         ),
