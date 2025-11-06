@@ -63,6 +63,7 @@ Pending: Look for graphs in the DIMACS website
 - [x] Figure out what the finch notation ast should look like
    - should we use finch logic? - Likely not, it seems that finch logic is to fuse array operations like map, reduce and broadcast and we likely don't care about those
    - can we get the ast easily through julia? - https://finch-tensor.github.io/Finch.jl/stable/docs/internals/virtualization/
-- [ ] Compile the finch notation to C to confirm it works as expected
-- [ ] Figure out how to pass inputs to it and compile the code
-- [ ] write rewriters to lower glam IR to finch notation
+- [x] Compile the finch notation to C to confirm it works as expected
+- [x] Figure out how to pass inputs to it and compile the code
+- [ ] lower glam IR to finch notation
+- [ ] add rewriter for active set optimization
