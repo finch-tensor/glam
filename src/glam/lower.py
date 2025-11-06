@@ -139,7 +139,7 @@ class GlamCompiler:
                     # [Step 6] Repack all unpacked tensors and clear the map
                     for unpacked_tns in self.var_unpack_map:
                         einsum_body.append(
-                            ntn.Repack(ntn.Slot(self.var_unpack_map[unpacked_tns], self.var_type_dict[tns.name]), ntn.Variable(unpacked_tns, self.var_type_dict[unpacked_tns]))
+                            ntn.Repack(ntn.Slot(self.var_unpack_map[unpacked_tns], self.var_type_dict[unpacked_tns]), ntn.Variable(unpacked_tns, self.var_type_dict[unpacked_tns]))
                         )
                     self.var_unpack_map.clear()
 

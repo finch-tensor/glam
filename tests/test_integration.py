@@ -48,3 +48,33 @@ def test_floyd_warshall(prgm, input, expected_output):
     asm_mod.glam_kernel(a_buf, np.int64(3), np.int64(0))
     result = np.reshape(a_buf.buf.arr, (len(input), len(input[0])))
     np.testing.assert_equal(result, expected_output)
+
+@pytest.mark.parametrize(
+    "prgm, input, expected_output",
+    (
+        (
+            """
+                t[] = 0
+                while t[] < N[]
+                    G[j] min= G[i] + A[i,j]
+                    t[] += 1
+                end
+                return G
+            """,
+            [[0, 1, 100000, 10000], [100000, 0, 1, 10000], [100000, 100000, 0, 1], [100000, 100000, 100000, 0]],
+            [0, 1, 2, 3]
+        ),
+    )
+)
+def test_bellman_ford(prgm, input, expected_output):
+    A_buf = BufferizedNDArray(np.array(input, dtype=np.float64))
+    G_buf = BufferizedNDArray(np.array([0, 100000, 100000, 100000], dtype=np.float64))
+
+    # Compile Glam
+    glam_prgm = parse_glam(prgm)
+    output_asm = GlamCompiler()(glam_prgm, {"G": ftype(G_buf), "A": ftype(A_buf), "N": np.int64, "t": np.int64})
+    asm_mod = asm.AssemblyInterpreter()(output_asm)
+
+    # Run kernel and print result
+    asm_mod.glam_kernel(G_buf, A_buf, np.int64(len(input)), np.int64(0))
+    print(G_buf.buf.arr)
