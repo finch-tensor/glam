@@ -22,5 +22,15 @@
                 "${workspaceFolder}/tests/test_optimize.py"
             ]
         },
+        {
+            "name": "test_codegen",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "justMyCode": false,
+            "args": [
+                "${workspaceFolder}/tests/test_codegen.py"
+            ]
+        },
     ]
 }
