@@ -186,7 +186,9 @@ a_format = ftype(BufferizedNDArray(a))
     ]
 )
 def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
-    einsum_ntn = GlamCompiler({"A": a_format, "B": a_format})._einsum_lower(glam_ast)
+    compiler = GlamCompiler()
+    compiler._set_var_type_dict({"A": a_format, "B": a_format})
+    einsum_ntn = compiler._einsum_lower(glam_ast)
     assert einsum_ntn == expected_ntn
 
 @pytest.mark.parametrize(
@@ -222,7 +224,7 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
     ]
 )
 def test_lower_to_finch_asm(glam_ast, expected_asm):
-    output_asm = GlamCompiler({"G": a_format, "N": np.int64, "t": np.int64})(glam_ast)
+    output_asm = GlamCompiler()(glam_ast, {"G": a_format, "N": np.int64, "t": np.int64})
     asm_mod = asm.AssemblyInterpreter()(output_asm)
 
     a = np.array([[0, 1, 100000], [100000, 0, 1], [100000, 100000, 0]], dtype=np.float64)
