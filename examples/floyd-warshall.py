@@ -6,10 +6,10 @@ from finchlite.compile import BufferizedNDArray
 import finchlite.finch_assembly as asm
 from finchlite import ftype
 
-################
-# GLAM Program #
-################
-glam_prgm = """
+###################################################
+#             Floyd Warshall (in GLAM)            #
+###################################################
+fw_glam_prgm = """
                 t[] = 0
                 while t[] < N[]
                     G[i,j] min= G[i,k] + G[k,j]
@@ -17,9 +17,9 @@ glam_prgm = """
                 end
                 return G
             """
-################
-#     END      #
-################
+###################################################
+#                  END                            #
+###################################################
 
 if __name__ == "__main__":
     # Input graph
@@ -30,7 +30,7 @@ if __name__ == "__main__":
     G_buf = BufferizedNDArray(np.array(G, dtype=np.float64))
 
     # Compile Glam
-    glam_prgm = parse_glam(glam_prgm)
+    glam_prgm = parse_glam(fw_glam_prgm)
     output_asm = GlamCompiler()(glam_prgm, {"G": ftype(G_buf), "N": np.int64, "t": np.int64})
     asm_mod = asm.AssemblyInterpreter()(output_asm)
 

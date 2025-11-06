@@ -89,7 +89,6 @@ class GlamCompiler:
 
                     # [Step 1] Identify the loop body
                     # This step is also responsible for populating the var_unpack_map and index_set
-                    # TODO: Confirm if using ntn.Increment here is correct always (should we use assign for =)?
                     loop_body = ntn.Block(
                         tuple(
                             [
