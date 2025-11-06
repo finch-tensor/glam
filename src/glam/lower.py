@@ -12,6 +12,9 @@ class GlamCompiler:
         self.var_unpack_map = {}
         self.index_set = set()
         self.notation_compiler = NotationCompiler(Reflector())
+
+    def _set_var_type_dict(self, var_type_dict):
+        self.var_type_dict = var_type_dict
     
     def _generate_loop_nest(self, idx_list, loop_bound_var, loop_body):
         if len(idx_list) == 0:
@@ -22,9 +25,30 @@ class GlamCompiler:
             ntn.Variable(loop_bound_var, ExtentFType(np.int64, np.int64)),
             self._generate_loop_nest(idx_list[1:], loop_bound_var, loop_body)
         )
-
-    def _set_var_type_dict(self, var_type_dict):
-        self.var_type_dict = var_type_dict
+    
+    def _get_loop_index_order(self, out_idxs):
+        """
+            TODO: Figure out why the compiler needs indexes to be in this order
+            i, j, k does not work but i, k, j does. Why?
+        """
+        if len(self.index_set) == 1 or len(out_idxs) == 0:
+            index_list = list(list(self.index_set)[0])
+            index_list.sort()
+            return index_list
+        
+        if out_idxs in self.index_set:
+            self.index_set.remove(out_idxs)
+        index_map = {}
+        for idx_tup in list(self.index_set):
+            index_map[idx_tup[0]] = idx_tup[-1] if len(idx_tup) > 1 else None
+        
+        ptr = out_idxs[0]
+        index_list = [out_idxs[0]]
+        while (ptr in index_map) and (ptr is not None):
+            ptr = index_map[ptr]
+            index_list.append(ptr)
+            
+        return index_list
 
     def _einsum_lower(self, root):
         match root:
@@ -34,9 +58,7 @@ class GlamCompiler:
                 if tns.name not in self.var_unpack_map:
                     self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name, "prime")
                 
-                for idx in idxs:
-                    self.index_set.add(idx.name)
-
+                self.index_set.add(tuple([idx.name for idx in idxs]))
                 return ntn.Unwrap(
                     ntn.Access(
                         ntn.Slot(self.var_unpack_map[tns.name], self.var_type_dict[tns.name]), 
@@ -102,11 +124,12 @@ class GlamCompiler:
                             )
                         )   
 
-                    # index_list = list(self.index_set)
-                    # index_list.sort()
-                    index_list = ['i', 'k', 'j']
                     einsum_body.append(
-                        self._generate_loop_nest(index_list, loop_bound_var, loop_body)
+                        self._generate_loop_nest(
+                            self._get_loop_index_order(tuple([idx.name for idx in idxs])), 
+                            loop_bound_var, 
+                            loop_body
+                        )
                     )
 
                     # [Step 5] Freeze unpacked output
