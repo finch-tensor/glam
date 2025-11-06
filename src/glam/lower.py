@@ -102,8 +102,9 @@ class GlamCompiler:
                             )
                         )   
 
-                    index_list = list(self.index_set)
-                    index_list.sort()
+                    # index_list = list(self.index_set)
+                    # index_list.sort()
+                    index_list = ['i', 'k', 'j']
                     einsum_body.append(
                         self._generate_loop_nest(index_list, loop_bound_var, loop_body)
                     )

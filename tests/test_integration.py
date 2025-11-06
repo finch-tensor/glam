@@ -34,7 +34,7 @@ from finchlite import ftype
         ),
     ]
 )
-def test_ast_creation(prgm, input, expected_output):
+def test_floyd_warshall(prgm, input, expected_output):
     # Dummy data to obtain the bufferized ND array type
     a = np.zeros(dtype=np.float64, shape=(3, 3))
     a_format = ftype(BufferizedNDArray(a))
