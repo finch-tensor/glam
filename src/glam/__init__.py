@@ -12,6 +12,7 @@ from .nodes import (
 )
 from .parser import parse_glam
 from .optimize import insert_double_buffers
+from .lower import GlamCompiler
 
 __all__ = [
     "Access",

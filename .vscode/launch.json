@@ -5,31 +5,12 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "test_parsing",
+            "name": "debug",
             "type": "debugpy",
             "request": "launch",
             "module": "pytest",
             "args": [
-                "${workspaceFolder}/tests/test_parsing.py"
-            ]
-        },
-        {
-            "name": "test_optimize",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "pytest",
-            "args": [
-                "${workspaceFolder}/tests/test_optimize.py"
-            ]
-        },
-        {
-            "name": "test_codegen",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "pytest",
-            "justMyCode": false,
-            "args": [
-                "${workspaceFolder}/tests/test_codegen.py"
+                "${file}"
             ]
         },
     ]
