@@ -184,7 +184,7 @@ a_np_format = ftype(NumpyBuffer(a))
                     ),
                 )
             )
-        )
+        ),
     ]
 )
 def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
@@ -192,6 +192,95 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
     compiler._set_var_type_dict({"A": a_format, "B": a_format})
     einsum_ntn = compiler._einsum_lower(glam_ast)
     assert einsum_ntn == expected_ntn
+
+
+@pytest.mark.parametrize(
+    "glam_ast, expected_ntn_prgm",
+    [
+        (
+            GlamLoop(
+                cond=Call(
+                        op=Literal(operator.lt), 
+                        args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('N'), idxs=())),
+                ),
+                delta_update=(
+                    (
+                        Access(tns=Alias('active'), idxs=(Index('i'), Index('j'))),
+                        Access(tns=Alias('G'), idxs=(Index('i'), Index('j')))
+                    ),
+                ),
+                bodies=(
+                    GlamEinsum(
+                        op=Literal(promote_min), 
+                        tns=Alias('G'), 
+                        idxs=(Index('i'), Index('j')), 
+                        arg=Call(
+                            op=Literal(operator.mul),
+                            args=(
+                                Call(
+                                    op=Literal(operator.add), 
+                                    args=(
+                                        Access(tns=Alias('G'), idxs=(Index('i'), Index('k'))), 
+                                        Access(tns=Alias('G'), idxs=(Index('k'), Index('j')))
+                                    )
+                                ),
+                            )
+                        )
+                    ),
+                )
+            ),
+        ),
+        (
+            ntn.Assign(
+                ntn.Variable("n", ExtentFType(np.int64, np.int64)), 
+                ntn.Call(ntn.Literal(dimension), (ntn.Variable("G", a_format), ntn.Literal(0)))
+            ),
+            ntn.Unpack(ntn.Slot("G_prime", a_format), ntn.Variable("G", a_format)),
+            ntn.Loop(
+                ntn.Variable("i", np.int64),
+                ntn.Variable("n", ExtentFType(np.int64, np.int64)),
+                ntn.Loop(
+                    ntn.Variable("k", np.int64),
+                    ntn.Variable("n", ExtentFType(np.int64, np.int64)),
+                    ntn.Loop(
+                        ntn.Variable("j", np.int64),
+                        ntn.Variable("n", ExtentFType(np.int64, np.int64)),
+                        ntn.Block(
+                            (
+                                # TODO: Assign the variable here
+                                ntn.Increment(
+                                    ntn.Access(
+                                        ntn.Slot("G_prime", a_format),
+                                        ntn.Update(
+                                            ntn.Literal(promote_min)
+                                        ),
+                                        (ntn.Variable("i", np.int64), ntn.Variable("j", np.int64)),
+                                    ),
+                                    ntn.Call(
+                                        ntn.Literal(operator.add),
+                                        (
+                                            ntn.Unwrap(
+                                                ntn.Access(ntn.Slot("G_prime", a_format), ntn.Read(), (ntn.Variable("i", np.int64), ntn.Variable("k", np.int64)))
+                                            ),
+                                            ntn.Unwrap(
+                                                ntn.Access(ntn.Slot("G_prime", a_format), ntn.Read(), (ntn.Variable("k", np.int64), ntn.Variable("j", np.int64)))
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                # TODO: Assign to active set here
+                            )
+                        ),
+                    ),
+                ),
+            ),
+            ntn.Freeze(ntn.Slot("G_prime", a_format), ntn.Literal(promote_min)),
+            ntn.Repack(ntn.Slot("G_prime", a_format), ntn.Variable("G", a_format)),
+        )
+    ]
+)
+def test_loop_delta_lower_to_finch_ntn(glam_ast, expected_ntn_prgm):
+    pass
 
 @pytest.mark.parametrize(
     "glam_ast, input, expected_output",
@@ -202,6 +291,7 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
                     GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
                     GlamLoop(
                         cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('N'), idxs=()))), 
+                        delta_update=(),
                         bodies=(
                             GlamEinsum(
                                 op=Literal(promote_min), 
