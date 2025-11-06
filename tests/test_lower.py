@@ -18,6 +18,7 @@ from finchlite import ftype
 from finchlite.compile import ExtentFType, NotationCompiler, dimension, BufferizedNDArray
 from finchlite.symbolic import Reflector
 import finchlite.finch_notation as ntn
+import finchlite.finch_assembly as asm
 
 # Dummy data to obtain the bufferized ND array type
 a = np.zeros(dtype=np.float64, shape=(3, 3))
@@ -188,4 +189,44 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
     einsum_ntn = GlamCompiler({"A": a_format, "B": a_format})._einsum_lower(glam_ast)
     assert einsum_ntn == expected_ntn
 
-    
+@pytest.mark.parametrize(
+    "glam_ast, expected_asm",
+    [
+        (
+            GlamBody(
+                bodies=(
+                    GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(0)), 
+                    GlamLoop(
+                        cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('N'), idxs=()))), 
+                        bodies=(
+                            GlamEinsum(
+                                op=Literal(promote_min), 
+                                tns=Alias('G'), 
+                                idxs=(Index('i'), Index('j')), 
+                                arg=Call(
+                                    op=Literal(operator.add), 
+                                    args=(
+                                        Access(tns=Alias('G'), idxs=(Index('i'), Index('k'))), 
+                                        Access(tns=Alias('G'), idxs=(Index('k'), Index('j')))
+                                    )
+                                )
+                            ), 
+                            GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(val=1)),
+                        )
+                    ),
+                    Produces(Alias('G'))
+                )
+            ),
+            None
+        )
+    ]
+)
+def test_lower_to_finch_asm(glam_ast, expected_asm):
+    output_asm = GlamCompiler({"G": a_format, "N": np.int64, "t": np.int64})(glam_ast)
+    asm_mod = asm.AssemblyInterpreter()(output_asm)
+
+    a = np.array([[0, 1, 100000], [100000, 0, 1], [100000, 100000, 0]], dtype=np.float64)
+    a_buf = BufferizedNDArray(a)
+    asm_mod.glam_kernel(a_buf, np.int64(3), np.int64(0))
+    result = np.reshape(a_buf.buf.arr, (3, 3))
+    print(result)
