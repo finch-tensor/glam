@@ -32,7 +32,6 @@ from glam import (
                     GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
                     GlamLoop(
                         cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('n'), idxs=()))),
-                        delta_update=(), 
                         bodies=(
                             GlamEinsum(
                                 op=Literal(promote_min), 

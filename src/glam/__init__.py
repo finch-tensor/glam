@@ -11,7 +11,7 @@ from .nodes import (
     Produces,
 )
 from .parser import parse_glam
-from .optimize import insert_double_buffers
+from .optimize import apply_active_set_opt
 from .lower import GlamCompiler
 
 __all__ = [

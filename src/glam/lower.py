@@ -84,7 +84,7 @@ class GlamCompiler:
                             )
                         )
                     )
-                elif isinstance(arg, glm.Call):
+                elif isinstance(arg, (glm.Call, glm.Access)):
                     self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name, "prime")
 
                     # [Step 1] Identify the loop body
@@ -148,9 +148,6 @@ class GlamCompiler:
                     einsum_body.append(
                         ntn.Return(ntn.Variable(tns.name, self.var_type_dict[tns.name]))
                     )
-                elif isinstance(arg, glm.Access):
-                    # TODO: pending
-                    raise NotImplementedError()
                 else:
                     raise Exception("Input AST is not structured correctly.")
 

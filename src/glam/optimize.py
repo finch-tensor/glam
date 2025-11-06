@@ -2,11 +2,10 @@ from . import nodes as glm
 from finchlite.symbolic import PostWalk, Rewrite
 
 def optimize(prgm: glm.GlamNode) -> glm.GlamNode:
-    prgm = insert_double_buffers(prgm)
-    prgm = early_loop_breaks(prgm)
+    prgm = apply_active_set_opt(prgm)
     return prgm
 
-def insert_double_buffers(root: glm.GlamNode):
+def apply_active_set_opt(root: glm.GlamNode):
     """
         Within the GlamLoop body, any in-place updates need to be
         double buffered. This is not an optimization but it provides two
@@ -25,6 +24,3 @@ def insert_double_buffers(root: glm.GlamNode):
         #             ]
         #         return node
     return Rewrite(PostWalk(rule_0))(root)
-
-def early_loop_breaks(root: glm.GlamNode):
-    return root

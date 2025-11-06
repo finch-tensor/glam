@@ -187,7 +187,6 @@ class Call(GlamEinsumExpr, GlamTree):
 @dataclass(eq=True, frozen=True)
 class GlamLoop(GlamTree):
     cond: Call
-    delta_update: tuple[(GlamNode, GlamNode), ...] = ()
     bodies: tuple[GlamNode, ...] = ()
 
     @classmethod

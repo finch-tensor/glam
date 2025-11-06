@@ -3,7 +3,7 @@ import numpy as np
 import operator
 from finchlite.algebra import overwrite, promote_min
 from glam import (
-    insert_double_buffers,
+    apply_active_set_opt,
     GlamBody, 
     GlamEinsum, 
     Literal, 
@@ -24,7 +24,6 @@ from glam import (
                     GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
                     GlamLoop(
                         cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('N'), idxs=()))), 
-                        delta_update=(),
                         bodies=(
                             GlamEinsum(
                                 op=Literal(promote_min), 
@@ -47,7 +46,7 @@ from glam import (
             GlamBody(
                 bodies=(
                     GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
-                    GlamEinsum(op=Literal(operator.add), tns=Alias('active_sum'), idxs=(), arg=Access(tns=Alias('N'), idxs=())),
+                    GlamEinsum(op=Literal(overwrite), tns=Alias('active_sum'), idxs=(), arg=Access(tns=Alias('N'), idxs=())),
                     GlamLoop(
                         cond=Call(
                             op=Literal(operator.and_),
@@ -62,13 +61,13 @@ from glam import (
                                 ), 
                             )
                         ),
-                        delta_update=(
-                            (
-                                Access(tns=Alias('active'), idxs=(Index('i'), Index('j'))),
-                                Access(tns=Alias('G'), idxs=(Index('i'), Index('j')))
-                            ),
-                        ),
                         bodies=(
+                            GlamEinsum(
+                                op=Literal(overwrite), 
+                                tns=Alias('G_prev'), 
+                                idxs=(Index('i'), Index('j')), 
+                                arg=Access(tns=Alias('G'), idxs=(Index('i'), Index('j')))
+                            ),
                             GlamEinsum(
                                 op=Literal(promote_min), 
                                 tns=Alias('G'), 
@@ -93,7 +92,19 @@ from glam import (
                                     )
                                 )
                             ),
-                            GlamEinsum(op=Literal(operator.add), tns=Alias('active_sum'), idxs=(), arg=Access(tns=Alias('active'), idxs=(Index('i'), Index('k')))),
+                            GlamEinsum(
+                                op=Literal(overwrite), 
+                                tns=Alias('active'), 
+                                idxs=(Index('i'), Index('j')), 
+                                arg=Call(
+                                    Literal(operator.ne),
+                                    (
+                                        Access(tns=Alias('G'), idxs=(Index('i'), Index('j'))), 
+                                        Access(tns=Alias('G_prev'), idxs=(Index('i'), Index('j')))
+                                    )
+                                )
+                            ),
+                            GlamEinsum(op=Literal(operator.add), tns=Alias('active_sum'), idxs=(), arg=Access(tns=Alias('active'), idxs=(Index('i'), Index('j')))),
                             GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(np.int64(1))),
                         )
                     ),
@@ -104,5 +115,5 @@ from glam import (
     ]
 )
 def test_apply_active_set_opt(input_ast, expected_opt_ast):
-    opt_ast = insert_double_buffers(input_ast)
+    opt_ast = apply_active_set_opt(input_ast)
     assert opt_ast == expected_opt_ast
