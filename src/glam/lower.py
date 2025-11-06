@@ -1,15 +1,17 @@
 from . import nodes as glm
 import finchlite.finch_notation as ntn
-from finchlite.symbolic import Namespace
-from finchlite.compile import ExtentFType, dimension
+from finchlite.symbolic import Namespace, Reflector
+from finchlite.compile import ExtentFType, dimension, NotationCompiler
+import finchlite.finch_assembly as asm
 import numpy as np
 
 class GlamCompiler:
-    def __init__(self, graph_ftype):
-        self.graph_ftype = graph_ftype
+    def __init__(self, var_type):
+        self.var_type = var_type
         self.namespace = Namespace()
         self.var_unpack_map = {}
         self.index_set = set()
+        self.notation_compiler = NotationCompiler(Reflector())
     
     def _generate_loop_nest(self, idx_list, loop_bound_var, loop_body):
         if len(idx_list) == 0:
@@ -21,7 +23,7 @@ class GlamCompiler:
             self._generate_loop_nest(idx_list[1:], loop_bound_var, loop_body)
         )
 
-    def __call__(self, root):
+    def _einsum_lower(self, root):
         match root:
             case glm.Literal(value):
                 return ntn.Literal(value)
@@ -34,15 +36,15 @@ class GlamCompiler:
 
                 return ntn.Unwrap(
                     ntn.Access(
-                        ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), 
+                        ntn.Slot(self.var_unpack_map[tns.name], self.var_type[tns.name]), 
                         ntn.Read(), 
                         tuple([ntn.Variable(idx.name, np.int64) for idx in idxs])
                     )
                 )
             case glm.Call(op, args):
                 return ntn.Call(
-                    self(op),
-                    tuple([self(arg) for arg in args])
+                    self._einsum_lower(op),
+                    tuple([self._einsum_lower(arg) for arg in args])
                 )
             case glm.GlamEinsum(op, tns, idxs, arg):
                 # TODO: This could also be an access, so add logic to handle that case
@@ -59,11 +61,11 @@ class GlamCompiler:
                         [
                             ntn.Increment(
                                 ntn.Access(
-                                    ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype),
-                                    ntn.Update(self(op)),
+                                    ntn.Slot(self.var_unpack_map[tns.name], self.var_type[tns.name]),
+                                    ntn.Update(self._einsum_lower(op)),
                                     tuple([ntn.Variable(idx.name, np.int64) for idx in idxs]),
                                 ),
-                                self(arg)
+                                self._einsum_lower(arg)
                             )
                         ]
                     )
@@ -75,7 +77,7 @@ class GlamCompiler:
                 einsum_body.append(
                     ntn.Assign(
                         ntn.Variable(loop_bound_var, ExtentFType(np.int64, np.int64)), 
-                        ntn.Call(ntn.Literal(dimension), (ntn.Variable(tns.name, self.graph_ftype), ntn.Literal(0)))
+                        ntn.Call(ntn.Literal(dimension), (ntn.Variable(tns.name, self.var_type[tns.name]), ntn.Literal(0)))
                     )
                 )
 
@@ -83,8 +85,8 @@ class GlamCompiler:
                 for tns_to_unpack in self.var_unpack_map:
                     einsum_body.append(
                         ntn.Unpack(
-                            ntn.Slot(self.var_unpack_map[tns_to_unpack], self.graph_ftype), 
-                            ntn.Variable(tns_to_unpack, self.graph_ftype)
+                            ntn.Slot(self.var_unpack_map[tns_to_unpack], self.var_type[tns_to_unpack]), 
+                            ntn.Variable(tns_to_unpack, self.var_type[tns_to_unpack])
                         )
                     )   
 
@@ -96,30 +98,65 @@ class GlamCompiler:
 
                 # [Step 5] Freeze unpacked output
                 einsum_body.append(
-                    ntn.Freeze(ntn.Slot(self.var_unpack_map[tns.name], self.graph_ftype), self(op))
+                    ntn.Freeze(ntn.Slot(self.var_unpack_map[tns.name], self.var_type[tns.name]), self._einsum_lower(op))
                 )
 
                 # [Step 6] Repack all unpacked tensors and clear the map
                 for unpacked_tns in self.var_unpack_map:
                     einsum_body.append(
-                        ntn.Repack(ntn.Slot(self.var_unpack_map[unpacked_tns], self.graph_ftype), ntn.Variable(unpacked_tns, self.graph_ftype))
+                        ntn.Repack(ntn.Slot(self.var_unpack_map[unpacked_tns], self.var_type[tns.name]), ntn.Variable(unpacked_tns, self.var_type[unpacked_tns]))
                     )
                 self.var_unpack_map.clear()
 
                 # [Step 7] Return
                 einsum_body.append(
-                    ntn.Return(ntn.Variable(tns.name, self.graph_ftype))
+                    ntn.Return(ntn.Variable(tns.name, self.var_type[tns.name]))
                 )
 
                 return ntn.Module(
                     tuple([
                             ntn.Function(
-                                ntn.Variable("einsum_kernel", self.graph_ftype),
-                                tuple([ntn.Variable(tns.name, self.graph_ftype)]), 
+                                ntn.Variable("einsum_kernel", self.var_type[tns.name]),
+                                tuple([ntn.Variable(tns.name, self.var_type[tns.name])]), 
                                 ntn.Block(tuple(einsum_body))
                             )
                         ])
                 )
-                        
+            case _:
+                raise Exception(f"Unrecognized node: {root}")
+    
+    def __call__(self, root):
+        match root:
+            case glm.GlamEinsum(op, tns, idxs, arg):
+                ntn_prgm = self._einsum_lower(root)
+                asm_prgm = self.notation_compiler(ntn_prgm)
+                # Strip the module/function/block header and trailing return
+                return asm_prgm.children[0].children[2].children[:-2]
+            case glm.Access(tns, idxs):
+                # TODO: This only supports 1D at the moment
+                return asm.Variable(tns.name, self.var_type[tns.name])
+            case glm.Call(op, args):
+                return ntn.Call(
+                    asm.Literal(op.val),
+                    tuple([self(arg) for arg in args])
+                )
+            case glm.GlamLoop(cond, bodies):
+                return asm.WhileLoop(
+                    self(cond),
+                    asm.Block(tuple([self(body) for body in bodies]))
+                )
+            case glm.GlamBody(bodies):
+                # TODO: Change the G,N hardcoded part
+                self.namespace.freshen("G")
+                self.namespace.freshen("N")
+                return asm.Module(
+                    tuple([
+                        asm.Function(
+                            asm.Variable("glam_kernel", self.var_type["G"]),
+                            (asm.Variable("G", self.var_type["G"]), asm.Variable("N", self.var_type["N"])),
+                            asm.Block(tuple([self(body) for body in bodies]))
+                        )
+                    ])
+                )
             case _:
                 raise Exception(f"Unrecognized node: {root}")

@@ -185,7 +185,7 @@ a_format = ftype(BufferizedNDArray(a))
     ]
 )
 def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
-    einsum_ntn = GlamCompiler(a_format)(glam_ast)
+    einsum_ntn = GlamCompiler({"A": a_format, "B": a_format})._einsum_lower(glam_ast)
     assert einsum_ntn == expected_ntn
 
     
