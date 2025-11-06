@@ -65,25 +65,6 @@ def test_compile_finch_ntn_to_asm(input, expected_out):
                                     n,
                                     ntn.Block(
                                         (
-                                            ntn.Assign(
-                                                a_ik,
-                                                ntn.Unwrap(
-                                                    ntn.Access(A_, ntn.Read(), (i, k))
-                                                ),
-                                            ),
-                                            ntn.Assign(
-                                                a_kj,
-                                                ntn.Unwrap(
-                                                    ntn.Access(A_, ntn.Read(), (k, j))
-                                                ),
-                                            ),
-                                            ntn.Assign(
-                                                a_ij,
-                                                ntn.Call(
-                                                    ntn.Literal(operator.add),
-                                                    (a_ik, a_kj),
-                                                ),
-                                            ),
                                             ntn.Increment(
                                                 ntn.Access(
                                                     A_,
@@ -92,7 +73,17 @@ def test_compile_finch_ntn_to_asm(input, expected_out):
                                                     ),
                                                     (i, j),
                                                 ),
-                                                a_ij,
+                                                ntn.Call(
+                                                    ntn.Literal(operator.add),
+                                                    (
+                                                        ntn.Unwrap(
+                                                            ntn.Access(A_, ntn.Read(), (i, k))
+                                                        ),
+                                                        ntn.Unwrap(
+                                                            ntn.Access(A_, ntn.Read(), (k, j))
+                                                        ),
+                                                    ),
+                                                ),
                                             ),
                                         )
                                     ),
