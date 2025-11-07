@@ -10,80 +10,39 @@ import glam.nodes as glm
 
 import numpy as np
 
-# TODO: Write a map from GLAM ops to the operator/numpy ones below
-# TODO: convert all literal numbers to np counterparts
 nary_ops = {
-    "+": operator.add,
     "add": operator.add,
-    "-": operator.sub,
-    "sub": operator.sub,
     "subtract": operator.sub,
-    "*": operator.mul,
-    "mul": operator.mul,
     "multiply": operator.mul,
-    "/": operator.truediv,
-    "div": operator.truediv,
     "divide": operator.truediv,
-    "//": operator.floordiv,
-    "fld": operator.floordiv,
     "floor_divide": operator.floordiv,
-    "%": operator.mod,
-    "mod": operator.mod,
     "remainder": operator.mod,
-    "**": operator.pow,
-    "pow": operator.pow,
     "power": operator.pow,
-    "==": operator.eq,
-    "eq": operator.eq,
     "equal": operator.eq,
-    "!=": operator.ne,
-    "ne": operator.ne,
     "not_equal": operator.ne,
-    "<": operator.lt,
-    "lt": operator.lt,
     "less": operator.lt,
-    "<=": operator.le,
-    "le": operator.le,
     "less_equal": operator.le,
-    ">": operator.gt,
-    "gt": operator.gt,
     "greater": operator.gt,
-    ">=": operator.ge,
-    "ge": operator.ge,
     "greater_equal": operator.ge,
-    "&": operator.and_,
     "bitwise_and": operator.and_,
-    "|": operator.or_,
     "bitwise_or": operator.or_,
-    "^": operator.xor,
     "bitwise_xor": operator.xor,
-    "<<": operator.lshift,
-    "lshift": operator.lshift,
     "bitwise_left_shift": operator.lshift,
-    ">>": operator.rshift,
-    "rshift": operator.rshift,
     "bitwise_right_shift": operator.rshift,
-    "and": np.logical_and,
-    "or": np.logical_or,
-    "not": np.logical_not,
-    "min": promote_min,
-    "max": promote_max,
+    "logical_and": np.logical_and,
+    "logical_or": np.logical_or,
+    "logical_not": np.logical_not,
+    "minimum": promote_min,
+    "maximum": promote_max,
+    "overwrite": overwrite,
     "logaddexp": np.logaddexp,
 }
 
 unary_ops = {
-    "+": operator.pos,
-    "pos": operator.pos,
     "positive": operator.pos,
-    "-": operator.neg,
-    "neg": operator.neg,
     "negative": operator.neg,
-    "~": operator.invert,
-    "invert": operator.invert,
     "bitwise_invert": operator.invert,
-    "not": np.logical_not,
     "logical_not": np.logical_not,
-    "abs": operator.abs,
     "absolute": operator.abs,
     "sqrt": np.sqrt,
     "exp": np.exp,
@@ -112,26 +71,12 @@ unary_ops = {
 }
 
 reduction_ops = {
-    "+": operator.add,
-    "add": operator.add,
     "sum": operator.add,
-    "*": operator.mul,
-    "mul": operator.mul,
     "prod": operator.mul,
-    "and": np.logical_and,
     "all": np.logical_and,
-    "or": np.logical_or,
     "any": np.logical_or,
     "min": promote_min,
-    "minimum": promote_min,
     "max": promote_max,
-    "maximum": promote_max,
-    "&": operator.and_,
-    "bitwise_and": operator.and_,
-    "|": operator.or_,
-    "bitwise_or": operator.or_,
-    "^": operator.xor,
-    "bitwise_xor": operator.xor,
 }
 
 class FinchLiteBackend:
@@ -145,15 +90,19 @@ class FinchLiteBackend:
     def _set_var_type_dict(self, var_type_dict):
         self.var_type_dict = var_type_dict
 
-    def _lower_op(self, op):
-        if op in unary_ops:
-            return unary_ops[op]
-        elif op in nary_ops:
-            return nary[op]
-        elif op in reduction_ops:
-            return reduction_ops[op]
+    def _lower_literal(self, literal):
+        if isinstance(literal,int):
+            return np.int64(literal)
+        elif isinstance(literal,float):
+            return np.float64(literal)
+        elif literal in unary_ops:
+            return unary_ops[literal]
+        elif literal in nary_ops:
+            return nary_ops[literal]
+        elif literal in reduction_ops:
+            return reduction_ops[literal]
         else:
-            return op
+            return literal
     
     def _generate_loop_nest(self, idx_list, loop_bound_var, loop_body):
         if len(idx_list) == 0:
@@ -192,7 +141,7 @@ class FinchLiteBackend:
     def _einsum_lower(self, root):
         match root:
             case glm.Literal(value):
-                return ntn.Literal(self._lower_op(value))
+                return ntn.Literal(self._lower_literal(value))
             case glm.Access(tns, idxs):
                 if tns.name not in self.var_unpack_map:
                     self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name, "prime")
@@ -318,7 +267,7 @@ class FinchLiteBackend:
                 return asm.Variable(tns.name, self.var_type_dict[tns.name])
             case glm.Call(op, args):
                 return asm.Call(
-                    asm.Literal(self._lower_op(op.val)),
+                    asm.Literal(self._lower_literal(op.val)),
                     tuple([self._glam_lower(arg) for arg in args])
                 )
             case glm.Produces(tns):

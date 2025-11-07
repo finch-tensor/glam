@@ -298,7 +298,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         ):
             arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
             return glm.GlamEinsum(
-                None,
+                glm.Literal("overwrite"),
                 glm.Alias(tns.value),  # type: ignore[union-attr]
                 tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
                 arg,

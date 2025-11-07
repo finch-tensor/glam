@@ -29,7 +29,7 @@ from glam.nodes import (
             """,
             GlamBody(
                 bodies=(
-                    GlamEinsum(op=None, tns=Alias('t'), idxs=(), arg=Literal(0)), 
+                    GlamEinsum(op=Literal('overwrite'), tns=Alias('t'), idxs=(), arg=Literal(0)), 
                     GlamLoop(
                         cond=Call(op=Literal('less'), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('n'), idxs=()))),
                         bodies=(
