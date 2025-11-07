@@ -1,9 +1,11 @@
 import pytest
 import numpy as np
 import operator
+
 from finchlite.algebra import overwrite, promote_min
-from glam import (
-    parse_glam, 
+
+from glam.parser import parse_glam
+from glam.nodes import ( 
     GlamBody, 
     GlamEinsum, 
     Literal, 
@@ -31,7 +33,7 @@ from glam import (
                 bodies=(
                     GlamEinsum(op=Literal(overwrite), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
                     GlamLoop(
-                        cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('n'), idxs=()))), 
+                        cond=Call(op=Literal(operator.lt), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('n'), idxs=()))),
                         bodies=(
                             GlamEinsum(
                                 op=Literal(promote_min), 
