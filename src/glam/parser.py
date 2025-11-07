@@ -1,12 +1,10 @@
 import operator
-from typing import Any
 
 import numpy as np
 
 from lark import Lark, Tree, Token
 
 from finchlite.algebra import overwrite, promote_max, promote_min
-from finchlite.symbolic import Namespace
 from . import nodes as glm
 
 nary_ops = {

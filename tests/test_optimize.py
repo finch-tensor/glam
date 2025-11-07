@@ -1,9 +1,11 @@
 import pytest
 import numpy as np
 import operator
+
 from finchlite.algebra import overwrite, promote_min
-from glam import (
-    apply_active_set_opt,
+
+from glam.optimize import apply_active_set_opt
+from glam.nodes import (
     GlamBody, 
     GlamEinsum, 
     Literal, 
@@ -40,7 +42,7 @@ from glam import (
                             GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(np.int64(1))),
                         )
                     ),
-                    Produces(Alias('G'))
+                    Produces((Alias('G'),))
                 )
             ),
             GlamBody(
@@ -108,7 +110,7 @@ from glam import (
                             GlamEinsum(op=Literal(operator.add), tns=Alias('t'), idxs=(), arg=Literal(np.int64(1))),
                         )
                     ),
-                    Produces(Alias('G'))
+                    Produces((Alias('G'),))
                 )
             )
         )

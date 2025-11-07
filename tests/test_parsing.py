@@ -1,9 +1,11 @@
 import pytest
 import numpy as np
 import operator
+
 from finchlite.algebra import overwrite, promote_min
-from glam import (
-    parse_glam, 
+
+from glam.parser import parse_glam
+from glam.nodes import ( 
     GlamBody, 
     GlamEinsum, 
     Literal, 

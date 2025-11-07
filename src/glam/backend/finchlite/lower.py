@@ -1,11 +1,13 @@
-from . import nodes as glm
-import finchlite.finch_notation as ntn
-from finchlite.symbolic import Namespace, Reflector
 from finchlite.compile import ExtentFType, dimension, NotationCompiler
 import finchlite.finch_assembly as asm
+import finchlite.finch_notation as ntn
+from finchlite.symbolic import Namespace, Reflector
+
+import glam.nodes as glm
+
 import numpy as np
 
-class GlamCompiler:
+class FinchLiteBackend:
     def __init__(self):
         self.namespace = Namespace()
         self.var_type_dict = {}
@@ -162,14 +164,14 @@ class GlamCompiler:
             case _:
                 raise Exception(f"Unrecognized node: {root}")
     
-    def __call__(self, root, var_type_dict=None):
+    def _glam_lower(self, root):
         match root:
             case glm.GlamEinsum(op, tns, idxs, arg):
                 ntn_prgm = self._einsum_lower(root)
                 asm_prgm = self.notation_compiler(ntn_prgm)
 
                 # Strip the module/function/block header and trailing return
-                if isinstance(root.arg, glm.Literal):
+                if isinstance(arg, glm.Literal):
                     # Simple einsum have lesser to be trimmed
                     return asm_prgm.children[0].children[2].children[:-1]
                 else:
@@ -180,43 +182,45 @@ class GlamCompiler:
             case glm.Call(op, args):
                 return asm.Call(
                     asm.Literal(op.val),
-                    tuple([self(arg) for arg in args])
+                    tuple([self._glam_lower(arg) for arg in args])
                 )
             case glm.Produces(tns):
                 return asm.Return(asm.Variable(tns.name, self.var_type_dict[tns.name]))
             case glm.GlamLoop(cond, bodies):
                 glam_loop_body = []
                 for body in bodies:
-                    stmt = self(body)
+                    stmt = self._glam_lower(body)
                     if isinstance(stmt,list):
                         glam_loop_body += stmt
                     else:
                         glam_loop_body.append(stmt)
                 return asm.WhileLoop(
-                    self(cond),
+                    self._glam_lower(cond),
                     asm.Block(tuple(glam_loop_body))
                 )
             case glm.GlamBody(bodies):
-                self._set_var_type_dict(var_type_dict)
                 glam_body = []
                 for body in bodies:
-                    stmt = self(body)
+                    stmt = self._glam_lower(body)
                     if isinstance(stmt,list):
                         glam_body += stmt
                     else:
                         glam_body.append(stmt)
 
-                asm_prgm = asm.Module(
+                return asm.Module(
                     tuple([
                         asm.Function(
                             asm.Variable("glam_kernel", self.var_type_dict["G"]), # TODO: remove this hardcode
-                            tuple([asm.Variable(self.namespace.freshen(var_name), var_type) for var_name, var_type in var_type_dict.items()]),
+                            tuple([asm.Variable(self.namespace.freshen(var_name), var_type) for var_name, var_type in self.var_type_dict.items()]),
                             asm.Block(tuple(glam_body))
                         )
                     ])
                 )
-
-                self.var_type_dict.clear()
-                return asm_prgm
             case _:
                 raise Exception(f"Unrecognized node: {root}")
+            
+    def __call__(self, root, var_type_dict=None):
+        self._set_var_type_dict(var_type_dict)
+        asm_prgm = self._glam_lower(root)
+        self.var_type_dict.clear()
+        return asm_prgm

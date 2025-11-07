@@ -199,7 +199,7 @@ class GlamLoop(GlamTree):
 
     @property
     def children(self):
-        return [self.conf, *self.bodies]
+        return [self.cond, *self.bodies]
 
 @dataclass(eq=True, frozen=True)
 class Produces(GlamTree):
