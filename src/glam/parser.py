@@ -1,134 +1,116 @@
-import operator
-
-import numpy as np
-
 from lark import Lark, Tree, Token
-
-from finchlite.algebra import overwrite, promote_max, promote_min
 from . import nodes as glm
 
 nary_ops = {
-    "+": operator.add,
-    "add": operator.add,
-    "-": operator.sub,
-    "sub": operator.sub,
-    "subtract": operator.sub,
-    "*": operator.mul,
-    "mul": operator.mul,
-    "multiply": operator.mul,
-    "/": operator.truediv,
-    "div": operator.truediv,
-    "divide": operator.truediv,
-    "//": operator.floordiv,
-    "fld": operator.floordiv,
-    "floor_divide": operator.floordiv,
-    "%": operator.mod,
-    "mod": operator.mod,
-    "remainder": operator.mod,
-    "**": operator.pow,
-    "pow": operator.pow,
-    "power": operator.pow,
-    "==": operator.eq,
-    "eq": operator.eq,
-    "equal": operator.eq,
-    "!=": operator.ne,
-    "ne": operator.ne,
-    "not_equal": operator.ne,
-    "<": operator.lt,
-    "lt": operator.lt,
-    "less": operator.lt,
-    "<=": operator.le,
-    "le": operator.le,
-    "less_equal": operator.le,
-    ">": operator.gt,
-    "gt": operator.gt,
-    "greater": operator.gt,
-    ">=": operator.ge,
-    "ge": operator.ge,
-    "greater_equal": operator.ge,
-    "&": operator.and_,
-    "bitwise_and": operator.and_,
-    "|": operator.or_,
-    "bitwise_or": operator.or_,
-    "^": operator.xor,
-    "bitwise_xor": operator.xor,
-    "<<": operator.lshift,
-    "lshift": operator.lshift,
-    "bitwise_left_shift": operator.lshift,
-    ">>": operator.rshift,
-    "rshift": operator.rshift,
-    "bitwise_right_shift": operator.rshift,
-    "and": np.logical_and,
-    "or": np.logical_or,
-    "not": np.logical_not,
-    "min": promote_min,
-    "max": promote_max,
-    "logaddexp": np.logaddexp,
+    "+": "add",
+    "add": "add",
+    "-": "subtract",
+    "sub": "subtract",
+    "subtract": "subtract",
+    "*": "multiply",
+    "mul": "multiply",
+    "multiply": "multiply",
+    "/": "divide",
+    "div": "divide",
+    "divide": "divide",
+    "//": "floor_divide",
+    "fld": "floor_divide",
+    "floor_divide": "floor_divide",
+    "%": "remainder",
+    "mod": "remainder",
+    "remainder": "remainder",
+    "**": "power",
+    "pow": "power",
+    "power": "power",
+    "==": "equal",
+    "eq": "equal",
+    "equal": "equal",
+    "!=": "not_equal",
+    "ne": "not_equal",
+    "not_equal": "not_equal",
+    "<": "less",
+    "lt": "less",
+    "less": "less",
+    "<=": "less_equal",
+    "le": "less_equal",
+    "less_equal": "less_equal",
+    ">": "greater",
+    "gt": "greater",
+    "greater": "greater",
+    ">=": "greater_equal",
+    "ge": "greater_equal",
+    "greater_equal": "greater_equal",
+    "&": "bitwise_and",
+    "bitwise_and": "bitwise_and",
+    "|": "bitwise_or",
+    "bitwise_or": "bitwise_or",
+    "^": "bitwise_xor",
+    "bitwise_xor": "bitwise_xor",
+    "<<": "bitwise_left_shift",
+    "lshift": "bitwise_left_shift",
+    "bitwise_left_shift": "bitwise_left_shift",
+    ">>": "bitwise_right_shift",
+    "rshift": "bitwise_right_shift",
+    "bitwise_right_shift": "bitwise_right_shift",
+    "and": "logical_and",
+    "or": "logical_or",
+    "not": "logical_not",
+    "min": "minimum",
+    "max": "maximum",
+    "logaddexp": "logaddexp",
 }
-
 
 unary_ops = {
-    "+": operator.pos,
-    "pos": operator.pos,
-    "positive": operator.pos,
-    "-": operator.neg,
-    "neg": operator.neg,
-    "negative": operator.neg,
-    "~": operator.invert,
-    "invert": operator.invert,
-    "bitwise_invert": operator.invert,
-    "not": np.logical_not,
-    "logical_not": np.logical_not,
-    "abs": operator.abs,
-    "absolute": operator.abs,
-    "sqrt": np.sqrt,
-    "exp": np.exp,
-    "log": np.log,
-    "log1p": np.log1p,
-    "log10": np.log10,
-    "log2": np.log2,
-    "sin": np.sin,
-    "cos": np.cos,
-    "tan": np.tan,
-    "sinh": np.sinh,
-    "cosh": np.cosh,
-    "tanh": np.tanh,
-    "asin": np.arcsin,
-    "arcsin": np.arcsin,
-    "acos": np.arccos,
-    "arccos": np.arccos,
-    "atan": np.arctan,
-    "arctan": np.arctan,
-    "asinh": np.arcsinh,
-    "arcsinh": np.arcsinh,
-    "acosh": np.arccosh,
-    "arccosh": np.arccosh,
-    "atanh": np.arctanh,
-    "arctanh": np.arctanh,
+    "+": "positive",
+    "pos": "positive",
+    "positive": "positive",
+    "-": "negative",
+    "neg": "negative",
+    "negative": "negative",
+    "~": "bitwise_invert",
+    "invert": "bitwise_invert",
+    "bitwise_invert": "bitwise_invert",
+    "not": "logical_not",
+    "logical_not": "logical_not",
+    "abs": "absolute",
+    "absolute": "absolute",
+    "sqrt": "sqrt",
+    "exp": "exp",
+    "log": "log",
+    "log1p": "log1p",
+    "log10": "log10",
+    "log2": "log2",
+    "sin": "sin",
+    "cos": "cos",
+    "tan": "tan",
+    "sinh": "sinh",
+    "cosh": "cosh",
+    "tanh": "tanh",
+    "asin": "arcsin",
+    "acos": "arccos",
+    "atan": "arctan",
+    "asinh": "arcsinh",
+    "acosh": "arccosh",
+    "atanh": "arctanh",
 }
 
-
 reduction_ops = {
-    "+": operator.add,
-    "add": operator.add,
-    "sum": operator.add,
-    "*": operator.mul,
-    "mul": operator.mul,
-    "prod": operator.mul,
-    "and": np.logical_and,
-    "all": np.logical_and,
-    "or": np.logical_or,
-    "any": np.logical_or,
-    "min": promote_min,
-    "minimum": promote_min,
-    "max": promote_max,
-    "maximum": promote_max,
-    "&": operator.and_,
-    "bitwise_and": operator.and_,
-    "|": operator.or_,
-    "bitwise_or": operator.or_,
-    "^": operator.xor,
-    "bitwise_xor": operator.xor,
+    "+": "sum",
+    "add": "sum",
+    "sum": "sum",
+    "*": "prod",
+    "mul": "prod",
+    "prod": "prod",
+    "and": "all",
+    "or": "any",
+    "min": "min",
+    "max": "max",
+    "argmin": "argmin",
+    "argmax": "argmax",
+    "mean": "mean",
+    "std": "std",
+    "var": "var",
+    "count_nonzero": "count_nonzero"
 }
 
 # The grammar is stratified to support operator precedence.
@@ -141,11 +123,11 @@ lark_parser = Lark("""
     %ignore " " | NEWLINE
 
     start: prgm
-    prgm: (loop | return | einop)*
-    loop_body: (loop | einop)*
+    prgm: (loop | return | einsum)*
+    loop_body: (loop | einsum)*
     loop: WHILE expr loop_body END
     return: RETURN TNS
-    einop: increment | assign
+    einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
 
@@ -211,7 +193,7 @@ lark_parser = Lark("""
 """)
 
 
-def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
+def _parse_einsum_expr(t: Tree) -> glm.GlamEinsumExpr:
     match t:
         case Tree(
             "expr"
@@ -231,7 +213,7 @@ def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
             | "literal",
             [child],
         ):
-            return _parse_einop_expr(child)
+            return _parse_einsum_expr(child)
         case Tree(
             "or_expr"
             | "and_expr"
@@ -243,33 +225,33 @@ def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
             | "mul_expr",
             args,
         ) if len(args) > 1:
-            expr = _parse_einop_expr(args[0])
+            expr = _parse_einsum_expr(args[0])
             for i in range(1, len(args), 2):
-                arg = _parse_einop_expr(args[i + 1])
+                arg = _parse_einsum_expr(args[i + 1])
                 op = glm.Literal(nary_ops[args[i].value])  # type: ignore[union-attr]
                 expr = glm.Call(op, (expr, arg))
             return expr
         case Tree("comparison_expr", args) if len(args) > 1:
             # Handle Python's comparison chaining: a < b < c becomes (a < b) and (b < c)
-            left = _parse_einop_expr(args[0])
-            right = _parse_einop_expr(args[2])
+            left = _parse_einsum_expr(args[0])
+            right = _parse_einsum_expr(args[2])
             op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
             expr = glm.Call(op, (left, right))
             for i in range(2, len(args) - 2, 2):
-                left = _parse_einop_expr(args[i])
-                right = _parse_einop_expr(args[i + 2])
+                left = _parse_einsum_expr(args[i])
+                right = _parse_einsum_expr(args[i + 2])
                 and_ = glm.Literal(nary_ops["and"])  # type: ignore[union-attr]
                 op = glm.Literal(nary_ops[args[i + 1].value])  # type: ignore[union-attr]
                 expr = glm.Call(and_, (expr, glm.Call(op, (left, right))))  # type: ignore[union-attr]
             return expr
         case Tree("power_expr", args) if len(args) > 1:
-            left = _parse_einop_expr(args[0])
-            right = _parse_einop_expr(args[2])
+            left = _parse_einsum_expr(args[0])
+            right = _parse_einsum_expr(args[2])
             op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
             return glm.Call(op, (left, right))
         case Tree("unary_expr" | "not_expr", [op, arg]):
             op = glm.Literal(unary_ops[op.value])  # type: ignore[union-attr]
-            return glm.Call(op, (_parse_einop_expr(arg),))
+            return glm.Call(op, (_parse_einsum_expr(arg),))
         case Tree("access", [tns, *idxs]):
             return glm.Access(
                 glm.Alias(tns.value),  # type: ignore[union-attr]
@@ -278,13 +260,13 @@ def _parse_einop_expr(t: Tree) -> glm.GlamEinsumExpr:
         case Tree("bool_literal", (val,)):
             return glm.Literal(val.value == "True")  # type: ignore[union-attr]
         case Tree("int_literal", (val,)):
-            return glm.Literal(np.int64(val.value))  # type: ignore[union-attr]
+            return glm.Literal(int(val.value))  # type: ignore[union-attr]
         case Tree("float_literal", (val,)):
             return glm.Literal(float(val.value))  # type: ignore[union-attr]
         case Tree("complex_literal", (val,)):
             return glm.Literal(complex(val.value))  # type: ignore[union-attr]
         case Tree("call_func", [func, *args]):
-            return glm.Call(func.value, (*(_parse_einop_expr(arg) for arg in args),))  # type: ignore[union-attr]
+            return glm.Call(func.value, (*(_parse_einsum_expr(arg) for arg in args),))  # type: ignore[union-attr]
         case _:
             raise ValueError(f"Unknown tree structure: {t}")
 
@@ -302,7 +284,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
                 Tree("loop_body", loop_body),
                 Token("END", _), 
             ]):
-            cond = _parse_einop_expr(cond_tree)
+            cond = _parse_einsum_expr(cond_tree)
             glm_loop_body = []
             for looped_stmt in loop_body:
                 glm_loop_body.append(_parse_glam_body(looped_stmt))
@@ -311,24 +293,21 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         case Tree("return", [Token("RETURN", _), tns]):
             return glm.Produces(glm.Alias(tns.value))
 
-        # EinOp Assign
-        case Tree("einop", 
+        case Tree("einsum", 
             [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
         ):
-            arg = _parse_einop_expr(expr_node)  # type: ignore[arg-type]
-            op = glm.Literal(overwrite)
+            arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
             return glm.GlamEinsum(
-                op,
+                None,
                 glm.Alias(tns.value),  # type: ignore[union-attr]
                 tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
                 arg,
             )
 
-        # EinOp Increment
-        case Tree("einop", 
+        case Tree("einsum", 
             [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
         ):
-            arg = _parse_einop_expr(expr_node)  # type: ignore[arg-type]
+            arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
             idxs_exprs = tuple(glm.Index(idx.value) for idx in idxs)  # type: ignore[union-attr]
             op = glm.Literal(reduction_ops[op_token.value])  # type: ignore[union-attr]
             return glm.GlamEinsum(
