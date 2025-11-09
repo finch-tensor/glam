@@ -1,15 +1,32 @@
+from __future__ import annotations
 import operator
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Self, cast
 
-from finchlite.algebra import (
-    overwrite,
-    promote_max,
-    promote_min,
-)
-from finchlite.symbolic import Context, Term, TermTree
-from finchlite.util.print import qual_str
+class Term:
+    @abstractmethod
+    def head(self) -> Any:
+        """Return the head type of the S-expression."""
+        ...
+
+    @classmethod
+    @abstractmethod
+    def make_term(cls, head: Any, *children: Term) -> Self:
+        """
+        Construct a new term in the same family of terms with the given head type and
+        children. This function should satisfy
+        `x == x.make_term(x.head(), *x.children)`
+        """
+        ...
+
+@dataclass(frozen=True, eq=True)
+class TermTree(Term, ABC):
+    @property
+    @abstractmethod
+    def children(self) -> list[Term]:
+        """Return the children (AKA tail) of the S-expression."""
+        ...
 
 class GlamNode(Term):
     @classmethod
@@ -122,8 +139,7 @@ class Access(GlamEinsumExpr, GlamTree):
     """
 
     tns: GlamEinsumExpr
-    idxs: tuple[GlamEinsumExpr, ...]  # (Field('i'), Field('j'))
-    # Children: None (leaf)
+    idxs: tuple[GlamEinsumExpr, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
@@ -160,10 +176,8 @@ class Call(GlamEinsumExpr, GlamTree):
         args: The arguments to the operation.
     """
 
-    op: Literal  # the function to apply e.g., operator.add
-    args: tuple[GlamEinsumExpr, ...]  # Subtrees
-    # input_fields: tuple[tuple[Field, ...], ...]
-    # Children: The args
+    op: Literal
+    args: tuple[GlamEinsumExpr, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
@@ -260,47 +274,21 @@ class GlamEinsum(GlamTree):
     def children(self):
         return [self.op, self.tns, self.idxs, self.arg]
 
-
-infix_strs = {
-    overwrite: "",
-    operator.add: "+",
-    operator.sub: "-",
-    operator.mul: "*",
-    operator.truediv: "/",
-    operator.mod: "%",
-    operator.pow: "**",
-    operator.and_: "&",
-    operator.or_: "|",
-    operator.xor: "^",
-    operator.floordiv: "//",
-    operator.mod: "%",
-    operator.pow: "**",
-    promote_max: "max",
-    promote_min: "min",
-}
-
-
-unary_strs = {
-    operator.add: "+",
-    operator.pos: "+",
-    operator.sub: "-",
-    operator.neg: "-",
-    operator.invert: "~",
-}
-
-
-class GlamPrinterContext(Context):
+class GlamPrinterContext():
     def __init__(self, tab="    ", indent=0):
-        super().__init__()
         self.tab = tab
         self.indent = indent
+        self.body = []
+
+    def exec(self, thunk: Any):
+        self.body.append(thunk)
 
     @property
     def feed(self) -> str:
         return self.tab * self.indent
 
     def emit(self):
-        return "\n".join([*self.preamble, *self.epilogue])
+        return "\n".join(self.body)
 
     def block(self):
         blk = super().block()
@@ -317,7 +305,7 @@ class GlamPrinterContext(Context):
         feed = self.feed
         match prgm:
             case Literal(value):
-                return qual_str(value).replace("\n", "")
+                return str(value).replace("\n", "")
             case Alias(name):
                 return str(name)
             case Index(name):
@@ -326,13 +314,13 @@ class GlamPrinterContext(Context):
                 return f"{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
             case Call(fn, args):
                 args_e = tuple(self(arg) for arg in args)
-                if len(args) == 2 and fn.val in infix_strs:
-                    return f"({args_e[0]} {infix_strs[fn.val]} {args_e[1]})"
-                if len(args) == 1 and fn.val in unary_strs:
-                    return f"{unary_strs[fn.val]}{args_e[0]}"
+                if len(args) == 2:
+                    return f"({args_e[0]} {fn.val} {args_e[1]})"
+                if len(args) == 1:
+                    return f"{fn.val}{args_e[0]}"
                 return f"{self(fn)}({', '.join(args_e)})"
             case GlamEinsum(op, tns, idxs, arg):
-                op_str = infix_strs.get(op.val, op.val.__name__)
+                op_str = op.val
                 self.exec(
                     f"{self.feed}{self(tns)}["
                     f"{', '.join(self(idx) for idx in idxs)}] "

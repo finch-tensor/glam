@@ -2,10 +2,82 @@ from finchlite.compile import ExtentFType, dimension, NotationCompiler
 import finchlite.finch_assembly as asm
 import finchlite.finch_notation as ntn
 from finchlite.symbolic import Namespace, Reflector
+from finchlite.algebra import overwrite, promote_max, promote_min
+
+import operator
 
 import glam.nodes as glm
 
 import numpy as np
+
+nary_ops = {
+    "add": operator.add,
+    "subtract": operator.sub,
+    "multiply": operator.mul,
+    "divide": operator.truediv,
+    "floor_divide": operator.floordiv,
+    "remainder": operator.mod,
+    "power": operator.pow,
+    "equal": operator.eq,
+    "not_equal": operator.ne,
+    "less": operator.lt,
+    "less_equal": operator.le,
+    "greater": operator.gt,
+    "greater_equal": operator.ge,
+    "bitwise_and": operator.and_,
+    "bitwise_or": operator.or_,
+    "bitwise_xor": operator.xor,
+    "bitwise_left_shift": operator.lshift,
+    "bitwise_right_shift": operator.rshift,
+    "logical_and": np.logical_and,
+    "logical_or": np.logical_or,
+    "logical_not": np.logical_not,
+    "minimum": promote_min,
+    "maximum": promote_max,
+    "overwrite": overwrite,
+    "logaddexp": np.logaddexp,
+}
+
+unary_ops = {
+    "positive": operator.pos,
+    "negative": operator.neg,
+    "bitwise_invert": operator.invert,
+    "logical_not": np.logical_not,
+    "absolute": operator.abs,
+    "sqrt": np.sqrt,
+    "exp": np.exp,
+    "log": np.log,
+    "log1p": np.log1p,
+    "log10": np.log10,
+    "log2": np.log2,
+    "sin": np.sin,
+    "cos": np.cos,
+    "tan": np.tan,
+    "sinh": np.sinh,
+    "cosh": np.cosh,
+    "tanh": np.tanh,
+    "asin": np.arcsin,
+    "arcsin": np.arcsin,
+    "acos": np.arccos,
+    "arccos": np.arccos,
+    "atan": np.arctan,
+    "arctan": np.arctan,
+    "asinh": np.arcsinh,
+    "arcsinh": np.arcsinh,
+    "acosh": np.arccosh,
+    "arccosh": np.arccosh,
+    "atanh": np.arctanh,
+    "arctanh": np.arctanh,
+}
+
+reduction_ops = {
+    "sum": operator.add,
+    "prod": operator.mul,
+    "all": np.logical_and,
+    "any": np.logical_or,
+    "min": promote_min,
+    "max": promote_max,
+}
 
 class FinchLiteBackend:
     def __init__(self):
@@ -17,6 +89,20 @@ class FinchLiteBackend:
 
     def _set_var_type_dict(self, var_type_dict):
         self.var_type_dict = var_type_dict
+
+    def _lower_literal(self, literal):
+        if isinstance(literal,int):
+            return np.int64(literal)
+        elif isinstance(literal,float):
+            return np.float64(literal)
+        elif literal in unary_ops:
+            return unary_ops[literal]
+        elif literal in nary_ops:
+            return nary_ops[literal]
+        elif literal in reduction_ops:
+            return reduction_ops[literal]
+        else:
+            return literal
     
     def _generate_loop_nest(self, idx_list, loop_bound_var, loop_body):
         if len(idx_list) == 0:
@@ -55,7 +141,7 @@ class FinchLiteBackend:
     def _einsum_lower(self, root):
         match root:
             case glm.Literal(value):
-                return ntn.Literal(value)
+                return ntn.Literal(self._lower_literal(value))
             case glm.Access(tns, idxs):
                 if tns.name not in self.var_unpack_map:
                     self.var_unpack_map[tns.name] = self.namespace.freshen(tns.name, "prime")
@@ -181,7 +267,7 @@ class FinchLiteBackend:
                 return asm.Variable(tns.name, self.var_type_dict[tns.name])
             case glm.Call(op, args):
                 return asm.Call(
-                    asm.Literal(op.val),
+                    asm.Literal(self._lower_literal(op.val)),
                     tuple([self._glam_lower(arg) for arg in args])
                 )
             case glm.Produces(tns):
