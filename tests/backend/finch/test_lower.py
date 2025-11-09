@@ -10,8 +10,9 @@ from glam.nodes import (
     Index,
     Produces,
 )
-from glam.backend import FinchBackend
-import numpy
+from glam.backend.finch import FinchBackend
+import finch
+import numpy as np
 
 
 @pytest.mark.parametrize(
@@ -78,4 +79,4 @@ def test_compile_to_finch(glam_ast, input, expected_output):
     t = finch.asarray(np.asarray(0))
     N = finch.asarray(np.asarray(3))
     res = backend(glam_ast, G=G, t=t, N=N)
-    assert_equal(res.todense(), expected_output)
+    np.testing.assert_equal(res.todense(), expected_output)
