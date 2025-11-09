@@ -1,6 +1,7 @@
 import glam.nodes as glm
 import finch
 
+
 class FinchBackend:
     def __init__(self):
         self.xp = finch
@@ -27,8 +28,8 @@ class FinchBackend:
                 vals = [self._einsum_lower(arg, loops, kwargs) for arg in self.args]
                 return func(*vals)
             case _:
-                raise Exception(f"[Einsum Lower] Unrecognized node: {root}")  
-    
+                raise Exception(f"[Einsum Lower] Unrecognized node: {root}")
+
     def _glam_lower(self, root):
         match root:
             case glm.GlamEinsum(op, tns, idxs, arg):
@@ -52,7 +53,7 @@ class FinchBackend:
 
             case glm.GlamLoop(cond, bodies):
                 loop_cond = self._einsum_lower(cond)
-                assert(isinstance(loop_cond, bool))
+                assert isinstance(loop_cond, bool)
                 while loop_cond:
                     for body in bodies:
                         res = self._glam_lower(body)
@@ -60,14 +61,14 @@ class FinchBackend:
                             return res
 
                     loop_cond = self._einsum_lower(cond)
-                    assert(isinstance(loop_cond, bool))
+                    assert isinstance(loop_cond, bool)
 
             case glm.GlamBody(bodies):
                 for body in bodies:
                     res = self._glam_lower(body)
                     if isinstance(body, glm.Produces):
                         return res
-            
+
             case _:
                 raise Exception(f"[Glam Lower] Unrecognized node: {root}")
 

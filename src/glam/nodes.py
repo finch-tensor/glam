@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Self, cast
 
+
 class Term:
     @abstractmethod
     def head(self) -> Any:
@@ -20,6 +21,7 @@ class Term:
         """
         ...
 
+
 @dataclass(frozen=True, eq=True)
 class TermTree(Term, ABC):
     @property
@@ -27,6 +29,7 @@ class TermTree(Term, ABC):
     def children(self) -> list[Term]:
         """Return the children (AKA tail) of the S-expression."""
         ...
+
 
 class GlamNode(Term):
     @classmethod
@@ -47,17 +50,19 @@ class GlamNode(Term):
         ctx = GlamPrinterContext()
         res = ctx(self)
         return res if res is not None else ctx.emit()
-    
+
+
 class GlamTree(GlamNode, TermTree):
     @property
     @abstractmethod
     def children(self) -> list[GlamNode]:  # type: ignore[override]
         ...
 
+
 class GlamEinsumExpr(GlamNode, ABC):
     @abstractmethod
-    def get_idxs(self) -> set["Index"]:
-        ...
+    def get_idxs(self) -> set["Index"]: ...
+
 
 @dataclass(eq=True, frozen=True)
 class GlamBody(GlamTree):
@@ -77,6 +82,7 @@ class GlamBody(GlamTree):
     @property
     def children(self):
         return [*self.bodies]
+
 
 @dataclass(eq=True, frozen=True)
 class Literal(GlamEinsumExpr):
@@ -198,6 +204,7 @@ class Call(GlamEinsumExpr, GlamTree):
             idxs.update(arg.get_idxs())
         return idxs
 
+
 @dataclass(eq=True, frozen=True)
 class GlamLoop(GlamTree):
     cond: Call
@@ -206,14 +213,17 @@ class GlamLoop(GlamTree):
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         if len(children) < 2:
-            raise ValueError("GlamLoop expects at least 2 child (cond + atleast 1 body)")
-        cond = cast(Call,children[0])
+            raise ValueError(
+                "GlamLoop expects at least 2 child (cond + atleast 1 body)"
+            )
+        cond = cast(Call, children[0])
         bodies = cast(tuple[GlamNode, ...], children[1:])
         return cls(cond, bodies)
 
     @property
     def children(self):
         return [self.cond, *self.bodies]
+
 
 @dataclass(eq=True, frozen=True)
 class Produces(GlamTree):
@@ -235,7 +245,8 @@ class Produces(GlamTree):
     @classmethod
     def from_children(cls, *args):
         return cls(args)
-    
+
+
 @dataclass(eq=True, frozen=True)
 class GlamEinsum(GlamTree):
     """
@@ -274,7 +285,8 @@ class GlamEinsum(GlamTree):
     def children(self):
         return [self.op, self.tns, self.idxs, self.arg]
 
-class GlamPrinterContext():
+
+class GlamPrinterContext:
     def __init__(self, tab="    ", indent=0):
         self.tab = tab
         self.indent = indent

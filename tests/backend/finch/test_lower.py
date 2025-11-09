@@ -1,17 +1,18 @@
 import pytest
-from glam.nodes import ( 
-    GlamBody, 
-    GlamEinsum, 
-    Literal, 
-    Alias, 
-    GlamLoop, 
-    Call, 
-    Access, 
-    Index, 
-    Produces
+from glam.nodes import (
+    GlamBody,
+    GlamEinsum,
+    Literal,
+    Alias,
+    GlamLoop,
+    Call,
+    Access,
+    Index,
+    Produces,
 )
 from glam.backend import FinchBackend
 import numpy
+
 
 @pytest.mark.parametrize(
     "glam_ast, input, expected_output",
@@ -19,32 +20,54 @@ import numpy
         (
             GlamBody(
                 bodies=(
-                    GlamEinsum(op=Literal("overwrite"), tns=Alias('t'), idxs=(), arg=Literal(np.int64(0))), 
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Literal(np.int64(0)),
+                    ),
                     GlamLoop(
-                        cond=Call(op=Literal("less"), args=(Access(tns=Alias('t'), idxs=()), Access(tns=Alias('N'), idxs=()))), 
+                        cond=Call(
+                            op=Literal("less"),
+                            args=(
+                                Access(tns=Alias("t"), idxs=()),
+                                Access(tns=Alias("N"), idxs=()),
+                            ),
+                        ),
                         bodies=(
                             GlamEinsum(
-                                op=Literal("min"), 
-                                tns=Alias('G'), 
-                                idxs=(Index('i'), Index('j')), 
+                                op=Literal("min"),
+                                tns=Alias("G"),
+                                idxs=(Index("i"), Index("j")),
                                 arg=Call(
-                                    op=Literal("add"), 
+                                    op=Literal("add"),
                                     args=(
-                                        Access(tns=Alias('G'), idxs=(Index('i'), Index('k'))), 
-                                        Access(tns=Alias('G'), idxs=(Index('k'), Index('j')))
-                                    )
-                                )
-                            ), 
-                            GlamEinsum(op=Literal("sum"), tns=Alias('t'), idxs=(), arg=Literal(np.int64(1))),
-                        )
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("sum"),
+                                tns=Alias("t"),
+                                idxs=(),
+                                arg=Literal(np.int64(1)),
+                            ),
+                        ),
                     ),
-                    Produces(Alias('G'))
+                    Produces(Alias("G")),
                 )
             ),
             np.array([[0, 1, 100000], [100000, 0, 1], [100000, 100000, 0]]),
-            np.array([[0, 1, 2], [100000, 0, 1], [100000, 100000, 0]])
+            np.array([[0, 1, 2], [100000, 0, 1], [100000, 100000, 0]]),
         )
-    ]
+    ],
 )
 def test_compile_to_finch(glam_ast, input, expected_output):
     backend = FinchBackend()

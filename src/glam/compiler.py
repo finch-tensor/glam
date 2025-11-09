@@ -1,10 +1,11 @@
 from .parser import parse_glam
 from .backend.finchlite import FinchLiteBackend
 
+
 class GlamCompiler:
     def __init__(self, backend):
         self.backend = backend
-    
+
     def __call__(self, prgm, *args):
         ast = parse_glam(prgm)
 
