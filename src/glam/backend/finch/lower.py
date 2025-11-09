@@ -15,18 +15,14 @@ class FinchBackend:
                 return self.xp.full(shape, value)
             case glm.Access(tns, idxs):
                 assert len(idxs) == len(set(idxs))
+                perm = [self.idxs.index(idx) for idx in loops if idx in self.idxs]
                 tns_access = self.var_map[tns.name]
-                access_idx = [i for i in range(len(loops)) if loops[i] not in idxs]
-
-                if len(access_idx) == 0:
-                    return tns_access
-                else:
-                    return self.xp.expand_dims(tns_access, access_idx)
+                tns_access = self.xp.permute_dims(tns_access, perm)
+                return self.xp.expand_dims(
+                    tns_access, [i for i in range(len(loops)) if loops[i] not in idxs]
+                )
             case glm.Call(op, args):
-                if len(args) == 1:
-                    func = getattr(self.xp, op.val)
-                else:
-                    func = getattr(self.xp, op.val)
+                func = getattr(self.xp, op.val)
                 vals = [self._einsum_lower(arg, loops) for arg in args]
                 return func(*vals)
             case _:
@@ -48,7 +44,7 @@ class FinchBackend:
                     val = arg
                 dropped = [idx for idx in loops if idx in idxs]
                 axis = [dropped.index(idx) for idx in idxs]
-                self.var_map[tns.name] = val
+                self.var_map[tns.name] = self.xp.permute_dims(val, axis)
 
             case glm.Produces(tns):
                 return self.var_map[tns.name]
