@@ -110,12 +110,13 @@ reduction_ops = {
     "mean": "mean",
     "std": "std",
     "var": "var",
-    "count_nonzero": "count_nonzero"
+    "count_nonzero": "count_nonzero",
 }
 
 # The grammar is stratified to support operator precedence.
 # at https://www.craftinginterpreters.com/parsing-expressions.html
-lark_parser = Lark("""
+lark_parser = Lark(
+    """
     %import common.CNAME
     %import common.SIGNED_INT
     %import common.SIGNED_FLOAT
@@ -190,7 +191,8 @@ lark_parser = Lark("""
     IDX: CNAME
     TNS: CNAME
     FUNC_NAME: CNAME
-""")
+"""
+)
 
 
 def _parse_einsum_expr(t: Tree) -> glm.GlamEinsumExpr:
@@ -224,7 +226,9 @@ def _parse_einsum_expr(t: Tree) -> glm.GlamEinsumExpr:
             | "add_expr"
             | "mul_expr",
             args,
-        ) if len(args) > 1:
+        ) if (
+            len(args) > 1
+        ):
             expr = _parse_einsum_expr(args[0])
             for i in range(1, len(args), 2):
                 arg = _parse_einsum_expr(args[i + 1])
@@ -270,6 +274,7 @@ def _parse_einsum_expr(t: Tree) -> glm.GlamEinsumExpr:
         case _:
             raise ValueError(f"Unknown tree structure: {t}")
 
+
 def _parse_glam_body(t: Tree) -> glm.GlamNode:
     match t:
         case Tree("prgm", prgm_nodes):
@@ -277,24 +282,27 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
             for prgm_node in prgm_nodes:
                 glm_nodes.append(_parse_glam_body(prgm_node))
             return glm.GlamBody(tuple(glm_nodes))
-        
-        case Tree("loop", [
-                Token("WHILE", _), 
-                cond_tree, 
+
+        case Tree(
+            "loop",
+            [
+                Token("WHILE", _),
+                cond_tree,
                 Tree("loop_body", loop_body),
-                Token("END", _), 
-            ]):
+                Token("END", _),
+            ],
+        ):
             cond = _parse_einsum_expr(cond_tree)
             glm_loop_body = []
             for looped_stmt in loop_body:
                 glm_loop_body.append(_parse_glam_body(looped_stmt))
             return glm.GlamLoop(bodies=tuple(glm_loop_body), cond=cond)
-        
+
         case Tree("return", [Token("RETURN", _), tns]):
             return glm.Produces(glm.Alias(tns.value))
 
-        case Tree("einsum", 
-            [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
+        case Tree(
+            "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
         ):
             arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
             return glm.GlamEinsum(
@@ -304,7 +312,8 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
                 arg,
             )
 
-        case Tree("einsum", 
+        case Tree(
+            "einsum",
             [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
         ):
             arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
@@ -316,11 +325,12 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
                 idxs_exprs,
                 arg,  # type: ignore[union-attr]
             )
-        
+
         case _:
             raise ValueError(
                 f"Expected top-level loop block, einop or return but got {t.data}"
             )
+
 
 def parse_glam(prgm: str) -> glm.GlamNode:
     tree = lark_parser.parse(prgm)

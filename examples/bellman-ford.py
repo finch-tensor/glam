@@ -1,4 +1,5 @@
 import numpy as np
+
 np.set_printoptions(suppress=True)
 
 from glam import parse_glam, GlamCompiler
@@ -23,10 +24,12 @@ bf_glam_prgm = """
 
 if __name__ == "__main__":
     # Inputs
-    A = [[0,        1,      100000,     10000], 
-        [100000,    0,      1,          10000], 
-        [100000,    100000, 0,          1    ], 
-        [100000,    100000, 100000,     0.   ]]
+    A = [
+        [0, 1, 100000, 10000],
+        [100000, 0, 1, 10000],
+        [100000, 100000, 0, 1],
+        [100000, 100000, 100000, 0.0],
+    ]
     G = [0, 100000, 100000, 100000]
 
     A_buf = BufferizedNDArray(np.array(A, dtype=np.float64))
@@ -34,7 +37,9 @@ if __name__ == "__main__":
 
     # Compile Glam
     glam_prgm = parse_glam(bf_glam_prgm)
-    output_asm = GlamCompiler()(glam_prgm, {"G": ftype(G_buf), "A": ftype(A_buf), "N": np.int64, "t": np.int64})
+    output_asm = GlamCompiler()(
+        glam_prgm, {"G": ftype(G_buf), "A": ftype(A_buf), "N": np.int64, "t": np.int64}
+    )
     asm_mod = asm.AssemblyInterpreter()(output_asm)
 
     # Run kernel and print result

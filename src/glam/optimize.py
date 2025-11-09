@@ -1,19 +1,22 @@
 from . import nodes as glm
 from finchlite.symbolic import PostWalk, Rewrite
 
+
 def optimize(prgm: glm.GlamNode) -> glm.GlamNode:
     prgm = apply_active_set_opt(prgm)
     return prgm
 
+
 def apply_active_set_opt(root: glm.GlamNode):
     """
-        Within the GlamLoop body, any in-place updates need to be
-        double buffered. This is not an optimization but it provides two
-        benefits
-            1. Finch Notation expects double buffering
-            2. It provides access to the result from the previous and
-                current iteration which is needed for other optimizations.
+    Within the GlamLoop body, any in-place updates need to be
+    double buffered. This is not an optimization but it provides two
+    benefits
+        1. Finch Notation expects double buffering
+        2. It provides access to the result from the previous and
+            current iteration which is needed for other optimizations.
     """
+
     def rule_0(node):
         return node
         # match node:
@@ -23,4 +26,5 @@ def apply_active_set_opt(root: glm.GlamNode):
 
         #             ]
         #         return node
+
     return Rewrite(PostWalk(rule_0))(root)
