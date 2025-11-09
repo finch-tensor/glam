@@ -25,7 +25,7 @@ import numpy as np
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
-                        arg=Literal(np.int64(0)),
+                        arg=Literal(0),
                     ),
                     GlamLoop(
                         cond=Call(
@@ -58,7 +58,7 @@ import numpy as np
                                 op=Literal("sum"),
                                 tns=Alias("t"),
                                 idxs=(),
-                                arg=Literal(np.int64(1)),
+                                arg=Literal(1),
                             ),
                         ),
                     ),

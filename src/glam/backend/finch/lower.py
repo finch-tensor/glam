@@ -15,17 +15,19 @@ class FinchBackend:
                 return self.xp.full(shape, value)
             case glm.Access(tns, idxs):
                 assert len(idxs) == len(set(idxs))
-                perm = [idxs.index(idx) for idx in loops if idx in idxs]
-                tns = self.xp.transpose(self.var_map[tns], perm)
-                return self.xp.expand_dims(
-                    tns, [i for i in range(len(loops)) if loops[i] not in idxs]
-                )
+                tns_access = self.var_map[tns.name]
+                access_idx = [i for i in range(len(loops)) if loops[i] not in idxs]
+
+                if len(access_idx) == 0:
+                    return tns_access
+                else:
+                    return self.xp.expand_dims(tns_access, access_idx)
             case glm.Call(op, args):
                 if len(args) == 1:
-                    func = getattr(self.xp, op)
+                    func = getattr(self.xp, op.val)
                 else:
-                    func = getattr(self.xp, op)
-                vals = [self._einsum_lower(arg, loops) for arg in self.args]
+                    func = getattr(self.xp, op.val)
+                vals = [self._einsum_lower(arg, loops) for arg in args]
                 return func(*vals)
             case _:
                 raise Exception(f"[Einsum Lower] Unrecognized node: {root}")
@@ -38,21 +40,21 @@ class FinchBackend:
                 loops = sorted(loops)
                 arg = self._einsum_lower(arg, loops)
                 axis = tuple(i for i in range(len(loops)) if loops[i] not in idxs)
-                if op.val is not "overwrite":
-                    op = getattr(self.xp, op.val)
-                    val = op(arg, axis=axis)
+                if op.val != "overwrite":
+                    xp_func = getattr(self.xp, op.val)
+                    val = xp_func(arg, axis=axis)
                 else:
                     assert set(idxs) == set(loops)
                     val = arg
                 dropped = [idx for idx in loops if idx in idxs]
                 axis = [dropped.index(idx) for idx in idxs]
-                self.var_map[tns] = self.xp.transpose(val, axis)
+                self.var_map[tns.name] = val
 
             case glm.Produces(tns):
-                return self.var_map[tns]
+                return self.var_map[tns.name]
 
             case glm.GlamLoop(cond, bodies):
-                loop_cond = self._einsum_lower(cond)
+                loop_cond = self._einsum_lower(cond, cond.get_idxs())
                 assert isinstance(loop_cond, bool)
                 while loop_cond:
                     for body in bodies:
