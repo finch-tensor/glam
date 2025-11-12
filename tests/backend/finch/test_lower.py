@@ -55,10 +55,13 @@ import numpy as np
                                 ),
                             ),
                             GlamEinsum(
-                                op=Literal("sum"),
+                                op=Literal("overwrite"),
                                 tns=Alias("t"),
                                 idxs=(),
-                                arg=Literal(1),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                                ),
                             ),
                         ),
                     ),
@@ -74,7 +77,7 @@ def test_compile_to_finch(glam_ast, input, expected_output):
     backend = FinchBackend()
 
     G = finch.Tensor(input).to_storage(
-        finch.Storage(finch.Dense(finch.SparseList(finch.Element(finch.int64(0.0)))))
+        finch.Storage(finch.Dense(finch.SparseList(finch.Element(finch.int64(100000)))))
     )
     t = finch.asarray(np.asarray(0))
     N = finch.asarray(np.asarray(3))

@@ -1,4 +1,5 @@
 import glam.nodes as glm
+import numpy as np
 import finch
 
 
@@ -11,11 +12,12 @@ class FinchBackend:
         match root:
             case glm.Literal(value):
                 # Create a scalar array with the same shape as needed
-                shape = [1] * len(loops)
-                return self.xp.full(shape, value)
+                # shape = [1] * len(loops)
+                # return self.xp.full(shape, value)
+                return finch.asarray(np.asarray(value))
             case glm.Access(tns, idxs):
                 assert len(idxs) == len(set(idxs))
-                perm = [self.idxs.index(idx) for idx in loops if idx in self.idxs]
+                perm = [idxs.index(idx) for idx in loops if idx in idxs]
                 tns_access = self.var_map[tns.name]
                 tns_access = self.xp.permute_dims(tns_access, perm)
                 return self.xp.expand_dims(
@@ -24,6 +26,7 @@ class FinchBackend:
             case glm.Call(op, args):
                 func = getattr(self.xp, op.val)
                 vals = [self._einsum_lower(arg, loops) for arg in args]
+                # TODO: add checks for operations for example, less than comparisons need to happen on 2 scalars
                 return func(*vals)
             case _:
                 raise Exception(f"[Einsum Lower] Unrecognized node: {root}")
@@ -50,7 +53,7 @@ class FinchBackend:
                 return self.var_map[tns.name]
 
             case glm.GlamLoop(cond, bodies):
-                loop_cond = self._einsum_lower(cond, cond.get_idxs())
+                loop_cond = self._einsum_lower(cond, cond.get_idxs()).__bool__()
                 assert isinstance(loop_cond, bool)
                 while loop_cond:
                     for body in bodies:
@@ -58,7 +61,7 @@ class FinchBackend:
                         if isinstance(body, glm.Produces):
                             return res
 
-                    loop_cond = self._einsum_lower(cond)
+                    loop_cond = self._einsum_lower(cond, cond.get_idxs()).__bool__()
                     assert isinstance(loop_cond, bool)
 
             case glm.GlamBody(bodies):

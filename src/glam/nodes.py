@@ -116,6 +116,10 @@ class Index(GlamEinsumExpr):
     def get_idxs(self) -> set["Index"]:
         return {self}
 
+    def __lt__(self, other):
+        """Defines the less than operator for sorting instances"""
+        return self.name < other.name
+
 
 @dataclass(eq=True, frozen=True)
 class Alias(GlamEinsumExpr):
