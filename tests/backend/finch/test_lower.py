@@ -65,7 +65,7 @@ import numpy as np
                             ),
                         ),
                     ),
-                    Produces(Alias("G")),
+                    Produces((Alias("G"),)),
                 )
             ),
             np.array([[0, 1, 100000], [100000, 0, 1], [100000, 100000, 0]]),

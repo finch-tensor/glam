@@ -120,7 +120,7 @@ class Access(GlamEinsumExpr, GlamTree):
         idxs: The indices at which to access the tensor.
     """
 
-    tns: GlamEinsumExpr
+    tns: Alias
     idxs: tuple[GlamEinsumExpr, ...]
 
     @classmethod

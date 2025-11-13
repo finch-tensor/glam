@@ -1,6 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from typing import Any, Self
 
 
@@ -28,3 +29,10 @@ class TermTree(Term, ABC):
     def children(self) -> list[Term]:
         """Return the children (AKA tail) of the S-expression."""
         ...
+
+
+def PostOrderDFS(node: Term) -> Iterator[Term]:
+    if isinstance(node, TermTree):
+        for arg in node.children:
+            yield from PostOrderDFS(arg)
+    yield node
