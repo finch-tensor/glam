@@ -332,6 +332,9 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
             )
 
 
+# TODO: After GLAM parsing we need to test for semantics and output validity/errors
+#   - If a variable has not been defined
+#   - If a einsum statement is a loop is full of constants move it out of the loop
 def parse_glam(prgm: str) -> glm.GlamNode:
     tree = lark_parser.parse(prgm)
     # Strip the start rule and forward to recursive parsing function.
