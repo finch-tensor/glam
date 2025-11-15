@@ -1,8 +1,6 @@
 from . import nodes as glm
 from dataclasses import dataclass
 from .symbolic.environment import Namespace
-from .symbolic.rewriters import PostWalk, Rewrite
-
 
 def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
     opt_glam_body = []

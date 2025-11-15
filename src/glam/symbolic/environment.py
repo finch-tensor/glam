@@ -3,7 +3,6 @@ from collections import defaultdict
 from .term import PostOrderDFS
 from ..nodes import GlamEinsum
 
-
 class Namespace:
     """
         Namespace
