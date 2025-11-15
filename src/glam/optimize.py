@@ -2,6 +2,7 @@ from . import nodes as glm
 from dataclasses import dataclass
 from .symbolic.environment import Namespace
 
+
 def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
     opt_glam_body = []
     namespace = Namespace(prgm, input_var_list)
@@ -135,6 +136,12 @@ def apply_early_stop(root: glm.GlamNode, namespace: Namespace):
     # that are used outside the loop. This is used to see if we can ignore certain statements in the
     # loop when deciding if we can early stop.
     return root
+
+
+def apply_buffer_swap():
+    # TODO: useful for connected components where we are assigning G_next to G. GLAM needs to realize
+    # that this is an actual assign and not a buffer swap.
+    pass
 
 
 def rewrite_as_nodes(root: glm.GlamNode):
