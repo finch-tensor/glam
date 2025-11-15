@@ -3,6 +3,7 @@ from collections import defaultdict
 from .term import PostOrderDFS
 from ..nodes import GlamEinsum
 
+
 class Namespace:
     """
         Namespace
@@ -12,7 +13,7 @@ class Namespace:
     to avoid name collisions.
     """
 
-    def __init__(self, root=None, input_var_list=[]):
+    def __init__(self, root=None, input_args=[]):
         self.counts = defaultdict(int)
 
         if root is not None:
@@ -20,7 +21,7 @@ class Namespace:
                 if isinstance(node, GlamEinsum) and node.tns.name not in self.counts:
                     self.freshen(node.tns.name)
 
-        for input_var in input_var_list:
+        for input_var in input_args:
             if input_var not in self.counts:
                 self.freshen(input_var)
 

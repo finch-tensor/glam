@@ -18,9 +18,11 @@ from glam.nodes import (
 
 
 @pytest.mark.parametrize(
-    "input_ast, expected_opt_ast",
+    "input_args, input_ast, expected_opt_ast",
     [
+        # Test Case 1: Floyd Warshall
         (
+            ["G", "t", "N"],
             GlamLoop(
                 cond=Call(
                     op=Literal("less"),
@@ -113,11 +115,104 @@ from glam.nodes import (
                     ),
                 ),
             ),
+        ),
+
+        # Test Case 2: Bellman Ford
+        (
+            ["G", "A", "t", "N"],
+            GlamLoop(
+                cond=Call(
+                    op=Literal("less"),
+                    args=(
+                        Access(tns=Alias("t"), idxs=()),
+                        Access(tns=Alias("N"), idxs=()),
+                    ),
+                ),
+                bodies=(
+                    GlamEinsum(
+                        op=Literal("min"),
+                        tns=Alias("G"),
+                        idxs=(Index("j"),),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"),),
+                                ),
+                                Access(
+                                    tns=Alias("A"),
+                                    idxs=(Index("i"), Index("j")),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                        ),
+                    ),
+                ),
+            ),
+            GlamLoop(
+                cond=Call(
+                    op=Literal("less"),
+                    args=(
+                        Access(tns=Alias("t"), idxs=()),
+                        Access(tns=Alias("N"), idxs=()),
+                    ),
+                ),
+                bodies=(
+                    GlamActiveSetProducer(
+                        prev=Alias("G_prev"),
+                        active_set=Alias("G_active"),
+                        body=GlamActiveSetConsumer(
+                            active_predicate=(
+                                Access(
+                                    tns=Alias("G_active"),
+                                    idxs=(Index("i"),),
+                                ),
+                            ),
+                            body=GlamEinsum(
+                                op=Literal("min"),
+                                tns=Alias("G"),
+                                idxs=(Index("j"),),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"),),
+                                        ),
+                                        Access(
+                                            tns=Alias("A"),
+                                            idxs=(Index("i"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                        ),
+                    ),
+                ),
+            ),
         )
     ],
 )
-def test_apply_active_set(input_ast, expected_opt_ast):
-    namespace = Namespace(input_ast, ["G", "t", "n"])
+def test_apply_active_set(input_args, input_ast, expected_opt_ast):
+    namespace = Namespace(input_ast, input_args)
     opt_ast = apply_active_set(input_ast, namespace)
     assert opt_ast == expected_opt_ast
 
@@ -134,20 +229,36 @@ def test_apply_active_set(input_ast, expected_opt_ast):
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
-                        op=Literal("min"),
-                        tns=Alias("G"),
-                        idxs=(Index("i"), Index("j")),
-                        arg=Call(
-                            op=Literal("add"),
-                            args=(
+                    GlamActiveSetProducer(
+                        prev=Alias("G_prev"),
+                        active_set=Alias("G_active"),
+                        body=GlamActiveSetConsumer(
+                            active_predicate=(
                                 Access(
-                                    tns=Alias("G"),
+                                    tns=Alias("G_active"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G"),
+                                    tns=Alias("G_active"),
                                     idxs=(Index("k"), Index("j")),
+                                ),
+                            ),
+                            body=GlamEinsum(
+                                op=Literal("min"),
+                                tns=Alias("G"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
                                 ),
                             ),
                         ),
@@ -249,9 +360,7 @@ def test_apply_active_set(input_ast, expected_opt_ast):
     ],
 )
 def test_active_set_rewrite(input_ast, expected_opt_ast):
-    namespace = Namespace(input_ast, ["G", "t", "n"])
-    opt_ast = apply_active_set(input_ast, namespace)
-    rw_ast = rewrite_as_nodes(opt_ast)
+    rw_ast = rewrite_as_nodes(input_ast)
     assert rw_ast == expected_opt_ast
 
 # @pytest.mark.parametrize(
