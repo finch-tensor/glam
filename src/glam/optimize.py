@@ -131,6 +131,9 @@ def apply_active_set(root: glm.GlamLoop, namespace: Namespace):
 
 
 def apply_early_stop(root: glm.GlamNode, namespace: Namespace):
+    # TODO: Add logic to traverse through statements outside to loop to develop a list of variables
+    # that are used outside the loop. This is used to see if we can ignore certain statements in the
+    # loop when deciding if we can early stop.
     return root
 
 
@@ -153,6 +156,8 @@ def rewrite_as_nodes(root: glm.GlamNode):
                     glam_body += rw
                 else:
                     glam_body.append(rw)
+            # TODO: Add support where it looks through loop and initializes
+            # active sets outside the loop.
             return glm.GlamLoop(cond, tuple(glam_body))
         case GlamActiveSetConsumer(body, active_predicate):
             if len(active_predicate) > 1:
