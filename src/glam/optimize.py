@@ -9,7 +9,7 @@ def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
 
     for body in prgm.bodies:
         if isinstance(body, glm.GlamLoop):
-            as_opt_body = apply_active_set(body, namespace)
+            as_opt_body = apply_active_set_annotation(body, namespace)
             as_es_opt_body = apply_early_stop(as_opt_body, namespace)
             opt_glam_body.append(as_es_opt_body)
         else:
@@ -18,20 +18,14 @@ def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
 
 
 @dataclass(eq=True, frozen=True)
-class GlamActiveSetConsumer(glm.GlamTree):
-    body: glm.GlamEinsum
+class GlamActiveSetConsumer(glm.GlamEinsum):
     active_predicate: tuple[glm.Access, ...]
-
-    @property
-    def children(self):
-        return [*self.body.children, *self.active_predicate]
 
 
 @dataclass(eq=True, frozen=True)
 class GlamActiveSetProducer(glm.GlamNode):
     # tuple format: (prev, active_set)
     producer_var: tuple[(glm.Alias, glm.Alias), ...]
-    need_explicit_defn: bool
     body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
 
 
@@ -41,7 +35,29 @@ idempotent_ops = [
 ]
 
 
+def _get_updated_vars(root: glm.GlamLoop):
+    """
+    Helper function that recursively loops through the body of a loop
+    to identify all the variables that are being updated in the loop.
+
+    Returns: A set of tuple(variable_name, dimension)
+    """
+    updated_vars = set()
+    for body in root.bodies:
+        if isinstance(body, glm.GlamEinsum):
+            updated_vars.add((body.tns.name, len(body.idxs)))
+        elif isinstance(body, glm.GlamLoop):
+            updated_vars.update(_get_updated_vars(root))
+        else:
+            raise ValueError("Unexpected body node!")
+    return updated_vars
+
+
 def _get_active_set_predicate(ein: glm.GlamEinsum, updated_var_map: dict):
+    """
+    Loops through the arguments of an einsum expression and returns a
+    list of active set access that needed to be added as a predicate.
+    """
     predicate = []
 
     assert isinstance(ein.arg, glm.Call)
@@ -53,165 +69,138 @@ def _get_active_set_predicate(ein: glm.GlamEinsum, updated_var_map: dict):
     return predicate
 
 
-def _is_active_set_applicable(ein: glm.GlamEinsum, updated_var_map: dict):
-    # [COND 1]: Operation must be idempotent
-    # [COND 2]: Operation must involve a reduction of a non-constant value
-    return (
-        ein.op.val in idempotent_ops
-        and isinstance(ein.arg, glm.Call)
-        and len(ein.arg.get_idxs()) > len(ein.idxs)
-    )
-
-
-def _build_updated_var_map(root: glm.GlamLoop, namespace: Namespace):
-    updated_var_map = {}
+def _add_active_set_consumers(root: glm.GlamLoop, updated_var_map: dict):
+    """
+    Loops through the loop body and identified einsums that can benefit from
+    active set optimization. The conditions for an einsum to benefit from the
+    optimization is
+        - Operation must be idempotent
+        - Operation must involve a reduction of a non-constant value
+    """
+    output_list = []
     for body in root.bodies:
-        if isinstance(body, glm.GlamEinsum):
-            if body.tns.name not in updated_var_map:
-                var_name = body.tns.name
-                updated_var_map[var_name] = (
-                    namespace.freshen(var_name + "_prev"),
-                    namespace.freshen(var_name + "_active"),
-                    len(body.idxs),
-                )
-        if isinstance(body, glm.GlamLoop):
-            updated_var_map.update(_build_updated_var_map(root, namespace))
-    return updated_var_map
-
-
-def _get_updated_vars(root: glm.GlamLoop):
-    updated_vars = set()
-    for body in root.bodies:
-        if isinstance(body, glm.GlamEinsum):
-            updated_vars.add(body.tns.name)
-        elif isinstance(body, GlamActiveSetConsumer):
-            updated_vars.add(body.body.tns.name)
-        elif isinstance(body, glm.GlamLoop):
-            updated_vars.update(_get_updated_vars(root))
-        else:
-            raise ValueError("Unexpected body node!")
-    return updated_vars
-
-
-def apply_active_set(root: glm.GlamLoop, namespace: Namespace):
-    # [Step 1] Iterate through the loop body to identify all the
-    # variables that are being updated through einsum statements
-    # and update the map with (prev_var_name, active_var_name, dim)
-    updated_var_map = _build_updated_var_map(root, namespace)
-
-    # [Step 2] Iterate through the loop body to identify all the
-    # statements that can benefit from an active set predicate
-    # Conditions:
-    #   - EinsumOp must be idempotent,
-    #   - reduction must be over more dimensions than the active set itself
-    cnsmr_ir_list = []
-    for body in root.bodies:
-        if isinstance(body, glm.GlamEinsum) and _is_active_set_applicable(body):
-            cnsmr_ir_list.append(
+        if (
+            isinstance(body, glm.GlamEinsum)
+            and isinstance(body.arg, glm.Call)
+            and body.op.val in idempotent_ops
+            and len(body.arg.get_idxs()) > len(body.idxs)
+        ):
+            output_list.append(
                 GlamActiveSetConsumer(
-                    body, tuple(_get_active_set_predicate(body, updated_var_map))
+                    active_predicate=tuple(
+                        _get_active_set_predicate(body, updated_var_map)
+                    ),
+                    op=body.op,
+                    tns=body.tns,
+                    idxs=body.idxs,
+                    arg=body.arg,
                 )
             )
         elif isinstance(body, glm.GlamLoop):
-            cnsmr_ir_list.append(apply_active_set(body))
+            output_list.append(apply_active_set(body))
         else:
-            cnsmr_ir_list.append(body)
+            output_list.append(body)
+    return output_list
 
-    # [Step 3] Iterate through the loop body to identify all the statements
-    # that need to produce active sets.
-    cnsmr_prdcr_ir_list = []
-    producer_set = set()
-    for body in reversed(cnsmr_ir_list):
-        if isinstance(body, GlamActiveSetConsumer):
+
+def _add_active_set_producers(
+    loop_body_list: list, producer_set: set, updated_var_map: dict
+):
+    """
+    Adds producers for the various consumers in the IR. The addition of producers is a two part process.
+    The function identifies which version of the pass is being invoked using the following logic
+        - First pass if producer_set variable is None
+        - Second pass otherwise
+        - The function bails after the second pass if the producer set is not emptied.
+
+    Both passes loop through the IR in the reverse order and annotate statements as producers
+    if there is an entry for them in the producer set.
+
+    The difference between the first and the second pass is that in the first pass the set is populated each time
+    a consumer is identified whereas in the second pass does not do an update for consumers and instead tries to
+    empty out the producer set. The necessity of the second pass is that some producers may occur after consumers
+    with the expectation being that the active set of the previous iteration needs to be used.
+    """
+    first_pass = False
+    if producer_set is None:
+        first_pass = True
+        producer_set = set()
+
+    output_list = []
+    for body in reversed(loop_body_list):
+        if first_pass and isinstance(body, GlamActiveSetConsumer):
             for consumer_vars in body.active_predicate:
                 producer_set.add(consumer_vars.tns.name)
 
-        if isinstance(body, (glm.GlamEinsum, GlamActiveSetConsumer)):
-            tns_name = (
-                body.tns.name
-                if isinstance(body, glm.GlamEinsum)
-                else body.body.tns.name
-            )
-            if tns_name in producer_set:
-                prev_var_name, active_set_name, _ = updated_var_map[tns_name]
-                cnsmr_prdcr_ir_list.insert(
-                    0,
+        if isinstance(body, glm.GlamEinsum):
+            prev_var_name, active_set_name, _ = updated_var_map[body.tns.name]
+            if active_set_name in producer_set:
+                output_list.append(
                     GlamActiveSetProducer(
-                        need_explicit_defn=False,
                         body=body,
-                        active_set=tuple(
-                            [(glm.Alias(active_set_name), glm.Alias(prev_var_name))]
+                        producer_var=tuple(
+                            [(glm.Alias(prev_var_name), glm.Alias(active_set_name))]
                         ),
                     ),
                 )
-                producer_set.remove(tns_name)
+                producer_set.remove(active_set_name)
             else:
-                cnsmr_prdcr_ir_list.insert(0, body)
+                output_list.append(body)
 
         elif isinstance(body, glm.GlamLoop):
-            loop_updated_var_set = _get_updated_vars(body, namespace)
+            loop_updated_var_set = set(
+                [
+                    updated_var_map[var_name][1]
+                    for var_name, _ in _get_updated_vars(body)
+                ]
+            )
 
             producer_vars = []
             for tns_name in producer_set.intersection(loop_updated_var_set):
                 prev_var_name, active_set_name, _ = updated_var_map[tns_name]
                 producer_vars.append((prev_var_name, active_set_name))
 
-            cnsmr_prdcr_ir_list.insert(
-                0,
-                GlamActiveSetProducer(
-                    need_explicit_defn=False,
-                    body=body,
-                    active_set=tuple(producer_vars),
-                ),
-            )
-
-            for producer_var in producer_vars:
-                producer_set.remove(producer_var)
-
-    # [Step 4] Third pass to mark producers that occur after consumer definitions
-    opt_ir = []
-    for body in reversed(cnsmr_prdcr_ir_list):
-        if isinstance(body, (glm.GlamEinsum, GlamActiveSetConsumer)):
-            tns_name = (
-                body.tns.name
-                if isinstance(body, glm.GlamEinsum)
-                else body.body.tns.name
-            )
-            if tns_name in producer_set:
-                prev_var_name, active_set_name, _ = updated_var_map[tns_name]
-                opt_ir.insert(
-                    0,
+            if len(producer_vars) > 0:
+                output_list.append(
                     GlamActiveSetProducer(
-                        need_explicit_defn=True,
                         body=body,
-                        active_set=tuple(
-                            [(glm.Alias(active_set_name), glm.Alias(prev_var_name))]
-                        ),
+                        producer_var=tuple(producer_vars),
                     ),
                 )
-                producer_set.remove(tns_name)
+
+                for producer_var in producer_vars:
+                    producer_set.discard(producer_var)
             else:
-                opt_ir.insert(0, body)
+                output_list.append(body)
 
-        elif isinstance(body, glm.GlamLoop):
-            loop_updated_var_set = _get_updated_vars(body, namespace)
+    if len(producer_set) > 0 and not first_pass:
+        raise Exception(
+            "[Active Set Optimization] Producer set failed to be emptied after two passes!"
+        )
+    elif len(producer_set) > 0:
+        return _add_active_set_producers(loop_body_list, producer_set, updated_var_map)
+    return reversed(output_list)
 
-            producer_vars = []
-            for tns_name in producer_set.intersection(loop_updated_var_set):
-                prev_var_name, active_set_name, _ = updated_var_map[tns_name]
-                producer_vars.append((prev_var_name, active_set_name))
 
-            opt_ir.insert(
-                0,
-                GlamActiveSetProducer(
-                    need_explicit_defn=True,
-                    body=body,
-                    active_set=tuple(producer_vars),
-                ),
-            )
+def apply_active_set_annotation(root: glm.GlamLoop, namespace: Namespace):
+    """
+    Calls a series of helper functions to convert a GLAM loop into
+    an IR where einsums statements are annotated as producers and consumers.
+    This IR assists in the rewrite of GLAM program to introduce active set
+    optimization.
+    """
+    updated_var_map = {}
+    for var_name, var_idxs in _get_updated_vars(root):
+        # tuple format: (prev_var_name, active_var_name, dim)
+        updated_var_map[var_name] = (
+            namespace.freshen(var_name + "_prev"),
+            namespace.freshen(var_name + "_active"),
+            var_idxs,
+        )
 
-            for producer_var in producer_vars:
-                producer_set.remove(producer_var)
+    cnsmr_ir_list = _add_active_set_consumers(root, updated_var_map)
+
+    opt_ir = _add_active_set_producers(cnsmr_ir_list, None, updated_var_map)
 
     return glm.GlamLoop(cond=root.cond, bodies=tuple(opt_ir))
 
