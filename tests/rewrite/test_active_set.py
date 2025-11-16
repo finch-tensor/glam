@@ -4,8 +4,8 @@ import numpy as np
 from glam.symbolic.environment import Namespace
 from glam.rewrite.active_set import (
     apply_active_set_annotation,
-    GlamActiveSetConsumer, 
-    GlamActiveSetProducer
+    GlamActiveSetConsumer,
+    GlamActiveSetProducer,
 )
 from glam.nodes import (
     GlamBody,
@@ -749,7 +749,7 @@ from glam.nodes import (
                 ),
             ),
         ),
-        # Test Case 5: Fictitious Algorithm - Interleaved Producer after Consumer combination
+        # Test Case 6: Fictitious Algorithm - Interleaved Producer after Consumer combination
         (
             ["G", "A", "t", "N"],
             GlamLoop(
@@ -947,6 +947,478 @@ from glam.nodes import (
                                         tns=Alias("G"),
                                         idxs=(Index("k"), Index("j")),
                                     ),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        # Test Case 7: Fictitious Algorithm - Distinct Producers/Consumers in Nested Loops
+        (
+            ["G", "A", "t", "p", "N"],
+            GlamLoop(
+                cond=Call(
+                    op=Literal("less"),
+                    args=(
+                        Access(tns=Alias("t"), idxs=()),
+                        Access(tns=Alias("N"), idxs=()),
+                    ),
+                ),
+                bodies=(
+                    GlamLoop(
+                        cond=Call(
+                            op=Literal("less"),
+                            args=(
+                                Access(tns=Alias("p"), idxs=()),
+                                Access(tns=Alias("N"), idxs=()),
+                            ),
+                        ),
+                        bodies=(
+                            GlamEinsum(
+                                op=Literal("sum"),
+                                tns=Alias("G"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("min"),
+                                tns=Alias("A"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("mul"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("overwrite"),
+                                tns=Alias("p"),
+                                idxs=(),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(Access(tns=Alias("p"), idxs=()), Literal(1)),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("sum"),
+                        tns=Alias("G"),
+                        idxs=(Index("i"), Index("j")),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("k")),
+                                ),
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("k"), Index("j")),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("min"),
+                        tns=Alias("A"),
+                        idxs=(Index("i"), Index("j")),
+                        arg=Call(
+                            op=Literal("mul"),
+                            args=(
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("k")),
+                                ),
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("k"), Index("j")),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                        ),
+                    ),
+                ),
+            ),
+            GlamLoop(
+                cond=Call(
+                    op=Literal("less"),
+                    args=(
+                        Access(tns=Alias("t"), idxs=()),
+                        Access(tns=Alias("N"), idxs=()),
+                    ),
+                ),
+                bodies=(
+                    GlamLoop(
+                        cond=Call(
+                            op=Literal("less"),
+                            args=(
+                                Access(tns=Alias("p"), idxs=()),
+                                Access(tns=Alias("N"), idxs=()),
+                            ),
+                        ),
+                        bodies=(
+                            GlamActiveSetProducer(
+                                producer_var=((Alias("G_prev"), Alias("G_active")),),
+                                body=GlamEinsum(
+                                    op=Literal("sum"),
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("j")),
+                                    arg=Call(
+                                        op=Literal("add"),
+                                        args=(
+                                            Access(
+                                                tns=Alias("G"),
+                                                idxs=(Index("i"), Index("k")),
+                                            ),
+                                            Access(
+                                                tns=Alias("G"),
+                                                idxs=(Index("k"), Index("j")),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamActiveSetConsumer(
+                                active_predicate=(
+                                    Access(
+                                        tns=Alias("G_active"),
+                                        idxs=(Index("i"), Index("k")),
+                                    ),
+                                    Access(
+                                        tns=Alias("G_active"),
+                                        idxs=(Index("k"), Index("j")),
+                                    ),
+                                ),
+                                op=Literal("min"),
+                                tns=Alias("A"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("mul"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("overwrite"),
+                                tns=Alias("p"),
+                                idxs=(),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(Access(tns=Alias("p"), idxs=()), Literal(1)),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamActiveSetProducer(
+                        producer_var=((Alias("G_prev"), Alias("G_active")),),
+                        body=GlamEinsum(
+                            op=Literal("sum"),
+                            tns=Alias("G"),
+                            idxs=(Index("i"), Index("j")),
+                            arg=Call(
+                                op=Literal("add"),
+                                args=(
+                                    Access(
+                                        tns=Alias("G"),
+                                        idxs=(Index("i"), Index("k")),
+                                    ),
+                                    Access(
+                                        tns=Alias("G"),
+                                        idxs=(Index("k"), Index("j")),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamActiveSetConsumer(
+                        active_predicate=(
+                            Access(
+                                tns=Alias("G_active"),
+                                idxs=(Index("i"), Index("k")),
+                            ),
+                            Access(
+                                tns=Alias("G_active"),
+                                idxs=(Index("k"), Index("j")),
+                            ),
+                        ),
+                        op=Literal("min"),
+                        tns=Alias("A"),
+                        idxs=(Index("i"), Index("j")),
+                        arg=Call(
+                            op=Literal("mul"),
+                            args=(
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("k")),
+                                ),
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("k"), Index("j")),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        # Test Case 8: Fictitious Algorithm - Shared Producers/Consumers across Nested Loops
+        (
+            ["G", "A", "t", "p", "N"],
+            GlamLoop(
+                cond=Call(
+                    op=Literal("less"),
+                    args=(
+                        Access(tns=Alias("t"), idxs=()),
+                        Access(tns=Alias("N"), idxs=()),
+                    ),
+                ),
+                bodies=(
+                    GlamLoop(
+                        cond=Call(
+                            op=Literal("less"),
+                            args=(
+                                Access(tns=Alias("p"), idxs=()),
+                                Access(tns=Alias("N"), idxs=()),
+                            ),
+                        ),
+                        bodies=(
+                            GlamEinsum(
+                                op=Literal("sum"),
+                                tns=Alias("G"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("min"),
+                                tns=Alias("A"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("mul"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("overwrite"),
+                                tns=Alias("p"),
+                                idxs=(),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(Access(tns=Alias("p"), idxs=()), Literal(1)),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("min"),
+                        tns=Alias("A"),
+                        idxs=(Index("i"), Index("j")),
+                        arg=Call(
+                            op=Literal("mul"),
+                            args=(
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("k")),
+                                ),
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("k"), Index("j")),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("t"),
+                        idxs=(),
+                        arg=Call(
+                            op=Literal("add"),
+                            args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                        ),
+                    ),
+                ),
+            ),
+            GlamLoop(
+                cond=Call(
+                    op=Literal("less"),
+                    args=(
+                        Access(tns=Alias("t"), idxs=()),
+                        Access(tns=Alias("N"), idxs=()),
+                    ),
+                ),
+                bodies=(
+                    GlamActiveSetProducer(
+                        producer_var=((Alias("G_prev"), Alias("G_active")),),
+                        body=GlamLoop(
+                            cond=Call(
+                                op=Literal("less"),
+                                args=(
+                                    Access(tns=Alias("p"), idxs=()),
+                                    Access(tns=Alias("N"), idxs=()),
+                                ),
+                            ),
+                            bodies=(
+                                GlamActiveSetProducer(
+                                    producer_var=((Alias("G_prev"), Alias("G_active")),),
+                                    body=GlamEinsum(
+                                        op=Literal("sum"),
+                                        tns=Alias("G"),
+                                        idxs=(Index("i"), Index("j")),
+                                        arg=Call(
+                                            op=Literal("add"),
+                                            args=(
+                                                Access(
+                                                    tns=Alias("G"),
+                                                    idxs=(Index("i"), Index("k")),
+                                                ),
+                                                Access(
+                                                    tns=Alias("G"),
+                                                    idxs=(Index("k"), Index("j")),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                GlamActiveSetConsumer(
+                                    active_predicate=(
+                                        Access(
+                                            tns=Alias("G_active"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G_active"),
+                                            idxs=(Index("k"), Index("j")),
+                                        ),
+                                    ),
+                                    op=Literal("min"),
+                                    tns=Alias("A"),
+                                    idxs=(Index("i"), Index("j")),
+                                    arg=Call(
+                                        op=Literal("mul"),
+                                        args=(
+                                            Access(
+                                                tns=Alias("G"),
+                                                idxs=(Index("i"), Index("k")),
+                                            ),
+                                            Access(
+                                                tns=Alias("G"),
+                                                idxs=(Index("k"), Index("j")),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                GlamEinsum(
+                                    op=Literal("overwrite"),
+                                    tns=Alias("p"),
+                                    idxs=(),
+                                    arg=Call(
+                                        op=Literal("add"),
+                                        args=(Access(tns=Alias("p"), idxs=()), Literal(1)),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                    GlamActiveSetConsumer(
+                        active_predicate=(
+                            Access(
+                                tns=Alias("G_active"),
+                                idxs=(Index("i"), Index("k")),
+                            ),
+                            Access(
+                                tns=Alias("G_active"),
+                                idxs=(Index("k"), Index("j")),
+                            ),
+                        ),
+                        op=Literal("min"),
+                        tns=Alias("A"),
+                        idxs=(Index("i"), Index("j")),
+                        arg=Call(
+                            op=Literal("mul"),
+                            args=(
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("k")),
+                                ),
+                                Access(
+                                    tns=Alias("G"),
+                                    idxs=(Index("k"), Index("j")),
                                 ),
                             ),
                         ),
