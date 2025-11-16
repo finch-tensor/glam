@@ -225,6 +225,9 @@ def apply_active_set_annotation(
 
 
 def rewrite_active_set_annotation(root: glm.GlamNode):
+    """
+    Convert active set producer/consumer annotations to concrete glam nodes.
+    """
     match root:
         case glm.GlamBody(bodies):
             glam_body = []
