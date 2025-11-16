@@ -219,6 +219,10 @@ def apply_active_set_annotation(
 
     cnsmr_ir_list = _add_active_set_consumers(loop_body_list, updated_var_map)
 
+    # TODO: Add one more pass for producers so that we can distinguish between
+    # prev producers and active producers. The active producer has to always be the last
+    # producer occurence whereas the prev producer has the always be the first before
+    # a consumer.
     opt_ir = _add_active_set_producers(cnsmr_ir_list, None, updated_var_map)
 
     return glm.GlamLoop(cond=root.cond, bodies=tuple(opt_ir))
