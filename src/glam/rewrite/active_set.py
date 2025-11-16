@@ -11,7 +11,7 @@ class GlamActiveSetConsumer(glm.GlamEinsum):
 @dataclass(eq=True, frozen=True)
 class GlamActiveSetProducer(glm.GlamNode):
     # tuple format: (prev, active_set)
-    producer_var: tuple[(glm.Alias, glm.Alias), ...]
+    producer_var: tuple[(glm.Alias, glm.Alias, glm.Literal), ...]
     body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
 
 
@@ -19,6 +19,11 @@ idempotent_ops = [
     "min",
     "max",
 ]
+
+# TODO: we need to be able to infer this dynamically
+fill_value = 0
+active_suffix = "_active"
+prev_suffix = "_prev"
 
 
 def _get_updated_vars(root: glm.GlamLoop):
@@ -119,13 +124,19 @@ def _add_active_set_producers(
                 producer_set.add(consumer_vars.tns.name)
 
         if isinstance(body, glm.GlamEinsum):
-            prev_var_name, active_set_name, _ = updated_var_map[body.tns.name]
+            prev_var_name, active_set_name, dim = updated_var_map[body.tns.name]
             if active_set_name in producer_set:
                 output_list.append(
                     GlamActiveSetProducer(
                         body=body,
                         producer_var=tuple(
-                            [(glm.Alias(prev_var_name), glm.Alias(active_set_name))]
+                            [
+                                (
+                                    glm.Alias(prev_var_name),
+                                    glm.Alias(active_set_name),
+                                    glm.Literal(dim),
+                                )
+                            ]
                         ),
                     ),
                 )
@@ -138,9 +149,9 @@ def _add_active_set_producers(
 
             producer_vars = []
             for tns_name in loop_updated_var_set:
-                prev_var_name, active_set_name, _ = updated_var_map[tns_name]
+                prev_var_name, active_set_name, dim = updated_var_map[tns_name]
                 if active_set_name in producer_set:
-                    producer_vars.append((prev_var_name, active_set_name))
+                    producer_vars.append((prev_var_name, active_set_name, dim))
 
             if len(producer_vars) > 0:
                 output_list.append(
@@ -148,14 +159,14 @@ def _add_active_set_producers(
                         body=body,
                         producer_var=tuple(
                             [
-                                (glm.Alias(prev), glm.Alias(active))
-                                for prev, active in producer_vars
+                                (glm.Alias(prev), glm.Alias(active), glm.Literal(dim))
+                                for prev, active, dim in producer_vars
                             ]
                         ),
                     ),
                 )
 
-                for _, active_set_var in producer_vars:
+                for _, active_set_var, _ in producer_vars:
                     producer_set.discard(active_set_var)
             else:
                 output_list.append(body)
@@ -192,8 +203,8 @@ def apply_active_set_annotation(
         for var_name, var_idxs in _get_updated_vars(root):
             # tuple format: (prev_var_name, active_var_name, dim)
             updated_var_map[var_name] = (
-                namespace.freshen(var_name + "_prev"),
-                namespace.freshen(var_name + "_active"),
+                namespace.freshen(var_name + prev_suffix),
+                namespace.freshen(var_name + active_suffix),
                 var_idxs,
             )
 
@@ -213,12 +224,12 @@ def apply_active_set_annotation(
     return glm.GlamLoop(cond=root.cond, bodies=tuple(opt_ir))
 
 
-def rewrite_active_set_nodes(root: glm.GlamNode):
+def rewrite_active_set_annotation(root: glm.GlamNode):
     match root:
         case glm.GlamBody(bodies):
             glam_body = []
             for body in bodies:
-                rw = rewrite_active_set_nodes(body)
+                rw = rewrite_active_set_annotation(body)
                 if isinstance(rw, list):
                     glam_body += rw
                 else:
@@ -227,15 +238,56 @@ def rewrite_active_set_nodes(root: glm.GlamNode):
         case glm.GlamLoop(cond, bodies):
             glam_body = []
             for body in bodies:
-                rw = rewrite_active_set_nodes(body)
+                rw = rewrite_active_set_annotation(body)
                 if isinstance(rw, list):
                     glam_body += rw
                 else:
                     glam_body.append(rw)
-            # TODO: Add support where it looks through loop and initializes
-            # active sets outside the loop.
-            return glm.GlamLoop(cond, tuple(glam_body))
-        case GlamActiveSetConsumer(body, active_predicate):
+
+            produce_set = set()
+            var_needing_defn = set()
+            for body in bodies:
+                if isinstance(body, GlamActiveSetProducer):
+                    # This is done so that we can verify the consumer portion
+                    body = body.body
+
+                if isinstance(body, GlamActiveSetConsumer):
+                    for active_set_var in body.active_predicate:
+                        if active_set_var.tns not in produce_set:
+                            var_needing_defn.add(
+                                (active_set_var.tns, len(active_set_var.idxs))
+                            )
+
+                if isinstance(body, GlamActiveSetProducer):
+                    for _, active_set_name, _ in body.producer_var:
+                        produce_set.add(active_set_name)
+
+            output = []
+            if len(var_needing_defn) > 0:
+                for var, dim in var_needing_defn:
+                    idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim)])
+                    output.append(
+                        glm.GlamEinsum(
+                            op=glm.Literal("overwrite"),
+                            tns=var,
+                            idxs=idxs,
+                            arg=glm.Call(
+                                op=glm.Literal("not_equal"),
+                                args=(
+                                    glm.Access(
+                                        tns=glm.Alias(
+                                            var.name.rsplit(active_suffix, 1)[0]
+                                        ),
+                                        idxs=idxs,
+                                    ),
+                                    glm.Literal(fill_value),
+                                ),
+                            ),
+                        ),
+                    )
+            output.append(glm.GlamLoop(cond, tuple(glam_body)))
+            return output
+        case GlamActiveSetConsumer(op, tns, idxs, arg, active_predicate):
             if len(active_predicate) > 1:
                 predicate = glm.Call(
                     op=glm.Literal("logical_or"),
@@ -244,50 +296,53 @@ def rewrite_active_set_nodes(root: glm.GlamNode):
             else:
                 predicate = active_predicate[0]
             return glm.GlamEinsum(
-                op=body.op,
-                tns=body.tns,
-                idxs=body.idxs,
-                arg=glm.Call(op=glm.Literal("multiply"), args=(predicate, body.arg)),
+                op=op,
+                tns=tns,
+                idxs=idxs,
+                arg=glm.Call(op=glm.Literal("multiply"), args=(predicate, arg)),
             )
-        case GlamActiveSetProducer(prev, active_set, body):
-            body = rewrite_as_nodes(body)
-
+        case GlamActiveSetProducer(producer_var, body):
             rw = []
-            idxs = tuple([glm.Index(f"i_{idx}") for idx in range(len(body.idxs))])
-            rw.append(
-                glm.GlamEinsum(
-                    op=glm.Literal("overwrite"),
-                    tns=prev,
-                    idxs=idxs,
-                    arg=glm.Access(
-                        tns=glm.Alias(body.tns.name),
+
+            for prev, _, dim in producer_var:
+                idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
+                rw.append(
+                    glm.GlamEinsum(
+                        op=glm.Literal("overwrite"),
+                        tns=prev,
                         idxs=idxs,
-                    ),
+                        arg=glm.Access(
+                            tns=glm.Alias(body.tns.name),
+                            idxs=idxs,
+                        ),
+                    )
                 )
-            )
 
-            rw.append(body)
+            rw.append(rewrite_active_set_annotation(body))
 
-            rw.append(
-                glm.GlamEinsum(
-                    op=glm.Literal("overwrite"),
-                    tns=active_set,
-                    idxs=idxs,
-                    arg=glm.Call(
-                        op=glm.Literal("not_equal"),
-                        args=(
-                            glm.Access(
-                                tns=glm.Alias(body.tns.name),
-                                idxs=idxs,
-                            ),
-                            glm.Access(
-                                tns=prev,
-                                idxs=idxs,
+            for _, active_set, dim in producer_var:
+                idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
+                rw.append(
+                    glm.GlamEinsum(
+                        op=glm.Literal("overwrite"),
+                        tns=active_set,
+                        idxs=idxs,
+                        arg=glm.Call(
+                            op=glm.Literal("not_equal"),
+                            args=(
+                                glm.Access(
+                                    tns=glm.Alias(body.tns.name),
+                                    idxs=idxs,
+                                ),
+                                glm.Access(
+                                    tns=prev,
+                                    idxs=idxs,
+                                ),
                             ),
                         ),
-                    ),
+                    )
                 )
-            )
+
             return rw
         case glm.GlamEinsum():
             return root

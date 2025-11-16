@@ -9,15 +9,12 @@ def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
 
     for body in prgm.bodies:
         if isinstance(body, glm.GlamLoop):
-            as_opt_body = apply_active_set_annotation(body, namespace)
-            as_es_opt_body = apply_early_stop(as_opt_body, namespace)
-            opt_glam_body.append(as_es_opt_body)
-        else:
-            opt_glam_body.append(body)
-    return glm.GlamBody(tuple(opt_glam_body))
+            body = apply_active_set_annotation(body, namespace)
+        opt_glam_body.append(body)
+    prgm = glm.GlamBody(tuple(opt_glam_body))
 
-
-
+    prgm = apply_early_stop(prgm, namespace)
+    return prgm
 
 
 def apply_early_stop(root: glm.GlamNode, namespace: Namespace):
