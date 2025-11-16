@@ -1,0 +1,273 @@
+from .. import nodes as glm
+from dataclasses import dataclass
+from ..symbolic.environment import Namespace
+
+
+@dataclass(eq=True, frozen=True)
+class GlamActiveSetConsumer(glm.GlamEinsum):
+    active_predicate: tuple[glm.Access, ...]
+
+
+@dataclass(eq=True, frozen=True)
+class GlamActiveSetProducer(glm.GlamNode):
+    # tuple format: (prev, active_set)
+    producer_var: tuple[(glm.Alias, glm.Alias), ...]
+    body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
+
+
+idempotent_ops = [
+    "min",
+    "max",
+]
+
+
+def _get_updated_vars(root: glm.GlamLoop):
+    """
+    Helper function that recursively loops through the body of a loop
+    to identify all the variables that are being updated in the loop.
+
+    Returns: A set of tuple(variable_name, dimension)
+    """
+    updated_vars = set()
+    for body in root.bodies:
+        if isinstance(body, glm.GlamEinsum):
+            updated_vars.add((body.tns.name, len(body.idxs)))
+        elif isinstance(body, glm.GlamLoop):
+            updated_vars.update(_get_updated_vars(root))
+        else:
+            raise ValueError("Unexpected body node!")
+    return updated_vars
+
+
+def _get_active_set_predicate(ein: glm.GlamEinsum, updated_var_map: dict):
+    """
+    Loops through the arguments of an einsum expression and returns a
+    list of active set access that needed to be added as a predicate.
+    """
+    predicate = []
+
+    assert isinstance(ein.arg, glm.Call)
+    for child in ein.arg.children:
+        if isinstance(child, glm.Access) and child.tns.name in updated_var_map:
+            active_set_name = updated_var_map[child.tns.name][1]
+            predicate.append(glm.Access(glm.Alias(active_set_name), child.idxs))
+
+    return predicate
+
+
+def _add_active_set_consumers(root: glm.GlamLoop, updated_var_map: dict):
+    """
+    Loops through the loop body and identified einsums that can benefit from
+    active set optimization. The conditions for an einsum to benefit from the
+    optimization is
+        - Operation must be idempotent
+        - Operation must involve a reduction of a non-constant value
+    """
+    output_list = []
+    for body in root.bodies:
+        if (
+            isinstance(body, glm.GlamEinsum)
+            and isinstance(body.arg, glm.Call)
+            and body.op.val in idempotent_ops
+            and len(body.arg.get_idxs()) > len(body.idxs)
+        ):
+            output_list.append(
+                GlamActiveSetConsumer(
+                    active_predicate=tuple(
+                        _get_active_set_predicate(body, updated_var_map)
+                    ),
+                    op=body.op,
+                    tns=body.tns,
+                    idxs=body.idxs,
+                    arg=body.arg,
+                )
+            )
+        elif isinstance(body, glm.GlamLoop):
+            output_list.append(apply_active_set(body))
+        else:
+            output_list.append(body)
+    return output_list
+
+
+def _add_active_set_producers(
+    loop_body_list: list, producer_set: set, updated_var_map: dict
+):
+    """
+    Adds producers for the various consumers in the IR. The addition of producers is a two part process.
+    The function identifies which version of the pass is being invoked using the following logic
+        - First pass if producer_set variable is None
+        - Second pass otherwise
+        - The function bails after the second pass if the producer set is not emptied.
+
+    Both passes loop through the IR in the reverse order and annotate statements as producers
+    if there is an entry for them in the producer set.
+
+    The difference between the first and the second pass is that in the first pass the set is populated each time
+    a consumer is identified whereas in the second pass does not do an update for consumers and instead tries to
+    empty out the producer set. The necessity of the second pass is that some producers may occur after consumers
+    with the expectation being that the active set of the previous iteration needs to be used.
+    """
+    first_pass = False
+    if producer_set is None:
+        first_pass = True
+        producer_set = set()
+
+    output_list = []
+    for body in reversed(loop_body_list):
+        if first_pass and isinstance(body, GlamActiveSetConsumer):
+            for consumer_vars in body.active_predicate:
+                producer_set.add(consumer_vars.tns.name)
+
+        if isinstance(body, glm.GlamEinsum):
+            prev_var_name, active_set_name, _ = updated_var_map[body.tns.name]
+            if active_set_name in producer_set:
+                output_list.append(
+                    GlamActiveSetProducer(
+                        body=body,
+                        producer_var=tuple(
+                            [(glm.Alias(prev_var_name), glm.Alias(active_set_name))]
+                        ),
+                    ),
+                )
+                producer_set.remove(active_set_name)
+            else:
+                output_list.append(body)
+
+        elif isinstance(body, glm.GlamLoop):
+            loop_updated_var_set = set(
+                [
+                    updated_var_map[var_name][1]
+                    for var_name, _ in _get_updated_vars(body)
+                ]
+            )
+
+            producer_vars = []
+            for tns_name in producer_set.intersection(loop_updated_var_set):
+                prev_var_name, active_set_name, _ = updated_var_map[tns_name]
+                producer_vars.append((prev_var_name, active_set_name))
+
+            if len(producer_vars) > 0:
+                output_list.append(
+                    GlamActiveSetProducer(
+                        body=body,
+                        producer_var=tuple(producer_vars),
+                    ),
+                )
+
+                for producer_var in producer_vars:
+                    producer_set.discard(producer_var)
+            else:
+                output_list.append(body)
+
+    if len(producer_set) > 0 and not first_pass:
+        raise Exception(
+            "[Active Set Optimization] Producer set failed to be emptied after two passes!"
+        )
+    elif len(producer_set) > 0:
+        return _add_active_set_producers(loop_body_list, producer_set, updated_var_map)
+    return reversed(output_list)
+
+
+def apply_active_set_annotation(root: glm.GlamLoop, namespace: Namespace):
+    """
+    Calls a series of helper functions to convert a GLAM loop into
+    an IR where einsums statements are annotated as producers and consumers.
+    This IR assists in the rewrite of GLAM program to introduce active set
+    optimization.
+    """
+    updated_var_map = {}
+    for var_name, var_idxs in _get_updated_vars(root):
+        # tuple format: (prev_var_name, active_var_name, dim)
+        updated_var_map[var_name] = (
+            namespace.freshen(var_name + "_prev"),
+            namespace.freshen(var_name + "_active"),
+            var_idxs,
+        )
+
+    cnsmr_ir_list = _add_active_set_consumers(root, updated_var_map)
+
+    opt_ir = _add_active_set_producers(cnsmr_ir_list, None, updated_var_map)
+
+    return glm.GlamLoop(cond=root.cond, bodies=tuple(opt_ir))
+
+
+def rewrite_active_set_nodes(root: glm.GlamNode):
+    match root:
+        case glm.GlamBody(bodies):
+            glam_body = []
+            for body in bodies:
+                rw = rewrite_active_set_nodes(body)
+                if isinstance(rw, list):
+                    glam_body += rw
+                else:
+                    glam_body.append(rw)
+            return glm.GlamBody(tuple(glam_body))
+        case glm.GlamLoop(cond, bodies):
+            glam_body = []
+            for body in bodies:
+                rw = rewrite_active_set_nodes(body)
+                if isinstance(rw, list):
+                    glam_body += rw
+                else:
+                    glam_body.append(rw)
+            # TODO: Add support where it looks through loop and initializes
+            # active sets outside the loop.
+            return glm.GlamLoop(cond, tuple(glam_body))
+        case GlamActiveSetConsumer(body, active_predicate):
+            if len(active_predicate) > 1:
+                predicate = glm.Call(
+                    op=glm.Literal("logical_or"),
+                    args=tuple([pred for pred in active_predicate]),
+                )
+            else:
+                predicate = active_predicate[0]
+            return glm.GlamEinsum(
+                op=body.op,
+                tns=body.tns,
+                idxs=body.idxs,
+                arg=glm.Call(op=glm.Literal("multiply"), args=(predicate, body.arg)),
+            )
+        case GlamActiveSetProducer(prev, active_set, body):
+            body = rewrite_as_nodes(body)
+
+            rw = []
+            idxs = tuple([glm.Index(f"i_{idx}") for idx in range(len(body.idxs))])
+            rw.append(
+                glm.GlamEinsum(
+                    op=glm.Literal("overwrite"),
+                    tns=prev,
+                    idxs=idxs,
+                    arg=glm.Access(
+                        tns=glm.Alias(body.tns.name),
+                        idxs=idxs,
+                    ),
+                )
+            )
+
+            rw.append(body)
+
+            rw.append(
+                glm.GlamEinsum(
+                    op=glm.Literal("overwrite"),
+                    tns=active_set,
+                    idxs=idxs,
+                    arg=glm.Call(
+                        op=glm.Literal("not_equal"),
+                        args=(
+                            glm.Access(
+                                tns=glm.Alias(body.tns.name),
+                                idxs=idxs,
+                            ),
+                            glm.Access(
+                                tns=prev,
+                                idxs=idxs,
+                            ),
+                        ),
+                    ),
+                )
+            )
+            return rw
+        case glm.GlamEinsum():
+            return root
+        case _:
+            raise Exception("Unknown node enountered!")
