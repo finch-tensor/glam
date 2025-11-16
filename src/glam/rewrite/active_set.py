@@ -283,6 +283,8 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                                 args=(
                                     glm.Access(
                                         tns=glm.Alias(
+                                            # TODO: find a cleaner way to map active_set_name
+                                            # to original variable name
                                             var.name.rsplit(active_suffix, 1)[0]
                                         ),
                                         idxs=idxs,

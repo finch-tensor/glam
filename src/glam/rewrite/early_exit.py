@@ -20,6 +20,8 @@ def _get_all_non_consumers(root: glm.GlamLoop):
 
 
 def _is_var_read_in_code(var: str, following_code: glm.GlamNode):
+    # TODO: Convert this function to _get_rhs_variables_till_lhs_is_var().
+    # In the match cases when lhs becomes var return None and thats an indicator to exit
     return False
 
 
