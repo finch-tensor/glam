@@ -10,7 +10,7 @@ class GlamActiveSetConsumer(glm.GlamEinsum):
 
 @dataclass(eq=True, frozen=True)
 class GlamActiveSetProducer(glm.GlamNode):
-    # tuple format: (prev, active_set)
+    # tuple format: (prev, active_set, dim)
     producer_var: tuple[(glm.Alias, glm.Alias, glm.Literal), ...]
     body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
 
