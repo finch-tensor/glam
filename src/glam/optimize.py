@@ -1,30 +1,19 @@
 from . import nodes as glm
-from finchlite.symbolic import PostWalk, Rewrite
+from .rewrite.active_set import apply_active_set_annotation, rewrite_active_set_annotation
+from .rewrite.early_exit import apply_early_exit
+from .symbolic.environment import Namespace
 
 
-def optimize(prgm: glm.GlamNode) -> glm.GlamNode:
-    prgm = apply_active_set_opt(prgm)
+def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
+    opt_glam_body = []
+    namespace = Namespace(prgm, input_var_list)
+
+    for body in prgm.bodies:
+        if isinstance(body, glm.GlamLoop):
+            body = apply_active_set_annotation(body, namespace)
+        opt_glam_body.append(body)
+    prgm = glm.GlamBody(tuple(opt_glam_body))
+
+    prgm = apply_early_exit(prgm, namespace)
+    prgm = rewrite_active_set_annotation(prgm)
     return prgm
-
-
-def apply_active_set_opt(root: glm.GlamNode):
-    """
-    Within the GlamLoop body, any in-place updates need to be
-    double buffered. This is not an optimization but it provides two
-    benefits
-        1. Finch Notation expects double buffering
-        2. It provides access to the result from the previous and
-            current iteration which is needed for other optimizations.
-    """
-
-    def rule_0(node):
-        return node
-        # match node:
-        #     case glm.GlamEinsum() as ein:
-        #         if ein.arg is glm.Call and ein.tns.name in [v.tns.name for v in ein.arg.args]:
-        #             return [
-
-        #             ]
-        #         return node
-
-    return Rewrite(PostWalk(rule_0))(root)

@@ -68,7 +68,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    Produces(Alias("G")),
+                    Produces((Alias("G"),)),
                 )
             ),
         )

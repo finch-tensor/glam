@@ -1,35 +1,7 @@
-from __future__ import annotations
-import operator
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Self, cast
-
-
-class Term:
-    @abstractmethod
-    def head(self) -> Any:
-        """Return the head type of the S-expression."""
-        ...
-
-    @classmethod
-    @abstractmethod
-    def make_term(cls, head: Any, *children: Term) -> Self:
-        """
-        Construct a new term in the same family of terms with the given head type and
-        children. This function should satisfy
-        `x == x.make_term(x.head(), *x.children)`
-        """
-        ...
-
-
-@dataclass(frozen=True, eq=True)
-class TermTree(Term, ABC):
-    @property
-    @abstractmethod
-    def children(self) -> list[Term]:
-        """Return the children (AKA tail) of the S-expression."""
-        ...
-
+from .symbolic.term import Term, TermTree
 
 class GlamNode(Term):
     @classmethod
@@ -148,7 +120,7 @@ class Access(GlamEinsumExpr, GlamTree):
         idxs: The indices at which to access the tensor.
     """
 
-    tns: GlamEinsumExpr
+    tns: Alias
     idxs: tuple[GlamEinsumExpr, ...]
 
     @classmethod

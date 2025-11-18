@@ -381,7 +381,7 @@ def test_einsum_lower_to_finch_ntn(glam_ast, expected_ntn):
                             ),
                         ),
                     ),
-                    Produces(Alias("G")),
+                    Produces((Alias("G"),)),
                 )
             ),
             [[0, 1, 100000], [100000, 0, 1], [100000, 100000, 0]],
