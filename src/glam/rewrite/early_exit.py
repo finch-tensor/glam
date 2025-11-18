@@ -19,17 +19,47 @@ def _get_all_non_consumers(root: glm.GlamLoop):
     return non_cnsmr_var
 
 
-def _is_var_read_in_code(var: str, following_code: glm.GlamNode):
-    # TODO: Convert this function to _get_rhs_variables_till_lhs_is_var().
-    # In the match cases when lhs becomes var return None and thats an indicator to exit
-    return False
+def _is_var_read_in_code(var: str, root: glm.GlamNode):
+    VARIABLE_READ = True, False
+    VARIABLE_WRITE = False, True
+    VARIABLE_STALE = False, False
+
+    match root:
+        case glm.GlamBody(bodies) | glm.GlamLoop(_, bodies):
+            for body in bodies:
+                is_var_read, is_var_overwritten = _is_var_read_in_code(var, body)
+                if is_var_read:
+                    return VARIABLE_READ
+                elif is_var_overwritten:
+                    return VARIABLE_WRITE
+            return VARIABLE_STALE
+        case glm.GlamEinsum(_, tns, _, arg):
+            is_var_read, _ = _is_var_read_in_code(var, arg)
+            if is_var_read:
+                return VARIABLE_READ
+            if tns.name == var:
+                return VARIABLE_WRITE
+            return VARIABLE_STALE
+        case GlamActiveSetProducer(_, body):
+            return _is_var_read_in_code(var, body)
+        case glm.Alias(name):
+            if name == var:
+                return VARIABLE_READ
+        case glm.GlamTree():
+            for child in root.children:
+                is_var_read, _ = _is_var_read_in_code(var, child)
+                if is_var_read:
+                    return VARIABLE_READ
+            return VARIABLE_STALE
+
+    return VARIABLE_STALE
 
 
 def _is_early_exit_applicable(root: glm.GlamLoop, following_code: glm.GlamBody):
     non_cnsmr_var = _get_all_non_consumers(root)
-
     for var in non_cnsmr_var:
-        if _is_var_read_in_code(var, following_code):
+        var_read, _ = _is_var_read_in_code(var, following_code)
+        if var_read:
             return False
     return True
 
@@ -41,7 +71,7 @@ def _get_active_set_predicates_rec(root: glm.GlamLoop):
             body = body.body
         if isinstance(body, GlamActiveSetConsumer):
             active_var.update(
-                [(pred.tns, len(pred.idxs)) for pred in body.active_predicate]
+                [(pred.tns.name, len(pred.idxs)) for pred in body.active_predicate]
             )
         elif isinstance(body, glm.GlamLoop):
             active_var.update(_get_active_set_predicates_rec(body))
@@ -67,7 +97,10 @@ def _apply_early_exit_rewrite(
                     root.cond,
                     glm.Call(
                         op=glm.Literal("greater"),
-                        args=(glm.Access(tns=glm.Alias(active_sum_var_name), idxs=())),
+                        args=(
+                            glm.Access(tns=glm.Alias(active_sum_var_name), idxs=()),
+                            glm.Literal(0),
+                        ),
                     ),
                 ),
             ),
