@@ -24,7 +24,7 @@ from glam.nodes import (
                 t[] = 0
                 while t[] < n[]
                     G[i,j] min= G[i,k] + G[k,j]
-                    t[] += 1
+                    t[] = t[] + 1
                 end
                 return G
             """,
@@ -61,10 +61,16 @@ from glam.nodes import (
                                 ),
                             ),
                             GlamEinsum(
-                                op=Literal("sum"),
+                                op=Literal("overwrite"),
                                 tns=Alias("t"),
                                 idxs=(),
-                                arg=Literal(1),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(
+                                        Access(tns=Alias("t"),idxs=()),
+                                        Literal(1)
+                                    )
+                                ),
                             ),
                         ),
                     ),

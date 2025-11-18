@@ -299,7 +299,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
             return glm.GlamLoop(bodies=tuple(glm_loop_body), cond=cond)
 
         case Tree("return", [Token("RETURN", _), tns]):
-            return glm.Produces(glm.Alias(tns.value))
+            return glm.Produces(tuple([glm.Alias(tns.value)]))
 
         case Tree(
             "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
