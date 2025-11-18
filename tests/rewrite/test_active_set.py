@@ -73,16 +73,16 @@ from glam.nodes import (
                 bodies=(
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                            (Alias("G_prev_2"), Alias("G_active_2"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
@@ -168,12 +168,12 @@ from glam.nodes import (
                 bodies=(
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(1)),
+                            (Alias("G_prev_2"), Alias("G_active_2"), Literal(1)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("i"),),
                                 ),
                             ),
@@ -207,7 +207,7 @@ from glam.nodes import (
                 ),
             ),
         ),
-        # Test Case 3: Fictitious Algorithm - Producers before consumer
+        # Test Case 3: Fictitious Algorithm - Producers defn before consumer
         (
             ["G", "A", "t", "N"],
             GlamLoop(
@@ -295,16 +295,16 @@ from glam.nodes import (
                     ),
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                            (Alias("G_prev_2"), Alias("G_active_2"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
@@ -338,7 +338,7 @@ from glam.nodes import (
                 ),
             ),
         ),
-        # Test Case 4: Fictitious Algorithm - Producers after consumer
+        # Test Case 4: Fictitious Algorithm - Producers defn after consumer
         (
             ["G", "A", "t", "N"],
             GlamLoop(
@@ -469,7 +469,7 @@ from glam.nodes import (
                 ),
             ),
         ),
-        # Test Case 5: Fictitious Algorithm - Interleaved Producer before Consumer combination
+        # Test Case 5: Fictitious Algorithm - Multiple Producers/Consumers
         (
             ["G", "A", "t", "N"],
             GlamLoop(
@@ -593,16 +593,16 @@ from glam.nodes import (
                     ),
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                            (Alias("G_prev_2"), Alias("G_active_2"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
@@ -644,16 +644,16 @@ from glam.nodes import (
                     ),
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                            (Alias("G_prev_3"), Alias("G_active_3"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_3"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_3"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
@@ -687,7 +687,7 @@ from glam.nodes import (
                 ),
             ),
         ),
-        # Test Case 7: Fictitious Algorithm - Producers/Consumers in Nested Loops
+        # Test Case 6: Fictitious Algorithm - Nested Loops
         (
             ["G", "A", "t", "p", "N"],
             GlamLoop(
@@ -821,35 +821,35 @@ from glam.nodes import (
                         ),
                         bodies=(
                             GlamEinsum(
-                                    op=Literal("sum"),
-                                    tns=Alias("G"),
-                                    idxs=(Index("i"), Index("j")),
-                                    arg=Call(
-                                        op=Literal("add"),
-                                        args=(
-                                            Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("i"), Index("k")),
-                                            ),
-                                            Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("k"), Index("j")),
-                                            ),
+                                op=Literal("sum"),
+                                tns=Alias("G"),
+                                idxs=(Index("i"), Index("j")),
+                                arg=Call(
+                                    op=Literal("add"),
+                                    args=(
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i"), Index("k")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("k"), Index("j")),
                                         ),
                                     ),
                                 ),
+                            ),
                             GlamActiveSetProducer(
                                 producer_var=(
-                                    (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                                    (Alias("G_prev_2"), Alias("G_active_2"), Literal(2)),
                                 ),
                                 body=GlamActiveSetConsumer(
                                     active_predicate=(
                                         Access(
-                                            tns=Alias("G_active"),
+                                            tns=Alias("G_active_2"),
                                             idxs=(Index("i"), Index("k")),
                                         ),
                                         Access(
-                                            tns=Alias("G_active"),
+                                            tns=Alias("G_active_2"),
                                             idxs=(Index("k"), Index("j")),
                                         ),
                                     ),
@@ -902,16 +902,16 @@ from glam.nodes import (
                     ),
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                            (Alias("G_prev_4"), Alias("G_active_4"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_4"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_4"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
@@ -945,7 +945,7 @@ from glam.nodes import (
                 ),
             ),
         ),
-        # Test Case 8: Fictitious Algorithm - Shared Consumers
+        # Test Case 7: Fictitious Algorithm - Shared Consumers
         (
             ["G", "R", "A", "t", "N"],
             GlamLoop(
@@ -1087,16 +1087,16 @@ from glam.nodes import (
                     ),
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("G_prev"), Alias("G_active"), Literal(2)),
+                            (Alias("G_prev_2"), Alias("G_active_2"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
@@ -1121,11 +1121,11 @@ from glam.nodes import (
                     GlamActiveSetConsumer(
                         active_predicate=(
                             Access(
-                                tns=Alias("G_active"),
+                                tns=Alias("G_active_2"),
                                 idxs=(Index("i"), Index("k")),
                             ),
                             Access(
-                                tns=Alias("G_active"),
+                                tns=Alias("G_active_2"),
                                 idxs=(Index("k"), Index("j")),
                             ),
                         ),
@@ -1166,16 +1166,16 @@ from glam.nodes import (
                     ),
                     GlamActiveSetProducer(
                         producer_var=(
-                            (Alias("R_prev"), Alias("R_active"), Literal(2)),
+                            (Alias("R_prev_2"), Alias("R_active_2"), Literal(2)),
                         ),
                         body=GlamActiveSetConsumer(
                             active_predicate=(
                                 Access(
-                                    tns=Alias("G_active"),
+                                    tns=Alias("G_active_2"),
                                     idxs=(Index("i"), Index("k")),
                                 ),
                                 Access(
-                                    tns=Alias("R_active"),
+                                    tns=Alias("R_active_2"),
                                     idxs=(Index("k"), Index("j")),
                                 ),
                             ),
