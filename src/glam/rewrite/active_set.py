@@ -274,7 +274,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
 
             rw.append(rewrite_active_set_annotation(body))
             return rw
-        case glm.GlamEinsum():
+        case glm.GlamTree():
             return root
         case _:
             raise Exception("Unknown node enountered!")

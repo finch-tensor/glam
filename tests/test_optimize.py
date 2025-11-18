@@ -16,9 +16,10 @@ from glam.nodes import (
 
 
 @pytest.mark.parametrize(
-    "input_ast, expected_opt_ast",
+    "input_args, input_ast, expected_opt_ast",
     [
         (
+            ["G", "t", "N"],
             GlamBody(
                 bodies=(
                     GlamEinsum(
@@ -29,7 +30,7 @@ from glam.nodes import (
                             op=Literal("less"),
                             args=(
                                 Access(tns=Alias("t"), idxs=()),
-                                Access(tns=Alias("n"), idxs=()),
+                                Access(tns=Alias("N"), idxs=()),
                             ),
                         ),
                         bodies=(
@@ -74,7 +75,13 @@ from glam.nodes import (
                         op=Literal("overwrite"),
                         tns=Alias("active_sum"),
                         idxs=(),
-                        arg=Access(tns=Alias("N"), idxs=()),
+                        arg=Literal(1),
+                    ),
+                    GlamEinsum(
+                        op=Literal("overwrite"),
+                        tns=Alias("G_prev_2"),
+                        idxs=(Index("i_0"), Index("i_1")),
+                        arg=Access(tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))),
                     ),
                     GlamLoop(
                         cond=Call(
@@ -91,7 +98,7 @@ from glam.nodes import (
                                     op=Literal("greater"),
                                     args=(
                                         Access(tns=Alias("active_sum"), idxs=()),
-                                        Literal(np.int64(0)),
+                                        Literal(0),
                                     ),
                                 ),
                             ),
@@ -99,10 +106,28 @@ from glam.nodes import (
                         bodies=(
                             GlamEinsum(
                                 op=Literal("overwrite"),
-                                tns=Alias("G_prev"),
-                                idxs=(Index("i"), Index("j")),
+                                tns=Alias("G_active_2"),
+                                idxs=(Index("i_0"), Index("i_1")),
+                                arg=Call(
+                                    Literal("not_equal"),
+                                    (
+                                        Access(
+                                            tns=Alias("G"),
+                                            idxs=(Index("i_0"), Index("i_1")),
+                                        ),
+                                        Access(
+                                            tns=Alias("G_prev_2"),
+                                            idxs=(Index("i_0"), Index("i_1")),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            GlamEinsum(
+                                op=Literal("overwrite"),
+                                tns=Alias("G_prev_2"),
+                                idxs=(Index("i_0"), Index("i_1")),
                                 arg=Access(
-                                    tns=Alias("G"), idxs=(Index("i"), Index("j"))
+                                    tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
                                 ),
                             ),
                             GlamEinsum(
@@ -116,11 +141,11 @@ from glam.nodes import (
                                             op=Literal("logical_or"),
                                             args=(
                                                 Access(
-                                                    tns=Alias("active"),
+                                                    tns=Alias("G_active_2"),
                                                     idxs=(Index("i"), Index("k")),
                                                 ),
                                                 Access(
-                                                    tns=Alias("active"),
+                                                    tns=Alias("G_active_2"),
                                                     idxs=(Index("k"), Index("j")),
                                                 ),
                                             ),
@@ -143,20 +168,11 @@ from glam.nodes import (
                             ),
                             GlamEinsum(
                                 op=Literal("overwrite"),
-                                tns=Alias("active"),
-                                idxs=(Index("i"), Index("j")),
+                                tns=Alias("t"),
+                                idxs=(),
                                 arg=Call(
-                                    Literal("not_equal"),
-                                    (
-                                        Access(
-                                            tns=Alias("G"),
-                                            idxs=(Index("i"), Index("j")),
-                                        ),
-                                        Access(
-                                            tns=Alias("G_prev"),
-                                            idxs=(Index("i"), Index("j")),
-                                        ),
-                                    ),
+                                    op=Literal("add"),
+                                    args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                                 ),
                             ),
                             GlamEinsum(
@@ -164,16 +180,8 @@ from glam.nodes import (
                                 tns=Alias("active_sum"),
                                 idxs=(),
                                 arg=Access(
-                                    tns=Alias("active"), idxs=(Index("i"), Index("j"))
-                                ),
-                            ),
-                            GlamEinsum(
-                                op=Literal("overwrite"),
-                                tns=Alias("t"),
-                                idxs=(),
-                                arg=Call(
-                                    op=Literal("add"),
-                                    args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                                    tns=Alias("G_active_2"),
+                                    idxs=(Index("i_0"), Index("i_1")),
                                 ),
                             ),
                         ),
@@ -184,6 +192,6 @@ from glam.nodes import (
         )
     ],
 )
-def test_optimize(input_ast, expected_opt_ast):
-    opt_ast = optimize(input_ast)
+def test_optimize(input_args, input_ast, expected_opt_ast):
+    opt_ast = optimize(input_ast, input_args)
     assert opt_ast == expected_opt_ast
