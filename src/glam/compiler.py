@@ -1,16 +1,16 @@
 from .parser import parse_glam
-from .backend.finchlite import FinchLiteBackend
+from .optimize import optimize
+from .codegen.lower import glam_lower
 
 
 class GlamCompiler:
     def __init__(self, backend):
         self.backend = backend
 
-    def __call__(self, prgm, *args):
+    def __call__(self, prgm, should_optimize):
         ast = parse_glam(prgm)
+        if should_optimize:
+            # TODO: The input variable list needs to be inferred from function defn
+            ast = optimize(ast, [])
 
-        if isinstance(self.backend, FinchLiteBackend):
-            assert len(args) != 0 and isinstance(args[0], dict)
-            return self.backend(ast, args[0])
-        else:
-            raise Exception("Backend not supported!")
+        return glam_lower(ast)
