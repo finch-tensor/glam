@@ -1,6 +1,9 @@
 import finch
 
 
+# TODO:
+# Figure out a way to make sure everything does not become 0
+# Figure out a way to make predefined output buffers work
 def floyd_warshall(xp, G, n):
     t = 0
     active_sum = 1
