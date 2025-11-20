@@ -78,8 +78,11 @@ class GlamLower:
                 # We assume that scalar values are defined in GLAM purely for the
                 # purpose of managing loop bounds, in such case we always compute the
                 # value in case we are working with lazy tensors.
+                # TODO: generalize this assumption
                 if len(idxs) == 0 and len(loops) > 0:
                     einsum_res = self.codegen.compute_lazy_expr(einsum_res)
+                    # TODO: generalize or move to codegen file
+                    einsum_res += ".todense().item()"
 
                 return [self.codegen.assign_stmt(tns.name, einsum_res)]
 
