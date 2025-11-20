@@ -2,6 +2,7 @@ import finch
 import numpy as np
 from glam.compiler import GlamCompiler
 from glam.backend.codegen import PythonCodegen
+from types import ModuleType
 
 prgm = """
     bellman_ford(G,D,n)
@@ -40,7 +41,8 @@ if __name__ == "__main__":
     py_prgm = compiler(prgm, should_optimize=False)
 
     compiler_py_prgm = compile(py_prgm, "", "exec")
-    exec(compiler_py_prgm)
-    result = bellman_ford(finch, graph_tns, distance_tns, graph_np.shape[0])
+    glam_module = ModuleType("GlamModule")
+    exec(compiler_py_prgm, glam_module.__dict__)
+    result = glam_module.bellman_ford(finch, graph_tns, distance_tns, graph_np.shape[0])
 
     print(result.todense())
