@@ -10,7 +10,8 @@ from glam.nodes import (
     Index,
     Produces,
 )
-from glam.codegen.lower import glam_lower
+from glam.backend.lower import GlamLower
+from glam.backend.codegen import PythonCodegen
 
 
 @pytest.mark.parametrize(
@@ -74,6 +75,7 @@ from glam.codegen.lower import glam_lower
         ),
     ],
 )
-def test_lower(glam_ast, expected_out):
-    generated_code = glam_lower(glam_ast)
+def test_codegen(glam_ast, expected_out):
+    backend = GlamLower(PythonCodegen())
+    generated_code = backend.glam_lower(glam_ast)
     assert generated_code == expected_out

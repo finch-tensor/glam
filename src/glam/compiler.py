@@ -1,16 +1,20 @@
 from .parser import parse_glam
 from .optimize import optimize
-from .codegen.lower import glam_lower
+from .backend.lower import GlamLower
+from .backend.codegen import GlamCodegen
+from .symbolic.environment import Namespace
 
 
 class GlamCompiler:
-    def __init__(self, backend):
-        self.backend = backend
+    def __init__(self, codegen: GlamCodegen):
+        self.backend = GlamLower(codegen)
 
     def __call__(self, prgm, should_optimize):
         ast = parse_glam(prgm)
-        if should_optimize:
-            # TODO: The input variable list needs to be inferred from function defn
-            ast = optimize(ast, [])
+        # TODO: The input variable list needs to be inferred from function defn
+        namespace = Namespace(ast)
 
-        return glam_lower(ast)
+        if should_optimize:
+            ast = optimize(ast, namespace)
+
+        return self.backend.glam_lower(ast)

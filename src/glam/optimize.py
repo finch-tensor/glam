@@ -4,9 +4,8 @@ from .rewrite.early_exit import apply_early_exit
 from .symbolic.environment import Namespace
 
 
-def optimize(prgm: glm.GlamBody, input_var_list: list[str]) -> glm.GlamBody:
+def optimize(prgm: glm.GlamBody, namespace: Namespace) -> glm.GlamBody:
     opt_glam_body = []
-    namespace = Namespace(prgm, input_var_list)
 
     for body in prgm.bodies:
         if isinstance(body, glm.GlamLoop):

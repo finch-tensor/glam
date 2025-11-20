@@ -2,6 +2,7 @@ import pytest
 import numpy as np
 
 from glam.optimize import optimize
+from glam.symbolic.environment import Namespace
 from glam.nodes import (
     GlamBody,
     GlamEinsum,
@@ -193,5 +194,6 @@ from glam.nodes import (
     ],
 )
 def test_optimize(input_args, input_ast, expected_opt_ast):
-    opt_ast = optimize(input_ast, input_args)
+    namespace = Namespace(input_ast, input_args)
+    opt_ast = optimize(input_ast, namespace)
     assert opt_ast == expected_opt_ast
