@@ -123,7 +123,8 @@ lark_parser = Lark(
     %import common.NEWLINE
     %ignore " " | NEWLINE
 
-    start: prgm
+    start: FUNC_NAME "(" func_args ")" prgm END
+    func_args: (TNS ",")* TNS?
     prgm: (loop | return | einsum)*
     loop_body: (loop | einsum)*
     loop: WHILE expr loop_body END
@@ -146,7 +147,7 @@ lark_parser = Lark(
     mul_expr: unary_expr ((MUL | DIV | FLOORDIV | MOD) unary_expr)*
     unary_expr: (PLUS | MINUS | TILDE) unary_expr | power_expr
     power_expr: primary (POW unary_expr)?
-    primary: call_func | access | literal | "(" expr ")"
+    primary: access | literal | "(" expr ")"
 
     OR: "or"
     AND: "and"
@@ -175,7 +176,6 @@ lark_parser = Lark(
           | "//" | "/" | "%" | "**" | ">" | "<" | ">=" | "<=" | "==" | "!="
 
     access: TNS "[" (IDX ",")* IDX? "]"
-    call_func: (FUNC_NAME "(" (expr ",")* expr?  ")")
     literal: bool_literal | complex_literal | float_literal | int_literal
     bool_literal: BOOL
     int_literal: SIGNED_INT
@@ -269,14 +269,27 @@ def _parse_einsum_expr(t: Tree) -> glm.GlamEinsumExpr:
             return glm.Literal(float(val.value))  # type: ignore[union-attr]
         case Tree("complex_literal", (val,)):
             return glm.Literal(complex(val.value))  # type: ignore[union-attr]
-        case Tree("call_func", [func, *args]):
-            return glm.Call(func.value, (*(_parse_einsum_expr(arg) for arg in args),))  # type: ignore[union-attr]
         case _:
             raise ValueError(f"Unknown tree structure: {t}")
 
 
 def _parse_glam_body(t: Tree) -> glm.GlamNode:
     match t:
+        case Tree(
+            "start",
+            [
+                Token("FUNC_NAME", func_name),
+                Tree("func_args", args),
+                func_body_tree,
+                Token("END", _),
+            ],
+        ):
+            return glm.GlamFunction(
+                name=glm.Alias(func_name),
+                args=tuple([glm.Alias(arg.value) for arg in args]),
+                body=_parse_glam_body(func_body_tree),
+            )
+        # case Tree
         case Tree("prgm", prgm_nodes):
             glm_nodes = []
             for prgm_node in prgm_nodes:
@@ -299,7 +312,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
             return glm.GlamLoop(bodies=tuple(glm_loop_body), cond=cond)
 
         case Tree("return", [Token("RETURN", _), tns]):
-            return glm.Produces(glm.Alias(tns.value))
+            return glm.Produces(tuple([glm.Alias(tns.value)]))
 
         case Tree(
             "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
@@ -335,7 +348,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
 # TODO: After GLAM parsing we need to test for semantics and output validity/errors
 #   - If a variable has not been defined
 #   - If a einsum statement is a loop is full of constants move it out of the loop
-def parse_glam(prgm: str) -> glm.GlamNode:
+def parse_glam(prgm: str) -> glm.GlamFunction:
     tree = lark_parser.parse(prgm)
     # Strip the start rule and forward to recursive parsing function.
-    return _parse_glam_body(tree.children[0])
+    return _parse_glam_body(tree)

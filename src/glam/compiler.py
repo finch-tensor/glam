@@ -1,16 +1,19 @@
 from .parser import parse_glam
-from .backend.finchlite import FinchLiteBackend
+from .optimize import optimize
+from .backend.lower import GlamLower
+from .backend.codegen import GlamCodegen
+from .symbolic.environment import Namespace
 
 
 class GlamCompiler:
-    def __init__(self, backend):
-        self.backend = backend
+    def __init__(self, codegen: GlamCodegen):
+        self.backend = GlamLower(codegen)
 
-    def __call__(self, prgm, *args):
-        ast = parse_glam(prgm)
+    def __call__(self, prgm_str, should_optimize):
+        ast = parse_glam(prgm_str)
+        namespace = Namespace(ast, [arg.name for arg in ast.args])
 
-        if isinstance(self.backend, FinchLiteBackend):
-            assert len(args) != 0 and isinstance(args[0], dict)
-            return self.backend(ast, args[0])
-        else:
-            raise Exception("Backend not supported!")
+        if should_optimize:
+            ast = optimize(ast, namespace)
+
+        return self.backend.glam_lower(ast)

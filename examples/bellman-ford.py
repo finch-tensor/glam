@@ -1,47 +1,48 @@
+import finch
 import numpy as np
+from glam.compiler import GlamCompiler
+from glam.backend.codegen import PythonCodegen
+from types import ModuleType
 
-np.set_printoptions(suppress=True)
+prgm = """
+    bellman_ford(G,D,n)
+        t[] = 0
+        while t[] < n[]
+            D[j] min= D[i] + G[i,j]
+            t[] = t[] + 1
+        end
+        return D
+    end
+"""
 
-from glam import parse_glam, GlamCompiler
-from finchlite.compile import BufferizedNDArray
-import finchlite.finch_assembly as asm
-from finchlite import ftype
-
-###################################################
-#             Bellman Ford (in GLAM)              #
-###################################################
-bf_glam_prgm = """
-                t[] = 0
-                while t[] < N[]
-                    G[j] min= G[i] + A[i,j]
-                    t[] += 1
-                end
-                return G
-            """
-###################################################
-#                  END                            #
-###################################################
 
 if __name__ == "__main__":
-    # Inputs
-    A = [
-        [0, 1, 100000, 10000],
-        [100000, 0, 1, 10000],
-        [100000, 100000, 0, 1],
-        [100000, 100000, 100000, 0.0],
-    ]
-    G = [0, 100000, 100000, 100000]
-
-    A_buf = BufferizedNDArray(np.array(A, dtype=np.float64))
-    G_buf = BufferizedNDArray(np.array(G, dtype=np.float64))
-
-    # Compile Glam
-    glam_prgm = parse_glam(bf_glam_prgm)
-    output_asm = GlamCompiler()(
-        glam_prgm, {"G": ftype(G_buf), "A": ftype(A_buf), "N": np.int64, "t": np.int64}
+    graph_np = np.array(
+        [
+            [0, 1, np.inf, np.inf],
+            [np.inf, 0, 1, np.inf],
+            [np.inf, np.inf, 0, 1],
+            [np.inf, np.inf, np.inf, 0],
+        ]
     )
-    asm_mod = asm.AssemblyInterpreter()(output_asm)
 
-    # Run kernel and print result
-    asm_mod.glam_kernel(G_buf, A_buf, np.int64(len(A)), np.int64(0))
-    print(G_buf.buf.arr)
+    graph_tns = finch.Tensor(graph_np).to_storage(
+        finch.Storage(
+            finch.Dense(finch.SparseByteMap(finch.Element(finch.float64(np.inf))))
+        )
+    )
+
+    distance_np = np.array([0, np.inf, np.inf, np.inf])
+    distance_tns = finch.Tensor(distance_np).to_storage(
+        finch.Storage(finch.Dense(finch.Element(finch.float64(np.inf))))
+    )
+
+    compiler = GlamCompiler(PythonCodegen())
+    py_prgm = compiler(prgm, should_optimize=False)
+
+    compiler_py_prgm = compile(py_prgm, "", "exec")
+    glam_module = ModuleType("GlamModule")
+    exec(compiler_py_prgm, glam_module.__dict__)
+    result = glam_module.bellman_ford(finch, graph_tns, distance_tns, graph_np.shape[0])
+
+    print(result.todense())
