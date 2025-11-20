@@ -3,13 +3,16 @@ from abc import abstractmethod
 
 class GlamCodegen:
     @abstractmethod
-    def expand_dims_stmt(self, var, dim): ...
+    def expand_dims_expr(self, arg, dim): ...
 
     @abstractmethod
-    def op_stmt(self, op, args): ...
+    def permute_dims_expr(self, arg, axis): ...
 
     @abstractmethod
-    def red_op_stmt(self, op, arg, axis): ...
+    def op_expr(self, op, args): ...
+
+    @abstractmethod
+    def red_op_expr(self, op, arg, axis): ...
 
     @abstractmethod
     def while_stmt(self, cond): ...
@@ -24,7 +27,7 @@ class GlamCodegen:
     def assign_stmt(self, lhs, rhs, is_lazy=False): ...
 
     @abstractmethod
-    def compute_lazy_stmt(self, var): ...
+    def compute_lazy_expr(self, var): ...
 
     @abstractmethod
     def func_defn(name, args): ...
@@ -35,17 +38,21 @@ class GlamCodegen:
 
 class PythonCodegen(GlamCodegen):
     def __init__(self):
+        # TODO: This needs to be namespace.freshen'd
         self.module_alias = "xp"
         self.feed = "    "
 
-    def expand_dims_stmt(self, var, dim):
-        return f"{self.module_alias}.expand_dims({var}, {dim})"
+    def expand_dims_expr(self, arg, dim):
+        return f"{self.module_alias}.expand_dims({arg}, {dim})"
 
-    def op_stmt(self, op, args):
+    def permute_dims_expr(self, arg, axis):
+        return f"{self.module_alias}.permute_dims({arg}, {axis})"
+
+    def op_expr(self, op, args):
         args_str = ",".join(args)
         return f"{self.module_alias}.{op}({args_str})"
 
-    def red_op_stmt(self, op, arg, axis):
+    def red_op_expr(self, op, arg, axis):
         return f"{self.module_alias}.{op}({arg}, axis={str(axis)})"
 
     def while_stmt(self, cond):
@@ -58,13 +65,14 @@ class PythonCodegen(GlamCodegen):
     def create_lazy_stmt(self, var):
         return f"{var} = {self.module_alias}.lazy({var})"
 
-    def compute_lazy_stmt(self, var):
+    def compute_lazy_expr(self, var):
         return f"{self.module_alias}.compute({var})"
 
     def assign_stmt(self, lhs, rhs):
         return f"{lhs} = {rhs}"
 
     def func_defn(self, name, args):
+        args.insert(0, self.module_alias)
         arg_str = ",".join(args)
         return f"def {name}({arg_str}):"
 

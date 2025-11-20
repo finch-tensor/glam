@@ -13,10 +13,18 @@ class GlamLower:
             case glm.Access(tns, idxs):
                 if len(idxs) == 0:
                     return tns.name
-                dim = [i for i in range(len(loops)) if loops[i] not in idxs]
-                return self.codegen.expand_dims_stmt(tns.name, dim)
+
+                # permute the tensor to ensure that the indexes are aligned appropriately
+                # and then expand the missing dimension (the dim shown with brackets).
+                # i.e. i,k + k,j -> i,(j),k + (i),j,k
+                permuted_tns = self.codegen.permute_dims_expr(
+                    tns.name, [idxs.index(idx) for idx in loops if idx in idxs]
+                )
+                return self.codegen.expand_dims_expr(
+                    permuted_tns, [i for i in range(len(loops)) if loops[i] not in idxs]
+                )
             case glm.Call(op, args):
-                return self.codegen.op_stmt(
+                return self.codegen.op_expr(
                     op.val, [self._expr_lower(arg, loops) for arg in args]
                 )
             case _:
@@ -50,12 +58,20 @@ class GlamLower:
                 einsum_res = self._expr_lower(arg, loops)
                 if op.val != "overwrite":
                     axis = tuple(i for i in range(len(loops)) if loops[i] not in idxs)
-                    einsum_res = self.codegen.red_op_stmt(op.val, einsum_res, axis)
+                    einsum_res = self.codegen.red_op_expr(op.val, einsum_res, axis)
 
                 stmt_list = []
                 if len(loops) > 0:
+                    # Permute the dimensions to match the output shape
+                    dropped = [idx for idx in loops if idx in idxs]
+                    einsum_res = self.codegen.permute_dims_expr(
+                        einsum_res, [dropped.index(idx) for idx in idxs]
+                    )
+
+                    # Mark the tensor as lazy, so that we can compute on the
+                    # tensor graph as a whole.
                     stmt_list.append(self.codegen.create_lazy_stmt(tns.name))
-                    einsum_res = self.codegen.compute_lazy_stmt(einsum_res)
+                    einsum_res = self.codegen.compute_lazy_expr(einsum_res)
 
                 stmt_list.append(self.codegen.assign_stmt(tns.name, einsum_res))
                 return stmt_list

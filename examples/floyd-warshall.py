@@ -1,35 +1,21 @@
 import finch
 import numpy as np
+from glam.compiler import GlamCompiler
+from glam.backend.codegen import PythonCodegen
 
-xp = finch
-
-
-# TODO: This for some reason does not do anything after the first iteration
-# something is wrong
-def floyd_warshall(G, N):
-    # t = 0
-    # while t < N:
-    #     G = xp.lazy(G)
-    #     G_ik = xp.expand_dims(G, 2)
-    #     G_kj = xp.expand_dims(G, 0)
-    #     G_min = xp.min(xp.add(G_ik, G_kj), axis=(1,))
-    #     G = xp.compute(G_min)
-    #     t = t + 1
-
-    # return G
-
-    t = 0
-    while xp.less(t, N):
-        G = xp.lazy(G)
-        G = xp.compute(
-            xp.min(xp.add(xp.expand_dims(G, [1]), xp.expand_dims(G, [0])), axis=(2,))
-        )
-        t = xp.add(t, 1)
-    return G
+prgm = """
+    floyd_warshall(G,n)
+        t[] = 0
+        while t[] < n[]
+            G[i,j] min= G[i,k] + G[k,j]
+            t[] = t[] + 1
+        end
+        return G
+    end
+"""
 
 
 if __name__ == "__main__":
-    # input = np.array([[0, 1, np.inf], [np.inf, 0, 1], [np.inf, np.inf, 0]])
     input = np.array(
         [
             [0, 1, np.inf, np.inf],
@@ -39,11 +25,17 @@ if __name__ == "__main__":
         ]
     )
 
-    input_tns = xp.Tensor(input).to_storage(
+    input_tns = finch.Tensor(input).to_storage(
         finch.Storage(
             finch.Dense(finch.SparseByteMap(finch.Element(finch.float64(np.inf))))
         )
     )
 
-    result = floyd_warshall(input_tns, input.shape[0])
+    compiler = GlamCompiler(PythonCodegen())
+    py_prgm = compiler(prgm, should_optimize=False)
+
+    compiler_py_prgm = compile(py_prgm, "", "exec")
+    exec(compiler_py_prgm)
+    result = floyd_warshall(finch, input_tns, input.shape[0])
+
     print(result.todense())
