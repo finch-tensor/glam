@@ -1,7 +1,6 @@
 import pytest
 from glam.compiler import GlamCompiler
 from glam.backend.codegen import PythonCodegen
-import numpy as np
 import finch as xp
 from types import ModuleType
 
@@ -22,26 +21,24 @@ from types import ModuleType
             """,
             {
                 "G": xp.Tensor(
-                    np.array(
-                        [
-                            [0, 1, np.inf, np.inf],
-                            [np.inf, 0, 1, np.inf],
-                            [np.inf, np.inf, 0, 1],
-                            [np.inf, np.inf, np.inf, 0],
-                        ]
-                    )
+                    [
+                        [0, 1, float("inf"), float("inf")],
+                        [float("inf"), 0, 1, float("inf")],
+                        [float("inf"), float("inf"), 0, 1],
+                        [float("inf"), float("inf"), float("inf"), 0],
+                    ]
                 ).to_storage(
                     xp.Storage(
-                        xp.Dense(xp.SparseByteMap(xp.Element(xp.float64(np.inf))))
+                        xp.Dense(xp.SparseByteMap(xp.Element(xp.float64(float("inf")))))
                     )
                 ),
                 "n": 4,
             },
             [
                 [0, 1, 2, 3],
-                [np.inf, 0, 1, 2],
-                [np.inf, np.inf, 0, 1],
-                [np.inf, np.inf, np.inf, 0],
+                [float("inf"), 0, 1, 2],
+                [float("inf"), float("inf"), 0, 1],
+                [float("inf"), float("inf"), float("inf"), 0],
             ],
         ),
         (
@@ -57,21 +54,21 @@ from types import ModuleType
             """,
             {
                 "G": xp.Tensor(
-                    np.array(
-                        [
-                            [0, 1, np.inf, np.inf],
-                            [np.inf, 0, 1, np.inf],
-                            [np.inf, np.inf, 0, 1],
-                            [np.inf, np.inf, np.inf, 0],
-                        ]
-                    )
+                    [
+                        [0, 1, float("inf"), float("inf")],
+                        [float("inf"), 0, 1, float("inf")],
+                        [float("inf"), float("inf"), 0, 1],
+                        [float("inf"), float("inf"), float("inf"), 0],
+                    ]
                 ).to_storage(
                     xp.Storage(
-                        xp.Dense(xp.SparseByteMap(xp.Element(xp.float64(np.inf))))
+                        xp.Dense(xp.SparseByteMap(xp.Element(xp.float64(float("inf")))))
                     )
                 ),
-                "D": xp.Tensor(np.array([0, np.inf, np.inf, np.inf])).to_storage(
-                    xp.Storage(xp.Dense(xp.Element(xp.float64(np.inf))))
+                "D": xp.Tensor(
+                    [0, float("inf"), float("inf"), float("inf")]
+                ).to_storage(
+                    xp.Storage(xp.Dense(xp.Element(xp.float64(float("inf")))))
                 ),
                 "n": 4,
             },
