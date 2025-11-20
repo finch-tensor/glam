@@ -24,6 +24,11 @@ class GlamLower:
 
     def _stmt_lower(self, root):
         match root:
+            case glm.GlamFunction(func_name, args, body):
+                return [
+                    self.codegen.func_defn(func_name.name, [arg.name for arg in args]),
+                    self._stmt_lower(body),
+                ]
             case glm.GlamBody(bodies):
                 stmt_list = []
                 for body in bodies:
@@ -47,11 +52,13 @@ class GlamLower:
                     axis = tuple(i for i in range(len(loops)) if loops[i] not in idxs)
                     einsum_res = self.codegen.red_op_stmt(op.val, einsum_res, axis)
 
-                return [
-                    self.codegen.assign_stmt(
-                        tns.name, einsum_res, is_lazy=(len(loops) > 0)
-                    )
-                ]
+                stmt_list = []
+                if len(loops) > 0:
+                    stmt_list.append(self.codegen.create_lazy_stmt(tns.name))
+                    einsum_res = self.codegen.compute_lazy_stmt(einsum_res)
+
+                stmt_list.append(self.codegen.assign_stmt(tns.name, einsum_res))
+                return stmt_list
 
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any, Self, cast
 from .symbolic.term import Term, TermTree
 
+
 class GlamNode(Term):
     @classmethod
     def head(cls):
@@ -262,6 +263,25 @@ class GlamEinsum(GlamTree):
         return [self.op, self.tns, self.idxs, self.arg]
 
 
+@dataclass(eq=True, frozen=True)
+class GlamFunction(GlamTree):
+
+    name: Alias
+    args: tuple[Alias, ...]
+    body: GlamBody
+
+    @property
+    def children(self):
+        """Returns the children of the node."""
+        return [self.name, *self.args, self.body]
+
+    @classmethod
+    def from_children(cls, name, *args, body):
+        """Creates a term with the given head and arguments."""
+        return cls(name, args, body)
+
+
+# TODO: Add GlamFunction node to GlamPrinterContext
 class GlamPrinterContext:
     def __init__(self, tab="    ", indent=0):
         self.tab = tab

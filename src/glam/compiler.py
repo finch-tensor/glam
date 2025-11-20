@@ -9,10 +9,9 @@ class GlamCompiler:
     def __init__(self, codegen: GlamCodegen):
         self.backend = GlamLower(codegen)
 
-    def __call__(self, prgm, should_optimize):
-        ast = parse_glam(prgm)
-        # TODO: The input variable list needs to be inferred from function defn
-        namespace = Namespace(ast)
+    def __call__(self, prgm_str, should_optimize):
+        ast = parse_glam(prgm_str)
+        namespace = Namespace(ast, [arg.name for arg in ast.args])
 
         if should_optimize:
             ast = optimize(ast, namespace)

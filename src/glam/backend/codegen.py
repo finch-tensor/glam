@@ -18,7 +18,16 @@ class GlamCodegen:
     def return_stmt(self, args): ...
 
     @abstractmethod
+    def create_lazy_stmt(self, var): ...
+
+    @abstractmethod
     def assign_stmt(self, lhs, rhs, is_lazy=False): ...
+
+    @abstractmethod
+    def compute_lazy_stmt(self, var): ...
+
+    @abstractmethod
+    def func_defn(name, args): ...
 
     @abstractmethod
     def prgm(self, stmt_list): ...
@@ -46,14 +55,18 @@ class PythonCodegen(GlamCodegen):
         ret_list = ",".join(args)
         return f"return {ret_list}"
 
-    def assign_stmt(self, lhs, rhs, is_lazy=False):
-        stmts = ""
-        if is_lazy:
-            stmts += f"{lhs} = {self.module_alias}.lazy({lhs})\n"
-            stmts += f"{lhs} = {self.module_alias}.compute({rhs})"
-        else:
-            stmts += f"{lhs} = {rhs}"
-        return stmts
+    def create_lazy_stmt(self, var):
+        return f"{var} = {self.module_alias}.lazy({var})"
+
+    def compute_lazy_stmt(self, var):
+        return f"{self.module_alias}.compute({var})"
+
+    def assign_stmt(self, lhs, rhs):
+        return f"{lhs} = {rhs}"
+
+    def func_defn(self, name, args):
+        arg_str = ",".join(args)
+        return f"def {name}({arg_str}):"
 
     def _prgm(self, stmt_list, feed_cnt):
         prgm_str = ""
