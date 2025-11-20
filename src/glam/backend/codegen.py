@@ -21,7 +21,7 @@ class GlamCodegen:
     def return_stmt(self, args): ...
 
     @abstractmethod
-    def create_lazy_stmt(self, var): ...
+    def create_lazy_expr(self, var): ...
 
     @abstractmethod
     def assign_stmt(self, lhs, rhs, is_lazy=False): ...
@@ -62,8 +62,8 @@ class PythonCodegen(GlamCodegen):
         ret_list = ",".join(args)
         return f"return {ret_list}"
 
-    def create_lazy_stmt(self, var):
-        return f"{var} = {self.module_alias}.lazy({var})"
+    def create_lazy_expr(self, var):
+        return f"{self.module_alias}.lazy({var})"
 
     def compute_lazy_expr(self, var):
         return f"{self.module_alias}.compute({var})"

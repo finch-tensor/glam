@@ -14,11 +14,14 @@ class GlamLower:
                 if len(idxs) == 0:
                     return tns.name
 
+                # Case the tensor to lazy so that we can compute over the entire graph
+                lazy_tns = self.codegen.create_lazy_expr(tns.name)
+
                 # permute the tensor to ensure that the indexes are aligned appropriately
                 # and then expand the missing dimension (the dim shown with brackets).
                 # i.e. i,k + k,j -> i,(j),k + (i),j,k
                 permuted_tns = self.codegen.permute_dims_expr(
-                    tns.name, [idxs.index(idx) for idx in loops if idx in idxs]
+                    lazy_tns, [idxs.index(idx) for idx in loops if idx in idxs]
                 )
                 return self.codegen.expand_dims_expr(
                     permuted_tns, [i for i in range(len(loops)) if loops[i] not in idxs]
@@ -50,7 +53,11 @@ class GlamLower:
                 return [self.codegen.while_stmt(self._expr_lower(cond, [])), stmt_list]
 
             case glm.Produces(args):
-                return [self.codegen.return_stmt([tns.name for tns in args])]
+                return [
+                    self.codegen.return_stmt(
+                        [self.codegen.compute_lazy_expr(tns.name) for tns in args]
+                    )
+                ]
 
             case glm.GlamEinsum(op, tns, idxs, arg):
                 loops = sorted(arg.get_idxs())
@@ -60,21 +67,21 @@ class GlamLower:
                     axis = tuple(i for i in range(len(loops)) if loops[i] not in idxs)
                     einsum_res = self.codegen.red_op_expr(op.val, einsum_res, axis)
 
-                stmt_list = []
-                if len(loops) > 0:
-                    # Permute the dimensions to match the output shape
+                # Permute the dimensions to match the output shape,
+                # if the output is more than 1D
+                if len(idxs) > 1:
                     dropped = [idx for idx in loops if idx in idxs]
                     einsum_res = self.codegen.permute_dims_expr(
                         einsum_res, [dropped.index(idx) for idx in idxs]
                     )
 
-                    # Mark the tensor as lazy, so that we can compute on the
-                    # tensor graph as a whole.
-                    stmt_list.append(self.codegen.create_lazy_stmt(tns.name))
+                # We assume that scalar values are defined in GLAM purely for the
+                # purpose of managing loop bounds, in such case we always compute the
+                # value in case we are working with lazy tensors.
+                if len(idxs) == 0 and len(loops) > 0:
                     einsum_res = self.codegen.compute_lazy_expr(einsum_res)
 
-                stmt_list.append(self.codegen.assign_stmt(tns.name, einsum_res))
-                return stmt_list
+                return [self.codegen.assign_stmt(tns.name, einsum_res)]
 
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")
