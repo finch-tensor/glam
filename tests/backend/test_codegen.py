@@ -75,14 +75,13 @@ from glam.backend.codegen import PythonCodegen
                     )
                 ),
             ),
-            """
-            t = 0
-            while t < N:
-                G = xp.lazy(G)
-                G = xp.compute(xp.min(xp.add(xp.expand_dims(G, 2), xp.expand_dims(G, 0)), axis=(1,)))
-                t = t + 1
-            return G
-            """,
+            """def floyd_warshall(G,n):
+    t = 0
+    while xp.less(t,n):
+        G = xp.lazy(G)
+        G = xp.compute(xp.min(xp.add(xp.expand_dims(G, [1]),xp.expand_dims(G, [0])), axis=(2,)))
+        t = xp.add(t,1)
+    return G""",
         ),
     ],
 )

@@ -78,4 +78,4 @@ class PythonCodegen(GlamCodegen):
         return prgm_str
 
     def prgm(self, stmt_list):
-        return self._prgm(stmt_list, 0)
+        return self._prgm(stmt_list, 0).rstrip("\n")
