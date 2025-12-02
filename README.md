@@ -56,7 +56,7 @@ As another benchmark we consider dense graphs which have long diameters. We cons
 
 | Graph(sample) | Base (time(s)) | Active set (time(s)) | Speedup |
 |-|-|-|-|
-| `DIMACS10/luxembourg_osm(1k x 1k)` | 0.81 | 4.34 | 5.36 |
-| `DIMACS10/luxembourg_osm(2k x 2k)` | 5.78 | 44.13 | 7.63 |
-| `DIMACS10/luxembourg_osm(3k x 3k)` | 18.55 | 152.36 | 8.21 |
-| `DIMACS10/luxembourg_osm(4k x 4k)` | 56.12 | 451.51 | 8.04 |
+| `DIMACS10/luxembourg_osm(1k x 1k)` | 4.34 | 0.81 | 5.36 |
+| `DIMACS10/luxembourg_osm(2k x 2k)` | 44.13 | 5.78 | 7.63 |
+| `DIMACS10/luxembourg_osm(3k x 3k)` | 152.36 | 18.55 | 8.21 |
+| `DIMACS10/luxembourg_osm(4k x 4k)` | 451.51 | 56.12 | 8.04 |
