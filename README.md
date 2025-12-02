@@ -52,18 +52,11 @@ The base implementation in this case uses `Dense(SparseByteMap(..))`. We perform
 | `Gleich/usroads(4k x 4k)` | 272.24 | 97.31 | 2.80 |
 
 ##### Dense Graphs
-Pending: Look for graphs in the DIMACS website
+As another benchmark we consider dense graphs which have long diameters. We consider the fictitious case of the DIMACS10/luxembourg_osm where we treat the fill-values as though they were filled but they do not affect the result.
 
-
-
-## TODOs
-- [x] Copy Einsum lark from the finch_einsum module
-- [x] Modify the parser to support while and einsum
-- [x] Generate AST for glam
-- [x] Figure out what the finch notation ast should look like
-   - should we use finch logic? - Likely not, it seems that finch logic is to fuse array operations like map, reduce and broadcast and we likely don't care about those
-   - can we get the ast easily through julia? - https://finch-tensor.github.io/Finch.jl/stable/docs/internals/virtualization/
-- [x] Compile the finch notation to C to confirm it works as expected
-- [x] Figure out how to pass inputs to it and compile the code
-- [ ] lower glam IR to finch notation
-- [ ] add rewriter for active set optimization
+| Graph(sample) | Base (time(s)) | Active set (time(s)) | Speedup |
+|-|-|-|-|
+| `DIMACS10/luxembourg_osm(1k x 1k)` | 0.81 | 4.34 | 5.36 |
+| `DIMACS10/luxembourg_osm(2k x 2k)` | 5.78 | 44.13 | 7.63 |
+| `DIMACS10/luxembourg_osm(3k x 3k)` | 18.55 | 152.36 | 8.21 |
+| `DIMACS10/luxembourg_osm(4k x 4k)` | 56.12 | 451.51 | 8.04 |
