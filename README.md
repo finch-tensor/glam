@@ -5,12 +5,14 @@ GLAM is domain-specific language for representing graph algorithms in the langua
 ## Syntax
 GLAM supports `while` loops and `einsum` expressions. Using such a restricted syntax we can represent a number of complex algorithms in just a few lines of code. As an example, the following GLAM code computes the all-pair shortest path distance using Floyd-Warshall algorithm.
 ```
-   n, _ = size(G)
-   t = 0
-   while t < n
-      G[i,j] <<min>>= G[i,k] + G[k,j]
-      t += 1
-   end
+   bellman_ford(G,D,n)
+        t[] = 0
+        while t[] < n[]
+            D[j] min= D[i] + G[i,j]
+            t[] = t[] + 1
+        end
+        return D
+    end
 ```
 
 Examples of other graph algorithms can be found in the `examples\EinsumGraphAlgorithms.jl`.
