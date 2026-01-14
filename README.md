@@ -17,6 +17,12 @@ GLAM supports `while` loops and `einsum` expressions. Using such a restricted sy
 
 Examples of other graph algorithms can be found in the `examples\EinsumGraphAlgorithms.jl`.
 
+## Setup
+Glam uses poetry for packaging, use the following command to install glam and dev dependencies
+```bash
+poetry install --extras test
+```
+
 ## Optimizations
 
 ### Active Set Optimization
