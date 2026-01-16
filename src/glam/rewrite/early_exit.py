@@ -92,7 +92,7 @@ def _apply_early_exit_rewrite(
         ),
         glm.GlamLoop(
             cond=glm.Call(
-                op=glm.Literal("logical_and"),
+                op=glm.Literal("bitwise_and"),
                 args=(
                     root.cond,
                     glm.Call(

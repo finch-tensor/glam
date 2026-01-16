@@ -93,7 +93,7 @@ from glam.nodes import (
                         ),
                         GlamLoop(
                             cond=Call(
-                                op=Literal("logical_and"),
+                                op=Literal("bitwise_and"),
                                 args=(
                                     Call(
                                         op=Literal("less"),
