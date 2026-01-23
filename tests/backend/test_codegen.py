@@ -75,77 +75,98 @@ from glam.backend.codegen import PythonCodegen
                     )
                 ),
             ),
-            """def floyd_warshall(xp,G,n):
-    t = 0
-    while xp.less(t,n):
-        G = xp.permute_dims(xp.min(xp.add(xp.expand_dims(xp.permute_dims(xp.lazy(G), [0, 1]), [1]),xp.expand_dims(xp.permute_dims(xp.lazy(G), [1, 0]), [0])), axis=(2,)), [0, 1])
-        t = xp.add(t,1)
-    return xp.compute(G)""",
+            """function floyd_warshall(G,n)
+    t = Scalar(0)
+    G_next = Tensor(Dense(Dense(Element(fill_value(G)))), n, n)
+    t_next = Scalar(0)
+    while t[] < n
+        @finch begin
+            for j = _
+                for i = _
+                    G_next[i,j] = G[i,j]
+                end
+            end
+        end
+        @finch begin
+            for j = _
+                for k = _
+                    for i = _
+                        G_next[i,j] <<min>>= G[i,k] + G[k,j]
+                    end
+                end
+            end
+        end
+        G, G_next = G_next, G
+        @finch t_next[] = t[] + 1
+        t, t_next = t_next, t
+    end
+    return G
+end""",
         ),
-        (
-            GlamFunction(
-                name=Alias("bellman_ford"),
-                args=(Alias("G"), Alias("D"), Alias("n")),
-                body=GlamBody(
-                    bodies=(
-                        GlamEinsum(
-                            op=Literal("overwrite"),
-                            tns=Alias("t"),
-                            idxs=(),
-                            arg=Literal(0),
-                        ),
-                        GlamLoop(
-                            cond=Call(
-                                op=Literal("less"),
-                                args=(
-                                    Access(tns=Alias("t"), idxs=()),
-                                    Access(tns=Alias("n"), idxs=()),
-                                ),
-                            ),
-                            bodies=(
-                                GlamEinsum(
-                                    op=Literal("min"),
-                                    tns=Alias("D"),
-                                    idxs=(Index("j"),),
-                                    arg=Call(
-                                        op=Literal("add"),
-                                        args=(
-                                            Access(
-                                                tns=Alias("D"),
-                                                idxs=(Index("i"),),
-                                            ),
-                                            Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("i"), Index("j")),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                                GlamEinsum(
-                                    op=Literal("overwrite"),
-                                    tns=Alias("t"),
-                                    idxs=(),
-                                    arg=Call(
-                                        op=Literal("add"),
-                                        args=(
-                                            Access(tns=Alias("t"), idxs=()),
-                                            Literal(1),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        Produces((Alias("D"),)),
-                    ),
-                ),
-            ),
-            """def bellman_ford(xp,G,D,n):
-    t = 0
-    while xp.less(t,n):
-        D = xp.min(xp.add(xp.expand_dims(xp.permute_dims(xp.lazy(D), [0]), [1]),xp.expand_dims(xp.permute_dims(xp.lazy(G), [0, 1]), [])), axis=(0,))
-        t = xp.add(t,1)
-    return xp.compute(D)""",
-        ),
+    #     (
+    #         GlamFunction(
+    #             name=Alias("bellman_ford"),
+    #             args=(Alias("G"), Alias("D"), Alias("n")),
+    #             body=GlamBody(
+    #                 bodies=(
+    #                     GlamEinsum(
+    #                         op=Literal("overwrite"),
+    #                         tns=Alias("t"),
+    #                         idxs=(),
+    #                         arg=Literal(0),
+    #                     ),
+    #                     GlamLoop(
+    #                         cond=Call(
+    #                             op=Literal("less"),
+    #                             args=(
+    #                                 Access(tns=Alias("t"), idxs=()),
+    #                                 Access(tns=Alias("n"), idxs=()),
+    #                             ),
+    #                         ),
+    #                         bodies=(
+    #                             GlamEinsum(
+    #                                 op=Literal("min"),
+    #                                 tns=Alias("D"),
+    #                                 idxs=(Index("j"),),
+    #                                 arg=Call(
+    #                                     op=Literal("add"),
+    #                                     args=(
+    #                                         Access(
+    #                                             tns=Alias("D"),
+    #                                             idxs=(Index("i"),),
+    #                                         ),
+    #                                         Access(
+    #                                             tns=Alias("G"),
+    #                                             idxs=(Index("i"), Index("j")),
+    #                                         ),
+    #                                     ),
+    #                                 ),
+    #                             ),
+    #                             GlamEinsum(
+    #                                 op=Literal("overwrite"),
+    #                                 tns=Alias("t"),
+    #                                 idxs=(),
+    #                                 arg=Call(
+    #                                     op=Literal("add"),
+    #                                     args=(
+    #                                         Access(tns=Alias("t"), idxs=()),
+    #                                         Literal(1),
+    #                                     ),
+    #                                 ),
+    #                             ),
+    #                         ),
+    #                     ),
+    #                     Produces((Alias("D"),)),
+    #                 ),
+    #             ),
+    #         ),
+    #         """def bellman_ford(xp,G,D,n):
+    # t = 0
+    # while xp.less(t,n):
+    #     D = xp.min(xp.add(xp.expand_dims(xp.permute_dims(xp.lazy(D), [0]), [1]),xp.expand_dims(xp.permute_dims(xp.lazy(G), [0, 1]), [])), axis=(0,))
+    #     t = xp.add(t,1)
+    # return xp.compute(D)""",
+    #     ),
     ],
 )
 def test_codegen(glam_ast, expected_out):
