@@ -12,7 +12,14 @@ class GlamLower:
         self.tmp_buffer_map = {}
 
     def _requires_double_buffering(self, lhs_tns, rhs_expr):
-        pass
+        # TODO: implement
+        return True
+
+    def _reorder_loops(self, res_idxs, arg):
+        loops = sorted(arg.get_idxs())
+        assert set(res_idxs).issubset(loops)
+        # TODO: implement
+        return loops
 
     def _expr_lower(self, root):
         match root:
@@ -31,52 +38,50 @@ class GlamLower:
         match root:
             case glm.GlamFunction(func_name, args, body):
                 body_codegen = self._stmt_lower(body)
-                buffer_list = tuple(self.tmp_buffer_map.items)
-                self.tmp_buffer_list.clear()
+                buffer_list = [
+                    self.codegen.initialize_buffer(buf, ref_buf)
+                    for ref_buf, buf in tuple(self.tmp_buffer_map.items())
+                ]
+                self.tmp_buffer_map.clear()
                 return [
                     self.codegen.func_defn(func_name.name, [arg.name for arg in args]),
-                    *[
-                        self.codegen.initalize_buffer(buf, ref_buf)
-                        for buf, ref_buf in buffer_list
-                    ],
-                    body_codegen,
+                    (buffer_list + body_codegen),
                 ]
             case glm.GlamBody(bodies):
                 stmt_list = []
                 for body in bodies:
-                    stmt_list += self._stmt_lower(body)
+                    stmt_list.extend(self._stmt_lower(body))
                 return stmt_list
 
             case glm.GlamLoop(cond, bodies):
                 stmt_list = []
                 for body in bodies:
-                    stmt_list += self._stmt_lower(body)
+                    stmt_list.extend(self._stmt_lower(body))
                 return [self.codegen.while_stmt(self._expr_lower(cond)), stmt_list]
 
             case glm.Produces(args):
                 return [self.codegen.return_stmt([tns.name for tns in args])]
 
             case glm.GlamEinsum(op, tns, idxs, arg):
-                loops = sorted(arg.get_idxs())
-                assert set(idxs).issubset(loops)
+                loops = self._reorder_loops(idxs, arg)
 
                 if self._requires_double_buffering(tns, arg):
                     if tns.name not in self.tmp_buffer_map:
-                        tmp_buf_name = self.namespace.freshen(tns + "_next")
-                        self.tmp_buffer_list[tns.name] = tmp_buf_name
+                        tmp_buf_name = self.namespace.freshen(tns.name)
+                        self.tmp_buffer_map[tns.name] = tmp_buf_name
                     else:
                         tmp_buf_name = self.tmp_buffer_map[tns.name]
 
                     return [
-                        self.codegen.einsum_stmt(
-                            op, tns, idxs, self._expr_lower(arg)
+                        *self.codegen.einsum_stmt(
+                            op, tmp_buf_name, idxs, self._expr_lower(arg), loops
                         ),
                         self.codegen.buffer_swap(tns.name, tmp_buf_name),
                     ]
                 else:
                     return [
-                        self.codegen.einsum_stmt(
-                            op, tns.name, idxs, self._expr_lower(arg)
+                        *self.codegen.einsum_stmt(
+                            op, tns.name, idxs, self._expr_lower(arg), loops
                         )
                     ]
 

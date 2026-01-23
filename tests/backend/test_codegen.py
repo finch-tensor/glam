@@ -13,6 +13,7 @@ from glam.nodes import (
 )
 from glam.backend.lower import GlamLower
 from glam.backend.codegen import JuliaCodegen
+from glam.symbolic.environment import Namespace
 
 
 @pytest.mark.parametrize(
@@ -32,7 +33,7 @@ from glam.backend.codegen import JuliaCodegen
                         ),
                         GlamLoop(
                             cond=Call(
-                                op=Literal("less"),
+                                op=Literal("<"),
                                 args=(
                                     Access(tns=Alias("t"), idxs=()),
                                     Access(tns=Alias("n"), idxs=()),
@@ -44,7 +45,7 @@ from glam.backend.codegen import JuliaCodegen
                                     tns=Alias("G"),
                                     idxs=(Index("i"), Index("j")),
                                     arg=Call(
-                                        op=Literal("add"),
+                                        op=Literal("+"),
                                         args=(
                                             Access(
                                                 tns=Alias("G"),
@@ -62,7 +63,7 @@ from glam.backend.codegen import JuliaCodegen
                                     tns=Alias("t"),
                                     idxs=(),
                                     arg=Call(
-                                        op=Literal("add"),
+                                        op=Literal("+"),
                                         args=(
                                             Access(tns=Alias("t"), idxs=()),
                                             Literal(1),
@@ -75,23 +76,29 @@ from glam.backend.codegen import JuliaCodegen
                     )
                 ),
             ),
-            """function floyd_warshall(G,n)
-    t = Scalar(0)
-    G_next = Tensor(Dense(Dense(Element(fill_value(G)))), n, n)
-    t_next = Scalar(0)
+            #TODO: t should not be an argument
+            """function floyd_warshall(G,n,t)
+    t_2 = deepcopy(t)
+    G_2 = deepcopy(G)
+    @finch begin
+        t_2[] = 0
+    end
+    t, t_2 = t_2, t
     while t[] < n[]
         @finch begin
             for j = _
                 for k = _
                     for i = _
-                        G_next[i,j] <<min>>= G[i,k] + G[k,j]
+                        G_2[i,j] <<min>>= G[i,k] + G[k,j]
                     end
                 end
             end
         end
-        G, G_next = G_next, G
-        @finch t_next[] = t[] + 1
-        t, t_next = t_next, t
+        G, G_2 = G_2, G
+        @finch begin
+            t_2[] = t[] + 1
+        end
+        t, t_2 = t_2, t
     end
     return G
 end""",
@@ -163,6 +170,11 @@ end""",
     ],
 )
 def test_codegen(glam_ast, expected_out):
-    backend = GlamLower(JuliaCodegen())
+    namespace = Namespace()
+    for var in ["G", "n", "t"]:
+        namespace.freshen(var)
+
+    backend = GlamLower(JuliaCodegen(), namespace)
     generated_code = backend.glam_lower(glam_ast)
+    # print(generated_code)
     assert generated_code == expected_out

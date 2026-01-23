@@ -24,7 +24,7 @@ class GlamCodegen:
     def return_stmt(self, args): ...
 
     @abstractmethod
-    def einsum_stmt(self, op, tns, idxs, args): ...
+    def einsum_stmt(self, op, tns_name, idxs, loop_body, loops): ...
 
     @abstractmethod
     def func_defn(self, name, args): ...
@@ -38,14 +38,31 @@ class JuliaCodegen(GlamCodegen):
         self.feed = "    "
         self.backend_macro = "@finch"
 
-    def einsum_stmt(self, op, tns, idxs, args):
-        return # TODO
+    def _einsum_stmt(self, op, tns_name, idxs, loop_body, loops):
+        if len(loops) == 0:
+            idx_list = ",".join([idx.name for idx in idxs])
+            if op.val != "overwrite":
+                op_str = f"<<{op.val}>>="
+            else:
+                op_str = "="
+            return [f"{tns_name}[{idx_list}] {op_str} {loop_body}"]
+        else:
+            return [
+                f"for {loops[0]} = _",
+                self._einsum_stmt(op, tns_name, idxs, loop_body, loops[1:]),
+            ]
+
+    def einsum_stmt(self, op, tns_name, idxs, loop_body, loops):
+        return [
+            f"{self.backend_macro} begin",
+            self._einsum_stmt(op, tns_name, idxs, loop_body, loops),
+        ]
 
     def literal(self, val):
         return str(val)
 
     def access(self, tns, idxs):
-        idx_list = ",".join(idxs)
+        idx_list = ",".join([idx.name for idx in idxs])
         return f"{tns.name}[{idx_list}]"
 
     def initialize_buffer(self, tns, ref_tns):
@@ -77,10 +94,13 @@ class JuliaCodegen(GlamCodegen):
         prgm_str = ""
         for stmt in stmt_list:
             if isinstance(stmt, list):
-                prgm_str += f"{self._prgm(stmt, feed_cnt + 1)}\n{feed_cnt*self.feed}end"
+                prgm_str += (
+                    f"{self._prgm(stmt, feed_cnt + 1)}{feed_cnt*self.feed}end\n"
+                )
             else:
                 prgm_str += f"{feed_cnt*self.feed}{stmt}\n"
         return prgm_str
 
     def prgm(self, stmt_list):
+        print(stmt_list)
         return self._prgm(stmt_list, 0).rstrip("\n")
