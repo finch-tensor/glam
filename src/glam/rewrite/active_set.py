@@ -1,6 +1,7 @@
 from .. import nodes as glm
 from dataclasses import dataclass
 from ..symbolic.environment import Namespace
+from ..op import Op, test_optype
 
 
 @dataclass(eq=True, frozen=True)
@@ -15,13 +16,9 @@ class GlamActiveSetProducer(glm.GlamNode):
     body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
 
 
-idempotent_ops = [
-    "min",
-    "max",
-]
-
 active_suffix = "_active"
 prev_suffix = "_prev"
+
 
 def _get_updated_vars(root: glm.GlamLoop):
     """
@@ -100,7 +97,7 @@ def _add_annotation(loop_body_list: list, updated_var_list: list, namespace: Nam
             # Test if active set optimization can be applied
             if (
                 isinstance(body.arg, glm.Call)
-                and body.op.val in idempotent_ops
+                and test_optype(body.op.val, Op.IDEMPOTENT)
                 and len(body.arg.get_idxs()) > len(body.idxs)
             ):
                 labelled_pred = _get_active_set_predicate(body, active_var_map)

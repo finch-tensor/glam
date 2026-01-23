@@ -1,117 +1,6 @@
 from lark import Lark, Tree, Token
 from . import nodes as glm
-
-nary_ops = {
-    "+": "add",
-    "add": "add",
-    "-": "subtract",
-    "sub": "subtract",
-    "subtract": "subtract",
-    "*": "multiply",
-    "mul": "multiply",
-    "multiply": "multiply",
-    "/": "divide",
-    "div": "divide",
-    "divide": "divide",
-    "//": "floor_divide",
-    "fld": "floor_divide",
-    "floor_divide": "floor_divide",
-    "%": "remainder",
-    "mod": "remainder",
-    "remainder": "remainder",
-    "**": "power",
-    "pow": "power",
-    "power": "power",
-    "==": "equal",
-    "eq": "equal",
-    "equal": "equal",
-    "!=": "not_equal",
-    "ne": "not_equal",
-    "not_equal": "not_equal",
-    "<": "less",
-    "lt": "less",
-    "less": "less",
-    "<=": "less_equal",
-    "le": "less_equal",
-    "less_equal": "less_equal",
-    ">": "greater",
-    "gt": "greater",
-    "greater": "greater",
-    ">=": "greater_equal",
-    "ge": "greater_equal",
-    "greater_equal": "greater_equal",
-    "&": "bitwise_and",
-    "bitwise_and": "bitwise_and",
-    "|": "bitwise_or",
-    "bitwise_or": "bitwise_or",
-    "^": "bitwise_xor",
-    "bitwise_xor": "bitwise_xor",
-    "<<": "bitwise_left_shift",
-    "lshift": "bitwise_left_shift",
-    "bitwise_left_shift": "bitwise_left_shift",
-    ">>": "bitwise_right_shift",
-    "rshift": "bitwise_right_shift",
-    "bitwise_right_shift": "bitwise_right_shift",
-    "and": "logical_and",
-    "or": "logical_or",
-    "not": "logical_not",
-    "min": "minimum",
-    "max": "maximum",
-    "logaddexp": "logaddexp",
-}
-
-unary_ops = {
-    "+": "positive",
-    "pos": "positive",
-    "positive": "positive",
-    "-": "negative",
-    "neg": "negative",
-    "negative": "negative",
-    "~": "bitwise_invert",
-    "invert": "bitwise_invert",
-    "bitwise_invert": "bitwise_invert",
-    "not": "logical_not",
-    "logical_not": "logical_not",
-    "abs": "absolute",
-    "absolute": "absolute",
-    "sqrt": "sqrt",
-    "exp": "exp",
-    "log": "log",
-    "log1p": "log1p",
-    "log10": "log10",
-    "log2": "log2",
-    "sin": "sin",
-    "cos": "cos",
-    "tan": "tan",
-    "sinh": "sinh",
-    "cosh": "cosh",
-    "tanh": "tanh",
-    "asin": "arcsin",
-    "acos": "arccos",
-    "atan": "arctan",
-    "asinh": "arcsinh",
-    "acosh": "arccosh",
-    "atanh": "arctanh",
-}
-
-reduction_ops = {
-    "+": "sum",
-    "add": "sum",
-    "sum": "sum",
-    "*": "prod",
-    "mul": "prod",
-    "prod": "prod",
-    "and": "all",
-    "or": "any",
-    "min": "min",
-    "max": "max",
-    "argmin": "argmin",
-    "argmax": "argmax",
-    "mean": "mean",
-    "std": "std",
-    "var": "var",
-    "count_nonzero": "count_nonzero",
-}
+from .op import Op, assert_optype_and_create_literal
 
 # The grammar is stratified to support operator precedence.
 # at https://www.craftinginterpreters.com/parsing-expressions.html
@@ -232,29 +121,29 @@ def _parse_einsum_expr(t: Tree) -> glm.GlamEinsumExpr:
             expr = _parse_einsum_expr(args[0])
             for i in range(1, len(args), 2):
                 arg = _parse_einsum_expr(args[i + 1])
-                op = glm.Literal(nary_ops[args[i].value])  # type: ignore[union-attr]
+                op = assert_optype_and_create_literal(args[i].value, Op.NARY)  # type: ignore[union-attr]
                 expr = glm.Call(op, (expr, arg))
             return expr
         case Tree("comparison_expr", args) if len(args) > 1:
             # Handle Python's comparison chaining: a < b < c becomes (a < b) and (b < c)
             left = _parse_einsum_expr(args[0])
             right = _parse_einsum_expr(args[2])
-            op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
+            op = assert_optype_and_create_literal(args[1].value, Op.NARY)  # type: ignore[union-attr]
             expr = glm.Call(op, (left, right))
             for i in range(2, len(args) - 2, 2):
                 left = _parse_einsum_expr(args[i])
                 right = _parse_einsum_expr(args[i + 2])
-                and_ = glm.Literal(nary_ops["and"])  # type: ignore[union-attr]
-                op = glm.Literal(nary_ops[args[i + 1].value])  # type: ignore[union-attr]
+                and_ = glm.Literal("&&")  # type: ignore[union-attr]
+                op = assert_optype_and_create_literal(args[i + 1].value, Op.NARY)  # type: ignore[union-attr]
                 expr = glm.Call(and_, (expr, glm.Call(op, (left, right))))  # type: ignore[union-attr]
             return expr
         case Tree("power_expr", args) if len(args) > 1:
             left = _parse_einsum_expr(args[0])
             right = _parse_einsum_expr(args[2])
-            op = glm.Literal(nary_ops[args[1].value])  # type: ignore[union-attr]
+            op = assert_optype_and_create_literal(args[1].value, Op.NARY)  # type: ignore[union-attr]
             return glm.Call(op, (left, right))
         case Tree("unary_expr" | "not_expr", [op, arg]):
-            op = glm.Literal(unary_ops[op.value])  # type: ignore[union-attr]
+            op = assert_optype_and_create_literal(op.value, Op.UNARY)  # type: ignore[union-attr]
             return glm.Call(op, (_parse_einsum_expr(arg),))
         case Tree("access", [tns, *idxs]):
             return glm.Access(
@@ -331,7 +220,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         ):
             arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
             idxs_exprs = tuple(glm.Index(idx.value) for idx in idxs)  # type: ignore[union-attr]
-            op = glm.Literal(reduction_ops[op_token.value])  # type: ignore[union-attr]
+            op = assert_optype_and_create_literal(op_token.value, Op.REDUCTION)  # type: ignore[union-attr]
             return glm.GlamEinsum(
                 op,
                 glm.Alias(tns.value),  # type: ignore[union-attr]
