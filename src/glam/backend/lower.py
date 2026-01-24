@@ -12,8 +12,14 @@ class GlamLower:
         self.tmp_buffer_map = {}
 
     def _requires_double_buffering(self, lhs_tns, rhs_expr):
-        # TODO: implement
-        return True
+        rhs_tns_list = []
+        if not isinstance(rhs_expr, glm.GlamTree):
+            return False
+        
+        for rhs_children in rhs_expr.children:
+            if isinstance(rhs_children, glm.Access):
+                rhs_tns_list.append(rhs_children.tns.name)
+        return lhs_tns.name in rhs_tns_list
 
     def _reorder_loops(self, res_idxs, arg):
         loops = sorted(arg.get_idxs())

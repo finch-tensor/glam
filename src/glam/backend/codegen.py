@@ -66,7 +66,7 @@ class JuliaCodegen(GlamCodegen):
         return f"{tns.name}[{idx_list}]"
 
     def initialize_buffer(self, tns, ref_tns):
-        return f"{tns} = copyto!(similar({ref_tns}), {ref_tns})"
+        return f"{tns} = copyto!(similar({ref_tns}),{ref_tns})"
 
     def buffer_swap(self, tns, tns_tmp):
         return f"{tns}, {tns_tmp} = {tns_tmp}, {tns}"
@@ -94,9 +94,7 @@ class JuliaCodegen(GlamCodegen):
         prgm_str = ""
         for stmt in stmt_list:
             if isinstance(stmt, list):
-                prgm_str += (
-                    f"{self._prgm(stmt, feed_cnt + 1)}{feed_cnt*self.feed}end\n"
-                )
+                prgm_str += f"{self._prgm(stmt, feed_cnt + 1)}{feed_cnt*self.feed}end\n"
             else:
                 prgm_str += f"{feed_cnt*self.feed}{stmt}\n"
         return prgm_str

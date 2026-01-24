@@ -78,12 +78,11 @@ from glam.symbolic.environment import Namespace
             ),
             # TODO: t should not be an argument
             """function floyd_warshall(G,n,t)
-    t_2 = copyto!(similar(t),t)
     G_2 = copyto!(similar(G),G)
+    t_2 = copyto!(similar(t),t)
     @finch begin
-        t_2[] = 0
+        t[] = 0
     end
-    t, t_2 = t_2, t
     while t[] < n[]
         @finch begin
             for j = _
@@ -103,6 +102,135 @@ from glam.symbolic.environment import Namespace
     return G
 end""",
         ),
+        (
+            GlamFunction(
+                name=Alias("floyd_warshall"),
+                args=(Alias("G"), Alias("n"), Alias("t"), Alias("active_sum"), Alias("G_prev_2")),
+                body=GlamBody(
+                    bodies=(
+                        GlamEinsum(
+                            op=Literal("overwrite"), tns=Alias("t"), idxs=(), arg=Literal(0)
+                        ),
+                        GlamEinsum(
+                            op=Literal("overwrite"),
+                            tns=Alias("active_sum"),
+                            idxs=(),
+                            arg=Literal(1),
+                        ),
+                        GlamEinsum(
+                            op=Literal("overwrite"),
+                            tns=Alias("G_prev_2"),
+                            idxs=(Index("i_0"), Index("i_1")),
+                            arg=Access(tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))),
+                        ),
+                        GlamLoop(
+                            cond=Call(
+                                op=Literal("bitwise_and"),
+                                args=(
+                                    Call(
+                                        op=Literal("less"),
+                                        args=(
+                                            Access(tns=Alias("t"), idxs=()),
+                                            Access(tns=Alias("n"), idxs=()),
+                                        ),
+                                    ),
+                                    Call(
+                                        op=Literal("greater"),
+                                        args=(
+                                            Access(tns=Alias("active_sum"), idxs=()),
+                                            Literal(0),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            bodies=(
+                                GlamEinsum(
+                                    op=Literal("overwrite"),
+                                    tns=Alias("G_active_2"),
+                                    idxs=(Index("i_0"), Index("i_1")),
+                                    arg=Call(
+                                        Literal("not_equal"),
+                                        (
+                                            Access(
+                                                tns=Alias("G"),
+                                                idxs=(Index("i_0"), Index("i_1")),
+                                            ),
+                                            Access(
+                                                tns=Alias("G_prev_2"),
+                                                idxs=(Index("i_0"), Index("i_1")),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                GlamEinsum(
+                                    op=Literal("overwrite"),
+                                    tns=Alias("G_prev_2"),
+                                    idxs=(Index("i_0"), Index("i_1")),
+                                    arg=Access(
+                                        tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
+                                    ),
+                                ),
+                                GlamEinsum(
+                                    op=Literal("min"),
+                                    tns=Alias("G"),
+                                    idxs=(Index("i"), Index("j")),
+                                    arg=Call(
+                                        op=Literal("multiply"),
+                                        args=(
+                                            Call(
+                                                op=Literal("logical_or"),
+                                                args=(
+                                                    Access(
+                                                        tns=Alias("G_active_2"),
+                                                        idxs=(Index("i"), Index("k")),
+                                                    ),
+                                                    Access(
+                                                        tns=Alias("G_active_2"),
+                                                        idxs=(Index("k"), Index("j")),
+                                                    ),
+                                                ),
+                                            ),
+                                            Call(
+                                                op=Literal("add"),
+                                                args=(
+                                                    Access(
+                                                        tns=Alias("G"),
+                                                        idxs=(Index("i"), Index("k")),
+                                                    ),
+                                                    Access(
+                                                        tns=Alias("G"),
+                                                        idxs=(Index("k"), Index("j")),
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                GlamEinsum(
+                                    op=Literal("overwrite"),
+                                    tns=Alias("t"),
+                                    idxs=(),
+                                    arg=Call(
+                                        op=Literal("add"),
+                                        args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                                    ),
+                                ),
+                                GlamEinsum(
+                                    op=Literal("sum"),
+                                    tns=Alias("active_sum"),
+                                    idxs=(),
+                                    arg=Access(
+                                        tns=Alias("G_active_2"),
+                                        idxs=(Index("i_0"), Index("i_1")),
+                                    ),
+                                ),
+                            ),
+                        ),
+                        Produces((Alias("G"),)),
+                    )
+                ),
+            ),
+        )
         #     (
         #         GlamFunction(
         #             name=Alias("bellman_ford"),
@@ -176,5 +304,4 @@ def test_codegen(glam_ast, expected_out):
 
     backend = GlamLower(JuliaCodegen(), namespace)
     generated_code = backend.glam_lower(glam_ast)
-    # print(generated_code)
     assert generated_code == expected_out
