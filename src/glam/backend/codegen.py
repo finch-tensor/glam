@@ -66,7 +66,7 @@ class JuliaCodegen(GlamCodegen):
         return f"{tns.name}[{idx_list}]"
 
     def initialize_buffer(self, tns, ref_tns):
-        return f"{tns} = deepcopy({ref_tns})"
+        return f"{tns} = copyto!(similar({ref_tns}), {ref_tns})"
 
     def buffer_swap(self, tns, tns_tmp):
         return f"{tns}, {tns_tmp} = {tns_tmp}, {tns}"
@@ -102,5 +102,4 @@ class JuliaCodegen(GlamCodegen):
         return prgm_str
 
     def prgm(self, stmt_list):
-        print(stmt_list)
         return self._prgm(stmt_list, 0).rstrip("\n")

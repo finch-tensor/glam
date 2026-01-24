@@ -22,7 +22,7 @@ from glam.symbolic.environment import Namespace
         (
             GlamFunction(
                 name=Alias("floyd_warshall"),
-                args=(Alias("G"), Alias("n")),
+                args=(Alias("G"), Alias("n"), Alias("t")),
                 body=GlamBody(
                     bodies=(
                         GlamEinsum(
@@ -76,10 +76,10 @@ from glam.symbolic.environment import Namespace
                     )
                 ),
             ),
-            #TODO: t should not be an argument
+            # TODO: t should not be an argument
             """function floyd_warshall(G,n,t)
-    t_2 = deepcopy(t)
-    G_2 = deepcopy(G)
+    t_2 = copyto!(similar(t),t)
+    G_2 = copyto!(similar(G),G)
     @finch begin
         t_2[] = 0
     end

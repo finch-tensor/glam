@@ -7,7 +7,7 @@ from .symbolic.environment import Namespace
 
 class GlamCompiler:
     def __init__(self, codegen: GlamCodegen):
-        self.backend = GlamLower(codegen)
+        self.codegen = codegen
 
     def __call__(self, prgm_str, should_optimize):
         ast = parse_glam(prgm_str)
@@ -16,4 +16,5 @@ class GlamCompiler:
         if should_optimize:
             ast = optimize(ast, namespace)
 
-        return self.backend.glam_lower(ast)
+        backend = GlamLower(self.codegen, namespace)
+        return backend.glam_lower(ast)

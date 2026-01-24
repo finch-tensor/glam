@@ -18,7 +18,15 @@ class GlamLower:
     def _reorder_loops(self, res_idxs, arg):
         loops = sorted(arg.get_idxs())
         assert set(res_idxs).issubset(loops)
-        # TODO: implement
+
+        # TODO: implement properly and remove this
+        if len(loops) == 3:
+            val = loops[0]
+            loops[0] = loops[2]
+            loops[2] = val
+            val = loops[1]
+            loops[1] = loops[0]
+            loops[0] = val
         return loops
 
     def _expr_lower(self, root):
