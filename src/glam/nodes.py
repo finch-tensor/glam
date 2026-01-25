@@ -246,21 +246,25 @@ class GlamEinsum(GlamTree):
     tns: Alias
     idxs: tuple[GlamEinsumExpr, ...]
     arg: GlamEinsumExpr
+    mask: GlamEinsumExpr = None
+    double_buffer: Alias = None
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         # Expecting exactly 4 children
-        if len(children) != 4:
-            raise ValueError(f"Einsum expects 4 children, got {len(children)}")
+        if len(children) != 6:
+            raise ValueError(f"Einsum expects 5 children, got {len(children)}")
         op = cast(Literal, children[0])
         tns = cast(Alias, children[1])
         idxs = cast(tuple[GlamEinsumExpr, ...], children[2])
         arg = cast(GlamEinsumExpr, children[3])
-        return cls(op, tns, idxs, arg)
+        mask = cast(GlamEinsumExpr, children[4])
+        double_buffer = cast(Alias,children[5])
+        return cls(op, tns, idxs, arg, mask, double_buffer)
 
     @property
     def children(self):
-        return [self.op, self.tns, self.idxs, self.arg]
+        return [self.op, self.tns, self.idxs, self.arg, self.mask, self.double_buffer]
 
 
 @dataclass(eq=True, frozen=True)

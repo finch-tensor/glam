@@ -24,7 +24,7 @@ class GlamCodegen:
     def return_stmt(self, args): ...
 
     @abstractmethod
-    def einsum_stmt(self, op, tns_name, idxs, loop_body, loops): ...
+    def einsum_stmt(self, op, tns_name, idxs, mask, loop_body, loops): ...
 
     @abstractmethod
     def func_defn(self, name, args): ...
@@ -38,24 +38,30 @@ class JuliaCodegen(GlamCodegen):
         self.feed = "    "
         self.backend_macro = "@finch"
 
-    def _einsum_stmt(self, op, tns_name, idxs, loop_body, loops):
+    def _einsum_stmt(self, op, tns_name, idxs, mask, loop_body, loops):
         if len(loops) == 0:
             idx_list = ",".join([idx.name for idx in idxs])
             if op.val != "overwrite":
-                op_str = f"<<{op.val}>>="
+                if len(op.val) > 1:
+                    op_str = f"<<{op.val}>>="
+                else:
+                    op_str = f"{op.val}="
             else:
                 op_str = "="
-            return [f"{tns_name}[{idx_list}] {op_str} {loop_body}"]
+            if mask is not None:
+                return [f"if {mask}", [f"{tns_name}[{idx_list}] {op_str} {loop_body}"]]
+            else:
+                return [f"{tns_name}[{idx_list}] {op_str} {loop_body}"]
         else:
             return [
                 f"for {loops[0]} = _",
-                self._einsum_stmt(op, tns_name, idxs, loop_body, loops[1:]),
+                self._einsum_stmt(op, tns_name, idxs, mask, loop_body, loops[1:]),
             ]
 
-    def einsum_stmt(self, op, tns_name, idxs, loop_body, loops):
+    def einsum_stmt(self, op, tns_name, idxs, mask, loop_body, loops):
         return [
             f"{self.backend_macro} begin",
-            self._einsum_stmt(op, tns_name, idxs, loop_body, loops),
+            self._einsum_stmt(op, tns_name, idxs, mask, loop_body, loops),
         ]
 
     def literal(self, val):

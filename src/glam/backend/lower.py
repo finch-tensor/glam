@@ -13,15 +13,16 @@ class GlamLower:
 
     def _requires_double_buffering(self, lhs_tns, rhs_expr):
         rhs_tns_list = []
-        if not isinstance(rhs_expr, glm.GlamTree):
+        if not isinstance(rhs_expr, (glm.Access, glm.Call)):
             return False
-        
+
         for rhs_children in rhs_expr.children:
             if isinstance(rhs_children, glm.Access):
                 rhs_tns_list.append(rhs_children.tns.name)
         return lhs_tns.name in rhs_tns_list
 
     def _reorder_loops(self, res_idxs, arg):
+        print(arg)
         loops = sorted(arg.get_idxs())
         assert set(res_idxs).issubset(loops)
 
@@ -76,11 +77,15 @@ class GlamLower:
             case glm.Produces(args):
                 return [self.codegen.return_stmt([tns.name for tns in args])]
 
-            case glm.GlamEinsum(op, tns, idxs, arg):
+            case glm.GlamEinsum(op, tns, idxs, arg, mask, double_buffer):
                 loops = self._reorder_loops(idxs, arg)
 
+                mask_str = self._expr_lower(mask) if mask is not None else None
+
                 if self._requires_double_buffering(tns, arg):
-                    if tns.name not in self.tmp_buffer_map:
+                    if double_buffer is not None:
+                        tmp_buf_name = double_buffer.name
+                    elif tns.name not in self.tmp_buffer_map:
                         tmp_buf_name = self.namespace.freshen(tns.name)
                         self.tmp_buffer_map[tns.name] = tmp_buf_name
                     else:
@@ -88,14 +93,19 @@ class GlamLower:
 
                     return [
                         *self.codegen.einsum_stmt(
-                            op, tmp_buf_name, idxs, self._expr_lower(arg), loops
+                            op,
+                            tmp_buf_name,
+                            idxs,
+                            mask_str,
+                            self._expr_lower(arg),
+                            loops,
                         ),
                         self.codegen.buffer_swap(tns.name, tmp_buf_name),
                     ]
                 else:
                     return [
                         *self.codegen.einsum_stmt(
-                            op, tns.name, idxs, self._expr_lower(arg), loops
+                            op, tns.name, idxs, mask_str, self._expr_lower(arg), loops
                         )
                     ]
 

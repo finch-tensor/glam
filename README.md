@@ -68,3 +68,11 @@ As another benchmark we consider dense graphs which have long diameters. We cons
 | `DIMACS10/luxembourg_osm(2k x 2k)` | 44.13 | 5.78 | 7.63 |
 | `DIMACS10/luxembourg_osm(3k x 3k)` | 152.36 | 18.55 | 8.21 |
 | `DIMACS10/luxembourg_osm(4k x 4k)` | 451.51 | 56.12 | 8.04 |
+
+# TODOs
+1. How do we initialize variables within a glam program (right now we expect any variable being defined to be passed as input).
+2. The active set rewrite ends up computing the active sum at the bottom of the loop using the previous active set, this means we always do one more iteration than we should. Can we optimize this (maybe we should utilize break for early exist rather than extending the if).
+3. We need an algorithm to order the loops appropriately.
+4. The active_sum needs to be set to 0 before computing the value (use `active_sum .= 0`)
+5. Active set needs to be set to 0 before computing the value (use `G_active_2 .= false`)
+6. The active set rewrite tries to instantiate G_prev by setting it equal to G, this is unnecessary since it happens within the loop already and also its wrong cuz it causes the first active set to think it should be 0.
