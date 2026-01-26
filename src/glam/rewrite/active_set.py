@@ -180,8 +180,8 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
             var_needing_defn = set()
             for body in bodies:
                 if isinstance(body, GlamActiveSetProducer):
-                    for prev_var, _, dim in body.producer_var:
-                        var_needing_defn.add((prev_var, dim.val))
+                    for _, active_var, dim in body.producer_var:
+                        var_needing_defn.add((active_var, dim.val))
 
             output = []
             if len(var_needing_defn) > 0:
@@ -192,14 +192,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                             op=glm.Literal("overwrite"),
                             tns=var,
                             idxs=idxs,
-                            arg=glm.Access(
-                                tns=glm.Alias(
-                                    # TODO: find a cleaner way to map active_set_name
-                                    # to original variable name
-                                    var.name.rsplit(prev_suffix, 1)[0]
-                                ),
-                                idxs=idxs,
-                            ),
+                            arg=glm.Literal("true"),
                         ),
                     )
 
@@ -227,6 +220,39 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
         case GlamActiveSetProducer(producer_var, body):
             rw = []
 
+            # Appending AST: tns_prev[..] = tns[..]
+            for prev, active, dim in producer_var:
+                idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
+                rw.append(
+                    glm.GlamMaskedEinsum(
+                        op=glm.Literal("overwrite"),
+                        tns=prev,
+                        idxs=idxs,
+                        arg=glm.Access(
+                            tns=glm.Alias(body.tns.name),
+                            idxs=idxs,
+                        ),
+                        mask=glm.Access(active, idxs),
+                        double_buffer=None,
+                    )
+                )
+
+            body_rewrite = rewrite_active_set_annotation(body)
+            if isinstance(body, GlamActiveSetConsumer):
+                body_rewrite = glm.GlamMaskedEinsum(
+                    op=body_rewrite.op,
+                    tns=body_rewrite.tns,
+                    idxs=body_rewrite.idxs,
+                    arg=body_rewrite.arg,
+                    mask=body_rewrite.mask,
+                    double_buffer=producer_var[0][0],
+                )
+
+            # TODO: handle loop case by updating double buffers for all consumers
+            # that have a prev buffer created before hand.
+
+            rw.append(body_rewrite)
+
             # Appending AST: tns_active[..] = tns[..] != tns_prev[..]
             for prev, active_set, dim in producer_var:
                 idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
@@ -251,36 +277,6 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                     )
                 )
 
-            # Appending AST: tns_prev[..] = tns[..]
-            for prev, _, dim in producer_var:
-                idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
-                rw.append(
-                    glm.GlamEinsum(
-                        op=glm.Literal("overwrite"),
-                        tns=prev,
-                        idxs=idxs,
-                        arg=glm.Access(
-                            tns=glm.Alias(body.tns.name),
-                            idxs=idxs,
-                        ),
-                    )
-                )
-
-            body_rewrite = rewrite_active_set_annotation(body)
-            if isinstance(body, GlamActiveSetConsumer):
-                body_rewrite = glm.GlamMaskedEinsum(
-                    op=body_rewrite.op,
-                    tns=body_rewrite.tns,
-                    idxs=body_rewrite.idxs,
-                    arg=body_rewrite.arg,
-                    mask=body_rewrite.mask,
-                    double_buffer=producer_var[0][0],
-                )
-
-            # TODO: handle loop case by updating double buffers for all consumers
-            # that have a prev buffer created before hand.
-
-            rw.append(body_rewrite)
             return rw
         case glm.GlamTree():
             return root

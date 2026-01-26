@@ -12,6 +12,9 @@ class GlamCodegen:
     def initialize_buffer(self, tns, ref_tns): ...
 
     @abstractmethod
+    def buffer_reset(self, tns_name, val): ...
+
+    @abstractmethod
     def buffer_swap(self, tns, tns_tmp): ...
 
     @abstractmethod
@@ -73,6 +76,9 @@ class JuliaCodegen(GlamCodegen):
 
     def initialize_buffer(self, tns, ref_tns):
         return f"{tns} = copyto!(similar({ref_tns}),{ref_tns})"
+
+    def buffer_reset(self, tns_name, val):
+        return f"{self.backend_macro} {tns_name} .= {val}"
 
     def buffer_swap(self, tns, tns_tmp):
         return f"{tns}, {tns_tmp} = {tns_tmp}, {tns}"

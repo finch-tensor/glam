@@ -22,7 +22,6 @@ class GlamLower:
         return lhs_tns.name in rhs_tns_list
 
     def _reorder_loops(self, res_idxs, arg):
-        print(arg)
         loops = sorted(arg.get_idxs())
         assert set(res_idxs).issubset(loops)
 
@@ -76,20 +75,19 @@ class GlamLower:
 
             case glm.Produces(args):
                 return [self.codegen.return_stmt([tns.name for tns in args])]
+            
+            case glm.GlamBufferReset(tns, val):
+                return [self.codegen.buffer_reset(tns.name,val)]
 
-            case glm.GlamEinsum(op, tns, idxs, arg, mask, double_buffer):
+            case glm.GlamMaskedEinsum(op, tns, idxs, arg, mask, double_buffer):
                 loops = self._reorder_loops(idxs, arg)
-
-                mask_str = self._expr_lower(mask) if mask is not None else None
+                mask_str = self._expr_lower(mask)
 
                 if self._requires_double_buffering(tns, arg):
                     if double_buffer is not None:
                         tmp_buf_name = double_buffer.name
-                    elif tns.name not in self.tmp_buffer_map:
-                        tmp_buf_name = self.namespace.freshen(tns.name)
-                        self.tmp_buffer_map[tns.name] = tmp_buf_name
                     else:
-                        tmp_buf_name = self.tmp_buffer_map[tns.name]
+                        raise ValueError("Expected double buffer to be preallocated")
 
                     return [
                         *self.codegen.einsum_stmt(
@@ -106,6 +104,34 @@ class GlamLower:
                     return [
                         *self.codegen.einsum_stmt(
                             op, tns.name, idxs, mask_str, self._expr_lower(arg), loops
+                        )
+                    ]
+
+            case glm.GlamEinsum(op, tns, idxs, arg):
+                loops = self._reorder_loops(idxs, arg)
+
+                if self._requires_double_buffering(tns, arg):
+                    if tns.name not in self.tmp_buffer_map:
+                        tmp_buf_name = self.namespace.freshen(tns.name)
+                        self.tmp_buffer_map[tns.name] = tmp_buf_name
+                    else:
+                        tmp_buf_name = self.tmp_buffer_map[tns.name]
+
+                    return [
+                        *self.codegen.einsum_stmt(
+                            op,
+                            tmp_buf_name,
+                            idxs,
+                            None,
+                            self._expr_lower(arg),
+                            loops,
+                        ),
+                        self.codegen.buffer_swap(tns.name, tmp_buf_name),
+                    ]
+                else:
+                    return [
+                        *self.codegen.einsum_stmt(
+                            op, tns.name, idxs, None, self._expr_lower(arg), loops
                         )
                     ]
 

@@ -8,6 +8,7 @@ from glam.rewrite.active_set import (
     GlamActiveSetProducer,
 )
 from glam.nodes import (
+    GlamBufferReset,
     GlamMaskedEinsum,
     GlamEinsum,
     Literal,
@@ -1280,11 +1281,9 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                 ),
             ),
             [
-                GlamEinsum(
-                    op=Literal("overwrite"),
-                    tns=Alias("G_prev"),
-                    idxs=(Index("i_0"), Index("i_1")),
-                    arg=Access(tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))),
+                GlamBufferReset(
+                    tns=Alias("G_active"),
+                    val=Literal("true"),
                 ),
                 GlamLoop(
                     cond=Call(
@@ -1295,31 +1294,18 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                         ),
                     ),
                     bodies=(
-                        GlamEinsum(
-                            op=Literal("overwrite"),
-                            tns=Alias("G_active"),
-                            idxs=(Index("i_0"), Index("i_1")),
-                            arg=Call(
-                                Literal("!="),
-                                (
-                                    Access(
-                                        tns=Alias("G"),
-                                        idxs=(Index("i_0"), Index("i_1")),
-                                    ),
-                                    Access(
-                                        tns=Alias("G_prev"),
-                                        idxs=(Index("i_0"), Index("i_1")),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        GlamEinsum(
+                        GlamMaskedEinsum(
                             op=Literal("overwrite"),
                             tns=Alias("G_prev"),
                             idxs=(Index("i_0"), Index("i_1")),
                             arg=Access(
                                 tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
                             ),
+                            mask=Access(
+                                tns=Alias("G_active"),
+                                idxs=(Index("i_0"), Index("i_1")),
+                            ),
+                            double_buffer=None,
                         ),
                         GlamMaskedEinsum(
                             op=Literal("min"),
@@ -1352,6 +1338,24 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                                 ),
                             ),
                             double_buffer=Alias("G_prev"),
+                        ),
+                        GlamEinsum(
+                            op=Literal("overwrite"),
+                            tns=Alias("G_active"),
+                            idxs=(Index("i_0"), Index("i_1")),
+                            arg=Call(
+                                Literal("!="),
+                                (
+                                    Access(
+                                        tns=Alias("G"),
+                                        idxs=(Index("i_0"), Index("i_1")),
+                                    ),
+                                    Access(
+                                        tns=Alias("G_prev"),
+                                        idxs=(Index("i_0"), Index("i_1")),
+                                    ),
+                                ),
+                            ),
                         ),
                         GlamEinsum(
                             op=Literal("overwrite"),

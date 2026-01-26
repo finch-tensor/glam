@@ -251,7 +251,7 @@ class GlamEinsum(GlamTree):
     def from_children(cls, *children: Term) -> Self:
         # Expecting exactly 4 children
         if len(children) != 4:
-            raise ValueError(f"Einsum expects 5 children, got {len(children)}")
+            raise ValueError(f"Einsum expects 4 children, got {len(children)}")
         op = cast(Literal, children[0])
         tns = cast(Alias, children[1])
         idxs = cast(tuple[GlamEinsumExpr, ...], children[2])
@@ -272,7 +272,7 @@ class GlamMaskedEinsum(GlamEinsum):
     def from_children(cls, *children: Term) -> Self:
         # Expecting exactly 4 children
         if len(children) != 6:
-            raise ValueError(f"Einsum expects 5 children, got {len(children)}")
+            raise ValueError(f"Einsum expects 6 children, got {len(children)}")
         op = cast(Literal, children[0])
         tns = cast(Alias, children[1])
         idxs = cast(tuple[GlamEinsumExpr, ...], children[2])
@@ -284,6 +284,25 @@ class GlamMaskedEinsum(GlamEinsum):
     @property
     def children(self):
         return [self.op, self.tns, self.idxs, self.arg, self.mask, self.double_buffer]
+
+
+@dataclass(eq=True, frozen=True)
+class GlamBufferReset(GlamTree):
+    tns: Alias
+    val: Literal
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        # Expecting exactly 4 children
+        if len(children) != 2:
+            raise ValueError(f"Einsum expects 2 children, got {len(children)}")
+        tns = cast(Alias, children[0])
+        val = cast(Literal, children[1])
+        return cls(tns, val)
+
+    @property
+    def children(self):
+        return [self.tns, self.val]
 
 
 @dataclass(eq=True, frozen=True)
