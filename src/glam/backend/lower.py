@@ -21,8 +21,18 @@ class GlamLower:
                 rhs_tns_list.append(rhs_children.tns.name)
         return lhs_tns.name in rhs_tns_list
 
-    def _reorder_loops(self, res_idxs, arg):
-        loops = sorted(arg.get_idxs())
+    def _reorder_loops(self, res_idxs, arg_idxs):
+        # For when we figure out how to do this properly
+        # Check whether the result idxs are a subset of the arg idxs
+        # arg_idx_set = set()
+        # for tup in arg_idxs:
+        #     for idx in tup:
+        #         arg_idx_set.add(idx)
+        # assert set(res_idxs).issubset(arg_idx_set)
+
+        # return res_idxs
+
+        loops = sorted(arg_idxs)
         assert set(res_idxs).issubset(loops)
 
         # TODO: implement properly and remove this
@@ -75,12 +85,12 @@ class GlamLower:
 
             case glm.Produces(args):
                 return [self.codegen.return_stmt([tns.name for tns in args])]
-            
+
             case glm.GlamBufferReset(tns, val):
-                return [self.codegen.buffer_reset(tns.name,val)]
+                return [self.codegen.buffer_reset(tns.name, val)]
 
             case glm.GlamMaskedEinsum(op, tns, idxs, arg, mask, double_buffer):
-                loops = self._reorder_loops(idxs, arg)
+                loops = self._reorder_loops(idxs, arg.get_idxs())
                 mask_str = self._expr_lower(mask)
 
                 if self._requires_double_buffering(tns, arg):
@@ -108,7 +118,7 @@ class GlamLower:
                     ]
 
             case glm.GlamEinsum(op, tns, idxs, arg):
-                loops = self._reorder_loops(idxs, arg)
+                loops = self._reorder_loops(idxs, arg.get_idxs())
 
                 if self._requires_double_buffering(tns, arg):
                     if tns.name not in self.tmp_buffer_map:
