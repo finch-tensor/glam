@@ -216,16 +216,13 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
         case GlamActiveSetConsumer(op, tns, idxs, arg, active_predicate):
             if len(active_predicate) > 1:
                 predicate = glm.Call(
-                    op=glm.Literal("logical_or"),
+                    op=glm.Literal("||"),
                     args=tuple([pred for pred in active_predicate]),
                 )
             else:
                 predicate = active_predicate[0]
-            return glm.GlamEinsum(
-                op=op,
-                tns=tns,
-                idxs=idxs,
-                arg=glm.Call(op=glm.Literal("multiply"), args=(predicate, arg)),
+            return glm.GlamMaskedEinsum(
+                op=op, tns=tns, idxs=idxs, arg=arg, mask=predicate, double_buffer=None
             )
         case GlamActiveSetProducer(producer_var, body):
             rw = []
@@ -239,7 +236,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                         tns=active_set,
                         idxs=idxs,
                         arg=glm.Call(
-                            op=glm.Literal("not_equal"),
+                            op=glm.Literal("!="),
                             args=(
                                 glm.Access(
                                     tns=glm.Alias(body.tns.name),
@@ -269,7 +266,21 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                     )
                 )
 
-            rw.append(rewrite_active_set_annotation(body))
+            body_rewrite = rewrite_active_set_annotation(body)
+            if isinstance(body, GlamActiveSetConsumer):
+                body_rewrite = glm.GlamMaskedEinsum(
+                    op=body_rewrite.op,
+                    tns=body_rewrite.tns,
+                    idxs=body_rewrite.idxs,
+                    arg=body_rewrite.arg,
+                    mask=body_rewrite.mask,
+                    double_buffer=producer_var[0][0],
+                )
+
+            # TODO: handle loop case by updating double buffers for all consumers
+            # that have a prev buffer created before hand.
+
+            rw.append(body_rewrite)
             return rw
         case glm.GlamTree():
             return root
