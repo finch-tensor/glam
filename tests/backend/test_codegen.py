@@ -129,9 +129,11 @@ end""",
                             idxs=(),
                             arg=Literal(1),
                         ),
-                        GlamBufferReset(
+                        GlamEinsum(
+                            op=Literal("overwrite"),
                             tns=Alias("G_active_2"),
-                            val=Literal("true"),
+                            idxs=(Index("i_0"), Index("i_1")),
+                            arg=Literal("true"),
                         ),
                         GlamLoop(
                             cond=Call(
@@ -200,6 +202,7 @@ end""",
                                     ),
                                     double_buffer=Alias("G_prev_2"),
                                 ),
+                                GlamBufferReset(Alias("G_active_2"), Literal("false")),
                                 GlamEinsum(
                                     op=Literal("overwrite"),
                                     tns=Alias("G_active_2"),
@@ -257,11 +260,17 @@ end""",
     @finch begin
         active_sum[] = 1
     end
-    @finch G_active_2 .= true
+    @finch begin
+        for i_1 = _
+            for i_0 = _
+                G_active_2[i_0,i_1] = true
+            end
+        end
+    end
     while t[] < n[] && active_sum[] > 0
         @finch begin
-            for i_0 = _
-                for i_1 = _
+            for i_1 = _
+                for i_0 = _
                     if G_active_2[i_0,i_1]
                         G_prev_2[i_0,i_1] = G[i_0,i_1]
                     end
@@ -280,9 +289,10 @@ end""",
             end
         end
         G, G_prev_2 = G_prev_2, G
+        @finch G_active_2 .= false
         @finch begin
-            for i_0 = _
-                for i_1 = _
+            for i_1 = _
+                for i_0 = _
                     G_active_2[i_0,i_1] = G[i_0,i_1] != G_prev_2[i_0,i_1]
                 end
             end
@@ -293,8 +303,8 @@ end""",
         t, t_2 = t_2, t
         @finch active_sum .= 0
         @finch begin
-            for i_0 = _
-                for i_1 = _
+            for i_1 = _
+                for i_0 = _
                     active_sum[] += G_active_2[i_0,i_1]
                 end
             end

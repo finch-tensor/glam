@@ -256,6 +256,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
             # Appending AST: tns_active[..] = tns[..] != tns_prev[..]
             for prev, active_set, dim in producer_var:
                 idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
+                rw.append(glm.GlamBufferReset(active_set, glm.Literal("false")))
                 rw.append(
                     glm.GlamEinsum(
                         op=glm.Literal("overwrite"),

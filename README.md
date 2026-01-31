@@ -72,4 +72,4 @@ As another benchmark we consider dense graphs which have long diameters. We cons
 # TODOs
 1. How do we initialize variables within a glam program (right now we expect any variable being defined to be passed as input). Maybe the autoscheduler does this.
 2. Look at the autoscheduler, we need to find a way to not do repeated work here, how can we interface with the autoscheduler (Ref: https://github.com/finch-tensor/finch-tensor-lite/tree/main/src/finchlite/autoschedule).
-    1. We need an algorithm to order the loops appropriately. Autoscheduler already does this
+    1. We need an algorithm to order the loops appropriately. Autoscheduler already does this  

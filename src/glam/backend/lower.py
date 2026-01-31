@@ -32,8 +32,14 @@ class GlamLower:
 
         # return res_idxs
 
-        loops = sorted(arg_idxs)
-        assert set(res_idxs).issubset(loops)
+        loops = sorted(list(set(arg_idxs).union(set(res_idxs))))
+        # assert set(res_idxs).issubset(loops)
+
+        # TODO: implement properly and remove this
+        if len(loops) == 2:
+            val = loops[1]
+            loops[1] = loops[0]
+            loops[0] = val
 
         # TODO: implement properly and remove this
         if len(loops) == 3:

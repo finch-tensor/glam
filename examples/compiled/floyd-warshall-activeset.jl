@@ -4,27 +4,27 @@ using BenchmarkTools
 using SparseArrays
 
 function floyd_warshall(G,n,t,active_sum,G_prev_2,G_active_2)
+    t_2 = copyto!(similar(t),t)
     @finch begin
         t[] = 0
     end
     @finch begin
         active_sum[] = 1
     end
-    while t[] < n[] && active_sum[] > 0
-        print("Active Sum: $(active_sum[]) ")
-        print("Iter: $(t[])\n")
-        @finch begin
-            G_active_2 .= false
-            for i_1 = _
-                for i_0 = _
-                    G_active_2[i_0,i_1] = G[i_0,i_1] != G_prev_2[i_0,i_1]
-                end
+    @finch begin
+        for i_1 = _
+            for i_0 = _
+                G_active_2[i_0,i_1] = true
             end
         end
+    end
+    while t[] < n[] && active_sum[] > 0
         @finch begin
             for i_1 = _
                 for i_0 = _
-                    G_prev_2[i_0,i_1] = G[i_0,i_1]
+                    if G_active_2[i_0,i_1]
+                        G_prev_2[i_0,i_1] = G[i_0,i_1]
+                    end
                 end
             end
         end
@@ -40,12 +40,20 @@ function floyd_warshall(G,n,t,active_sum,G_prev_2,G_active_2)
             end
         end
         G, G_prev_2 = G_prev_2, G
+        @finch G_active_2 .= false
         @finch begin
-            t[] += 1
+            for i_1 = _
+                for i_0 = _
+                    G_active_2[i_0,i_1] = G[i_0,i_1] != G_prev_2[i_0,i_1]
+                end
+            end
         end
-
         @finch begin
-            active_sum .= 0
+            t_2[] = t[] + 1
+        end
+        t, t_2 = t_2, t
+        @finch active_sum .= 0
+        @finch begin
             for i_1 = _
                 for i_0 = _
                     active_sum[] += G_active_2[i_0,i_1]
@@ -64,4 +72,18 @@ active_sum = Scalar(0)
 n = Scalar(2001)
 G_prev_2 = Tensor(Dense(Dense(Element(Inf))), 2001, 2001)
 G_active_2 = Tensor(Dense(SparseByteMap(Pattern())), 2001, 2001)
-floyd_warshall(G,n,t,active_sum,G_prev_2,G_active_2)
+dt = @elapsed begin
+    floyd_warshall(G,n,t,active_sum,G_prev_2,G_active_2)
+end
+
+G = Tensor(Dense(Dense(Element(Inf))), edges)
+t = Scalar(0)
+active_sum = Scalar(0)
+n = Scalar(2001)
+G_prev_2 = Tensor(Dense(Dense(Element(Inf))), 2001, 2001)
+G_active_2 = Tensor(Dense(SparseByteMap(Pattern())), 2001, 2001)
+dt = @elapsed begin
+    floyd_warshall(G,n,t,active_sum,G_prev_2,G_active_2)
+end
+
+print("Time Taken: $dt")
