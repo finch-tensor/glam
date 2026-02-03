@@ -33,7 +33,7 @@ def _is_var_read_in_code(var: str, root: glm.GlamNode):
                 elif is_var_overwritten:
                     return VARIABLE_WRITE
             return VARIABLE_STALE
-        case glm.GlamEinsum(_, tns, _, arg):
+        case glm.GlamEinsum(_, tns, _, arg, _, _):
             is_var_read, _ = _is_var_read_in_code(var, arg)
             if is_var_read:
                 return VARIABLE_READ
@@ -92,11 +92,11 @@ def _apply_early_exit_rewrite(
         ),
         glm.GlamLoop(
             cond=glm.Call(
-                op=glm.Literal("bitwise_and"),
+                op=glm.Literal("&&"),
                 args=(
                     root.cond,
                     glm.Call(
-                        op=glm.Literal("greater"),
+                        op=glm.Literal(">"),
                         args=(
                             glm.Access(tns=glm.Alias(active_sum_var_name), idxs=()),
                             glm.Literal(0),
@@ -106,9 +106,10 @@ def _apply_early_exit_rewrite(
             ),
             bodies=(
                 *root.bodies,
+                glm.GlamBufferReset(glm.Alias(active_sum_var_name), glm.Literal(0)),
                 *[
                     glm.GlamEinsum(
-                        op=glm.Literal("sum"),
+                        op=glm.Literal("+"),
                         tns=glm.Alias(active_sum_var_name),
                         idxs=(),
                         arg=glm.Access(

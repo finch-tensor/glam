@@ -1,6 +1,7 @@
 from .. import nodes as glm
 from dataclasses import dataclass
 from ..symbolic.environment import Namespace
+from ..op import Op, test_optype
 
 
 @dataclass(eq=True, frozen=True)
@@ -15,13 +16,9 @@ class GlamActiveSetProducer(glm.GlamNode):
     body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
 
 
-idempotent_ops = [
-    "min",
-    "max",
-]
-
 active_suffix = "_active"
 prev_suffix = "_prev"
+
 
 def _get_updated_vars(root: glm.GlamLoop):
     """
@@ -100,7 +97,7 @@ def _add_annotation(loop_body_list: list, updated_var_list: list, namespace: Nam
             # Test if active set optimization can be applied
             if (
                 isinstance(body.arg, glm.Call)
-                and body.op.val in idempotent_ops
+                and test_optype(body.op.val, Op.IDEMPOTENT)
                 and len(body.arg.get_idxs()) > len(body.idxs)
             ):
                 labelled_pred = _get_active_set_predicate(body, active_var_map)
@@ -183,8 +180,8 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
             var_needing_defn = set()
             for body in bodies:
                 if isinstance(body, GlamActiveSetProducer):
-                    for prev_var, _, dim in body.producer_var:
-                        var_needing_defn.add((prev_var, dim.val))
+                    for _, active_var, dim in body.producer_var:
+                        var_needing_defn.add((active_var, dim.val))
 
             output = []
             if len(var_needing_defn) > 0:
@@ -195,14 +192,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                             op=glm.Literal("overwrite"),
                             tns=var,
                             idxs=idxs,
-                            arg=glm.Access(
-                                tns=glm.Alias(
-                                    # TODO: find a cleaner way to map active_set_name
-                                    # to original variable name
-                                    var.name.rsplit(prev_suffix, 1)[0]
-                                ),
-                                idxs=idxs,
-                            ),
+                            arg=glm.Literal("true"),
                         ),
                     )
 
@@ -219,30 +209,61 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
         case GlamActiveSetConsumer(op, tns, idxs, arg, active_predicate):
             if len(active_predicate) > 1:
                 predicate = glm.Call(
-                    op=glm.Literal("logical_or"),
+                    op=glm.Literal("||"),
                     args=tuple([pred for pred in active_predicate]),
                 )
             else:
                 predicate = active_predicate[0]
-            return glm.GlamEinsum(
-                op=op,
-                tns=tns,
-                idxs=idxs,
-                arg=glm.Call(op=glm.Literal("multiply"), args=(predicate, arg)),
+            return glm.GlamMaskedEinsum(
+                op=op, tns=tns, idxs=idxs, arg=arg, mask=predicate, double_buffer=None
             )
         case GlamActiveSetProducer(producer_var, body):
             rw = []
 
+            # Appending AST: tns_prev[..] = tns[..]
+            for prev, active, dim in producer_var:
+                idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
+                rw.append(
+                    glm.GlamMaskedEinsum(
+                        op=glm.Literal("overwrite"),
+                        tns=prev,
+                        idxs=idxs,
+                        arg=glm.Access(
+                            tns=glm.Alias(body.tns.name),
+                            idxs=idxs,
+                        ),
+                        mask=glm.Access(active, idxs),
+                        double_buffer=None,
+                    )
+                )
+
+            body_rewrite = rewrite_active_set_annotation(body)
+            if isinstance(body, GlamActiveSetConsumer):
+                body_rewrite = glm.GlamMaskedEinsum(
+                    op=body_rewrite.op,
+                    tns=body_rewrite.tns,
+                    idxs=body_rewrite.idxs,
+                    arg=body_rewrite.arg,
+                    mask=body_rewrite.mask,
+                    double_buffer=producer_var[0][0],
+                )
+
+            # TODO: handle loop case by updating double buffers for all consumers
+            # that have a prev buffer created before hand.
+
+            rw.append(body_rewrite)
+
             # Appending AST: tns_active[..] = tns[..] != tns_prev[..]
             for prev, active_set, dim in producer_var:
                 idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
+                rw.append(glm.GlamBufferReset(active_set, glm.Literal("false")))
                 rw.append(
                     glm.GlamEinsum(
                         op=glm.Literal("overwrite"),
                         tns=active_set,
                         idxs=idxs,
                         arg=glm.Call(
-                            op=glm.Literal("not_equal"),
+                            op=glm.Literal("!="),
                             args=(
                                 glm.Access(
                                     tns=glm.Alias(body.tns.name),
@@ -257,22 +278,6 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                     )
                 )
 
-            # Appending AST: tns_prev[..] = tns[..]
-            for prev, _, dim in producer_var:
-                idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
-                rw.append(
-                    glm.GlamEinsum(
-                        op=glm.Literal("overwrite"),
-                        tns=prev,
-                        idxs=idxs,
-                        arg=glm.Access(
-                            tns=glm.Alias(body.tns.name),
-                            idxs=idxs,
-                        ),
-                    )
-                )
-
-            rw.append(rewrite_active_set_annotation(body))
             return rw
         case glm.GlamTree():
             return root

@@ -42,7 +42,7 @@ from glam.nodes import (
                         ),
                         GlamLoop(
                             cond=Call(
-                                op=Literal("less"),
+                                op=Literal("<"),
                                 args=(
                                     Access(tns=Alias("t"), idxs=()),
                                     Access(tns=Alias("n"), idxs=()),
@@ -54,7 +54,7 @@ from glam.nodes import (
                                     tns=Alias("G"),
                                     idxs=(Index("i"), Index("j")),
                                     arg=Call(
-                                        op=Literal("add"),
+                                        op=Literal("+"),
                                         args=(
                                             Access(
                                                 tns=Alias("G"),
@@ -72,7 +72,7 @@ from glam.nodes import (
                                     tns=Alias("t"),
                                     idxs=(),
                                     arg=Call(
-                                        op=Literal("add"),
+                                        op=Literal("+"),
                                         args=(
                                             Access(tns=Alias("t"), idxs=()),
                                             Literal(1),

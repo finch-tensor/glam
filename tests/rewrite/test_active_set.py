@@ -8,6 +8,8 @@ from glam.rewrite.active_set import (
     GlamActiveSetProducer,
 )
 from glam.nodes import (
+    GlamBufferReset,
+    GlamMaskedEinsum,
     GlamEinsum,
     Literal,
     Alias,
@@ -26,7 +28,7 @@ from glam.nodes import (
             ["G", "t", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -38,7 +40,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -56,7 +58,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -64,7 +66,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -90,7 +92,7 @@ from glam.nodes import (
                             tns=Alias("G"),
                             idxs=(Index("i"), Index("j")),
                             arg=Call(
-                                op=Literal("add"),
+                                op=Literal("+"),
                                 args=(
                                     Access(
                                         tns=Alias("G"),
@@ -109,7 +111,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -121,7 +123,7 @@ from glam.nodes import (
             ["G", "A", "t", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -133,7 +135,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("j"),),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -151,7 +153,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -159,7 +161,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -181,7 +183,7 @@ from glam.nodes import (
                             tns=Alias("G"),
                             idxs=(Index("j"),),
                             arg=Call(
-                                op=Literal("add"),
+                                op=Literal("+"),
                                 args=(
                                     Access(
                                         tns=Alias("G"),
@@ -200,7 +202,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -212,7 +214,7 @@ from glam.nodes import (
             ["G", "A", "t", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -224,7 +226,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -260,7 +262,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -268,7 +270,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -280,7 +282,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -331,7 +333,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -343,7 +345,7 @@ from glam.nodes import (
             ["G", "A", "t", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -373,7 +375,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -382,7 +384,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -399,7 +401,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -444,7 +446,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -453,7 +455,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -474,7 +476,7 @@ from glam.nodes import (
             ["G", "A", "t", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -486,7 +488,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -522,7 +524,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -558,7 +560,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -566,7 +568,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -578,7 +580,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -629,7 +631,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -680,7 +682,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -692,7 +694,7 @@ from glam.nodes import (
             ["G", "A", "t", "p", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -701,7 +703,7 @@ from glam.nodes import (
                 bodies=(
                     GlamLoop(
                         cond=Call(
-                            op=Literal("less"),
+                            op=Literal("<"),
                             args=(
                                 Access(tns=Alias("p"), idxs=()),
                                 Access(tns=Alias("N"), idxs=()),
@@ -713,7 +715,7 @@ from glam.nodes import (
                                 tns=Alias("G"),
                                 idxs=(Index("i"), Index("j")),
                                 arg=Call(
-                                    op=Literal("add"),
+                                    op=Literal("+"),
                                     args=(
                                         Access(
                                             tns=Alias("G"),
@@ -749,7 +751,7 @@ from glam.nodes import (
                                 tns=Alias("p"),
                                 idxs=(),
                                 arg=Call(
-                                    op=Literal("add"),
+                                    op=Literal("+"),
                                     args=(Access(tns=Alias("p"), idxs=()), Literal(1)),
                                 ),
                             ),
@@ -760,7 +762,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -796,7 +798,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -804,7 +806,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -813,7 +815,7 @@ from glam.nodes import (
                 bodies=(
                     GlamLoop(
                         cond=Call(
-                            op=Literal("less"),
+                            op=Literal("<"),
                             args=(
                                 Access(tns=Alias("p"), idxs=()),
                                 Access(tns=Alias("N"), idxs=()),
@@ -825,7 +827,7 @@ from glam.nodes import (
                                 tns=Alias("G"),
                                 idxs=(Index("i"), Index("j")),
                                 arg=Call(
-                                    op=Literal("add"),
+                                    op=Literal("+"),
                                     args=(
                                         Access(
                                             tns=Alias("G"),
@@ -840,7 +842,11 @@ from glam.nodes import (
                             ),
                             GlamActiveSetProducer(
                                 producer_var=(
-                                    (Alias("G_prev_2"), Alias("G_active_2"), Literal(2)),
+                                    (
+                                        Alias("G_prev_2"),
+                                        Alias("G_active_2"),
+                                        Literal(2),
+                                    ),
                                 ),
                                 body=GlamActiveSetConsumer(
                                     active_predicate=(
@@ -876,7 +882,7 @@ from glam.nodes import (
                                 tns=Alias("p"),
                                 idxs=(),
                                 arg=Call(
-                                    op=Literal("add"),
+                                    op=Literal("+"),
                                     args=(Access(tns=Alias("p"), idxs=()), Literal(1)),
                                 ),
                             ),
@@ -887,7 +893,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -938,7 +944,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -950,7 +956,7 @@ from glam.nodes import (
             ["G", "R", "A", "t", "N"],
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -962,7 +968,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -1016,7 +1022,7 @@ from glam.nodes import (
                         tns=Alias("R"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("R"),
@@ -1052,7 +1058,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -1060,7 +1066,7 @@ from glam.nodes import (
             ),
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -1072,7 +1078,7 @@ from glam.nodes import (
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("G"),
@@ -1151,7 +1157,7 @@ from glam.nodes import (
                         tns=Alias("R"),
                         idxs=(Index("i"), Index("j")),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(
                                 Access(
                                     tns=Alias("R"),
@@ -1202,7 +1208,7 @@ from glam.nodes import (
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
@@ -1223,7 +1229,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
         (
             GlamLoop(
                 cond=Call(
-                    op=Literal("less"),
+                    op=Literal("<"),
                     args=(
                         Access(tns=Alias("t"), idxs=()),
                         Access(tns=Alias("N"), idxs=()),
@@ -1249,7 +1255,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                             tns=Alias("G"),
                             idxs=(Index("i"), Index("j")),
                             arg=Call(
-                                op=Literal("add"),
+                                op=Literal("+"),
                                 args=(
                                     Access(
                                         tns=Alias("G"),
@@ -1268,34 +1274,77 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                         tns=Alias("t"),
                         idxs=(),
                         arg=Call(
-                            op=Literal("add"),
+                            op=Literal("+"),
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
                 ),
             ),
             [
-                GlamEinsum(
-                    op=Literal("overwrite"),
-                    tns=Alias("G_prev"),
-                    idxs=(Index("i_0"), Index("i_1")),
-                    arg=Access(tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))),
+                GlamBufferReset(
+                    tns=Alias("G_active"),
+                    val=Literal("true"),
                 ),
                 GlamLoop(
                     cond=Call(
-                        op=Literal("less"),
+                        op=Literal("<"),
                         args=(
                             Access(tns=Alias("t"), idxs=()),
                             Access(tns=Alias("N"), idxs=()),
                         ),
                     ),
                     bodies=(
+                        GlamMaskedEinsum(
+                            op=Literal("overwrite"),
+                            tns=Alias("G_prev"),
+                            idxs=(Index("i_0"), Index("i_1")),
+                            arg=Access(
+                                tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
+                            ),
+                            mask=Access(
+                                tns=Alias("G_active"),
+                                idxs=(Index("i_0"), Index("i_1")),
+                            ),
+                            double_buffer=None,
+                        ),
+                        GlamMaskedEinsum(
+                            op=Literal("min"),
+                            tns=Alias("G"),
+                            idxs=(Index("i"), Index("j")),
+                            arg=Call(
+                                op=Literal("+"),
+                                args=(
+                                    Access(
+                                        tns=Alias("G"),
+                                        idxs=(Index("i"), Index("k")),
+                                    ),
+                                    Access(
+                                        tns=Alias("G"),
+                                        idxs=(Index("k"), Index("j")),
+                                    ),
+                                ),
+                            ),
+                            mask=Call(
+                                op=Literal("||"),
+                                args=(
+                                    Access(
+                                        tns=Alias("G_active"),
+                                        idxs=(Index("i"), Index("k")),
+                                    ),
+                                    Access(
+                                        tns=Alias("G_active"),
+                                        idxs=(Index("k"), Index("j")),
+                                    ),
+                                ),
+                            ),
+                            double_buffer=Alias("G_prev"),
+                        ),
                         GlamEinsum(
                             op=Literal("overwrite"),
                             tns=Alias("G_active"),
                             idxs=(Index("i_0"), Index("i_1")),
                             arg=Call(
-                                Literal("not_equal"),
+                                Literal("!="),
                                 (
                                     Access(
                                         tns=Alias("G"),
@@ -1310,54 +1359,10 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                         ),
                         GlamEinsum(
                             op=Literal("overwrite"),
-                            tns=Alias("G_prev"),
-                            idxs=(Index("i_0"), Index("i_1")),
-                            arg=Access(
-                                tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
-                            ),
-                        ),
-                        GlamEinsum(
-                            op=Literal("min"),
-                            tns=Alias("G"),
-                            idxs=(Index("i"), Index("j")),
-                            arg=Call(
-                                op=Literal("multiply"),
-                                args=(
-                                    Call(
-                                        op=Literal("logical_or"),
-                                        args=(
-                                            Access(
-                                                tns=Alias("G_active"),
-                                                idxs=(Index("i"), Index("k")),
-                                            ),
-                                            Access(
-                                                tns=Alias("G_active"),
-                                                idxs=(Index("k"), Index("j")),
-                                            ),
-                                        ),
-                                    ),
-                                    Call(
-                                        op=Literal("add"),
-                                        args=(
-                                            Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("i"), Index("k")),
-                                            ),
-                                            Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("k"), Index("j")),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        GlamEinsum(
-                            op=Literal("overwrite"),
                             tns=Alias("t"),
                             idxs=(),
                             arg=Call(
-                                op=Literal("add"),
+                                op=Literal("+"),
                                 args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                             ),
                         ),

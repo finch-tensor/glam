@@ -1,34 +1,65 @@
 from .. import nodes as glm
 from .codegen import GlamCodegen
+from ..symbolic.environment import Namespace
 
 
 class GlamLower:
-    def __init__(self, codegen: GlamCodegen):
+    def __init__(self, codegen: GlamCodegen, namespace: Namespace):
         self.codegen = codegen
+        self.namespace = namespace
 
-    def _expr_lower(self, root, loops):
+        # (tmp_buffer, ref_buffer) pairs
+        self.tmp_buffer_map = {}
+
+    def _requires_double_buffering(self, lhs_tns, rhs_expr):
+        rhs_tns_list = []
+        if not isinstance(rhs_expr, (glm.Access, glm.Call)):
+            return False
+
+        for rhs_children in rhs_expr.children:
+            if isinstance(rhs_children, glm.Access):
+                rhs_tns_list.append(rhs_children.tns.name)
+        return lhs_tns.name in rhs_tns_list
+
+    def _reorder_loops(self, res_idxs, arg_idxs):
+        # For when we figure out how to do this properly
+        # Check whether the result idxs are a subset of the arg idxs
+        # arg_idx_set = set()
+        # for tup in arg_idxs:
+        #     for idx in tup:
+        #         arg_idx_set.add(idx)
+        # assert set(res_idxs).issubset(arg_idx_set)
+
+        # return res_idxs
+
+        loops = sorted(list(set(arg_idxs).union(set(res_idxs))))
+        # assert set(res_idxs).issubset(loops)
+
+        # TODO: implement properly and remove this
+        if len(loops) == 2:
+            val = loops[1]
+            loops[1] = loops[0]
+            loops[0] = val
+
+        # TODO: implement properly and remove this
+        if len(loops) == 3:
+            val = loops[0]
+            loops[0] = loops[2]
+            loops[2] = val
+            val = loops[1]
+            loops[1] = loops[0]
+            loops[0] = val
+        return loops
+
+    def _expr_lower(self, root):
         match root:
             case glm.Literal(val):
-                return str(val)
+                return self.codegen.literal(val)
             case glm.Access(tns, idxs):
-                if len(idxs) == 0:
-                    return tns.name
-
-                # Case the tensor to lazy so that we can compute over the entire graph
-                lazy_tns = self.codegen.create_lazy_expr(tns.name)
-
-                # permute the tensor to ensure that the indexes are aligned appropriately
-                # and then expand the missing dimension (the dim shown with brackets).
-                # i.e. i,k + k,j -> i,(j),k + (i),j,k
-                permuted_tns = self.codegen.permute_dims_expr(
-                    lazy_tns, [idxs.index(idx) for idx in loops if idx in idxs]
-                )
-                return self.codegen.expand_dims_expr(
-                    permuted_tns, [i for i in range(len(loops)) if loops[i] not in idxs]
-                )
+                return self.codegen.access(tns, idxs)
             case glm.Call(op, args):
                 return self.codegen.op_expr(
-                    op.val, [self._expr_lower(arg, loops) for arg in args]
+                    op.val, [self._expr_lower(arg) for arg in args]
                 )
             case _:
                 raise Exception(f"[GlamLower.EinsumLower] Unrecognized node: {root}")
@@ -36,55 +67,89 @@ class GlamLower:
     def _stmt_lower(self, root):
         match root:
             case glm.GlamFunction(func_name, args, body):
+                body_codegen = self._stmt_lower(body)
+                buffer_list = [
+                    self.codegen.initialize_buffer(buf, ref_buf)
+                    for ref_buf, buf in tuple(self.tmp_buffer_map.items())
+                ]
+                self.tmp_buffer_map.clear()
                 return [
                     self.codegen.func_defn(func_name.name, [arg.name for arg in args]),
-                    self._stmt_lower(body),
+                    (buffer_list + body_codegen),
                 ]
             case glm.GlamBody(bodies):
                 stmt_list = []
                 for body in bodies:
-                    stmt_list += self._stmt_lower(body)
+                    stmt_list.extend(self._stmt_lower(body))
                 return stmt_list
 
             case glm.GlamLoop(cond, bodies):
                 stmt_list = []
                 for body in bodies:
-                    stmt_list += self._stmt_lower(body)
-                return [self.codegen.while_stmt(self._expr_lower(cond, [])), stmt_list]
+                    stmt_list.extend(self._stmt_lower(body))
+                return [self.codegen.while_stmt(self._expr_lower(cond)), stmt_list]
 
             case glm.Produces(args):
-                return [
-                    self.codegen.return_stmt(
-                        [self.codegen.compute_lazy_expr(tns.name) for tns in args]
-                    )
-                ]
+                return [self.codegen.return_stmt([tns.name for tns in args])]
+
+            case glm.GlamBufferReset(tns, val):
+                return [self.codegen.buffer_reset(tns.name, val)]
+
+            case glm.GlamMaskedEinsum(op, tns, idxs, arg, mask, double_buffer):
+                loops = self._reorder_loops(idxs, arg.get_idxs())
+                mask_str = self._expr_lower(mask)
+
+                if self._requires_double_buffering(tns, arg):
+                    if double_buffer is not None:
+                        tmp_buf_name = double_buffer.name
+                    else:
+                        raise ValueError("Expected double buffer to be preallocated")
+
+                    return [
+                        *self.codegen.einsum_stmt(
+                            op,
+                            tmp_buf_name,
+                            idxs,
+                            mask_str,
+                            self._expr_lower(arg),
+                            loops,
+                        ),
+                        self.codegen.buffer_swap(tns.name, tmp_buf_name),
+                    ]
+                else:
+                    return [
+                        *self.codegen.einsum_stmt(
+                            op, tns.name, idxs, mask_str, self._expr_lower(arg), loops
+                        )
+                    ]
 
             case glm.GlamEinsum(op, tns, idxs, arg):
-                loops = sorted(arg.get_idxs())
-                assert set(idxs).issubset(loops)
-                einsum_res = self._expr_lower(arg, loops)
-                if op.val != "overwrite":
-                    axis = tuple(i for i in range(len(loops)) if loops[i] not in idxs)
-                    einsum_res = self.codegen.red_op_expr(op.val, einsum_res, axis)
+                loops = self._reorder_loops(idxs, arg.get_idxs())
 
-                # Permute the dimensions to match the output shape,
-                # if the output is more than 1D
-                if len(idxs) > 1:
-                    dropped = [idx for idx in loops if idx in idxs]
-                    einsum_res = self.codegen.permute_dims_expr(
-                        einsum_res, [dropped.index(idx) for idx in idxs]
-                    )
+                if self._requires_double_buffering(tns, arg):
+                    if tns.name not in self.tmp_buffer_map:
+                        tmp_buf_name = self.namespace.freshen(tns.name)
+                        self.tmp_buffer_map[tns.name] = tmp_buf_name
+                    else:
+                        tmp_buf_name = self.tmp_buffer_map[tns.name]
 
-                # We assume that scalar values are defined in GLAM purely for the
-                # purpose of managing loop bounds, in such case we always compute the
-                # value in case we are working with lazy tensors.
-                # TODO: generalize this assumption
-                if len(idxs) == 0 and len(loops) > 0:
-                    einsum_res = self.codegen.compute_lazy_expr(einsum_res)
-                    # TODO: generalize or move to codegen file
-                    einsum_res += ".todense().item()"
-
-                return [self.codegen.assign_stmt(tns.name, einsum_res)]
+                    return [
+                        *self.codegen.einsum_stmt(
+                            op,
+                            tmp_buf_name,
+                            idxs,
+                            None,
+                            self._expr_lower(arg),
+                            loops,
+                        ),
+                        self.codegen.buffer_swap(tns.name, tmp_buf_name),
+                    ]
+                else:
+                    return [
+                        *self.codegen.einsum_stmt(
+                            op, tns.name, idxs, None, self._expr_lower(arg), loops
+                        )
+                    ]
 
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")
