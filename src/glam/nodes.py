@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Self, cast
 from .symbolic.term import Term, TermTree
+from finchlite.finch_assembly import AssemblyKernel
 
 
 class GlamNode(Term):
@@ -212,7 +213,7 @@ class Produces(GlamTree):
         args: The arguments to return.
     """
 
-    args: tuple[GlamNode, ...]
+    args: tuple[Alias, ...]
 
     @property
     def children(self):
@@ -244,7 +245,7 @@ class GlamEinsum(GlamTree):
 
     op: Literal
     tns: Alias
-    idxs: tuple[GlamEinsumExpr, ...]
+    idxs: tuple[Index, ...]
     arg: GlamEinsumExpr
 
     @classmethod
@@ -322,6 +323,21 @@ class GlamFunction(GlamTree):
         """Creates a term with the given head and arguments."""
         return cls(name, args, body)
 
+@dataclass(eq=True, frozen=True)
+class GlamKernel(GlamTree):
+    kernel: AssemblyKernel
+    input: tuple[Alias, ...]
+    output: Alias
+
+    @property
+    def children(self):
+        """Returns the children of the node."""
+        return [self.kernel, *self.input, self.output]
+
+    @classmethod
+    def from_children(cls, kernel, *input, output):
+        """Creates a term with the given head and arguments."""
+        return cls(kernel, input, output)
 
 # TODO: Add GlamFunction node to GlamPrinterContext
 class GlamPrinterContext:
