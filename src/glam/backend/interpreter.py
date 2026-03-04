@@ -37,6 +37,8 @@ class GlamInterpreter:
             case Produces(args):
                 return tuple([bindings[arg] for arg in args])
             case GlamKernel(kernel, input, output):
+                # TODO: maybe we dont need the binding[output] here I think it
+                # should reuse the buffer if we provide it in as a binding
                 bindings[output] = kernel(*[bindings[inp] for inp in input])
                 return None
             case _:
