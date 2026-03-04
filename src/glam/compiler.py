@@ -1,20 +1,25 @@
 from .parser import parse_glam
+from .nodes import Alias
 from .optimize import optimize
 from .backend.lower import GlamLower
-from .backend.codegen import GlamCodegen
+from .backend.interpreter import GlamInterpreter
 from .symbolic.environment import Namespace
+
+from finch import FinchJLTensor
+import finchlite.finch_logic.stages as fl
 
 
 class GlamCompiler:
-    def __init__(self, codegen: GlamCodegen):
-        self.codegen = codegen
+    def __init__(self, scheduler: fl.LogicEvaluator):
+        self.lower = GlamLower(scheduler)
+        self.interpreter = GlamInterpreter()
 
-    def __call__(self, prgm_str, should_optimize):
+    def __call__(self, prgm_str: str, bindings: dict[Alias, FinchJLTensor], should_optimize: bool):
         ast = parse_glam(prgm_str)
-        namespace = Namespace(ast, [arg.name for arg in ast.args])
 
-        if should_optimize:
-            ast = optimize(ast, namespace)
+        # namespace = Namespace(ast, [arg.name for arg in ast.args])
+        # if should_optimize:
+        #     ast = optimize(ast, namespace)
 
-        backend = GlamLower(self.codegen, namespace)
-        return backend.glam_lower(ast)
+        glam_assembly = self.lower(ast)
+        return self.interpreter(glam_assembly, bindings)

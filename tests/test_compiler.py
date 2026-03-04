@@ -1,40 +1,57 @@
 import pytest
-from glam.compiler import GlamCompiler
-from types import ModuleType
+import numpy as np
+from .julia import jl
+from finch import FinchJLTensor, COMPILE_JULIA
 
-# TODO: implement
+from glam.nodes import Alias
+from glam.compiler import GlamCompiler
+
+
 @pytest.mark.parametrize(
-    "glam_prgm, input_args, expected_out",
+    "glam_prgm, in_bindings, exp_output",
     [
         (
             """
-                glam_kernel(G,n)
+                glam_kernel(A, B, C, n)
                     t[] = 0
                     while t[] < n[]
-                        G[i,j] min= G[i,k] + G[k,j]
+                        C[i,j] += A[i,k] + B[k,j]
                         t[] = t[] + 1
                     end
-                    return G
+                    return C
                 end
             """,
-            None,
-            None
-        ),
-        (
-            """
-                glam_kernel(G,D,n)
-                    t[] = 0
-                    while t[] < n[]
-                        D[j] min= D[i] + G[i,j]
-                        t[] = t[] + 1
-                    end
-                    return D
-                end
-            """,
-            None,
-            None
+            {
+                Alias("A"): FinchJLTensor(
+                    jl.Tensor(
+                        jl.Dense(jl.Dense(jl.Element(0))),
+                        np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]),
+                    )
+                ),
+                Alias("B"): FinchJLTensor(
+                    jl.Tensor(
+                        jl.Dense(jl.Dense(jl.Element(0))),
+                        np.array([[10, 11, 12], [13, 14, 15], [16, 17, 18]]),
+                    )
+                ),
+                Alias("C"): FinchJLTensor(
+                    jl.Tensor(
+                        jl.Dense(jl.Dense(jl.Element(0))),
+                        np.array([[0, 0, 12], [13, 14, 15], [16, 17, 18]]),
+                    )
+                ),
+                Alias("n"): FinchJLTensor(jl.Scalar(3)),
+            },
+            FinchJLTensor(
+                jl.Tensor(
+                    jl.Dense(jl.Dense(jl.Element(0))),
+                    np.array([[252, 270, 288], [603, 648, 693], [954, 1026, 1098]]),
+                )
+            ),
         ),
     ],
 )
-def test_compiler(glam_prgm, input_args, expected_out):
-    pass
+def test_compiler(glam_prgm, in_bindings, exp_output):
+    compiler = GlamCompiler(COMPILE_JULIA)
+    output = compiler(glam_prgm, in_bindings, False)
+    assert output == exp_output

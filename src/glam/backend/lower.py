@@ -70,7 +70,7 @@ class GlamLower:
                         fl.Einsum(
                             self._translate_to_finch_logic(op),
                             self._translate_to_finch_logic(tns),
-                            self._translate_to_finch_logic(idxs),
+                            [self._translate_to_finch_logic(idx) for idx in idxs],
                             self._translate_to_finch_logic(arg),
                         ),
                         fl.Produces((self._translate_to_finch_logic(tns),)),
@@ -84,5 +84,5 @@ class GlamLower:
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")
 
-    def glam_lower(self, root: GlamFunction) -> GlamFunction:
+    def __call__(self, root: GlamFunction) -> GlamFunction:
         return self._stmt_lower(root)

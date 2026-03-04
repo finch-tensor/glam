@@ -63,9 +63,8 @@ class GlamInterpreter:
             case _:
                 raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
 
-    def __call__(self, prgm: GlamFunction, **kwargs):
+    def __call__(self, prgm: GlamFunction, bindings: dict[Alias, FinchJLTensor]):
         """
         Usage: GlamInterpreter()(prgm, A=FinchJLTensor(...))
         """
-        bindings = {Alias(k): v for k, v in kwargs.items()}
         return self._execute_node(prgm, bindings)
