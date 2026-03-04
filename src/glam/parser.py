@@ -1,6 +1,7 @@
 from lark import Lark, Tree, Token
 from . import nodes as glm
 from .op import Op, assert_optype_and_create_literal
+from finchlite.algebra import overwrite
 
 # The grammar is stratified to support operator precedence.
 # at https://www.craftinginterpreters.com/parsing-expressions.html
@@ -208,7 +209,7 @@ def _parse_glam_body(t: Tree) -> glm.GlamNode:
         ):
             arg = _parse_einsum_expr(expr_node)  # type: ignore[arg-type]
             return glm.GlamEinsum(
-                glm.Literal("overwrite"),
+                glm.Literal(overwrite),
                 glm.Alias(tns.value),  # type: ignore[union-attr]
                 tuple(glm.Index(idx.value) for idx in idxs),  # type: ignore[union-attr]
                 arg,
