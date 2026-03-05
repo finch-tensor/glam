@@ -13,6 +13,7 @@ from ..nodes import (
     GlamKernel,
 )
 import finchlite.finch_einsum.nodes as fl
+import finchlite.finch_logic as lgc
 
 
 class GlamLower:
@@ -34,20 +35,20 @@ class GlamLower:
     def _translate_to_finch_logic(self, expr) -> fl.EinsumNode:
         match expr:
             case Literal(val):
-                return fl.Literal(val)
+                return lgc.Literal(val)
             case Index(name):
-                return fl.Index(name)
+                return lgc.Field(name)
             case Alias(name):
-                return fl.Alias(name)
+                return lgc.Alias(name)
             case Access(tns, idxs):
-                return fl.Access(
+                return lgc.Table(
                     self._translate_to_finch_logic(tns),
-                    [self._translate_to_finch_logic(idx) for idx in idxs],
+                    tuple([self._translate_to_finch_logic(idx) for idx in idxs]),
                 )
             case Call(op, args):
-                return fl.Call(
+                return lgc.MapJoin(
                     self._translate_to_finch_logic(op),
-                    [self._translate_to_finch_logic(arg) for arg in args],
+                    tuple([self._translate_to_finch_logic(arg) for arg in args]),
                 )
             case _:
                 raise Exception(f"[GlamTranslate] Unrecognized node: {expr}")
@@ -65,21 +66,32 @@ class GlamLower:
             case Produces(args):
                 return Produces(args)
             case GlamEinsum(op, tns, idxs, arg):
-                ein_prgm = fl.Plan(
+
+                # TODO: should the init always be 0?
+                init = 0
+                ein_prgm = lgc.Plan(
                     (
-                        fl.Einsum(
-                            self._translate_to_finch_logic(op),
+                        lgc.Query(
                             self._translate_to_finch_logic(tns),
-                            [self._translate_to_finch_logic(idx) for idx in idxs],
-                            self._translate_to_finch_logic(arg),
+                            lgc.Aggregate(
+                                self._translate_to_finch_logic(op),
+                                lgc.Literal(init),
+                                self._translate_to_finch_logic(arg),
+                                tuple(
+                                    [
+                                        self._translate_to_finch_logic(idx)
+                                        for idx in idxs
+                                    ]
+                                ),
+                            ),
                         ),
-                        fl.Produces((self._translate_to_finch_logic(tns),)),
+                        lgc.Produces((self._translate_to_finch_logic(tns),)),
                     )
                 )
                 return GlamKernel(
                     self.scheduler(ein_prgm)[0],
                     self._get_tns_in_expr(arg),
-                    self._translate_to_finch_logic(tns),
+                    tns,
                 )
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")
