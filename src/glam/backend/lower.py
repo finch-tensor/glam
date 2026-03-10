@@ -15,6 +15,8 @@ from ..nodes import (
 import finchlite.finch_einsum.nodes as fl
 import finchlite.finch_logic as lgc
 
+from finch.tensor import FinchJLTensor
+
 
 class GlamLower:
     def __init__(self, scheduler):
@@ -53,15 +55,19 @@ class GlamLower:
             case _:
                 raise Exception(f"[GlamTranslate] Unrecognized node: {expr}")
 
-    def _stmt_lower(self, root: GlamNode) -> GlamNode:
+    def _stmt_lower(
+        self, root: GlamNode, bindings: dict[fl.Alias, FinchJLTensor]
+    ) -> GlamNode:
         match root:
             case GlamFunction(func_name, args, body):
-                return GlamFunction(func_name, args, self._stmt_lower(body))
+                return GlamFunction(func_name, args, self._stmt_lower(body, bindings))
             case GlamBody(bodies):
-                return GlamBody(tuple([self._stmt_lower(body) for body in bodies]))
+                return GlamBody(
+                    tuple([self._stmt_lower(body, bindings) for body in bodies])
+                )
             case GlamLoop(cond, bodies):
                 return GlamLoop(
-                    cond, tuple([self._stmt_lower(body) for body in bodies])
+                    cond, tuple([self._stmt_lower(body, bindings) for body in bodies])
                 )
             case Produces(args):
                 return Produces(args)
@@ -89,12 +95,14 @@ class GlamLower:
                     )
                 )
                 return GlamKernel(
-                    self.scheduler(ein_prgm)[0],
+                    self.scheduler(ein_prgm, bindings)[0],
                     self._get_tns_in_expr(arg),
                     tns,
                 )
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")
 
-    def __call__(self, root: GlamFunction) -> GlamFunction:
-        return self._stmt_lower(root)
+    def __call__(
+        self, root: GlamFunction, bindings: dict[fl.Alias, FinchJLTensor]
+    ) -> GlamFunction:
+        return self._stmt_lower(root, bindings)

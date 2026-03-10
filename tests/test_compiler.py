@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from .julia import jl
+from finch.julia import jl
 from finch import FinchJLTensor, COMPILE_JULIA
 
 from glam.nodes import Alias
@@ -12,13 +12,11 @@ from glam.compiler import GlamCompiler
     [
         (
             """
-                glam_kernel(A, B, C, n)
-                    t[] = 0
-                    while t[] < n[]
-                        C[i,j] += A[i,k] + B[k,j]
-                        t[] = t[] + 1
+                glam_kernel(A, B, n)
+                    while n[] > 0
+                        A[i,j] += A[i,k] + B[k,j]
                     end
-                    return C
+                    return A
                 end
             """,
             {
@@ -34,10 +32,10 @@ from glam.compiler import GlamCompiler
                         np.array([[10, 11, 12], [13, 14, 15], [16, 17, 18]]),
                     )
                 ),
-                Alias("C"): FinchJLTensor(
+                Alias("A_buf"): FinchJLTensor(
                     jl.Tensor(
                         jl.Dense(jl.Dense(jl.Element(0))),
-                        np.array([[0, 0, 12], [13, 14, 15], [16, 17, 18]]),
+                        np.array([[0, 0, 0], [0, 0, 0], [0, 0, 0]]),
                     )
                 ),
                 Alias("n"): FinchJLTensor(jl.Scalar(3)),
@@ -45,7 +43,7 @@ from glam.compiler import GlamCompiler
             FinchJLTensor(
                 jl.Tensor(
                     jl.Dense(jl.Dense(jl.Element(0))),
-                    np.array([[252, 270, 288], [603, 648, 693], [954, 1026, 1098]]),
+                    np.array([[84, 90, 96], [201, 216, 231], [318, 342, 366]]),
                 )
             ),
         ),

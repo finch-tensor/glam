@@ -13,6 +13,7 @@ from ..nodes import (
     GlamKernel,
 )
 from finch.tensor import FinchJLTensor
+import finchlite.finch_einsum.nodes as fl
 
 
 class GlamInterpreter:
@@ -63,7 +64,7 @@ class GlamInterpreter:
             case _:
                 raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
 
-    def __call__(self, prgm: GlamFunction, bindings: dict[Alias, FinchJLTensor]):
+    def __call__(self, prgm: GlamFunction, bindings: dict[fl.Alias, FinchJLTensor]):
         """
         Usage: GlamInterpreter()(prgm, A=FinchJLTensor(...))
         """
