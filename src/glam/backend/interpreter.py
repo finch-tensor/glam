@@ -61,14 +61,14 @@ class GlamInterpreter:
                 while self._evaluate_expr(cond, bindings):
                     for body in bodies:
                         res = self._execute_node(body, bindings)
-                        
+
                     # TODO: remove this since its a temporary addition to handle loop bounds
                     bindings[lgc.Alias('n')] = FinchJLTensor(jl.Scalar(bindings[lgc.Alias('n')].fill_value - 1))
 
             case Produces(args):
                 return tuple([bindings[lgc.Alias(arg.name)] for arg in args])
             case GlamKernel(ein_prgm, input, output):
-                bindings[output] = self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if k in input})[0]
+                self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if (k == output or k in input)})[0]
                 return bindings[output]
             case _:
                 raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
