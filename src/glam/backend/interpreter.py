@@ -14,10 +14,15 @@ from ..nodes import (
 )
 from finch.tensor import FinchJLTensor
 import finchlite.finch_einsum.nodes as fl
+import finchlite.finch_logic as lgc
 
 
 class GlamInterpreter:
-    def _evaluate_expr(self, expr: Call, bindings: dict[Alias, FinchJLTensor]):
+    def __init__(self, scheduler):
+        self.scheduler = scheduler
+        self.loop_cnt = 0
+
+    def _evaluate_expr(self, expr: Call, bindings: dict[lgc.nodes.Alias, FinchJLTensor]):
         operands = []
         for arg in expr.args:
             match arg:
@@ -30,7 +35,12 @@ class GlamInterpreter:
                         raise ValueError(
                             "[GlamInterpreter:EvaluateExpr] Only scalars can be used in condition evaluation"
                         )
-                    operands.append(bindings[tns].fill_value)
+                    
+                    lgc_tns = lgc.nodes.Alias(tns.name)
+                    if lgc_tns not in bindings:
+                        raise ValueError(f"binding for {lgc_tns.name} missing in input bindings.")
+                    
+                    operands.append(bindings[lgc_tns].fill_value)
                 case _:
                     raise Exception(
                         f"[GlamInterpreter:EvaluateExpr] Unrecognized node: {arg}"
@@ -38,34 +48,34 @@ class GlamInterpreter:
 
         return expr.op.val(*operands)
 
-    def _execute_node(self, root: GlamNode, bindings: dict[Alias, FinchJLTensor]):
+    def _execute_node(self, root: GlamNode, bindings: dict[lgc.nodes.Alias, FinchJLTensor]):
         match root:
             case GlamFunction(_, args, body):
-                return self._execute_node(body)
+                return self._execute_node(body, bindings)
             case GlamBody(bodies):
                 for body in bodies:
-                    res = self._execute_node(body)
+                    res = self._execute_node(body, bindings)
                     if res is not None:
                         return res
             case GlamLoop(cond, bodies):
-                while self._evaluate_expr(cond):
+                while self._evaluate_expr(cond, bindings) and self.loop_cnt > 0:
                     for body in bodies:
-                        res = self._execute_node(body)
+                        res = self._execute_node(body, bindings)
                         if res is not None:
                             return res
+                    self.loop_cnt -= 1
 
             case Produces(args):
                 return tuple([bindings[arg] for arg in args])
-            case GlamKernel(kernel, input, output):
-                # TODO: maybe we dont need the binding[output] here I think it
-                # should reuse the buffer if we provide it in as a binding
-                bindings[output] = kernel(*[bindings[inp] for inp in input])
-                return None
+            case GlamKernel(ein_prgm, input, output):
+                return self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if k in input})[0]
             case _:
                 raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
 
-    def __call__(self, prgm: GlamFunction, bindings: dict[fl.Alias, FinchJLTensor]):
+    def __call__(self, prgm: GlamFunction, bindings: dict[lgc.nodes.Alias, FinchJLTensor]):
         """
         Usage: GlamInterpreter()(prgm, A=FinchJLTensor(...))
         """
+        # TODO: remove this since its a temporary addition to handle loop bounds
+        self.loop_cnt = bindings[lgc.Alias('n')].fill_value
         return self._execute_node(prgm, bindings)

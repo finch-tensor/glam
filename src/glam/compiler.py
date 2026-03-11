@@ -12,8 +12,8 @@ import finchlite.finch_logic.stages as fl
 
 class GlamCompiler:
     def __init__(self, scheduler: fl.LogicEvaluator):
-        self.lower = GlamLower(scheduler)
-        self.interpreter = GlamInterpreter()
+        self.lower = GlamLower()
+        self.interpreter = GlamInterpreter(scheduler)
 
     def __call__(
         self, prgm_str: str, bindings: dict[Alias, FinchJLTensor], should_optimize: bool

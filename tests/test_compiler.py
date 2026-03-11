@@ -14,7 +14,7 @@ from glam.compiler import GlamCompiler
             """
                 glam_kernel(A, B, n)
                     while n[] > 0
-                        A[i,j] += A[i,k] + B[k,j]
+                        A[i,j] += A[i,k] * B[k,j]
                     end
                     return A
                 end

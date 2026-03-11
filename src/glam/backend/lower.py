@@ -1,4 +1,5 @@
 from ..nodes import (
+    GlamEinsumExpr,
     GlamFunction,
     GlamBody,
     GlamNode,
@@ -19,10 +20,10 @@ from finch.tensor import FinchJLTensor
 
 
 class GlamLower:
-    def __init__(self, scheduler):
-        self.scheduler = scheduler
+    def __init__(self):
+        pass
 
-    def _get_tns_in_expr(self, expr) -> tuple[Alias, ...]:
+    def _get_tns_in_expr(self, expr: GlamEinsumExpr) -> tuple[Alias, ...]:
         match expr:
             case Literal(_):
                 return None
@@ -33,6 +34,18 @@ class GlamLower:
                 return list(filter(lambda item: item is not None, res))
             case _:
                 raise Exception(f"[GlamGetTnsInExpr] Unrecognized node: {expr}")
+            
+    def _get_idxs_in_call(self, expr: GlamEinsumExpr) -> set[Index]:
+        idx_set = set()
+        match expr:
+            case Access(_, idxs):
+                return set(idxs)
+                
+            case Call(_, args):
+                for arg in args:
+                    idx_set = idx_set | self._get_idxs_in_call(arg)
+        
+        return idx_set
 
     def _translate_to_finch_logic(self, expr) -> fl.EinsumNode:
         match expr:
@@ -75,6 +88,8 @@ class GlamLower:
 
                 # TODO: should the init always be 0?
                 init = 0
+
+                idx_to_reduce = [idx for idx in self._get_idxs_in_call(arg) if idx not in idxs]
                 ein_prgm = lgc.Plan(
                     (
                         lgc.Query(
@@ -86,7 +101,7 @@ class GlamLower:
                                 tuple(
                                     [
                                         self._translate_to_finch_logic(idx)
-                                        for idx in idxs
+                                        for idx in idx_to_reduce
                                     ]
                                 ),
                             ),
@@ -95,9 +110,9 @@ class GlamLower:
                     )
                 )
                 return GlamKernel(
-                    self.scheduler(ein_prgm, bindings)[0],
-                    self._get_tns_in_expr(arg),
-                    tns,
+                    ein_prgm,
+                    [lgc.Alias(t.name) for t in self._get_tns_in_expr(arg)],
+                    lgc.Alias(tns.name),
                 )
             case _:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")

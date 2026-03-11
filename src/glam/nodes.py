@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any, Self, cast
 from .symbolic.term import Term, TermTree
 from finchlite.finch_assembly import AssemblyKernel
+import finchlite.finch_logic as lgc
 
 
 class GlamNode(Term):
@@ -325,19 +326,19 @@ class GlamFunction(GlamTree):
 
 @dataclass(eq=True, frozen=True)
 class GlamKernel(GlamTree):
-    kernel: AssemblyKernel
+    lgc_ir: lgc.LogicNode
     input: tuple[Alias, ...]
     output: Alias
 
     @property
     def children(self):
         """Returns the children of the node."""
-        return [self.kernel, *self.input, self.output]
+        return [self.lgc_ir, *self.input, self.output]
 
     @classmethod
-    def from_children(cls, kernel, *input, output):
+    def from_children(cls, lgc_ir, *input, output):
         """Creates a term with the given head and arguments."""
-        return cls(kernel, input, output)
+        return cls(lgc_ir, input, output)
 
 # TODO: Add GlamFunction node to GlamPrinterContext
 class GlamPrinterContext:
