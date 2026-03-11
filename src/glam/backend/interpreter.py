@@ -15,12 +15,12 @@ from ..nodes import (
 from finch.tensor import FinchJLTensor
 import finchlite.finch_einsum.nodes as fl
 import finchlite.finch_logic as lgc
+from finch.julia import jl
 
 
 class GlamInterpreter:
     def __init__(self, scheduler):
         self.scheduler = scheduler
-        self.loop_cnt = 0
 
     def _evaluate_expr(self, expr: Call, bindings: dict[lgc.nodes.Alias, FinchJLTensor]):
         operands = []
@@ -58,17 +58,18 @@ class GlamInterpreter:
                     if res is not None:
                         return res
             case GlamLoop(cond, bodies):
-                while self._evaluate_expr(cond, bindings) and self.loop_cnt > 0:
+                while self._evaluate_expr(cond, bindings):
                     for body in bodies:
                         res = self._execute_node(body, bindings)
-                        if res is not None:
-                            return res
-                    self.loop_cnt -= 1
+                        
+                    # TODO: remove this since its a temporary addition to handle loop bounds
+                    bindings[lgc.Alias('n')] = FinchJLTensor(jl.Scalar(bindings[lgc.Alias('n')].fill_value - 1))
 
             case Produces(args):
-                return tuple([bindings[arg] for arg in args])
+                return tuple([bindings[lgc.Alias(arg.name)] for arg in args])
             case GlamKernel(ein_prgm, input, output):
-                return self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if k in input})[0]
+                bindings[output] = self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if k in input})[0]
+                return bindings[output]
             case _:
                 raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
 
@@ -76,6 +77,4 @@ class GlamInterpreter:
         """
         Usage: GlamInterpreter()(prgm, A=FinchJLTensor(...))
         """
-        # TODO: remove this since its a temporary addition to handle loop bounds
-        self.loop_cnt = bindings[lgc.Alias('n')].fill_value
         return self._execute_node(prgm, bindings)

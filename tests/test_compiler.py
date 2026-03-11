@@ -43,7 +43,7 @@ from glam.compiler import GlamCompiler
             FinchJLTensor(
                 jl.Tensor(
                     jl.Dense(jl.Dense(jl.Element(0))),
-                    np.array([[84, 90, 96], [201, 216, 231], [318, 342, 366]]),
+                    np.array([[150444, 161892, 173340], [361206, 388692, 416178], [571968, 615492, 659016]]),
                 )
             ),
         ),
@@ -52,4 +52,4 @@ from glam.compiler import GlamCompiler
 def test_compiler(glam_prgm, in_bindings, exp_output):
     compiler = GlamCompiler(COMPILE_JULIA)
     output = compiler(glam_prgm, in_bindings, False)
-    assert output == exp_output
+    assert output[0] == exp_output
