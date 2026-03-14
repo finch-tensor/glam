@@ -68,7 +68,7 @@ class GlamInterpreter:
             case Produces(args):
                 return tuple([bindings[lgc.Alias(arg.name)] for arg in args])
             case GlamKernel(ein_prgm, input, output):
-                self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if (k == output or k in input)})[0]
+                self.scheduler(ein_prgm, {k:v for k,v in bindings.items() if (k == output or k in input)})
                 return bindings[output]
             case _:
                 raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
