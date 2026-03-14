@@ -4,12 +4,12 @@ from finchlite.algebra import overwrite, promote_min
 
 from glam.parser import GlamParser
 from glam.nodes import (
-    GlamFunction,
-    GlamBody,
-    GlamEinsum,
+    Function,
+    Body,
+    Einsum,
     Literal,
     Alias,
-    GlamLoop,
+    Loop,
     Call,
     Access,
     Index,
@@ -30,12 +30,12 @@ from glam.nodes import (
                 return G
             end
             """,
-            GlamFunction(
+            Function(
                 Alias("prgm1"),
                 (Alias("G"), Alias("n")),
-                GlamBody(
+                Body(
                     (
-                        GlamLoop(
+                        Loop(
                             Call(
                                 Literal(operator.gt),
                                 (
@@ -44,7 +44,7 @@ from glam.nodes import (
                                 ),
                             ),
                             (
-                                GlamEinsum(
+                                Einsum(
                                     Literal(promote_min),
                                     False,
                                     Alias("G"),
@@ -63,7 +63,7 @@ from glam.nodes import (
                                         ),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     Literal(overwrite),
                                     False,
                                     Alias("n"),
@@ -93,12 +93,12 @@ from glam.nodes import (
                 return G
             end
             """,
-            GlamFunction(
+            Function(
                 Alias("prgm2"),
                 (Alias("G"), Alias("n")),
-                GlamBody(
+                Body(
                     (
-                        GlamLoop(
+                        Loop(
                             Call(
                                 Literal(operator.gt),
                                 (
@@ -107,7 +107,7 @@ from glam.nodes import (
                                 ),
                             ),
                             (
-                                GlamEinsum(
+                                Einsum(
                                     Literal(promote_min),
                                     True,
                                     Alias("G"),
@@ -126,7 +126,7 @@ from glam.nodes import (
                                         ),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     Literal(overwrite),
                                     False,
                                     Alias("n"),

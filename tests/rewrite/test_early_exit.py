@@ -9,11 +9,11 @@ from glam.rewrite.active_set import (
 )
 from glam.nodes import (
     GlamBufferReset,
-    GlamBody,
-    GlamEinsum,
+    Body,
+    Einsum,
     Literal,
     Alias,
-    GlamLoop,
+    Loop,
     Call,
     Access,
     Index,
@@ -26,9 +26,9 @@ from glam.nodes import (
     [
         # Test Case 1: Early Exit Applicable
         (
-            GlamBody(
+            Body(
                 bodies=(
-                    GlamLoop(
+                    Loop(
                         cond=Call(
                             op=Literal("<"),
                             args=(
@@ -70,7 +70,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("overwrite"),
                                 tns=Alias("t"),
                                 idxs=(),
@@ -83,15 +83,15 @@ from glam.nodes import (
                     ),
                 )
             ),
-            GlamBody(
+            Body(
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("active_sum"),
                         idxs=(),
                         arg=Literal(1),
                     ),
-                    GlamLoop(
+                    Loop(
                         cond=Call(
                             op=Literal("&&"),
                             args=(
@@ -145,7 +145,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("overwrite"),
                                 tns=Alias("t"),
                                 idxs=(),
@@ -158,7 +158,7 @@ from glam.nodes import (
                                 tns=Alias("active_sum"),
                                 val=Literal(0),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("+"),
                                 tns=Alias("active_sum"),
                                 idxs=(),
@@ -174,9 +174,9 @@ from glam.nodes import (
         ),
         # Test Case 2: Early Exit Not Applicable
         (
-            GlamBody(
+            Body(
                 bodies=(
-                    GlamLoop(
+                    Loop(
                         cond=Call(
                             op=Literal("<"),
                             args=(
@@ -218,7 +218,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("overwrite"),
                                 tns=Alias("t"),
                                 idxs=(),
@@ -232,9 +232,9 @@ from glam.nodes import (
                     Produces((Alias("t"),)),
                 )
             ),
-            GlamBody(
+            Body(
                 bodies=(
-                    GlamLoop(
+                    Loop(
                         cond=Call(
                             op=Literal("<"),
                             args=(
@@ -276,7 +276,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("overwrite"),
                                 tns=Alias("t"),
                                 idxs=(),

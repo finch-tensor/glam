@@ -4,12 +4,12 @@ import numpy as np
 from glam.optimize import optimize
 from glam.symbolic.environment import Namespace
 from glam.nodes import (
-    GlamFunction,
-    GlamBody,
-    GlamEinsum,
+    Function,
+    Body,
+    Einsum,
     Literal,
     Alias,
-    GlamLoop,
+    Loop,
     Call,
     Access,
     Index,
@@ -21,15 +21,18 @@ from glam.nodes import (
     "input_ast, expected_opt_ast",
     [
         (
-            GlamFunction(
+            Function(
                 name=Alias("floyd_warshall"),
                 args=(Alias("G"), Alias("N")),
-                body=GlamBody(
+                body=Body(
                     bodies=(
-                        GlamEinsum(
-                            op=Literal("overwrite"), tns=Alias("t"), idxs=(), arg=Literal(0)
+                        Einsum(
+                            op=Literal("overwrite"),
+                            tns=Alias("t"),
+                            idxs=(),
+                            arg=Literal(0),
                         ),
-                        GlamLoop(
+                        Loop(
                             cond=Call(
                                 op=Literal("less"),
                                 args=(
@@ -38,7 +41,7 @@ from glam.nodes import (
                                 ),
                             ),
                             bodies=(
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("min"),
                                     tns=Alias("G"),
                                     idxs=(Index("i"), Index("j")),
@@ -56,42 +59,50 @@ from glam.nodes import (
                                         ),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("overwrite"),
                                     tns=Alias("t"),
                                     idxs=(),
                                     arg=Call(
                                         op=Literal("add"),
-                                        args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                                        args=(
+                                            Access(tns=Alias("t"), idxs=()),
+                                            Literal(1),
+                                        ),
                                     ),
                                 ),
                             ),
                         ),
                         Produces((Alias("G"),)),
                     )
-                )
+                ),
             ),
-            GlamFunction(
+            Function(
                 name=Alias("floyd_warshall"),
                 args=(Alias("G"), Alias("N")),
-                body=GlamBody(
+                body=Body(
                     bodies=(
-                        GlamEinsum(
-                            op=Literal("overwrite"), tns=Alias("t"), idxs=(), arg=Literal(0)
+                        Einsum(
+                            op=Literal("overwrite"),
+                            tns=Alias("t"),
+                            idxs=(),
+                            arg=Literal(0),
                         ),
-                        GlamEinsum(
+                        Einsum(
                             op=Literal("overwrite"),
                             tns=Alias("active_sum"),
                             idxs=(),
                             arg=Literal(1),
                         ),
-                        GlamEinsum(
+                        Einsum(
                             op=Literal("overwrite"),
                             tns=Alias("G_prev_2"),
                             idxs=(Index("i_0"), Index("i_1")),
-                            arg=Access(tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))),
+                            arg=Access(
+                                tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
+                            ),
                         ),
-                        GlamLoop(
+                        Loop(
                             cond=Call(
                                 op=Literal("bitwise_and"),
                                 args=(
@@ -112,7 +123,7 @@ from glam.nodes import (
                                 ),
                             ),
                             bodies=(
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("overwrite"),
                                     tns=Alias("G_active_2"),
                                     idxs=(Index("i_0"), Index("i_1")),
@@ -130,15 +141,16 @@ from glam.nodes import (
                                         ),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("overwrite"),
                                     tns=Alias("G_prev_2"),
                                     idxs=(Index("i_0"), Index("i_1")),
                                     arg=Access(
-                                        tns=Alias("G"), idxs=(Index("i_0"), Index("i_1"))
+                                        tns=Alias("G"),
+                                        idxs=(Index("i_0"), Index("i_1")),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("min"),
                                     tns=Alias("G"),
                                     idxs=(Index("i"), Index("j")),
@@ -174,16 +186,19 @@ from glam.nodes import (
                                         ),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("overwrite"),
                                     tns=Alias("t"),
                                     idxs=(),
                                     arg=Call(
                                         op=Literal("add"),
-                                        args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
+                                        args=(
+                                            Access(tns=Alias("t"), idxs=()),
+                                            Literal(1),
+                                        ),
                                     ),
                                 ),
-                                GlamEinsum(
+                                Einsum(
                                     op=Literal("sum"),
                                     tns=Alias("active_sum"),
                                     idxs=(),

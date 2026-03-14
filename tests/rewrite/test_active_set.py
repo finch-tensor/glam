@@ -10,10 +10,10 @@ from glam.rewrite.active_set import (
 from glam.nodes import (
     GlamBufferReset,
     GlamMaskedEinsum,
-    GlamEinsum,
+    Einsum,
     Literal,
     Alias,
-    GlamLoop,
+    Loop,
     Call,
     Access,
     Index,
@@ -26,7 +26,7 @@ from glam.nodes import (
         # Test Case 1: Floyd Warshall
         (
             ["G", "t", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -35,7 +35,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -53,7 +53,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -64,7 +64,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -106,7 +106,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -121,7 +121,7 @@ from glam.nodes import (
         # Test Case 2: Bellman Ford
         (
             ["G", "A", "t", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -130,7 +130,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("G"),
                         idxs=(Index("j"),),
@@ -148,7 +148,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -159,7 +159,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -197,7 +197,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -212,7 +212,7 @@ from glam.nodes import (
         # Test Case 3: Fictitious Algorithm - Producers defn before consumer
         (
             ["G", "A", "t", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -221,7 +221,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -239,7 +239,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -257,7 +257,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -268,7 +268,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -277,7 +277,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -328,7 +328,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -343,7 +343,7 @@ from glam.nodes import (
         # Test Case 4: Fictitious Algorithm - Producers defn after consumer
         (
             ["G", "A", "t", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -352,7 +352,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -370,7 +370,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -379,7 +379,7 @@ from glam.nodes import (
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -399,7 +399,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -441,7 +441,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -450,7 +450,7 @@ from glam.nodes import (
                             args=(Access(tns=Alias("t"), idxs=()), Literal(1)),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -474,7 +474,7 @@ from glam.nodes import (
         # Test Case 5: Fictitious Algorithm - Multiple Producers/Consumers
         (
             ["G", "A", "t", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -483,7 +483,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -501,7 +501,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -519,7 +519,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -537,7 +537,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -555,7 +555,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -566,7 +566,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -575,7 +575,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -626,7 +626,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -677,7 +677,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -692,7 +692,7 @@ from glam.nodes import (
         # Test Case 6: Fictitious Algorithm - Nested Loops
         (
             ["G", "A", "t", "p", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -701,7 +701,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamLoop(
+                    Loop(
                         cond=Call(
                             op=Literal("<"),
                             args=(
@@ -710,7 +710,7 @@ from glam.nodes import (
                             ),
                         ),
                         bodies=(
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("sum"),
                                 tns=Alias("G"),
                                 idxs=(Index("i"), Index("j")),
@@ -728,7 +728,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("min"),
                                 tns=Alias("A"),
                                 idxs=(Index("i"), Index("j")),
@@ -746,7 +746,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("overwrite"),
                                 tns=Alias("p"),
                                 idxs=(),
@@ -757,7 +757,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -775,7 +775,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -793,7 +793,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -804,7 +804,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -813,7 +813,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamLoop(
+                    Loop(
                         cond=Call(
                             op=Literal("<"),
                             args=(
@@ -822,7 +822,7 @@ from glam.nodes import (
                             ),
                         ),
                         bodies=(
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("sum"),
                                 tns=Alias("G"),
                                 idxs=(Index("i"), Index("j")),
@@ -877,7 +877,7 @@ from glam.nodes import (
                                     ),
                                 ),
                             ),
-                            GlamEinsum(
+                            Einsum(
                                 op=Literal("overwrite"),
                                 tns=Alias("p"),
                                 idxs=(),
@@ -888,7 +888,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -939,7 +939,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -954,7 +954,7 @@ from glam.nodes import (
         # Test Case 7: Fictitious Algorithm - Shared Consumers
         (
             ["G", "R", "A", "t", "N"],
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -963,7 +963,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -981,7 +981,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -999,7 +999,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -1017,7 +1017,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("R"),
                         idxs=(Index("i"), Index("j")),
@@ -1035,7 +1035,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("min"),
                         tns=Alias("A"),
                         idxs=(Index("i"), Index("j")),
@@ -1053,7 +1053,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -1064,7 +1064,7 @@ from glam.nodes import (
                     ),
                 ),
             ),
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -1073,7 +1073,7 @@ from glam.nodes import (
                     ),
                 ),
                 bodies=(
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("G"),
                         idxs=(Index("i"), Index("j")),
@@ -1152,7 +1152,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("sum"),
                         tns=Alias("R"),
                         idxs=(Index("i"), Index("j")),
@@ -1203,7 +1203,7 @@ from glam.nodes import (
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -1227,7 +1227,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
     "input_ast, expected_opt_ast",
     [
         (
-            GlamLoop(
+            Loop(
                 cond=Call(
                     op=Literal("<"),
                     args=(
@@ -1269,7 +1269,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                             ),
                         ),
                     ),
-                    GlamEinsum(
+                    Einsum(
                         op=Literal("overwrite"),
                         tns=Alias("t"),
                         idxs=(),
@@ -1285,7 +1285,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                     tns=Alias("G_active"),
                     val=Literal("true"),
                 ),
-                GlamLoop(
+                Loop(
                     cond=Call(
                         op=Literal("<"),
                         args=(
@@ -1339,7 +1339,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                             ),
                             double_buffer=Alias("G_prev"),
                         ),
-                        GlamEinsum(
+                        Einsum(
                             op=Literal("overwrite"),
                             tns=Alias("G_active"),
                             idxs=(Index("i_0"), Index("i_1")),
@@ -1357,7 +1357,7 @@ def test_apply_active_set_annotation(input_args, input_ast, expected_opt_ast):
                                 ),
                             ),
                         ),
-                        GlamEinsum(
+                        Einsum(
                             op=Literal("overwrite"),
                             tns=Alias("t"),
                             idxs=(),

@@ -5,7 +5,7 @@ from ..op import Op, test_optype
 
 
 @dataclass(eq=True, frozen=True)
-class GlamActiveSetConsumer(glm.GlamEinsum):
+class GlamActiveSetConsumer(glm.Einsum):
     active_predicate: tuple[glm.Access, ...]
 
 
@@ -13,14 +13,14 @@ class GlamActiveSetConsumer(glm.GlamEinsum):
 class GlamActiveSetProducer(glm.GlamNode):
     # tuple format: (prev, active_set, dim)
     producer_var: tuple[(glm.Alias, glm.Alias, glm.Literal), ...]
-    body: glm.GlamEinsum | GlamActiveSetConsumer | glm.GlamLoop
+    body: glm.Einsum | GlamActiveSetConsumer | glm.Loop
 
 
 active_suffix = "_active"
 prev_suffix = "_prev"
 
 
-def _get_updated_vars(root: glm.GlamLoop):
+def _get_updated_vars(root: glm.Loop):
     """
     Helper function that recursively loops through the body of a loop
     to identify all the variables that are being updated in the loop.
@@ -29,18 +29,18 @@ def _get_updated_vars(root: glm.GlamLoop):
     """
     updated_vars = set()
     for body in root.bodies:
-        if isinstance(body, glm.GlamEinsum):
+        if isinstance(body, glm.Einsum):
             updated_vars.add((body.tns.name, len(body.idxs)))
         elif isinstance(body, GlamActiveSetProducer):
             updated_vars.add((body.body.tns.name, len(body.body.idxs)))
-        elif isinstance(body, glm.GlamLoop):
+        elif isinstance(body, glm.Loop):
             updated_vars.update(_get_updated_vars(body))
         else:
             raise Exception("Unexpected body node!")
     return updated_vars
 
 
-def _get_active_set_predicate(ein: glm.GlamEinsum, active_var_map: dict):
+def _get_active_set_predicate(ein: glm.Einsum, active_var_map: dict):
     """
     Loops through the arguments of an einsum expression and returns a
     list of labelled active set access that needed to be added as a predicate.
@@ -87,7 +87,7 @@ def _add_annotation(loop_body_list: list, updated_var_list: list, namespace: Nam
     initd_active_var_set = set()
     output_list = []
     for body in loop_body_list:
-        if isinstance(body, glm.GlamEinsum):
+        if isinstance(body, glm.Einsum):
             tns_tup = (body.tns.name, len(body.idxs))
             active_var_map[tns_tup[0]] = (
                 namespace.freshen(tns_tup[0] + prev_suffix),
@@ -134,13 +134,13 @@ def _add_annotation(loop_body_list: list, updated_var_list: list, namespace: Nam
                     initd_active_var_set.update(set_diff)
 
             initd_active_var_set.discard(tns_tup)
-        elif (body, glm.GlamLoop):
+        elif (body, glm.Loop):
             initd_active_var_set.difference_update(_get_updated_vars(body))
         output_list.append(body)
     return output_list
 
 
-def apply_active_set_annotation(root: glm.GlamLoop, namespace: Namespace):
+def apply_active_set_annotation(root: glm.Loop, namespace: Namespace):
     """
     Calls a series of helper functions to convert a GLAM loop into
     an IR where einsums statements are annotated as producers and consumers.
@@ -152,14 +152,14 @@ def apply_active_set_annotation(root: glm.GlamLoop, namespace: Namespace):
 
     loop_body_list = []
     for body in root.bodies:
-        if isinstance(body, glm.GlamLoop):
+        if isinstance(body, glm.Loop):
             loop_body_list.append(apply_active_set_annotation(body, namespace))
         else:
             loop_body_list.append(body)
 
     annotated_ir_list = _add_annotation(loop_body_list, updated_var_list, namespace)
 
-    return glm.GlamLoop(cond=root.cond, bodies=tuple(annotated_ir_list))
+    return glm.Loop(cond=root.cond, bodies=tuple(annotated_ir_list))
 
 
 def rewrite_active_set_annotation(root: glm.GlamNode):
@@ -167,7 +167,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
     Convert active set producer/consumer annotations to concrete glam nodes.
     """
     match root:
-        case glm.GlamBody(bodies):
+        case glm.Body(bodies):
             glam_body = []
             for body in bodies:
                 rw = rewrite_active_set_annotation(body)
@@ -175,8 +175,8 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                     glam_body += rw
                 else:
                     glam_body.append(rw)
-            return glm.GlamBody(tuple(glam_body))
-        case glm.GlamLoop(cond, bodies):
+            return glm.Body(tuple(glam_body))
+        case glm.Loop(cond, bodies):
             var_needing_defn = set()
             for body in bodies:
                 if isinstance(body, GlamActiveSetProducer):
@@ -188,7 +188,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                 for var, dim in var_needing_defn:
                     idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim)])
                     output.append(
-                        glm.GlamEinsum(
+                        glm.Einsum(
                             op=glm.Literal("overwrite"),
                             tns=var,
                             idxs=idxs,
@@ -204,7 +204,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                 else:
                     glam_body.append(rw)
 
-            output.append(glm.GlamLoop(cond, tuple(glam_body)))
+            output.append(glm.Loop(cond, tuple(glam_body)))
             return output
         case GlamActiveSetConsumer(op, tns, idxs, arg, active_predicate):
             if len(active_predicate) > 1:
@@ -258,7 +258,7 @@ def rewrite_active_set_annotation(root: glm.GlamNode):
                 idxs = tuple([glm.Index(f"i_{idx}") for idx in range(dim.val)])
                 rw.append(glm.GlamBufferReset(active_set, glm.Literal("false")))
                 rw.append(
-                    glm.GlamEinsum(
+                    glm.Einsum(
                         op=glm.Literal("overwrite"),
                         tns=active_set,
                         idxs=idxs,

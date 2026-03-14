@@ -1,11 +1,11 @@
 from ..nodes import (
-    GlamEinsumExpr,
-    GlamFunction,
-    GlamBody,
+    GlamExpression,
+    Function,
+    Body,
     GlamNode,
-    GlamLoop,
+    Loop,
     Produces,
-    GlamEinsum,
+    Einsum,
     Literal,
     Index,
     Alias,
@@ -23,7 +23,7 @@ class GlamLower:
     def __init__(self):
         pass
 
-    def _get_tns_in_expr(self, expr: GlamEinsumExpr) -> tuple[Alias, ...]:
+    def _get_tns_in_expr(self, expr: GlamExpression) -> tuple[Alias, ...]:
         match expr:
             case Literal(_):
                 return None
@@ -34,17 +34,17 @@ class GlamLower:
                 return list(filter(lambda item: item is not None, res))
             case _:
                 raise Exception(f"[GlamGetTnsInExpr] Unrecognized node: {expr}")
-            
-    def _get_idxs_in_call(self, expr: GlamEinsumExpr) -> set[Index]:
+
+    def _get_idxs_in_call(self, expr: GlamExpression) -> set[Index]:
         idx_set = set()
         match expr:
             case Access(_, idxs):
                 return set(idxs)
-                
+
             case Call(_, args):
                 for arg in args:
                     idx_set = idx_set | self._get_idxs_in_call(arg)
-        
+
         return idx_set
 
     def _translate_to_finch_logic(self, expr) -> fl.EinsumNode:
@@ -72,24 +72,26 @@ class GlamLower:
         self, root: GlamNode, bindings: dict[fl.Alias, FinchJLTensor]
     ) -> GlamNode:
         match root:
-            case GlamFunction(func_name, args, body):
-                return GlamFunction(func_name, args, self._stmt_lower(body, bindings))
-            case GlamBody(bodies):
-                return GlamBody(
+            case Function(func_name, args, body):
+                return Function(func_name, args, self._stmt_lower(body, bindings))
+            case Body(bodies):
+                return Body(
                     tuple([self._stmt_lower(body, bindings) for body in bodies])
                 )
-            case GlamLoop(cond, bodies):
-                return GlamLoop(
+            case Loop(cond, bodies):
+                return Loop(
                     cond, tuple([self._stmt_lower(body, bindings) for body in bodies])
                 )
             case Produces(args):
                 return Produces(args)
-            case GlamEinsum(op, tns, idxs, arg):
+            case Einsum(op, tns, idxs, arg):
 
                 # TODO: should the init always be 0?
                 init = 0
 
-                idx_to_reduce = [idx for idx in self._get_idxs_in_call(arg) if idx not in idxs]
+                idx_to_reduce = [
+                    idx for idx in self._get_idxs_in_call(arg) if idx not in idxs
+                ]
                 ein_prgm = lgc.Plan(
                     (
                         lgc.Query(
@@ -118,6 +120,6 @@ class GlamLower:
                 raise Exception(f"[GlamLower] Unrecognized node: {root}")
 
     def __call__(
-        self, root: GlamFunction, bindings: dict[fl.Alias, FinchJLTensor]
-    ) -> GlamFunction:
+        self, root: Function, bindings: dict[fl.Alias, FinchJLTensor]
+    ) -> Function:
         return self._stmt_lower(root, bindings)

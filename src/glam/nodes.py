@@ -34,20 +34,20 @@ class GlamTree(GlamNode, TermTree):
         ...
 
 
-class GlamEinsumExpr(GlamNode, ABC):
+class GlamExpression(GlamNode, ABC):
     @abstractmethod
     def get_idxs(self) -> set["Index"]: ...
 
 
 @dataclass(eq=True, frozen=True)
-class GlamBody(GlamTree):
+class Body(GlamTree):
     bodies: tuple[GlamNode, ...] = ()
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         # The last child is the returnValues tuple, all others are bodies
         if len(children) < 1:
-            raise ValueError("GlamBody expects at least 1 child")
+            raise ValueError("Body expects at least 1 child")
         bodies = children
 
         return cls(
@@ -60,7 +60,7 @@ class GlamBody(GlamTree):
 
 
 @dataclass(eq=True, frozen=True)
-class Literal(GlamEinsumExpr):
+class Literal(GlamExpression):
     """
     Literal
     """
@@ -78,7 +78,7 @@ class Literal(GlamEinsumExpr):
 
 
 @dataclass(eq=True, frozen=True)
-class Index(GlamEinsumExpr):
+class Index(GlamExpression):
     """
     Represents a  AST expression for an index named `name`.
 
@@ -97,7 +97,7 @@ class Index(GlamEinsumExpr):
 
 
 @dataclass(eq=True, frozen=True)
-class Alias(GlamEinsumExpr):
+class Alias(GlamExpression):
     """
     Represents a  AST expression for an index named `name`.
 
@@ -112,7 +112,7 @@ class Alias(GlamEinsumExpr):
 
 
 @dataclass(eq=True, frozen=True)
-class Access(GlamEinsumExpr, GlamTree):
+class Access(GlamExpression, GlamTree):
     """
     Access
 
@@ -124,15 +124,15 @@ class Access(GlamEinsumExpr, GlamTree):
     """
 
     tns: Alias
-    idxs: tuple[GlamEinsumExpr, ...]
+    idxs: tuple[GlamExpression, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         # First child is tns, rest are indices
         if len(children) < 1:
             raise ValueError("Access expects at least 1 child")
-        tns = cast(GlamEinsumExpr, children[0])
-        idxs = cast(tuple[GlamEinsumExpr, ...], children[1:])
+        tns = cast(GlamExpression, children[0])
+        idxs = cast(tuple[GlamExpression, ...], children[1:])
         return cls(tns, tuple(idxs))
 
     @property
@@ -147,7 +147,7 @@ class Access(GlamEinsumExpr, GlamTree):
 
 
 @dataclass(eq=True, frozen=True)
-class Call(GlamEinsumExpr, GlamTree):
+class Call(GlamExpression, GlamTree):
     """
     Call
 
@@ -162,7 +162,7 @@ class Call(GlamEinsumExpr, GlamTree):
     """
 
     op: Literal
-    args: tuple[GlamEinsumExpr, ...]
+    args: tuple[GlamExpression, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
@@ -170,7 +170,7 @@ class Call(GlamEinsumExpr, GlamTree):
         if len(children) < 2:
             raise ValueError("Call expects at least 2 children (op + 1 arg)")
         op = cast(Literal, children[0])
-        args = cast(tuple[GlamEinsumExpr, ...], children[1:])
+        args = cast(tuple[GlamExpression, ...], children[1:])
         return cls(op, tuple(args))
 
     @property
@@ -182,26 +182,6 @@ class Call(GlamEinsumExpr, GlamTree):
         for arg in self.args:
             idxs.update(arg.get_idxs())
         return idxs
-
-
-@dataclass(eq=True, frozen=True)
-class GlamLoop(GlamTree):
-    cond: Call
-    bodies: tuple[GlamNode, ...] = ()
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) < 2:
-            raise ValueError(
-                "GlamLoop expects at least 2 child (cond + atleast 1 body)"
-            )
-        cond = cast(Call, children[0])
-        bodies = cast(tuple[GlamNode, ...], children[1:])
-        return cls(cond, bodies)
-
-    @property
-    def children(self):
-        return [self.cond, *self.bodies]
 
 
 @dataclass(eq=True, frozen=True)
@@ -227,7 +207,25 @@ class Produces(GlamTree):
 
 
 @dataclass(eq=True, frozen=True)
-class GlamEinsum(GlamTree):
+class Loop(GlamTree):
+    cond: Call
+    bodies: tuple[GlamNode, ...] = ()
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        if len(children) < 2:
+            raise ValueError("Loop expects at least 2 child (cond + atleast 1 body)")
+        cond = cast(Call, children[0])
+        bodies = cast(tuple[GlamNode, ...], children[1:])
+        return cls(cond, bodies)
+
+    @property
+    def children(self):
+        return [self.cond, *self.bodies]
+
+
+@dataclass(eq=True, frozen=True)
+class Einsum(GlamTree):
     """
     Einsum
 
@@ -237,7 +235,7 @@ class GlamEinsum(GlamTree):
         op: The function to apply to the pointwise expressions
                     (e.g. +=, f=, max=, etc...).
 
-        is_inplace: Whether the operation is inplace (e.g. f=:) 
+        is_inplace: Whether the operation is inplace (e.g. f=:)
                     or not (e.g. f=).
 
         idxs: The indices that are used in the output
@@ -251,7 +249,7 @@ class GlamEinsum(GlamTree):
     is_inplace: bool
     tns: Alias
     idxs: tuple[Index, ...]
-    arg: GlamEinsumExpr
+    arg: GlamExpression
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
@@ -260,8 +258,8 @@ class GlamEinsum(GlamTree):
         op = cast(Literal, children[0])
         is_inplace = cast(bool, children[1])
         tns = cast(Alias, children[2])
-        idxs = cast(tuple[GlamEinsumExpr, ...], children[3])
-        arg = cast(GlamEinsumExpr, children[4])
+        idxs = cast(tuple[GlamExpression, ...], children[3])
+        arg = cast(GlamExpression, children[4])
         return cls(op, is_inplace, tns, idxs, arg)
 
     @property
@@ -270,11 +268,11 @@ class GlamEinsum(GlamTree):
 
 
 @dataclass(eq=True, frozen=True)
-class GlamFunction(GlamTree):
+class Function(GlamTree):
 
     name: Alias
     args: tuple[Alias, ...]
-    body: GlamBody
+    body: Body
 
     @property
     def children(self):
@@ -285,6 +283,26 @@ class GlamFunction(GlamTree):
     def from_children(cls, name, *args, body):
         """Creates a term with the given head and arguments."""
         return cls(name, args, body)
+
+
+@dataclass(eq=True, frozen=True)
+class EinsumBasicBlock(GlamTree):
+    bodies: tuple[Einsum, ...] = ()
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        if len(children) < 1:
+            raise ValueError("Body expects at least 1 child")
+        bodies = children
+
+        return cls(
+            tuple(cast(Einsum, b) for b in bodies),
+        )
+
+    @property
+    def children(self):
+        return [*self.bodies]
+
 
 @dataclass(eq=True, frozen=True)
 class GlamKernel(GlamTree):
@@ -302,7 +320,7 @@ class GlamKernel(GlamTree):
         """Creates a term with the given head and arguments."""
         return cls(lgc_ir, input, output)
 
-# TODO: Add GlamFunction node to GlamPrinterContext
+
 class GlamPrinterContext:
     def __init__(self, tab="    ", indent=0):
         self.tab = tab
@@ -348,15 +366,17 @@ class GlamPrinterContext:
                 if len(args) == 1:
                     return f"{fn.val}{args_e[0]}"
                 return f"{self(fn)}({', '.join(args_e)})"
-            case GlamEinsum(op, tns, idxs, arg):
-                op_str = op.val
+            case Einsum(op, is_inplace, tns, idxs, arg):
+                op_str = f"{op.val}="
+                if is_inplace:
+                    op_str += ":"
                 self.exec(
                     f"{self.feed}{self(tns)}["
                     f"{', '.join(self(idx) for idx in idxs)}] "
-                    f"{op_str}= {self(arg)}"
+                    f"{op_str} {self(arg)}"
                 )
                 return None
-            case GlamBody(bodies):
+            case Body(bodies):
                 self.exec(f"{self.feed}plan:")
                 ctx_2 = self.subblock()
                 for body in bodies:
@@ -366,6 +386,12 @@ class GlamPrinterContext:
             case Produces(args):
                 args = tuple(self(arg) for arg in args)
                 self.exec(f"{feed}return {args}\n")
+                return None
+            case Function(name, args, body):
+                args_str = ", ".join(self(arg) for arg in args)
+                self.exec(f"{feed}function {self(name)}({args_str})")
+                self(body)
+                self.exec(f"{feed}end")
                 return None
             case _:
                 raise ValueError(f"Unknown expression type: {type(prgm)}")

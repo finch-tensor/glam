@@ -1,7 +1,7 @@
 import re
 from collections import defaultdict
 from .term import PostOrderDFS
-from ..nodes import GlamEinsum
+from ..nodes import Einsum
 
 
 class Namespace:
@@ -18,7 +18,7 @@ class Namespace:
 
         if root is not None:
             for node in PostOrderDFS(root):
-                if isinstance(node, GlamEinsum) and node.tns.name not in self.counts:
+                if isinstance(node, Einsum) and node.tns.name not in self.counts:
                     self.freshen(node.tns.name)
 
         for input_var in input_args:

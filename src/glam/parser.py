@@ -91,7 +91,7 @@ class GlamParser:
     def __init__(self):
         self.var_set = set()
 
-    def _parse_einsum_expr(self, t: Tree) -> glm.GlamEinsumExpr:
+    def _parse_einsum_expr(self, t: Tree) -> glm.GlamExpression:
         """
         Recursively parse a GLAM einsum expression from the Lark parse tree.
         """
@@ -191,7 +191,7 @@ class GlamParser:
                 for arg in args:
                     self.var_set.add(arg.value)
 
-                return glm.GlamFunction(
+                return glm.Function(
                     name=glm.Alias(func_name),
                     args=tuple([glm.Alias(arg.value) for arg in args]),
                     body=self._parse_glam_body(func_body_tree),
@@ -201,7 +201,7 @@ class GlamParser:
                 glm_nodes = []
                 for prgm_node in prgm_nodes:
                     glm_nodes.append(self._parse_glam_body(prgm_node))
-                return glm.GlamBody(tuple(glm_nodes))
+                return glm.Body(tuple(glm_nodes))
 
             case Tree(
                 "loop",
@@ -216,7 +216,7 @@ class GlamParser:
                 glm_loop_body = []
                 for looped_stmt in loop_body:
                     glm_loop_body.append(self._parse_glam_body(looped_stmt))
-                return glm.GlamLoop(bodies=tuple(glm_loop_body), cond=cond)
+                return glm.Loop(bodies=tuple(glm_loop_body), cond=cond)
 
             case Tree("return", [Token("RETURN", _), tns]):
                 return glm.Produces(tuple([glm.Alias(tns.value)]))
@@ -230,7 +230,7 @@ class GlamParser:
                     )
 
                 arg = self._parse_einsum_expr(expr_node)
-                return glm.GlamEinsum(
+                return glm.Einsum(
                     glm.Literal(overwrite),
                     False,
                     glm.Alias(tns.value),
@@ -251,7 +251,7 @@ class GlamParser:
                 idxs_exprs = tuple(glm.Index(idx.value) for idx in idxs)
                 op = assert_optype_and_create_literal(op_token.value, Op.REDUCTION)
                 is_inplace = True if red_type == "inplace_increment" else False
-                return glm.GlamEinsum(
+                return glm.Einsum(
                     op,
                     is_inplace,
                     glm.Alias(tns.value),
@@ -264,7 +264,7 @@ class GlamParser:
                     f"Expected top-level loop block, einop or return but got {t.data}"
                 )
 
-    def parse_glam(self, prgm: str) -> glm.GlamFunction:
+    def parse_glam(self, prgm: str) -> glm.Function:
         # Strip the start rule and forward to recursive parsing function.
         tree = lark_parser.parse(prgm)
         return self._parse_glam_body(tree)
