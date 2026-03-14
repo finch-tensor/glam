@@ -2,9 +2,9 @@ import pytest
 import operator
 from finchlite.algebra import overwrite, promote_min
 
-from glam.parser import GlamParser
+from glam.frontend.parser import GlamParser
 from glam.stages.preprocess import group_einsum_basic_blocks
-from glam.nodes import (
+from glam.frontend.nodes import (
     Function,
     Body,
     Einsum,

@@ -1,9 +1,9 @@
-from .parser import parse_glam
-from .nodes import Alias
-from .optimize import optimize
+from .frontend.parser import parse_glam
+from .frontend.nodes import Alias
+from .stages.optimize import optimize
 from .stages.preprocess import group_einsum_basic_blocks
 from .stages.lowerer import Glam2FinchLogicLowerer
-from .executor.interpreter import GlamInterpreter
+from .assembly.interpreter import GlamInterpreter
 
 from finch import FinchJLTensor
 import finchlite.finch_logic.nodes as lgc

@@ -1,7 +1,7 @@
 import re
 from collections import defaultdict
 from .term import PostOrderDFS
-from ..nodes import Einsum
+from ..frontend.nodes import Einsum
 
 
 class Namespace:

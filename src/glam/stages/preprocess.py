@@ -1,4 +1,4 @@
-from ..nodes import Body, Loop, Einsum, EinsumBasicBlock
+from ..frontend.nodes import Body, Loop, Einsum, EinsumBasicBlock
 from ..symbolic.rewriters import Rewrite, PostWalk
 
 

@@ -1,4 +1,4 @@
-from ..nodes import (
+from ..frontend.nodes import (
     Function,
     Body,
     GlamNode,
