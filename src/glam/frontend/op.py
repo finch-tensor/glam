@@ -1,4 +1,4 @@
-from .frontend import nodes as glm
+from . import nodes as glm
 
 from enum import Enum
 import operator

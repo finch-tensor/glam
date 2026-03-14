@@ -1,7 +1,7 @@
 from .frontend.parser import parse_glam
 from .frontend.nodes import Alias
 from .stages.optimize import optimize
-from .stages.preprocess import group_einsum_basic_blocks
+from .stages.preprocess import construct_basic_blocks, perform_liveness_analysis
 from .stages.lowerer import Glam2FinchLogicLowerer
 from .assembly.interpreter import GlamInterpreter
 
@@ -21,7 +21,8 @@ class GlamCompiler:
         glam_ir = parse_glam(prgm_str)
 
         # Group consecutive Einsum statements into EinsumBasicBlocks.
-        glam_ir = group_einsum_basic_blocks(glam_ir)
+        glam_ir = construct_basic_blocks(glam_ir)
+        cfg_nodes_map = perform_liveness_analysis(glam_ir)
 
         if should_optimize:
             glam_ir = optimize(glam_ir)

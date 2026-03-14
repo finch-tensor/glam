@@ -1,8 +1,93 @@
-from ..frontend.nodes import Body, Loop, Einsum, EinsumBasicBlock
+from ..frontend.nodes import Body, Loop, Einsum, EinsumBasicBlock, Function, GlamNode
 from ..symbolic.rewriters import Rewrite, PostWalk
 
 
-def group_einsum_basic_blocks(root):
+class CfgNode:
+    def __init__(self, basic_block: EinsumBasicBlock):
+        self.basic_block = basic_block
+        self.children: list[CfgNode] = []
+        self.parents: list[CfgNode] = []
+
+        # Metadata for liveness analysis
+        self.gen: set[str] = set()
+        self.kill: set[str] = set()
+        self.live_in: set[str] = set()
+        self.live_out: set[str] = set()
+
+        # Computing gen and kill sets
+        for stmt in reversed(basic_block.bodies):
+            output_tns = stmt.tns.name
+            if output_tns not in self.kill:
+                self.gen.add(output_tns)
+
+            self.kill.add(output_tns)
+
+
+def _construct_cfg(root: GlamNode) -> list[CfgNode]:
+    match root:
+
+        case Function(_, _, Body(bodies)):
+            cfg_nodes: list[CfgNode] = []
+
+            for body in bodies:
+                successor_cfg_nodes = _construct_cfg(body)
+
+                # Add a forward edge to successor
+                if len(cfg_nodes) > 0:
+                    cfg_nodes[-1].children.append(successor_cfg_nodes[0])
+                    successor_cfg_nodes[0].parents.append(cfg_nodes[-1])
+
+                cfg_nodes.extend(successor_cfg_nodes)
+
+            return cfg_nodes
+
+        case Loop(_, bodies):
+            cfg_nodes: list[CfgNode] = []
+
+            for body in bodies:
+                successor_cfg_nodes = _construct_cfg(body)
+
+                # Add a forward edge to successor
+                if len(cfg_nodes) > 0:
+                    cfg_nodes[-1].children.append(successor_cfg_nodes[0])
+                    successor_cfg_nodes[0].parents.append(cfg_nodes[-1])
+
+                cfg_nodes.extend(successor_cfg_nodes)
+
+            # Add a back edge
+            cfg_nodes[0].parents.append(cfg_nodes[-1])
+            cfg_nodes[-1].children.append(cfg_nodes[0])
+            return cfg_nodes
+
+        case EinsumBasicBlock(_):
+            return [CfgNode(root)]
+
+        case _:
+            return []
+
+
+def perform_liveness_analysis(root):
+    cfg_nodes_list = _construct_cfg(root)
+
+    in_set_change_flag = True
+    while in_set_change_flag:
+        in_set_change_flag = False
+
+        for bb in cfg_nodes_list:
+            if bb.children > 0:
+                bb.live_out = set.intersection(
+                    *[child.live_in for child in bb.children]
+                )
+            new_live_in = set.union(bb.gen, bb.live_out.difference(bb.kill))
+
+            if new_live_in != bb.live_in:
+                in_set_change_flag = True
+                bb.live_in = new_live_in
+
+    return {node.basic_block: node for node in cfg_nodes_list}
+
+
+def construct_basic_blocks(root):
     """
     A rewriter which groups consecutive Einsum statements into EinsumBasicBlocks.
     """

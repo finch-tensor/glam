@@ -293,12 +293,9 @@ class EinsumBasicBlock(GlamTree):
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         if len(children) < 1:
-            raise ValueError("Body expects at least 1 child")
-        bodies = children
-
-        return cls(
-            tuple(cast(Einsum, b) for b in bodies),
-        )
+            raise ValueError("Body expects at least 2 children")
+        bodies = cast(tuple[Einsum, ...], children)
+        return cls(bodies)
 
     @property
     def children(self):

@@ -3,7 +3,7 @@ import operator
 from finchlite.algebra import overwrite, promote_min
 
 from glam.frontend.parser import GlamParser
-from glam.stages.preprocess import group_einsum_basic_blocks
+from glam.stages.preprocess import construct_basic_blocks
 from glam.frontend.nodes import (
     Function,
     Body,
@@ -90,7 +90,6 @@ from glam.frontend.nodes import (
                 ),
             ),
         ),
-        
         # Test 2: Verifies that Einsum statements before and after a loop are also grouped into EinsumBasicBlocks.
         (
             """
@@ -175,7 +174,6 @@ from glam.frontend.nodes import (
                 ),
             ),
         ),
-
         # Test 3: Verifies the case when there are nested loops.
         (
             """
@@ -194,7 +192,6 @@ from glam.frontend.nodes import (
                 (Alias("n"),),
                 Body(
                     (
-                        
                         Loop(
                             Call(
                                 Literal(operator.gt),
@@ -261,4 +258,4 @@ from glam.frontend.nodes import (
 def test_ast_creation(prgm, expected_ir):
     parser = GlamParser()
     ast = parser.parse_glam(prgm)
-    assert expected_ir == group_einsum_basic_blocks(ast)
+    assert expected_ir == construct_basic_blocks(ast)
