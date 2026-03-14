@@ -41,7 +41,7 @@ class GlamExpression(GlamNode, ABC):
 
 @dataclass(eq=True, frozen=True)
 class Body(GlamTree):
-    bodies: tuple[GlamNode, ...] = ()
+    bodies: tuple[GlamNode, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
@@ -209,7 +209,7 @@ class Produces(GlamTree):
 @dataclass(eq=True, frozen=True)
 class Loop(GlamTree):
     cond: Call
-    bodies: tuple[GlamNode, ...] = ()
+    bodies: tuple[GlamNode, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
@@ -270,24 +270,27 @@ class Einsum(GlamTree):
 @dataclass(eq=True, frozen=True)
 class Function(GlamTree):
 
-    name: Alias
+    name: Literal
     args: tuple[Alias, ...]
     body: Body
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        """Creates a term with the given head and arguments."""
+        name = cast(Literal, children[0])
+        args = cast(tuple[Alias, ...], children[1:-1])
+        body = cast(Body, children[-1])
+        return cls(name, args, body)
 
     @property
     def children(self):
         """Returns the children of the node."""
         return [self.name, *self.args, self.body]
 
-    @classmethod
-    def from_children(cls, name, *args, body):
-        """Creates a term with the given head and arguments."""
-        return cls(name, args, body)
-
 
 @dataclass(eq=True, frozen=True)
 class EinsumBasicBlock(GlamTree):
-    bodies: tuple[Einsum, ...] = ()
+    bodies: tuple[Einsum, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:

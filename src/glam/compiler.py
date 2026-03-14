@@ -1,12 +1,12 @@
 from .parser import parse_glam
 from .nodes import Alias
 from .optimize import optimize
+from .rewrite.group_einsum import group_einsum_basic_blocks
 from .backend.lower import GlamLower
 from .backend.interpreter import GlamInterpreter
-from .symbolic.environment import Namespace
 
 from finch import FinchJLTensor
-import finchlite.finch_logic.nodes as fl_node
+import finchlite.finch_logic.nodes as lgc
 import finchlite.finch_logic.stages as fl
 
 
@@ -18,12 +18,14 @@ class GlamCompiler:
     def __call__(
         self, prgm_str: str, bindings: dict[Alias, FinchJLTensor], should_optimize: bool
     ):
-        ast = parse_glam(prgm_str)
+        glam_ir = parse_glam(prgm_str)
 
-        # namespace = Namespace(ast, [arg.name for arg in ast.args])
-        # if should_optimize:
-        #     ast = optimize(ast, namespace)
+        # Group consecutive Einsum statements into EinsumBasicBlocks.
+        glam_ir = group_einsum_basic_blocks(glam_ir)
 
-        fl_bindings = {fl_node.Alias(key.name): val for key, val in bindings.items()}
-        glam_assembly = self.lower(ast, fl_bindings)
+        if should_optimize:
+            glam_ir = optimize(glam_ir)
+
+        fl_bindings = {lgc.Alias(key.name): val for key, val in bindings.items()}
+        glam_assembly = self.lower(glam_ir, fl_bindings)
         return self.interpreter(glam_assembly, fl_bindings)

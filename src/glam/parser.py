@@ -4,8 +4,10 @@ from . import nodes as glm
 from .op import Op, assert_optype_and_create_literal
 from finchlite.algebra import overwrite
 
-# The grammar is stratified to support operator precedence.
-# Ref: https://www.craftinginterpreters.com/parsing-expressions.html
+"""
+Original Grammar from finch-tensor-lite. Modified for use in GLAM.
+Ref: https://github.com/finch-tensor/finch-tensor-lite/blob/main/src/finchlite/finch_einsum/parser.py
+"""
 lark_parser = Lark(
     """
     %import common.CNAME
@@ -192,7 +194,7 @@ class GlamParser:
                     self.var_set.add(arg.value)
 
                 return glm.Function(
-                    name=glm.Alias(func_name),
+                    name=glm.Literal(func_name),
                     args=tuple([glm.Alias(arg.value) for arg in args]),
                     body=self._parse_glam_body(func_body_tree),
                 )

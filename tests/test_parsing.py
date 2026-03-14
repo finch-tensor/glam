@@ -31,7 +31,7 @@ from glam.nodes import (
             end
             """,
             Function(
-                Alias("prgm1"),
+                Literal("prgm1"),
                 (Alias("G"), Alias("n")),
                 Body(
                     (
@@ -94,7 +94,7 @@ from glam.nodes import (
             end
             """,
             Function(
-                Alias("prgm2"),
+                Literal("prgm2"),
                 (Alias("G"), Alias("n")),
                 Body(
                     (
