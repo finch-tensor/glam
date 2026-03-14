@@ -3,7 +3,7 @@ import operator
 from finchlite.algebra import overwrite, promote_min
 
 from glam.frontend.parser import GlamParser
-from glam.stages.preprocess import construct_basic_blocks
+from glam.stages.preprocess import construct_basic_blocks, perform_liveness_analysis
 from glam.frontend.nodes import (
     Function,
     Body,
@@ -259,3 +259,31 @@ def test_ast_creation(prgm, expected_ir):
     parser = GlamParser()
     ast = parser.parse_glam(prgm)
     assert expected_ir == construct_basic_blocks(ast)
+
+@pytest.mark.parametrize(
+    "prgm, live_out_sets",
+    [
+        (
+            """
+            function prgm1(A, B, C, n)
+                A[i] = A[i] + 10
+                B[i] = A[i] + 10    
+                while n[] > 0
+                    C[i] +=: B[i] + 10
+                    n[] = n[] - 1
+                end
+                return C
+            end
+            """,
+            (
+                {"B"},
+                {"C", "n", "B"}
+            )
+        )
+    ]
+)
+def test_liveness_analysis(prgm, live_out_sets):
+    parser = GlamParser()
+    glam_ir = parser.parse_glam(prgm)
+    glam_ir = construct_basic_blocks(glam_ir)
+    cfg_nodes_map = perform_liveness_analysis(glam_ir)

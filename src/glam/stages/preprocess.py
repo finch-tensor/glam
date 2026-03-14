@@ -1,5 +1,6 @@
 from ..frontend.nodes import Body, Loop, Einsum, EinsumBasicBlock, Function, GlamNode
 from ..symbolic.rewriters import Rewrite, PostWalk
+from .utils import get_tns_in_expr
 
 
 class CfgNode:
@@ -11,18 +12,18 @@ class CfgNode:
         self.parents: list[CfgNode] = []
 
         # Metadata for liveness analysis
-        self.gen: set[str] = set()
-        self.kill: set[str] = set()
+        self.use: set[str] = set()
+        self.defn: set[str] = set()
         self.live_in: set[str] = set()
         self.live_out: set[str] = set()
 
-        # Computing gen and kill sets
-        for stmt in reversed(basic_block.bodies):
-            output_tns = stmt.tns.name
-            if output_tns not in self.kill:
-                self.gen.add(output_tns)
-
-            self.kill.add(output_tns)
+        # Computing use and defn sets
+        # defn: all tensors that are initialized in the block
+        # use: all upward exposed tensors that are used in the block
+        for stmt in basic_block.bodies:
+            output_tns_set = {tns.name for tns in get_tns_in_expr(stmt.arg)}
+            self.use.union(output_tns_set.difference(self.defn))
+            self.defn.add(stmt.tns.name)
 
 
 def _construct_cfg(root: GlamNode) -> list[CfgNode]:

@@ -1,0 +1,2 @@
+class PreprocessError(Exception):
+    pass
