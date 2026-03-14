@@ -1,9 +1,9 @@
 from .parser import parse_glam
 from .nodes import Alias
 from .optimize import optimize
-from .rewrite.group_einsum import group_einsum_basic_blocks
-from .backend.lower import GlamLower
-from .backend.interpreter import GlamInterpreter
+from .stages.preprocess import group_einsum_basic_blocks
+from .stages.lowerer import Glam2FinchLogicLowerer
+from .executor.interpreter import GlamInterpreter
 
 from finch import FinchJLTensor
 import finchlite.finch_logic.nodes as lgc
@@ -12,7 +12,7 @@ import finchlite.finch_logic.stages as fl
 
 class GlamCompiler:
     def __init__(self, scheduler: fl.LogicEvaluator):
-        self.lower = GlamLower()
+        self.lower = Glam2FinchLogicLowerer()
         self.interpreter = GlamInterpreter(scheduler)
 
     def __call__(

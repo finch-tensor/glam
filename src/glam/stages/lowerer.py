@@ -19,7 +19,7 @@ import finchlite.finch_logic as lgc
 from finch.tensor import FinchJLTensor
 
 
-class GlamLower:
+class Glam2FinchLogicLowerer:
     def __init__(self):
         pass
 
@@ -117,7 +117,7 @@ class GlamLower:
                     lgc.Alias(tns.name),
                 )
             case _:
-                raise Exception(f"[GlamLower] Unrecognized node: {root}")
+                raise Exception(f"[Glam2FinchLogicLowerer] Unrecognized node: {root}")
 
     def __call__(
         self, root: Function, bindings: dict[fl.Alias, FinchJLTensor]
