@@ -3,6 +3,8 @@ from ..symbolic.rewriters import Rewrite, PostWalk
 
 
 class CfgNode:
+    """A node in the control flow graph, which corresponds to a basic block in the Glam IR."""
+
     def __init__(self, basic_block: EinsumBasicBlock):
         self.basic_block = basic_block
         self.children: list[CfgNode] = []
@@ -24,6 +26,10 @@ class CfgNode:
 
 
 def _construct_cfg(root: GlamNode) -> list[CfgNode]:
+    """
+    Constructs a control flow graph from the Glam IR.
+    Returns a list of CFG nodes in topological order.
+    """
     match root:
 
         case Function(_, _, Body(bodies)):
@@ -67,6 +73,10 @@ def _construct_cfg(root: GlamNode) -> list[CfgNode]:
 
 
 def perform_liveness_analysis(root):
+    """
+    Performs liveness analysis on the CFG
+    Returns: a mapping from basic blocks to their corresponding CFG nodes.
+    """
     cfg_nodes_list = _construct_cfg(root)
 
     in_set_change_flag = True
