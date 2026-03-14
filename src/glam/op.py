@@ -3,7 +3,7 @@ from . import nodes as glm
 from enum import Enum
 import operator
 import numpy as np
-from finchlite.algebra import promote_max, promote_min
+from finchlite.algebra import promote_max, promote_min, overwrite
 
 
 class Op(Enum):

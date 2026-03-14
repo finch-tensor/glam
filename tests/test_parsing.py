@@ -1,6 +1,8 @@
 import pytest
+import operator
+from finchlite.algebra import overwrite, promote_min
 
-from glam.parser import parse_glam
+from glam.parser import GlamParser
 from glam.nodes import (
     GlamFunction,
     GlamBody,
@@ -20,61 +22,56 @@ from glam.nodes import (
     [
         (
             """
-            floyd_warshall(G,n)
-                t[] = 0
-                while t[] < n[]
+            function prgm1(G,n)
+                while n[] > 0
                     G[i,j] min= G[i,k] + G[k,j]
-                    t[] = t[] + 1
+                    n[] = n[] - 1
                 end
                 return G
             end
             """,
             GlamFunction(
-                name=Alias("floyd_warshall"),
-                args=(Alias("G"), Alias("n")),
-                body=GlamBody(
-                    bodies=(
-                        GlamEinsum(
-                            op=Literal("overwrite"),
-                            tns=Alias("t"),
-                            idxs=(),
-                            arg=Literal(0),
-                        ),
+                Alias("prgm1"),
+                (Alias("G"), Alias("n")),
+                GlamBody(
+                    (
                         GlamLoop(
-                            cond=Call(
-                                op=Literal("<"),
-                                args=(
-                                    Access(tns=Alias("t"), idxs=()),
-                                    Access(tns=Alias("n"), idxs=()),
+                            Call(
+                                Literal(operator.gt),
+                                (
+                                    Access(Alias("n"), ()),
+                                    Literal(0),
                                 ),
                             ),
-                            bodies=(
+                            (
                                 GlamEinsum(
-                                    op=Literal("min"),
-                                    tns=Alias("G"),
-                                    idxs=(Index("i"), Index("j")),
-                                    arg=Call(
-                                        op=Literal("+"),
-                                        args=(
+                                    Literal(promote_min),
+                                    False,
+                                    Alias("G"),
+                                    (Index("i"), Index("j")),
+                                    Call(
+                                        Literal(operator.add),
+                                        (
                                             Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("i"), Index("k")),
+                                                Alias("G"),
+                                                (Index("i"), Index("k")),
                                             ),
                                             Access(
-                                                tns=Alias("G"),
-                                                idxs=(Index("k"), Index("j")),
+                                                Alias("G"),
+                                                (Index("k"), Index("j")),
                                             ),
                                         ),
                                     ),
                                 ),
                                 GlamEinsum(
-                                    op=Literal("overwrite"),
-                                    tns=Alias("t"),
-                                    idxs=(),
-                                    arg=Call(
-                                        op=Literal("+"),
-                                        args=(
-                                            Access(tns=Alias("t"), idxs=()),
+                                    Literal(overwrite),
+                                    False,
+                                    Alias("n"),
+                                    (),
+                                    Call(
+                                        Literal(operator.sub),
+                                        (
+                                            Access(Alias("n"), ()),
                                             Literal(1),
                                         ),
                                     ),
@@ -85,9 +82,73 @@ from glam.nodes import (
                     )
                 ),
             ),
-        )
+        ),
+        (
+            """
+            function prgm2(G,n)
+                while n[] > 0
+                    G[i,j] min=: G[i,k] + G[k,j]
+                    n[] = n[] - 1
+                end
+                return G
+            end
+            """,
+            GlamFunction(
+                Alias("prgm2"),
+                (Alias("G"), Alias("n")),
+                GlamBody(
+                    (
+                        GlamLoop(
+                            Call(
+                                Literal(operator.gt),
+                                (
+                                    Access(Alias("n"), ()),
+                                    Literal(0),
+                                ),
+                            ),
+                            (
+                                GlamEinsum(
+                                    Literal(promote_min),
+                                    True,
+                                    Alias("G"),
+                                    (Index("i"), Index("j")),
+                                    Call(
+                                        Literal(operator.add),
+                                        (
+                                            Access(
+                                                Alias("G"),
+                                                (Index("i"), Index("k")),
+                                            ),
+                                            Access(
+                                                Alias("G"),
+                                                (Index("k"), Index("j")),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                GlamEinsum(
+                                    Literal(overwrite),
+                                    False,
+                                    Alias("n"),
+                                    (),
+                                    Call(
+                                        Literal(operator.sub),
+                                        (
+                                            Access(Alias("n"), ()),
+                                            Literal(1),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                        Produces((Alias("G"),)),
+                    )
+                ),
+            ),
+        ),
     ],
 )
 def test_ast_creation(input_prgm, expected_ast):
-    ast = parse_glam(input_prgm)
+    parser = GlamParser()
+    ast = parser.parse_glam(input_prgm)
     assert ast == expected_ast

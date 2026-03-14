@@ -5,16 +5,17 @@ GLAM is domain-specific language for representing array programs with loops. Apa
 ## Syntax
 Features of the GLAM programming language is as follows
 
-1. GLAM supports only two types of statements: `while` loops and `einsum` expressions. 
-2. Einsum expressions in GLAM support the following operators
+1. All GLAM programs need to be enclosed within a function.
+2. GLAM supports only two types of statements: `while` loops and `einsum` expressions. 
+3. Einsum expressions in GLAM support the following operators
     - Assignment (`=`): RHS is assigned to LHS, provided that both have the same dimension.
-    - Reduction (`<op>=`): RHS is reduced across a dimension and assigned to LHS.
-    - In-place Reduction (`<op>=:`): RHS is reduced across a dimension and combined with the existing value of the LHS.
+    - Reduction (`<op>=`): RHS is reduced across a dimension using operator `op` and assigned to LHS.
+    - In-place Reduction (`<op>=:`): RHS is reduced across a dimension using operator `op` and combined with the existing value of the LHS, i.e. `lhs = op(lhs, reduce(op,rhs))`.
 
 
 Using such a restricted syntax we can represent a number of complex algorithms in just a few lines of code. As an example, the following GLAM code computes the single-pair shortest path distance using Bellman Ford algorithm.
 ```
-   bellman_ford(G,D,n)
+   function bellman_ford(G,D,n)
         t[] = 0
         while t[] < n[]
             D[j] min= D[i] + G[i,j]
