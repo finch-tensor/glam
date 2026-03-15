@@ -1,10 +1,9 @@
-from ..frontend.nodes import (
+from .nodes import (
     Function,
     Body,
-    GlamNode,
+    GlamAssemblyNode,
     Loop,
     Produces,
-    Einsum,
     Literal,
     Index,
     Alias,
@@ -53,7 +52,7 @@ class GlamInterpreter:
         return expr.op.val(*operands)
 
     def _execute_node(
-        self, root: GlamNode, bindings: dict[lgc.nodes.Alias, FinchJLTensor]
+        self, root: GlamAssemblyNode, bindings: dict[lgc.nodes.Alias, FinchJLTensor]
     ):
         match root:
             case Function(_, args, body):

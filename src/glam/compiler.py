@@ -2,7 +2,7 @@ from .frontend.parser import parse_glam
 from .frontend.nodes import Alias
 from .stages.optimize import optimize
 from .stages.preprocess import construct_basic_blocks, perform_liveness_analysis
-from .stages.lowerer import Glam2FinchLogicLowerer
+from .assembly.lowerer import Glam2FinchLogicLowerer
 from .assembly.interpreter import GlamInterpreter
 
 from finch import FinchJLTensor
