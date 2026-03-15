@@ -139,7 +139,12 @@ class GlamAssemblyLowerer:
 
                 return assembly.Kernel(
                     kernel,
-                    tuple([assembly.Alias(tns_name) for tns_name in cfg_nodes_map[root].use]),
+                    tuple(
+                        [
+                            assembly.Alias(tns_name)
+                            for tns_name in cfg_nodes_map[root].use
+                        ]
+                    ),
                 )
             case _:
                 raise Glam2FinchLogicLowererError(
@@ -150,6 +155,7 @@ class GlamAssemblyLowerer:
         self,
         root: frontend.Function,
         bindings: dict[fl.Alias, FinchJLTensor],
-        cfg_nodes_map: dict[frontend.EinsumBasicBlock, CfgNode],
+        cfg_nodes_list: list[CfgNode],
     ) -> assembly.Function:
+        cfg_nodes_map = {cfg_node.basic_block: cfg_node for cfg_node in cfg_nodes_list}
         return self._lower_to_glam_assembly(root, bindings, cfg_nodes_map)

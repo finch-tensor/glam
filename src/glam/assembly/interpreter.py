@@ -11,8 +11,9 @@ from .nodes import (
     Call,
     GlamKernel,
 )
+from .errors import GlamInterpreterError
+
 from finch.tensor import FinchJLTensor
-import finchlite.finch_einsum.nodes as fl
 import finchlite.finch_logic as lgc
 from finch.julia import jl
 
@@ -33,20 +34,22 @@ class GlamInterpreter:
                     operands.append(val)
                 case Access(tns, idxs):
                     if len(idxs) > 0:
-                        raise ValueError(
-                            "[GlamInterpreter:EvaluateExpr] Only scalars can be used in condition evaluation"
+                        raise GlamInterpreterError(
+                            "_evaluate_expr ran into an error because only scalars "
+                            + "can be used in condition evaluation"
                         )
 
                     lgc_tns = lgc.nodes.Alias(tns.name)
                     if lgc_tns not in bindings:
-                        raise ValueError(
-                            f"binding for {lgc_tns.name} missing in input bindings."
+                        raise GlamInterpreterError(
+                            "_evaluate_expr ran into an error because "
+                            + f"binding for {lgc_tns.name} missing in input bindings."
                         )
 
                     operands.append(bindings[lgc_tns].fill_value)
                 case _:
-                    raise Exception(
-                        f"[GlamInterpreter:EvaluateExpr] Unrecognized node: {arg}"
+                    raise GlamInterpreterError(
+                        f"_evaluate_expr encounted an unrecognized node: {type(arg)}"
                     )
 
         return expr.op.val(*operands)
@@ -81,7 +84,9 @@ class GlamInterpreter:
                 )
                 return bindings[output]
             case _:
-                raise Exception(f"[GlamInterpreter] Unrecognized node: {root}")
+                raise GlamInterpreterError(
+                    f"_execute_node encountered an unrecognized node: {type(root)}"
+                )
 
     def __call__(self, prgm: Function, bindings: dict[lgc.nodes.Alias, FinchJLTensor]):
         """

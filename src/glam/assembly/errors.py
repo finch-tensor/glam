@@ -1,0 +1,2 @@
+class GlamInterpreterError(Exception):
+    pass
