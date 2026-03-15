@@ -260,9 +260,24 @@ def test_ast_creation(prgm, expected_ir):
     ast = parser.parse_glam(prgm)
     assert expected_ir == construct_basic_blocks(ast)
 
+
 @pytest.mark.parametrize(
-    "prgm, live_out_sets",
+    "prgm, expected_live_out_sets",
     [
+        (
+            """
+            function prgm1(A, B, C, n)
+                A[i] = A[i] + 10
+                B[i] = A[i] + 10    
+                while n[] > 0
+                    C[i] += B[i] + 10
+                    n[] = n[] - 1
+                end
+                return C
+            end
+            """,
+            [{"B", "n"}, {"B", "n"}, {"B", "C", "n"}, set()],
+        ),
         (
             """
             function prgm1(A, B, C, n)
@@ -275,15 +290,13 @@ def test_ast_creation(prgm, expected_ir):
                 return C
             end
             """,
-            (
-                {"B"},
-                {"C", "n", "B"}
-            )
-        )
-    ]
+            [{"B", "C", "n"}, {"B", "C", "n"}, {"B", "C", "n"}, set()],
+        ),
+    ],
 )
-def test_liveness_analysis(prgm, live_out_sets):
+def test_liveness_analysis(prgm, expected_live_out_sets):
     parser = GlamParser()
     glam_ir = parser.parse_glam(prgm)
     glam_ir = construct_basic_blocks(glam_ir)
-    cfg_nodes_map = perform_liveness_analysis(glam_ir)
+    cfg_nodes_list = perform_liveness_analysis(glam_ir)
+    assert [bb.live_out for bb in cfg_nodes_list] == expected_live_out_sets

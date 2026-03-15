@@ -76,7 +76,7 @@ class Literal(GlamExpression):
 
 
 @dataclass(eq=True, frozen=True)
-class Index(GlamExpression):
+class Index(GlamNode):
     """
     Represents a  AST expression for an index named `name`.
 
@@ -95,7 +95,7 @@ class Index(GlamExpression):
 
 
 @dataclass(eq=True, frozen=True)
-class Alias(GlamExpression):
+class Alias(GlamNode):
     """
     Represents a  AST expression for an index named `name`.
 

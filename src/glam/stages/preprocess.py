@@ -1,6 +1,19 @@
-from ..frontend.nodes import Body, Loop, Einsum, EinsumBasicBlock, Function, GlamNode
+from ..frontend.nodes import (
+    Body,
+    Loop,
+    Einsum,
+    EinsumBasicBlock,
+    Function,
+    GlamNode,
+    Produces,
+    Alias,
+    Access,
+)
 from ..symbolic.rewriters import Rewrite, PostWalk
 from .utils import get_tns_in_expr
+from .errors import PreprocessError
+from ..symbolic.environment import Namespace
+from ..frontend.op import overwrite
 
 
 class CfgNode:
@@ -22,11 +35,17 @@ class CfgNode:
         # use: all upward exposed tensors that are used in the block
         for stmt in basic_block.bodies:
             output_tns_set = {tns.name for tns in get_tns_in_expr(stmt.arg)}
-            self.use.union(output_tns_set.difference(self.defn))
+
+            # If the statement occurs inplace add the tensor being written into as well
+            # since its being read from.
+            if stmt.is_inplace:
+                output_tns_set.add(stmt.tns.name)
+
+            self.use = set.union(self.use, output_tns_set.difference(self.defn))
             self.defn.add(stmt.tns.name)
 
 
-def _construct_cfg(root: GlamNode) -> list[CfgNode]:
+def _construct_cfg(root: GlamNode, namespace: Namespace) -> list[CfgNode]:
     """
     Constructs a control flow graph from the Glam IR.
     Returns a list of CFG nodes in topological order.
@@ -37,7 +56,7 @@ def _construct_cfg(root: GlamNode) -> list[CfgNode]:
             cfg_nodes: list[CfgNode] = []
 
             for body in bodies:
-                successor_cfg_nodes = _construct_cfg(body)
+                successor_cfg_nodes = _construct_cfg(body, namespace)
 
                 # Add a forward edge to successor
                 if len(cfg_nodes) > 0:
@@ -48,11 +67,11 @@ def _construct_cfg(root: GlamNode) -> list[CfgNode]:
 
             return cfg_nodes
 
-        case Loop(_, bodies):
+        case Loop(cond, bodies):
             cfg_nodes: list[CfgNode] = []
 
             for body in bodies:
-                successor_cfg_nodes = _construct_cfg(body)
+                successor_cfg_nodes = _construct_cfg(body, namespace)
 
                 # Add a forward edge to successor
                 if len(cfg_nodes) > 0:
@@ -60,6 +79,25 @@ def _construct_cfg(root: GlamNode) -> list[CfgNode]:
                     successor_cfg_nodes[0].parents.append(cfg_nodes[-1])
 
                 cfg_nodes.extend(successor_cfg_nodes)
+
+            # Add a fake block to represent the loop condition check at the
+            # start of the cfg_nodes list.
+            cond_bb = CfgNode(
+                EinsumBasicBlock(
+                    (
+                        Einsum(
+                            overwrite,
+                            False,
+                            Alias(namespace.freshen("loop_condition")),
+                            (),
+                            cond,
+                        ),
+                    )
+                )
+            )
+            cond_bb.children.append(cfg_nodes[0])
+            cfg_nodes[0].parents.append(cond_bb)
+            cfg_nodes.insert(0, cond_bb)
 
             # Add a back edge
             cfg_nodes[0].parents.append(cfg_nodes[-1])
@@ -69,33 +107,48 @@ def _construct_cfg(root: GlamNode) -> list[CfgNode]:
         case EinsumBasicBlock(_):
             return [CfgNode(root)]
 
+        case Produces(args):
+            return_bb = []
+            for arg in args:
+                return_bb.append(
+                    Einsum(
+                        overwrite,
+                        False,
+                        Alias(namespace.freshen("return")),
+                        (),
+                        Access(arg, ()),
+                    )
+                )
+            return [CfgNode(EinsumBasicBlock(tuple(return_bb)))]
+
         case _:
-            return []
+            raise PreprocessError(
+                f"_construct_cfg encounted an unrecognized node: {type(root)}"
+            )
 
 
 def perform_liveness_analysis(root):
     """
     Performs liveness analysis on the CFG
-    Returns: a mapping from basic blocks to their corresponding CFG nodes.
+    Returns: a list of CFG nodes.
     """
-    cfg_nodes_list = _construct_cfg(root)
+
+    cfg_nodes_list = _construct_cfg(root, Namespace())
 
     in_set_change_flag = True
     while in_set_change_flag:
         in_set_change_flag = False
 
         for bb in cfg_nodes_list:
-            if bb.children > 0:
-                bb.live_out = set.intersection(
-                    *[child.live_in for child in bb.children]
-                )
-            new_live_in = set.union(bb.gen, bb.live_out.difference(bb.kill))
+            if len(bb.children) > 0:
+                bb.live_out = set.union(*[child.live_in for child in bb.children])
+            new_live_in = set.union(bb.use, bb.live_out.difference(bb.defn))
 
             if new_live_in != bb.live_in:
                 in_set_change_flag = True
                 bb.live_in = new_live_in
 
-    return {node.basic_block: node for node in cfg_nodes_list}
+    return cfg_nodes_list
 
 
 def construct_basic_blocks(root):
