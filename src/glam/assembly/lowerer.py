@@ -1,7 +1,6 @@
 from ..frontend import nodes as frontend
 from . import nodes as assembly
-from ..stages.errors import Glam2FinchLogicLowererError
-import finchlite.finch_einsum.nodes as fl
+from .errors import GlamAssemblyLowererError
 import finchlite.finch_logic as lgc
 from ..stages.preprocess import CfgNode
 from ..frontend.op import overwrite
@@ -38,16 +37,17 @@ class GlamAssemblyLowerer:
                     ),
                 )
             case _:
-                raise Glam2FinchLogicLowererError(
+                raise GlamAssemblyLowererError(
                     f"_lower_einsum_expr_to_finch_logic encounted an unrecognized node: {type(expr)}"
                 )
 
     def _lower_einsum_to_finch_logic(
         self,
         einsum: frontend.Einsum,
-        bindings: dict[fl.Alias, FinchJLTensor],
+        bindings: dict[lgc.Alias, FinchJLTensor],
     ) -> lgc.LogicNode:
         """Helper function to translate a Glam expression to a Finch logic expression."""
+        output_alias: lgc.Alias = self._lower_einsum_expr_to_finch_logic(einsum.tns)
         rhs = self._lower_einsum_expr_to_finch_logic(einsum.arg)
 
         if einsum.op.val != overwrite:
@@ -58,9 +58,15 @@ class GlamAssemblyLowerer:
                 [self._lower_einsum_expr_to_finch_logic(idx) for idx in idx_to_reduce]
             )
 
-            # TODO: this is not always true
-            init = lgc.Literal(0)
-            rhs = lgc.Aggregate(lgc.Literal(einsum.op.val), init, rhs, lgc_idx_to_reduce)
+            if output_alias not in bindings:
+                raise GlamAssemblyLowerer(
+                    f"_lower_einsum_to_finch_logic could not find {output_alias.name} in bindings."
+                )
+            
+            init = lgc.Literal(bindings[output_alias].fill_value)
+            rhs = lgc.Aggregate(
+                lgc.Literal(einsum.op.val), init, rhs, lgc_idx_to_reduce
+            )
 
         if einsum.is_inplace:
             rhs = lgc.MapJoin(
@@ -68,7 +74,7 @@ class GlamAssemblyLowerer:
                 tuple(
                     [
                         lgc.Table(
-                            self._lower_einsum_expr_to_finch_logic(einsum.tns),
+                            output_alias,
                             tuple(
                                 [
                                     self._lower_einsum_expr_to_finch_logic(idx)
@@ -86,7 +92,7 @@ class GlamAssemblyLowerer:
     def _lower_to_glam_assembly(
         self,
         root: frontend.GlamNode,
-        bindings: dict[fl.Alias, FinchJLTensor],
+        bindings: dict[lgc.Alias, FinchJLTensor],
         cfg_nodes_map: dict[frontend.EinsumBasicBlock, CfgNode],
     ) -> assembly.GlamAssemblyNode:
         """Helper function to recursively lower a Glam AST from frontend to assembly nodes."""
@@ -171,14 +177,14 @@ class GlamAssemblyLowerer:
                     ),
                 )
             case _:
-                raise Glam2FinchLogicLowererError(
+                raise GlamAssemblyLowererError(
                     f"_lower_to_glam_assembly encounted an unrecognized node: {type(root)}"
                 )
 
     def __call__(
         self,
         root: frontend.Function,
-        bindings: dict[fl.Alias, FinchJLTensor],
+        bindings: dict[lgc.Alias, FinchJLTensor],
         cfg_nodes_list: list[CfgNode],
     ) -> assembly.Function:
         cfg_nodes_map = {cfg_node.basic_block: cfg_node for cfg_node in cfg_nodes_list}
