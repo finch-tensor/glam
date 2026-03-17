@@ -4,6 +4,7 @@ from ..stages.errors import Glam2FinchLogicLowererError
 import finchlite.finch_einsum.nodes as fl
 import finchlite.finch_logic as lgc
 from ..stages.preprocess import CfgNode
+from ..frontend.op import overwrite
 
 from finch.tensor import FinchJLTensor
 
@@ -14,8 +15,7 @@ class GlamAssemblyLowerer:
     def __init__(self, scheduler: lgc.LogicEvaluator):
         self.scheduler = scheduler
 
-    def _lower_einsum_to_finch_logic(self, expr) -> lgc.LogicNode:
-        """Helper function to translate a Glam expression to a Finch logic expression."""
+    def _lower_einsum_expr_to_finch_logic(self, expr: frontend.GlamNode):
         match expr:
             case frontend.Literal(val):
                 return lgc.Literal(val)
@@ -25,39 +25,63 @@ class GlamAssemblyLowerer:
                 return lgc.Alias(name)
             case frontend.Access(tns, idxs):
                 return lgc.Table(
-                    self._lower_einsum_to_finch_logic(tns),
-                    tuple([self._lower_einsum_to_finch_logic(idx) for idx in idxs]),
+                    self._lower_einsum_expr_to_finch_logic(tns),
+                    tuple(
+                        [self._lower_einsum_expr_to_finch_logic(idx) for idx in idxs]
+                    ),
                 )
             case frontend.Call(op, args):
                 return lgc.MapJoin(
-                    self._lower_einsum_to_finch_logic(op),
-                    tuple([self._lower_einsum_to_finch_logic(arg) for arg in args]),
-                )
-            case frontend.Einsum(op, is_inplace, tns, idxs, arg):
-                idx_to_reduce = [idx for idx in arg.get_idxs() if idx not in idxs]
-
-                # TODO: handle case when init is not 0
-                # TODO: handle inplace case
-                # TODO: handle overwrite case
-                init = 0
-                return lgc.Query(
-                    self._lower_einsum_to_finch_logic(tns),
-                    lgc.Aggregate(
-                        self._lower_einsum_to_finch_logic(op),
-                        lgc.Literal(init),
-                        self._lower_einsum_to_finch_logic(arg),
-                        tuple(
-                            [
-                                self._lower_einsum_to_finch_logic(idx)
-                                for idx in idx_to_reduce
-                            ]
-                        ),
+                    self._lower_einsum_expr_to_finch_logic(op),
+                    tuple(
+                        [self._lower_einsum_expr_to_finch_logic(arg) for arg in args]
                     ),
                 )
             case _:
                 raise Glam2FinchLogicLowererError(
-                    f"_lower_einsum_to_finch_logic encounted an unrecognized node: {type(expr)}"
+                    f"_lower_einsum_expr_to_finch_logic encounted an unrecognized node: {type(expr)}"
                 )
+
+    def _lower_einsum_to_finch_logic(
+        self,
+        einsum: frontend.Einsum,
+        bindings: dict[fl.Alias, FinchJLTensor],
+    ) -> lgc.LogicNode:
+        """Helper function to translate a Glam expression to a Finch logic expression."""
+        rhs = self._lower_einsum_expr_to_finch_logic(einsum.arg)
+
+        if einsum.op.val != overwrite:
+            idx_to_reduce = [
+                idx for idx in einsum.arg.get_idxs() if idx not in einsum.idxs
+            ]
+            lgc_idx_to_reduce = tuple(
+                [self._lower_einsum_expr_to_finch_logic(idx) for idx in idx_to_reduce]
+            )
+
+            # TODO: this is not always true
+            init = lgc.Literal(0)
+            rhs = lgc.Aggregate(lgc.Literal(einsum.op.val), init, rhs, lgc_idx_to_reduce)
+
+        if einsum.is_inplace:
+            rhs = lgc.MapJoin(
+                lgc.Literal(einsum.op.val),
+                tuple(
+                    [
+                        lgc.Table(
+                            self._lower_einsum_expr_to_finch_logic(einsum.tns),
+                            tuple(
+                                [
+                                    self._lower_einsum_expr_to_finch_logic(idx)
+                                    for idx in einsum.idxs
+                                ]
+                            ),
+                        ),
+                        rhs,
+                    ]
+                ),
+            )
+
+        return lgc.Query(self._lower_einsum_expr_to_finch_logic(einsum.tns), rhs)
 
     def _lower_to_glam_assembly(
         self,
@@ -123,7 +147,7 @@ class GlamAssemblyLowerer:
             case frontend.EinsumBasicBlock(bodies):
                 lgc_stmt = []
                 for body in bodies:
-                    lgc_stmt.append(self._lower_einsum_to_finch_logic(body))
+                    lgc_stmt.append(self._lower_einsum_to_finch_logic(body, bindings))
 
                 # Identify all tensors defined in this block that are live outside the block.
                 live_tns_defn_list = [
