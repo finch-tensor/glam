@@ -1,5 +1,7 @@
 from finchlite.autoschedule import (
+    LogicCompiler,
     DefaultLogicOptimizer,
+    LogicExecutor,
     LogicNormalizer,
     LogicStandardizer,
     NotationGenerator,
@@ -22,7 +24,7 @@ from finch import (
 from finch.compiler import FinchJLCompiler
 from finch.scheduler import FinchJLLogicFormatter
 
-
+# TODO: we need to use this eventually
 class GlamFinchLogicComplier(LogicLoader):
     def __init__(
         self,
@@ -48,7 +50,7 @@ class GlamFinchLogicComplier(LogicLoader):
         shape_vars = compute_shape_vars(prgm, bindings)
         return prgm, lib, bindings, shape_vars
 
-
+# TODO: we need to use this eventually
 class GlamFinchLogicExecutor(LogicEvaluator):
     def __init__(self, ctx: LogicLoader, verbose: bool = False):
         self.ctx: LogicLoader = ctx
@@ -82,10 +84,10 @@ class GlamFinchLogicExecutor(LogicEvaluator):
 
 
 COMPILE_GLAM = LogicNormalizer(
-    GlamFinchLogicExecutor(
+    LogicExecutor(
         DefaultLogicOptimizer(
             LogicStandardizer(
-                FinchJLLogicFormatter(GlamFinchLogicComplier(FinchJLCompiler()))
+                FinchJLLogicFormatter(LogicCompiler(FinchJLCompiler()))
             )
         )
     )
