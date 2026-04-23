@@ -32,3 +32,7 @@ Glam uses poetry for packaging, use the following command to install glam and de
 ```bash
 poetry install --extras test
 ```
+
+## Contributions
+These are contributions outside this repo which relate directly to the code here
+1. https://github.com/finch-tensor/finch-tensor-lite/pull/386
