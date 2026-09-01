@@ -1,4 +1,3 @@
-from .compile import compile
 from .parser import (
     glam_function_to_python_ast,
     glam_function_to_python_function,
@@ -11,7 +10,6 @@ from .parser import (
 )
 
 __all__ = [
-    "compile",
     "glam_function_to_python_ast",
     "glam_function_to_python_function",
     "glam_module_to_python_ast",

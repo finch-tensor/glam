@@ -9,7 +9,7 @@ import types
 from collections.abc import Callable
 from typing import Any
 
-from . import nodes as glm
+from .. import nodes as glm
 
 _BIN_OPS = {
     ast.Add: operator.add,

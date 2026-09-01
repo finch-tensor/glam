@@ -3,21 +3,86 @@ import numpy as np
 import finch as ft
 from scipy.sparse.csgraph import shortest_path
 
+from finch.autoschedule import (
+    DefaultLogicOptimizer,
+    DefaultLoopOrderer,
+    FDFormatter,
+    LogicCompiler,
+    LogicExecutor,
+    LogicNormalizer,
+    normalize_names,
+    set_default_scheduler,
+)
+from finch.autoschedule.tensor_stats import FDStatsFactory
+from finch.compile_jl.compiler import FinchJLCompiler
+from finch.finch_logic import LogicSimplify
+import finch.finch_logic.simplification as simplification
+
 from glam import compile
-from glam.frontend.dataflow import insert_lazy_and_compute
 from glam.frontend.parser import (
     glam_function_to_python_ast,
     parse_glam_function,
 )
+from glam.optimize import insert_lazy_and_compute
+
+
+class DebuggingLogicNormalizer(LogicNormalizer):
+    def lower(self, prgm, bindings=None):
+        root, bindings = normalize_names(prgm, bindings or {})
+        print("\n--- Initial Logic Program (Normalized Names) ---")
+        print(root)
+        print("-" * 50)
+        return self.ctx(root, bindings)
+
+
+class DebuggingLogicSimplify(LogicSimplify):
+    def lower(self, prgm, bindings, stats, stats_factory):
+        print("\n--- Logic Program Before Simplification ---")
+        print(prgm)
+        print("-" * 43)
+
+        simplified = simplification.simplify_logic(prgm)
+
+        print("\n--- Logic Program After Simplification ---")
+        print(simplified)
+        print("-" * 42)
+
+        return self.ctx(simplified, bindings, stats, stats_factory)
+
+
+class DebuggingFinchJLCompiler(FinchJLCompiler):
+    def __call__(self, prgm):
+        library = super().__call__(prgm)
+        for name, kernel in library.kernel_dict.items():
+            print(f"\n--- Compiled Julia Code for '{name}' ---")
+            print(kernel.jl_code)
+            print("-" * 40)
+        return library
+
+
+DEBUG_COMPILE_JULIA = DebuggingLogicNormalizer(
+    LogicExecutor(
+        DefaultLogicOptimizer(
+            DebuggingLogicSimplify(
+                DefaultLoopOrderer(
+                    FDFormatter(LogicCompiler(DebuggingFinchJLCompiler()))
+                )
+            )
+        ),
+        stats_factory=FDStatsFactory(),
+    )
+)
+
+set_default_scheduler(DEBUG_COMPILE_JULIA)
 
 
 @compile
-def bellman_ford(G, n, source=0):
-    D = np.full(n, np.inf)
+def bellman_ford(G, n, source=0, xp=np):
+    D = xp.full(n, xp.inf)
     D[source] = 0.0
     t = 0
     while t < n:
-        D = np.minimum(D, np.min(D[:, None] + G, axis=0))
+        D = xp.minimum(D, xp.min(D[:, None] + G, axis=0))
         t += 1
     return D
 
@@ -35,12 +100,12 @@ large_adj_matrix = np.array([
 ])
 
 if __name__ == "__main__":
-    def bellman_ford_raw(G, n, source=0):
-        D = np.full(n, np.inf)
+    def bellman_ford_raw(G, n, source=0, xp=np):
+        D = xp.full(n, xp.inf)
         D[source] = 0.0
         t = 0
         while t < n:
-            D = np.minimum(D, np.min(D[:, None] + G, axis=0))
+            D = xp.minimum(D, xp.min(D[:, None] + G, axis=0))
             t += 1
         return D
 
@@ -55,12 +120,15 @@ if __name__ == "__main__":
     print(f"Adjacency Matrix ({n}x{n}):")
     print(large_adj_matrix)
 
-    bf_result = bellman_ford(large_adj_matrix, n, source=source)
-    bf_result_np = ft.to_numpy(bf_result)
-    print(f"\nBellman-Ford (source {source}): {bf_result_np}")
+    # Run with Finch as xp under the Julia backend
+    print("\nRunning Bellman-Ford with Finch and compiled Julia backend...")
+    bf_ft_result = bellman_ford(large_adj_matrix, n, source=source, xp=ft)
+    bf_ft_arr = ft.to_numpy(bf_ft_result)
+    print(f"\nBellman-Ford (xp=finch, source {source}): {bf_ft_arr}")
 
+    # Reference verification against SciPy
     scipy_bf = shortest_path(large_adj_matrix, method="BF", indices=source)
-    print(f"SciPy reference:               {scipy_bf}")
+    print(f"SciPy reference:                         {scipy_bf}")
 
-    np.testing.assert_allclose(bf_result_np, scipy_bf)
-    print("\nVerification successful: Compiled Bellman-Ford matches SciPy exactly!")
+    np.testing.assert_allclose(bf_ft_arr, scipy_bf)
+    print("\nVerification successful: Compiled Julia backend matches SciPy exactly!")

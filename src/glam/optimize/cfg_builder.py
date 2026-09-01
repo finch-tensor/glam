@@ -3,7 +3,7 @@ from typing import cast
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from .nodes import (
+from ..nodes import (
     Assign,
     Block,
     Break,

@@ -1,7 +1,7 @@
 from finch.autoschedule.default_schedulers import get_default_scheduler
 
-from .dataflow import insert_lazy_and_compute
-from .parser import glam_function_to_python_function, parse_glam_function
+from .frontend.parser import glam_function_to_python_function, parse_glam_function
+from .optimize.dataflow import insert_lazy_and_compute
 
 
 def compile(f, /, ctx=None):

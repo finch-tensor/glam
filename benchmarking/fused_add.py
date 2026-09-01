@@ -17,11 +17,11 @@ from finch.finch_logic import LogicSimplify
 import finch.finch_logic.simplification as simplification
 
 from glam import compile
-from glam.frontend.dataflow import insert_lazy_and_compute
 from glam.frontend.parser import (
     glam_function_to_python_ast,
     parse_glam_function,
 )
+from glam.optimize import insert_lazy_and_compute
 
 
 class DebuggingLogicNormalizer(LogicNormalizer):

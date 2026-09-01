@@ -10,7 +10,7 @@ from .cfg_builder import (
     glam_desugar,
     number_statements,
 )
-from .nodes import (
+from ..nodes import (
     Assign,
     Block,
     Break,
@@ -147,7 +147,10 @@ def _insert_compute(
 
 
 def maybedefer(arrs):
-    return tuple(defer(arr) if hasattr(arr, "ndim") else arr for arr in arrs)
+    return tuple(
+        defer(arr) if isinstance(getattr(arr, "ndim", None), int) else arr
+        for arr in arrs
+    )
 
 
 def _insert_lazy(prgm: GlamNode, lazy_sid: int, vars: set[Variable]) -> GlamNode:
