@@ -19,6 +19,7 @@ from .nodes import (
     GlamStatement,
     Literal,
     Return,
+    Subscript,
     Variable,
 )
 
@@ -49,14 +50,17 @@ class LivenessAnalysis(DataFlowAnalysis):
         new_state = state.copy()
         for stmt in reversed(stmts):
             match stmt:
-                case NumberedStatement(Assign(lhs, rhs), _):
-                    if lhs in new_state:
-                        del new_state[lhs]
-                    for var in get_variables_in_stmt(rhs):
-                        new_state[var] = True
-                case Assign(lhs, rhs):
-                    if lhs in new_state:
-                        del new_state[lhs]
+                case NumberedStatement(Assign(lhs, rhs), _) | Assign(lhs, rhs):
+                    if isinstance(lhs, Variable):
+                        if lhs in new_state:
+                            del new_state[lhs]
+                    elif isinstance(lhs, Subscript):
+                        for var in get_variables_in_stmt(lhs):
+                            new_state[var] = True
+                    elif isinstance(lhs, Call):  # Tuple unpack
+                        for var in get_variables_in_stmt(lhs):
+                            if var in new_state:
+                                del new_state[var]
                     for var in get_variables_in_stmt(rhs):
                         new_state[var] = True
                 case stmt:

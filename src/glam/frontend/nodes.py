@@ -17,6 +17,7 @@ This language models simple Python functions with imperative control flow:
 - If / else
 - While
 - For
+- Subscript / Slicing
 
 Nested function declarations are intentionally not representable in this IR.
 """
@@ -92,23 +93,90 @@ class Variable(GlamExpression, NamedTerm):
 
 
 @dataclass(eq=True, frozen=True)
-class Call(GlamTree, GlamExpression):
-    fn: GlamExpression
-    args: tuple[GlamExpression, ...]
+class Keyword(GlamTree, GlamNode):
+    arg: str
+    value: GlamExpression
 
     @property
     def children(self):
-        return [self.fn, *self.args]
+        return [Literal(self.arg), self.value]
 
     @classmethod
-    def from_children(cls, fn, *args):
-        return cls(fn, tuple(args))
+    def from_children(cls, arg: Any, value: GlamExpression):
+        arg_str = arg.val if isinstance(arg, Literal) else str(arg)
+        return cls(arg_str, value)
+
+    @property
+    def result_type(self):
+        return self.value.result_type
+
+    def __repr__(self) -> str:
+        return f"Keyword(arg={self.arg!r}, value={self.value!r})"
+
+
+@dataclass(eq=True, frozen=True)
+class Call(GlamTree, GlamExpression):
+    fn: GlamExpression
+    args: tuple[GlamExpression, ...] = ()
+    kwargs: tuple[Keyword, ...] = ()
+
+    @property
+    def children(self):
+        return [self.fn, *self.args, *self.kwargs]
+
+    @classmethod
+    def from_children(cls, fn, *children):
+        pos_args = []
+        kwargs = []
+        for child in children:
+            if isinstance(child, Keyword):
+                kwargs.append(child)
+            else:
+                pos_args.append(child)
+        return cls(fn, tuple(pos_args), tuple(kwargs))
 
     @property
     def result_type(self):
         arg_types = [arg.result_type for arg in self.args]
         if isinstance(self.fn, Literal):
             return return_type(self.fn.val, *arg_types)
+        return None
+
+
+@dataclass(eq=True, frozen=True)
+class Slice(GlamTree, GlamExpression):
+    lower: GlamExpression = Literal(None)
+    upper: GlamExpression = Literal(None)
+    step: GlamExpression = Literal(None)
+
+    @property
+    def children(self):
+        return [self.lower, self.upper, self.step]
+
+    @classmethod
+    def from_children(cls, lower, upper, step=Literal(None)):
+        return cls(lower, upper, step)
+
+    @property
+    def result_type(self):
+        return slice
+
+
+@dataclass(eq=True, frozen=True)
+class Subscript(GlamTree, GlamExpression):
+    value: GlamExpression
+    slice: GlamExpression
+
+    @property
+    def children(self):
+        return [self.value, self.slice]
+
+    @classmethod
+    def from_children(cls, value, slice):
+        return cls(value, slice)
+
+    @property
+    def result_type(self):
         return None
 
 
@@ -121,6 +189,10 @@ class Compare(GlamTree, GlamExpression):
     @property
     def children(self):
         return [self.left, self.op, self.right]
+
+    @classmethod
+    def from_children(cls, left, op, right):
+        return cls(left, op, right)
 
     @property
     def result_type(self):
@@ -136,6 +208,10 @@ class BinaryOp(GlamTree, GlamExpression):
     @property
     def children(self):
         return [self.left, self.op, self.right]
+
+    @classmethod
+    def from_children(cls, left, op, right):
+        return cls(left, op, right)
 
     @property
     def result_type(self):
@@ -168,6 +244,10 @@ class Assign(GlamTree, GlamStatement):
     def children(self):
         return [self.lhs, self.rhs]
 
+    @classmethod
+    def from_children(cls, lhs, rhs):
+        return cls(lhs, rhs)
+
 
 @dataclass(eq=True, frozen=True)
 class ExprStmt(GlamTree, GlamStatement):
@@ -176,6 +256,10 @@ class ExprStmt(GlamTree, GlamStatement):
     @property
     def children(self):
         return [self.value]
+
+    @classmethod
+    def from_children(cls, value):
+        return cls(value)
 
 
 @dataclass(eq=True, frozen=True)
@@ -186,12 +270,16 @@ class If(GlamTree, GlamStatement):
 
     @property
     def children(self):
-        if self.else_body is None:
-            return [self.cond, self.then_body]
-        return [self.cond, self.then_body, self.else_body]
+        return [
+            self.cond,
+            self.then_body,
+            self.else_body if self.else_body is not None else Literal(None),
+        ]
 
     @classmethod
-    def from_children(cls, cond, then_body, else_body=None):
+    def from_children(cls, cond, then_body, else_body=Literal(None)):
+        if else_body == Literal(None) or else_body is None:
+            return cls(cond, then_body, None)
         return cls(cond, then_body, else_body)
 
 
@@ -204,6 +292,10 @@ class While(GlamTree, GlamStatement):
     def children(self):
         return [self.cond, self.body]
 
+    @classmethod
+    def from_children(cls, cond, body):
+        return cls(cond, body)
+
 
 @dataclass(eq=True, frozen=True)
 class For(GlamTree, GlamStatement):
@@ -214,6 +306,10 @@ class For(GlamTree, GlamStatement):
     @property
     def children(self):
         return [self.target, self.iterable, self.body]
+
+    @classmethod
+    def from_children(cls, target, iterable, body):
+        return cls(target, iterable, body)
 
 
 @dataclass(eq=True, frozen=True)
@@ -235,23 +331,30 @@ class Break(GlamTree, GlamStatement):
     def children(self):
         return []
 
+    @classmethod
+    def from_children(cls):
+        return cls()
+
 
 @dataclass(eq=True, frozen=True)
 class Function(GlamTree):
     name: Literal
     params: tuple[Variable, ...]
     body: Block
+    defaults: tuple[GlamExpression, ...] = ()
 
     @property
     def children(self):
-        return [self.name, *self.params, self.body]
+        return [self.name, *self.params, *self.defaults, self.body]
 
     @classmethod
     def from_children(cls, name, *children):
         if len(children) == 0:
             raise ValueError("Function requires at least a body")
-        *params, body = children
-        return cls(name, tuple(params), body)
+        *rest, body = children
+        params = [c for c in rest if isinstance(c, Variable)]
+        defaults = [c for c in rest if not isinstance(c, Variable)]
+        return cls(name, tuple(params), body, tuple(defaults))
 
 
 @dataclass(eq=True, frozen=True)
@@ -298,12 +401,23 @@ class GlamPrinterContext(Context):
                 return qual_str(value).replace("\n", "")
             case Variable(name, _):
                 return name
-            case Call(fn, args):
+            case Keyword(arg, value):
+                return f"{arg}={self(value)}"
+            case Slice(lower, upper, step):
+                l_str = self(lower) if lower != Literal(None) else ""
+                u_str = self(upper) if upper != Literal(None) else ""
+                if step != Literal(None):
+                    return f"{l_str}:{u_str}:{self(step)}"
+                return f"{l_str}:{u_str}"
+            case Subscript(value, slice):
+                return f"{self(value)}[{self(slice)}]"
+            case Call(fn, args, kwargs):
+                all_args = [self(arg) for arg in args] + [self(kw) for kw in kwargs]
                 if isinstance(fn, Literal) and fn.val is tuple:
-                    if len(args) == 1:
+                    if len(args) == 1 and len(kwargs) == 0:
                         return f"({self(args[0])},)"
-                    return f"({', '.join(self(arg) for arg in args)})"
-                return f"{self(fn)}({', '.join(self(arg) for arg in args)})"
+                    return f"({', '.join(all_args)})"
+                return f"{self(fn)}({', '.join(all_args)})"
             case Compare(left, op, right):
                 return f"({self(left)} {self(op)} {self(right)})"
             case BinaryOp(left, op, right):
@@ -357,8 +471,18 @@ class GlamPrinterContext(Context):
                 else:
                     self.exec(f"{feed}return ({', '.join(self(v) for v in values)})")
                 return None
-            case Function(name, params, body):
-                param_str = ", ".join(self(param) for param in params)
+            case Function(name, params, body, defaults):
+                param_strs = []
+                num_params = len(params)
+                num_defaults = len(defaults)
+                first_default = num_params - num_defaults
+                for i, param in enumerate(params):
+                    if i >= first_default:
+                        default_val = defaults[i - first_default]
+                        param_strs.append(f"{self(param)}={self(default_val)}")
+                    else:
+                        param_strs.append(self(param))
+                param_str = ", ".join(param_strs)
                 self.exec(f"{feed}def {name.val}({param_str}):")
                 body_ctx = self.subblock()
                 body_ctx(body)

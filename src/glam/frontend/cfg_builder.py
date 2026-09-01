@@ -59,8 +59,13 @@ def number_statements(node: GlamNode, sid: int = 0) -> tuple[GlamNode, int]:
         match node:
             case Module(funcs):
                 return Module(cast(tuple[Function, ...], tuple(go(f) for f in funcs)))
-            case Function(name, args, body):
-                return Function(name, args, cast(Block, go(body)))
+            case Function(name, args, body, defaults):
+                return Function(
+                    name,
+                    args,
+                    cast(Block, go(body)),
+                    tuple(cast(GlamNode, go(d)) for d in defaults),
+                )
             case Block(bodies):
                 new_bodies: list[GlamStatement] = []
                 for b in bodies:
@@ -103,12 +108,12 @@ def glam_desugar(node: GlamNode) -> GlamNode:
         match node:
             case Module(funcs):
                 return Module(cast(tuple[Function, ...], tuple(go(f) for f in funcs)))
-            case Function(name, args, body):
+            case Function(name, args, body, defaults):
                 body_2 = cast(Block, go(body))
 
                 # Make argument definitions explicit so they get statement ids.
                 func_prologue = tuple((Assign(arg, arg)) for arg in args)
-                return Function(name, args, Block((*func_prologue, *body_2.body)))
+                return Function(name, args, Block((*func_prologue, *body_2.body)), defaults)
             case Block(bodies):
                 new_bodies: list[GlamStatement] = []
                 for b in bodies:
@@ -236,7 +241,7 @@ class GlamCFGBuilder:
                 self.current_block.add_successor(after_block)
                 self.current_block = after_block
 
-            case Function(func_name, _, body):
+            case Function(func_name, _, body, _):
                 # set block names to the function name
                 self.cfg.block_name = str(func_name.val)
 
