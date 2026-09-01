@@ -1,17 +1,35 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Self, cast
-from ..symbolic.term import Term, TermTree
+from typing import Any, Self
+
+from finch.algebra import ftype, return_type
+from finch.symbolic import Context, NamedTerm, Term, TermTree, literal_repr
+from finch.util import qual_str
+
+"""
+Glam IR draft.
+
+This language models simple Python functions with imperative control flow:
+- Assignment
+- Calls
+- If / else
+- While
+- For
+
+Nested function declarations are intentionally not representable in this IR.
+"""
 
 
-class GlamNode(Term):
+@dataclass(eq=True, frozen=True)
+class GlamNode(Term, ABC):
     @classmethod
     def head(cls):
-        """Returns the head of the node."""
         return cls
 
     @classmethod
-    def make_term(cls, head, *children: Term) -> Self:
+    def make_term(cls, head: Any, *children: Term) -> Self:
         return head.from_children(*children)
 
     @classmethod
@@ -19,13 +37,13 @@ class GlamNode(Term):
         return cls(*children)
 
     def __str__(self):
-        """Returns a string representation of the node."""
         ctx = GlamPrinterContext()
         res = ctx(self)
         return res if res is not None else ctx.emit()
 
 
-class GlamTree(GlamNode, TermTree):
+@dataclass(eq=True, frozen=True)
+class GlamTree(GlamNode, TermTree, ABC):
     @property
     @abstractmethod
     def children(self) -> list[GlamNode]:  # type: ignore[override]
@@ -33,290 +51,234 @@ class GlamTree(GlamNode, TermTree):
 
 
 class GlamExpression(GlamNode, ABC):
-    @abstractmethod
-    def get_idxs(self) -> set["Index"]: ...
-
-
-@dataclass(eq=True, frozen=True)
-class Body(GlamTree):
-    bodies: tuple[GlamNode, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        # The last child is the returnValues tuple, all others are bodies
-        if len(children) < 1:
-            raise ValueError("Body expects at least 1 child")
-        bodies = children
-
-        return cls(
-            tuple(cast(GlamNode, b) for b in bodies),
-        )
-
     @property
-    def children(self):
-        return [*self.bodies]
+    @abstractmethod
+    def result_type(self) -> Any: ...
+
+
+class GlamStatement(GlamNode, ABC):
+    pass
 
 
 @dataclass(eq=True, frozen=True)
 class Literal(GlamExpression):
-    """
-    Literal
-    """
-
     val: Any
 
-    def __hash__(self):
-        return hash(self.val)
+    @property
+    def result_type(self):
+        return ftype(self.val)
 
-    def __eq__(self, other):
-        return isinstance(other, Literal) and self.val == other.val
-
-    def get_idxs(self) -> set["Index"]:
-        return set()
+    def __repr__(self) -> str:
+        return literal_repr(type(self).__name__, {"val": self.val})
 
 
 @dataclass(eq=True, frozen=True)
-class Index(GlamNode):
-    """
-    Represents a  AST expression for an index named `name`.
-
-    Attributes:
-        name: The name of the index.
-    """
-
+class Variable(GlamExpression, NamedTerm):
     name: str
-
-    def get_idxs(self) -> set["Index"]:
-        return {self}
-
-    def __lt__(self, other):
-        """Defines the less than operator for sorting instances"""
-        return self.name < other.name
-
-
-@dataclass(eq=True, frozen=True)
-class Alias(GlamNode):
-    """
-    Represents a  AST expression for an index named `name`.
-
-    Attributes:
-        name: The name of the index.
-    """
-
-    name: str
-
-    def get_idxs(self) -> set["Index"]:
-        return set()
-
-
-@dataclass(eq=True, frozen=True)
-class Access(GlamExpression, GlamTree):
-    """
-    Access
-
-    Tensor access like a[i, j].
-
-    Attributes:
-        tensor: The tensor to access.
-        idxs: The indices at which to access the tensor.
-    """
-
-    tns: Alias
-    idxs: tuple[GlamExpression, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        # First child is tns, rest are indices
-        if len(children) < 1:
-            raise ValueError("Access expects at least 1 child")
-        tns = cast(GlamExpression, children[0])
-        idxs = cast(tuple[GlamExpression, ...], children[1:])
-        return cls(tns, tuple(idxs))
+    type_: Any = None
 
     @property
-    def children(self):
-        return [self.tns, *self.idxs]
+    def result_type(self):
+        return self.type_
 
-    def get_idxs(self) -> set["Index"]:
-        idxs = set()
-        for idx in self.idxs:
-            idxs.update(idx.get_idxs())
-        return idxs
+    @property
+    def symbol(self) -> str:
+        return self.name
+
+    def __repr__(self) -> str:
+        return literal_repr(
+            type(self).__name__, {"name": self.name, "type_": self.type_}
+        )
 
 
 @dataclass(eq=True, frozen=True)
-class Call(GlamExpression, GlamTree):
-    """
-    Call
-
-    Represents an operation like + or * on pointwise expressions for multiple operands.
-    If operation is not commutative, pointwise node must be binary, with 2 args at most.
-
-    Attributes:
-        op: The function to apply e.g.,
-            operator.add, operator.mul, operator.subtract, operator.div, etc...
-            Must be a callable.
-        args: The arguments to the operation.
-    """
-
-    op: Literal
+class Call(GlamTree, GlamExpression):
+    fn: GlamExpression
     args: tuple[GlamExpression, ...]
 
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        # First child is op, rest are args
-        if len(children) < 2:
-            raise ValueError("Call expects at least 2 children (op + 1 arg)")
-        op = cast(Literal, children[0])
-        args = cast(tuple[GlamExpression, ...], children[1:])
-        return cls(op, tuple(args))
-
     @property
     def children(self):
-        return [self.op, *self.args]
+        return [self.fn, *self.args]
 
-    def get_idxs(self) -> set["Index"]:
-        idxs = set()
-        for arg in self.args:
-            idxs.update(arg.get_idxs())
-        return idxs
+    @classmethod
+    def from_children(cls, fn, *args):
+        return cls(fn, tuple(args))
+
+    @property
+    def result_type(self):
+        arg_types = [arg.result_type for arg in self.args]
+        if isinstance(self.fn, Literal):
+            return return_type(self.fn.val, *arg_types)
+        return None
 
 
 @dataclass(eq=True, frozen=True)
-class Produces(GlamTree):
-    """
-    Represents a logical AST statement that returns `args...` from the current plan.
-    Halts execution of the program.
-
-    Attributes:
-        args: The arguments to return.
-    """
-
-    args: tuple[Alias, ...]
-
-    @property
-    def children(self):
-        """Returns the children of the node."""
-        return [*self.args]
-
-    @classmethod
-    def from_children(cls, *args):
-        return cls(args)
-
-
-@dataclass(eq=True, frozen=True)
-class Loop(GlamTree):
-    cond: Call
-    bodies: tuple[GlamNode, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) < 2:
-            raise ValueError("Loop expects at least 2 child (cond + atleast 1 body)")
-        cond = cast(Call, children[0])
-        bodies = cast(tuple[GlamNode, ...], children[1:])
-        return cls(cond, bodies)
-
-    @property
-    def children(self):
-        return [self.cond, *self.bodies]
-
-
-@dataclass(eq=True, frozen=True)
-class Einsum(GlamTree):
-    """
-    Einsum
-
-    A einsum operation that maps pointwise expressions and aggregates them.
-
-    Attributes:
-        op: The function to apply to the pointwise expressions
-                    (e.g. +=, f=, max=, etc...).
-
-        is_inplace: Whether the operation is inplace (e.g. f=:)
-                    or not (e.g. f=).
-
-        idxs: The indices that are used in the output
-                    (i.e. i, j).
-
-        arg: The pointwise expression that
-                    is mapped and aggregated.
-    """
-
+class Compare(GlamTree, GlamExpression):
+    left: GlamExpression
     op: Literal
-    is_inplace: bool
-    tns: Alias
-    idxs: tuple[Index, ...]
-    arg: GlamExpression
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) != 5:
-            raise ValueError(f"Einsum expects 5 children, got {len(children)}")
-        op = cast(Literal, children[0])
-        is_inplace = cast(bool, children[1])
-        tns = cast(Alias, children[2])
-        idxs = cast(tuple[GlamExpression, ...], children[3])
-        arg = cast(GlamExpression, children[4])
-        return cls(op, is_inplace, tns, idxs, arg)
+    right: GlamExpression
 
     @property
     def children(self):
-        return [self.op, self.is_inplace, self.tns, self.idxs, self.arg]
+        return [self.left, self.op, self.right]
+
+    @property
+    def result_type(self):
+        return bool
+
+
+@dataclass(eq=True, frozen=True)
+class BinaryOp(GlamTree, GlamExpression):
+    left: GlamExpression
+    op: Literal
+    right: GlamExpression
+
+    @property
+    def children(self):
+        return [self.left, self.op, self.right]
+
+    @property
+    def result_type(self):
+        if isinstance(self.op, Literal):
+            return return_type(
+                self.op.val, self.left.result_type, self.right.result_type
+            )
+        return None
+
+
+@dataclass(eq=True, frozen=True)
+class Block(GlamTree, GlamStatement):
+    body: tuple[GlamStatement, ...] = ()
+
+    @property
+    def children(self):
+        return [*self.body]
+
+    @classmethod
+    def from_children(cls, *children):
+        return cls(tuple(children))
+
+
+@dataclass(eq=True, frozen=True)
+class Assign(GlamTree, GlamStatement):
+    lhs: GlamExpression
+    rhs: GlamExpression
+
+    @property
+    def children(self):
+        return [self.lhs, self.rhs]
+
+
+@dataclass(eq=True, frozen=True)
+class ExprStmt(GlamTree, GlamStatement):
+    value: GlamExpression
+
+    @property
+    def children(self):
+        return [self.value]
+
+
+@dataclass(eq=True, frozen=True)
+class If(GlamTree, GlamStatement):
+    cond: GlamExpression
+    then_body: Block
+    else_body: Block | None = None
+
+    @property
+    def children(self):
+        if self.else_body is None:
+            return [self.cond, self.then_body]
+        return [self.cond, self.then_body, self.else_body]
+
+    @classmethod
+    def from_children(cls, cond, then_body, else_body=None):
+        return cls(cond, then_body, else_body)
+
+
+@dataclass(eq=True, frozen=True)
+class While(GlamTree, GlamStatement):
+    cond: GlamExpression
+    body: Block
+
+    @property
+    def children(self):
+        return [self.cond, self.body]
+
+
+@dataclass(eq=True, frozen=True)
+class For(GlamTree, GlamStatement):
+    target: Variable
+    iterable: GlamExpression
+    body: Block
+
+    @property
+    def children(self):
+        return [self.target, self.iterable, self.body]
+
+
+@dataclass(eq=True, frozen=True)
+class Return(GlamTree, GlamStatement):
+    values: tuple[GlamExpression, ...] = ()
+
+    @property
+    def children(self):
+        return [*self.values]
+
+    @classmethod
+    def from_children(cls, *values):
+        return cls(tuple(values))
+
+
+@dataclass(eq=True, frozen=True)
+class Break(GlamTree, GlamStatement):
+    @property
+    def children(self):
+        return []
 
 
 @dataclass(eq=True, frozen=True)
 class Function(GlamTree):
-
     name: Literal
-    args: tuple[Alias, ...]
-    body: Body
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        """Creates a term with the given head and arguments."""
-        name = cast(Literal, children[0])
-        args = cast(tuple[Alias, ...], children[1:-1])
-        body = cast(Body, children[-1])
-        return cls(name, args, body)
+    params: tuple[Variable, ...]
+    body: Block
 
     @property
     def children(self):
-        """Returns the children of the node."""
-        return [self.name, *self.args, self.body]
+        return [self.name, *self.params, self.body]
+
+    @classmethod
+    def from_children(cls, name, *children):
+        if len(children) == 0:
+            raise ValueError("Function requires at least a body")
+        *params, body = children
+        return cls(name, tuple(params), body)
 
 
 @dataclass(eq=True, frozen=True)
-class EinsumBasicBlock(GlamTree):
-    bodies: tuple[Einsum, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) < 1:
-            raise ValueError("Body expects at least 2 children")
-        bodies = cast(tuple[Einsum, ...], children)
-        return cls(bodies)
+class Module(GlamTree):
+    functions: tuple[Function, ...]
 
     @property
     def children(self):
-        return [*self.bodies]
+        return [*self.functions]
+
+    @classmethod
+    def from_children(cls, *functions):
+        return cls(tuple(functions))
 
 
-class GlamPrinterContext:
+class GlamPrinterContext(Context):
     def __init__(self, tab="    ", indent=0):
+        super().__init__()
         self.tab = tab
         self.indent = indent
-        self.body = []
-
-    def exec(self, thunk: Any):
-        self.body.append(thunk)
 
     @property
     def feed(self) -> str:
         return self.tab * self.indent
 
     def emit(self):
-        return "\n".join(self.body)
+        return "\n".join([*self.preamble, *self.epilogue])
 
     def block(self):
         blk = super().block()
@@ -333,46 +295,83 @@ class GlamPrinterContext:
         feed = self.feed
         match prgm:
             case Literal(value):
-                return str(value).replace("\n", "")
-            case Alias(name):
-                return str(name)
-            case Index(name):
-                return str(name)
-            case Access(tns, idxs):
-                return f"{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
+                return qual_str(value).replace("\n", "")
+            case Variable(name, _):
+                return name
             case Call(fn, args):
-                args_e = tuple(self(arg) for arg in args)
-                if len(args) == 2:
-                    return f"({args_e[0]} {fn.val} {args_e[1]})"
-                if len(args) == 1:
-                    return f"{fn.val}{args_e[0]}"
-                return f"{self(fn)}({', '.join(args_e)})"
-            case Einsum(op, is_inplace, tns, idxs, arg):
-                op_str = f"{op.val}="
-                if is_inplace:
-                    op_str += ":"
-                self.exec(
-                    f"{self.feed}{self(tns)}["
-                    f"{', '.join(self(idx) for idx in idxs)}] "
-                    f"{op_str} {self(arg)}"
-                )
+                if isinstance(fn, Literal) and fn.val is tuple:
+                    if len(args) == 1:
+                        return f"({self(args[0])},)"
+                    return f"({', '.join(self(arg) for arg in args)})"
+                return f"{self(fn)}({', '.join(self(arg) for arg in args)})"
+            case Compare(left, op, right):
+                return f"({self(left)} {self(op)} {self(right)})"
+            case BinaryOp(left, op, right):
+                return f"({self(left)} {self(op)} {self(right)})"
+            case Block(body):
+                for stmt in body:
+                    self(stmt)
                 return None
-            case Body(bodies):
-                self.exec(f"{self.feed}plan:")
-                ctx_2 = self.subblock()
-                for body in bodies:
-                    ctx_2(body)
-                self.exec(ctx_2.emit())
+            case Assign(lhs, rhs):
+                self.exec(f"{feed}{self(lhs)} = {self(rhs)}")
                 return None
-            case Produces(args):
-                args = tuple(self(arg) for arg in args)
-                self.exec(f"{feed}return {args}\n")
+            case ExprStmt(value):
+                self.exec(f"{feed}{self(value)}")
                 return None
-            case Function(name, args, body):
-                args_str = ", ".join(self(arg) for arg in args)
-                self.exec(f"{feed}function {self(name)}({args_str})")
-                self(body)
-                self.exec(f"{feed}end")
+            case If(cond, then_body, else_body):
+                self.exec(f"{feed}if {self(cond)}:")
+                then_ctx = self.subblock()
+                then_ctx(then_body)
+                if len(then_ctx.preamble) == 0:
+                    then_ctx.exec(f"{then_ctx.feed}pass")
+                self.exec(then_ctx.emit())
+                if else_body is not None:
+                    self.exec(f"{feed}else:")
+                    else_ctx = self.subblock()
+                    else_ctx(else_body)
+                    if len(else_ctx.preamble) == 0:
+                        else_ctx.exec(f"{else_ctx.feed}pass")
+                    self.exec(else_ctx.emit())
                 return None
-            case _:
-                raise ValueError(f"Unknown expression type: {type(prgm)}")
+            case While(cond, body):
+                self.exec(f"{feed}while {self(cond)}:")
+                body_ctx = self.subblock()
+                body_ctx(body)
+                if len(body_ctx.preamble) == 0:
+                    body_ctx.exec(f"{body_ctx.feed}pass")
+                self.exec(body_ctx.emit())
+                return None
+            case For(target, iterable, body):
+                self.exec(f"{feed}for {self(target)} in {self(iterable)}:")
+                body_ctx = self.subblock()
+                body_ctx(body)
+                if len(body_ctx.preamble) == 0:
+                    body_ctx.exec(f"{body_ctx.feed}pass")
+                self.exec(body_ctx.emit())
+                return None
+            case Return(values):
+                if len(values) == 0:
+                    self.exec(f"{feed}return")
+                elif len(values) == 1:
+                    self.exec(f"{feed}return {self(values[0])}")
+                else:
+                    self.exec(f"{feed}return ({', '.join(self(v) for v in values)})")
+                return None
+            case Function(name, params, body):
+                param_str = ", ".join(self(param) for param in params)
+                self.exec(f"{feed}def {name.val}({param_str}):")
+                body_ctx = self.subblock()
+                body_ctx(body)
+                if len(body_ctx.preamble) == 0:
+                    body_ctx.exec(f"{body_ctx.feed}pass")
+                self.exec(body_ctx.emit())
+                return None
+            case Module(functions):
+                for i, func in enumerate(functions):
+                    if i > 0:
+                        self.exec("")
+                    self(func)
+                return None
+            case prgm:
+                self.exec(f"{self.feed}{str(prgm)}")
+                return None
