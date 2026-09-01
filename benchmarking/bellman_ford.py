@@ -13,10 +13,9 @@ from finch.autoschedule import (
     normalize_names,
     set_default_scheduler,
 )
+from finch.autoschedule.optimize import optimize
 from finch.autoschedule.tensor_stats import FDStatsFactory
 from finch.compile_jl.compiler import FinchJLCompiler
-from finch.finch_logic import LogicSimplify
-import finch.finch_logic.simplification as simplification
 
 from glam import compile
 from glam.frontend.parser import (
@@ -35,19 +34,19 @@ class DebuggingLogicNormalizer(LogicNormalizer):
         return self.ctx(root, bindings)
 
 
-class DebuggingLogicSimplify(LogicSimplify):
+class DebuggingLogicOptimizer(DefaultLogicOptimizer):
     def lower(self, prgm, bindings, stats, stats_factory):
-        print("\n--- Logic Program Before Simplification ---")
+        print("\n--- Logic Program Before Optimization ---")
         print(prgm)
-        print("-" * 43)
+        print("-" * 50)
 
-        simplified = simplification.simplify_logic(prgm)
+        optimized, bindings = optimize(prgm, bindings)
 
-        print("\n--- Logic Program After Simplification ---")
-        print(simplified)
-        print("-" * 42)
+        print("\n--- Logic Program After Optimization ---")
+        print(optimized)
+        print("-" * 50)
 
-        return self.ctx(simplified, bindings, stats, stats_factory)
+        return self.ctx(optimized, bindings, stats, stats_factory)
 
 
 class DebuggingFinchJLCompiler(FinchJLCompiler):
@@ -62,11 +61,9 @@ class DebuggingFinchJLCompiler(FinchJLCompiler):
 
 DEBUG_COMPILE_JULIA = DebuggingLogicNormalizer(
     LogicExecutor(
-        DefaultLogicOptimizer(
-            DebuggingLogicSimplify(
-                DefaultLoopOrderer(
-                    FDFormatter(LogicCompiler(DebuggingFinchJLCompiler()))
-                )
+        DebuggingLogicOptimizer(
+            DefaultLoopOrderer(
+                FDFormatter(LogicCompiler(DebuggingFinchJLCompiler()))
             )
         ),
         stats_factory=FDStatsFactory(),
