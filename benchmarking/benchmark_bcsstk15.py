@@ -48,7 +48,8 @@ def bellman_ford_activeset(G, n, max_iter, source=0, xp=np):
     active[source] = True
     t = 0
     while t < max_iter and xp.any(active):
-        new_dists = xp.min(D[active, None] + G[active, :], axis=0)
+        D_active = xp.where(active, D, xp.inf)
+        new_dists = xp.min(D_active[:, None] + G, axis=0)
         new_active = new_dists < D
         D = xp.minimum(D, new_dists)
         active = new_active
@@ -96,7 +97,8 @@ def run_benchmark():
     active_test[source] = True
     converge_iters = 0
     while converge_iters < n and np.any(active_test):
-        new_d = np.min(D_test[active_test, None] + G[active_test, :], axis=0)
+        D_act_test = np.where(active_test, D_test, np.inf)
+        new_d = np.min(D_act_test[:, None] + G, axis=0)
         active_test = new_d < D_test
         D_test = np.minimum(D_test, new_d)
         converge_iters += 1

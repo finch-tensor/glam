@@ -82,7 +82,8 @@ def bellman_ford_activeset(G, n, source=0, xp=np):
     t = 0
     while t < n and xp.any(active):
         # Relax edges only from active nodes
-        new_dists = xp.min(D[active, None] + G[active, :], axis=0)
+        D_active = xp.where(active, D, xp.inf)
+        new_dists = xp.min(D_active[:, None] + G, axis=0)
         new_active = new_dists < D
         D = xp.minimum(D, new_dists)
         active = new_active
@@ -111,7 +112,8 @@ if __name__ == "__main__":
         t = 0
         while t < n and xp.any(active):
             # Relax edges only from active nodes
-            new_dists = xp.min(D[active, None] + G[active, :], axis=0)
+            D_active = xp.where(active, D, xp.inf)
+            new_dists = xp.min(D_active[:, None] + G, axis=0)
             new_active = new_dists < D
             D = xp.minimum(D, new_dists)
             active = new_active

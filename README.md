@@ -36,3 +36,43 @@ poetry install --extras test
 ## Contributions
 These are contributions outside this repo which relate directly to the code here
 1. https://github.com/finch-tensor/finch-tensor-lite/pull/386
+
+
+
+
+# Working
+
+
+eval(let
+    v0 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))         # D (input)
+    v1 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1)) # G (graph matrix)
+    v2 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))        # active (input mask)
+    v3 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))                              # inf scalar
+    v4 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))                              # inf scalar
+    v5 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1))        # new_dists intermediate
+    v6 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))        # D (updated output)
+    v7 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))        # active (updated output)
+Finch.@finch_kernel function kernel_active_relax(v0, v1, v2, v3, v4, v5, v6, v7)
+    # 1. Compute minimum over active rows: min_{i in active}(D[i] + G[i, j])
+    v5 .= Inf
+    for v8 = _
+        for v9 = _
+            v5[v9] <<min>>= +(ifelse(v2[v8], v0[v8], v3[]), ifelse(v2[v8], v1[v9, v8], v4[]))
+        end
+    end
+
+    # 2. Update distance vector: D[j] = min(D[j], new_dists[j])
+    v6 .= 0.0
+    for v10 = _
+        v6[v10] = min(v0[v10], v5[v10])
+    end
+
+    # 3. Mark newly discovered closer paths: active[j] = (new_dists[j] < D[j])
+    v7 .= false
+    for v11 = _
+        v7[v11] = <(v5[v11], v0[v11])
+    end
+
+    return v6, v1, v7
+end
+end)
