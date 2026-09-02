@@ -130,18 +130,13 @@ def run_benchmark():
     print(f"  First run (JIT + Execution): {jit_time_auto_act:.2f} ms")
 
     times_auto_act = []
-    times_auto_act_with_numpy = []
     for _ in range(5):
         t0 = time.perf_counter()
         res = bellman_ford_auto_activeset(G, n, n, source=source, xp=ft)
-        t_exec = (time.perf_counter() - t0) * 1000.0
-        times_auto_act.append(t_exec)
-        _ = ft.to_numpy(res)
-        times_auto_act_with_numpy.append((time.perf_counter() - t0) * 1000.0)
+        times_auto_act.append((time.perf_counter() - t0) * 1000.0)
     mean_auto_act = np.mean(times_auto_act)
     std_auto_act = np.std(times_auto_act)
-    print(f"  Execution time without to_numpy (5 runs): {mean_auto_act:.2f} ms ± {std_auto_act:.2f} ms (min: {min(times_auto_act):.2f} ms)")
-    print(f"  Execution time with to_numpy    (5 runs): {np.mean(times_auto_act_with_numpy):.2f} ms ± {np.std(times_auto_act_with_numpy):.2f} ms (min: {min(times_auto_act_with_numpy):.2f} ms)")
+    print(f"  Execution time (5 runs): {mean_auto_act:.2f} ms ± {std_auto_act:.2f} ms (min: {min(times_auto_act):.2f} ms)")
 
     # -------------------------------------------------------------
     # 2. Explicit Active-Set Bellman-Ford (Finch + Julia backend)
@@ -159,18 +154,13 @@ def run_benchmark():
 
     # Steady state timed runs
     times_act = []
-    times_act_with_numpy = []
     for _ in range(5):
         t0 = time.perf_counter()
         res = bellman_ford_activeset(G, n, n, source=source, xp=ft)
-        t_exec = (time.perf_counter() - t0) * 1000.0
-        times_act.append(t_exec)
-        _ = ft.to_numpy(res)
-        times_act_with_numpy.append((time.perf_counter() - t0) * 1000.0)
+        times_act.append((time.perf_counter() - t0) * 1000.0)
     mean_act = np.mean(times_act)
     std_act = np.std(times_act)
-    print(f"  Execution time without to_numpy (5 runs): {mean_act:.2f} ms ± {std_act:.2f} ms (min: {min(times_act):.2f} ms)")
-    print(f"  Execution time with to_numpy    (5 runs): {np.mean(times_act_with_numpy):.2f} ms ± {np.std(times_act_with_numpy):.2f} ms (min: {min(times_act_with_numpy):.2f} ms)")
+    print(f"  Execution time (5 runs): {mean_act:.2f} ms ± {std_act:.2f} ms (min: {min(times_act):.2f} ms)")
 
     # -------------------------------------------------------------
     # 3. Standard Bellman-Ford (Finch + Julia backend)
