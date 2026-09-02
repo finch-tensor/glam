@@ -35,7 +35,18 @@ def bellman_ford_standard(G, n, max_iter, source=0, xp=np):
     D[source] = 0.0
     t = 0
     while t < max_iter:
-        D = xp.minimum(D, xp.min(D[:, None] + G, axis=0))
+        D = xp.min(D[:, None] + G, axis=0)
+        t += 1
+    return D
+
+
+@compile(optimizations=["active-set"])
+def bellman_ford_auto_activeset(G, n, max_iter, source=0, xp=np):
+    D = xp.full(n, xp.inf)
+    D[source] = 0.0
+    t = 0
+    while t < max_iter:
+        D = xp.min(D[:, None] + G, axis=0)
         t += 1
     return D
 
@@ -105,10 +116,38 @@ def run_benchmark():
     print(f"  Graph converges in {converge_iters} iterations (source node {source})\n")
 
     # -------------------------------------------------------------
-    # Active-Set Bellman-Ford (Finch + Julia backend)
+    # 1. Auto Active-Set Optimized Bellman-Ford (Standard BF + optimizations=["active-set"])
     # -------------------------------------------------------------
     print("-" * 70)
-    print("1. Active-Set Bellman-Ford (Finch + Compiled Julia)")
+    print("1. Auto Active-Set Optimized BF (Standard BF with active-set opt)")
+    print("-" * 70)
+
+    # Warmup / JIT compilation
+    t0 = time.perf_counter()
+    res_ft_auto_act = bellman_ford_auto_activeset(G, n, n, source=source, xp=ft)
+    jit_time_auto_act = (time.perf_counter() - t0) * 1000.0
+    arr_ft_auto_act = ft.to_numpy(res_ft_auto_act)
+    print(f"  First run (JIT + Execution): {jit_time_auto_act:.2f} ms")
+
+    times_auto_act = []
+    times_auto_act_with_numpy = []
+    for _ in range(5):
+        t0 = time.perf_counter()
+        res = bellman_ford_auto_activeset(G, n, n, source=source, xp=ft)
+        t_exec = (time.perf_counter() - t0) * 1000.0
+        times_auto_act.append(t_exec)
+        _ = ft.to_numpy(res)
+        times_auto_act_with_numpy.append((time.perf_counter() - t0) * 1000.0)
+    mean_auto_act = np.mean(times_auto_act)
+    std_auto_act = np.std(times_auto_act)
+    print(f"  Execution time without to_numpy (5 runs): {mean_auto_act:.2f} ms ± {std_auto_act:.2f} ms (min: {min(times_auto_act):.2f} ms)")
+    print(f"  Execution time with to_numpy    (5 runs): {np.mean(times_auto_act_with_numpy):.2f} ms ± {np.std(times_auto_act_with_numpy):.2f} ms (min: {min(times_auto_act_with_numpy):.2f} ms)")
+
+    # -------------------------------------------------------------
+    # 2. Explicit Active-Set Bellman-Ford (Finch + Julia backend)
+    # -------------------------------------------------------------
+    print("-" * 70)
+    print("2. Explicit Active-Set Bellman-Ford (Manually Written Active-Set)")
     print("-" * 70)
 
     # Warmup / JIT compilation
@@ -134,10 +173,10 @@ def run_benchmark():
     print(f"  Execution time with to_numpy    (5 runs): {np.mean(times_act_with_numpy):.2f} ms ± {np.std(times_act_with_numpy):.2f} ms (min: {min(times_act_with_numpy):.2f} ms)")
 
     # -------------------------------------------------------------
-    # Standard Bellman-Ford (Finch + Julia backend)
+    # 3. Standard Bellman-Ford (Finch + Julia backend)
     # -------------------------------------------------------------
     print("-" * 70)
-    print(f"2. Standard Bellman-Ford (Finch + Compiled Julia, {converge_iters} iterations)")
+    print(f"3. Standard Bellman-Ford (No Active Set, {converge_iters} iterations)")
     print("-" * 70)
 
     # Warmup / JIT compilation
@@ -164,18 +203,21 @@ def run_benchmark():
     print("\n" + "=" * 70)
     print("Verification against SciPy Reference")
     print("=" * 70)
+    auto_act_match = np.allclose(arr_ft_auto_act, scipy_dists, equal_nan=True)
     act_match = np.allclose(arr_ft_act, scipy_dists, equal_nan=True)
     std_match = np.allclose(arr_ft_std, scipy_dists, equal_nan=True)
-    print(f"  Active-Set BF matches SciPy: {act_match}")
-    print(f"  Standard BF matches SciPy:   {std_match}")
+    print(f"  Auto Active-Set BF matches SciPy:     {auto_act_match}")
+    print(f"  Explicit Active-Set BF matches SciPy: {act_match}")
+    print(f"  Standard BF matches SciPy:           {std_match}")
 
     print("\n" + "=" * 70)
     print("Summary of Performance Comparison")
     print("=" * 70)
-    print(f"  SciPy sparse BF:             {scipy_time:8.2f} ms")
-    print(f"  Standard Finch (39 iters):   {mean_std:8.2f} ms")
-    print(f"  Active-Set Finch (39 iters): {mean_act:8.2f} ms")
-    print(f"  Speedup of Active-Set:       {mean_std / mean_act:.2f}x")
+    print(f"  SciPy sparse BF:                      {scipy_time:8.2f} ms")
+    print(f"  Standard Finch ({converge_iters} iters):            {mean_std:8.2f} ms")
+    print(f"  Auto Active-Set Finch ({converge_iters} iters):      {mean_auto_act:8.2f} ms")
+    print(f"  Explicit Active-Set Finch ({converge_iters} iters):  {mean_act:8.2f} ms")
+    print(f"  Speedup of Auto Active-Set vs Std:    {mean_std / mean_auto_act:.2f}x")
     print("=" * 70)
 
 

@@ -273,7 +273,7 @@ class ActiveSetPass:
                     else:
                         new_cond = cond
 
-                    # Append active = B - B_old at end of loop body
+                    # Append active set update at end of loop body
                     updated_body_stmts = list(body.body)
                     for target_name, b_old_var in old_vars.items():
                         b_var = Variable(target_name)
@@ -282,7 +282,7 @@ class ActiveSetPass:
                         )
                         active_update = Assign(
                             act_var,
-                            BinaryOp(b_var, Literal(operator.sub), b_old_var),
+                            Compare(b_var, Literal(operator.lt), b_old_var),
                         )
                         updated_body_stmts.append(active_update)
 
