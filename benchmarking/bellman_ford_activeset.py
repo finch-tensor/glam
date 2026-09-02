@@ -51,6 +51,9 @@ class DebuggingLogicOptimizer(DefaultLogicOptimizer):
 
 class DebuggingFinchJLCompiler(FinchJLCompiler):
     def __call__(self, prgm):
+        print("\n--- Finch Notation Program ---")
+        print(prgm)
+        print("-" * 50)
         library = super().__call__(prgm)
         for name, kernel in library.kernel_dict.items():
             print(f"\n--- Compiled Julia Code for '{name}' ---")

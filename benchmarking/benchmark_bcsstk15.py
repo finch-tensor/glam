@@ -114,20 +114,24 @@ def run_benchmark():
     # Warmup / JIT compilation
     t0 = time.perf_counter()
     res_ft_act = bellman_ford_activeset(G, n, n, source=source, xp=ft)
-    arr_ft_act = ft.to_numpy(res_ft_act)
     jit_time_act = (time.perf_counter() - t0) * 1000.0
+    arr_ft_act = ft.to_numpy(res_ft_act)
     print(f"  First run (JIT + Execution): {jit_time_act:.2f} ms")
 
     # Steady state timed runs
     times_act = []
+    times_act_with_numpy = []
     for _ in range(5):
         t0 = time.perf_counter()
         res = bellman_ford_activeset(G, n, n, source=source, xp=ft)
+        t_exec = (time.perf_counter() - t0) * 1000.0
+        times_act.append(t_exec)
         _ = ft.to_numpy(res)
-        times_act.append((time.perf_counter() - t0) * 1000.0)
+        times_act_with_numpy.append((time.perf_counter() - t0) * 1000.0)
     mean_act = np.mean(times_act)
     std_act = np.std(times_act)
-    print(f"  Execution time (5 runs):     {mean_act:.2f} ms ± {std_act:.2f} ms (min: {min(times_act):.2f} ms)")
+    print(f"  Execution time without to_numpy (5 runs): {mean_act:.2f} ms ± {std_act:.2f} ms (min: {min(times_act):.2f} ms)")
+    print(f"  Execution time with to_numpy    (5 runs): {np.mean(times_act_with_numpy):.2f} ms ± {np.std(times_act_with_numpy):.2f} ms (min: {min(times_act_with_numpy):.2f} ms)")
 
     # -------------------------------------------------------------
     # Standard Bellman-Ford (Finch + Julia backend)
