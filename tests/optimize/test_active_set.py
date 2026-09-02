@@ -30,7 +30,7 @@ def bellman_ford_activeset(G, n, source=0, xp=np):
         D_old = D
         D = xp.minimum(D, xp.min(xp.where(active_D, D, xp.inf)[:, None] + G, axis=0))
         t = t + 1
-        active_D = D < D_old
+        active_D = D != D_old
     return D
 
 

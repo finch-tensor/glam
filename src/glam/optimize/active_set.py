@@ -282,7 +282,7 @@ class ActiveSetPass:
                         )
                         active_update = Assign(
                             act_var,
-                            Compare(b_var, Literal(operator.lt), b_old_var),
+                            Compare(b_var, Literal(operator.ne), b_old_var),
                         )
                         updated_body_stmts.append(active_update)
 
