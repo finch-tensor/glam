@@ -4,29 +4,34 @@ import operator
 from typing import Any, cast
 
 from finch.symbolic import Chain, PostWalk, Rewrite
-from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph, DataFlowAnalysis
+from finch.symbolic.dataflow import ControlFlowGraph
 
+from ..analyze import (
+    Definition,
+    Loop,
+    LoopInfo,
+    LoopInvariantAnalysis,
+    ReachingDefinitionsAnalysis,
+    get_variables_in_stmt,
+    glam_build_cfg,
+    glam_desugar,
+    is_block_in_loop,
+    number_statements,
+)
 from ..nodes import (
     Assign,
     BinaryOp,
     Block,
-    Break,
     Call,
     Compare,
     GlamNode,
     GlamStatement,
-    If,
     Keyword,
     Literal,
+    NumberedStatement,
     Subscript,
     Variable,
     While,
-)
-from .cfg_builder import (
-    NumberedStatement,
-    glam_build_cfg,
-    glam_desugar,
-    number_statements,
 )
 
 # Supported idempotent operations with their identity elements
@@ -38,58 +43,6 @@ IDEMPOTENT_OPS: dict[str, dict[str, Any]] = {
     "or_": {"identity": False, "identity_attr": None},
     "and_": {"identity": True, "identity_attr": None},
 }
-
-
-def get_variables_in_stmt(stmt: GlamNode) -> set[Variable]:
-    """Gather all Variable nodes within an AST node."""
-    var_set: set[Variable] = set()
-
-    def _gatherer(node: GlamNode) -> GlamNode:
-        if isinstance(node, Variable):
-            var_set.add(node)
-        return node
-
-    Rewrite(PostWalk(_gatherer))(stmt)
-    return var_set
-
-
-def get_lhs_variables(stmt: GlamNode) -> set[Variable]:
-    """Extract LHS target variable(s) from an assignment statement."""
-    match stmt:
-        case NumberedStatement(Assign(lhs, _), _) | Assign(lhs, _):
-            match lhs:
-                case Variable():
-                    return {lhs}
-                case Subscript(val, _):
-                    if isinstance(val, Variable):
-                        return {val}
-                    return get_variables_in_stmt(val)
-                case Call(Literal(val), args) if val is tuple:
-                    res: set[Variable] = set()
-                    for arg in args:
-                        res |= get_variables_in_stmt(arg)
-                    return res
-                case _:
-                    return get_variables_in_stmt(lhs)
-        case _:
-            return set()
-
-
-def is_block_in_loop(block: BasicBlock) -> bool:
-    """
-    Check if a basic block is within a loop in the CFG.
-    Returns True if the block can reach itself via a non-empty path.
-    """
-    visited: set[BasicBlock] = set()
-    queue: list[BasicBlock] = list(block.successors)
-    while queue:
-        curr = queue.pop(0)
-        if curr == block:
-            return True
-        if curr not in visited:
-            visited.add(curr)
-            queue.extend(curr.successors)
-    return False
 
 
 def get_op_name(node: GlamNode) -> str | None:
@@ -135,119 +88,6 @@ def get_idempotent_op_info(expr: GlamNode) -> tuple[str, dict[str, Any]] | None:
     return found
 
 
-class LoopInvariantAnalysis(DataFlowAnalysis):
-    """
-    Forward dataflow analysis to compute loop invariant and non-loop-invariant variables.
-
-    - Transfer function: walks statements in a basic block. If a statement's RHS
-      consists entirely of loop-invariant variables (or literals), marks LHS as invariant.
-      Otherwise, marks LHS as loop variant (non-invariant).
-    - Join: performs intersection across predecessor states.
-    - Direction: forward.
-    """
-
-    def __init__(self, cfg: ControlFlowGraph) -> None:
-        super().__init__(cfg)
-        self.loop_assigned_vars: set[Variable] = set()
-        for block in cfg.blocks.values():
-            if is_block_in_loop(block):
-                for stmt in block.statements:
-                    self.loop_assigned_vars |= get_lhs_variables(stmt)
-
-    def stmt_str(self, stmt: GlamNode, state: dict) -> str:
-        invar_vars = ", ".join(f"{var}" for var, is_inv in state.items() if is_inv)
-        return f"Invariant vars: {{{invar_vars}}} | Stmt: {stmt}"
-
-    def transfer(self, stmts: list[GlamNode], state: dict) -> dict:
-        """
-        Walk through statements in a basic block. If for a statement its RHS is
-        all loop invariant (based on the existing state) or is a literal, mark LHS
-        as invariant. If not all invariant/literal, mark LHS as variant (False).
-        """
-        new_state = state.copy()
-        for stmt in stmts:
-            match stmt:
-                case NumberedStatement(Assign(lhs, rhs), _) | Assign(lhs, rhs):
-                    # Parameter initialization in function prologue
-                    if (
-                        isinstance(lhs, Variable)
-                        and isinstance(rhs, Variable)
-                        and lhs.name == rhs.name
-                    ):
-                        new_state[lhs] = True
-                        continue
-
-                    lhs_vars = get_lhs_variables(stmt)
-                    rhs_vars = get_variables_in_stmt(rhs)
-                    if isinstance(lhs, Subscript):
-                        rhs_vars = rhs_vars | get_variables_in_stmt(lhs.slice)
-
-                    all_invar = all(new_state.get(v) is True for v in rhs_vars)
-                    for v in lhs_vars:
-                        new_state[v] = all_invar
-                case _:
-                    pass
-        return new_state
-
-    def join(self, state_1: dict, state_2: dict) -> dict:
-        """Perform intersection: a variable is invariant only if it is True in both states."""
-        if not state_1:
-            return state_2.copy()
-        if not state_2:
-            return state_1.copy()
-        res: dict[Variable, bool] = {}
-        all_keys = set(state_1.keys()) | set(state_2.keys())
-        for k in all_keys:
-            if state_1.get(k) is True and state_2.get(k) is True:
-                res[k] = True
-            else:
-                res[k] = False
-        return res
-
-    def direction(self) -> str:
-        return "forward"
-
-    def analyze(self) -> None:
-        """
-        Perform forward dataflow analysis on the CFG worklist.
-        Initializes loop-assigned variables on entering loops to ensure
-        correct fixed-point convergence.
-        """
-        work_list: list[BasicBlock] = list(self.cfg.blocks.values())
-        visited_blocks: set[str] = set()
-
-        while work_list:
-            block = work_list.pop(0)
-            visited_preds = [
-                pred for pred in block.predecessors if pred.id in visited_blocks
-            ]
-
-            if not visited_preds:
-                input_state: dict[Variable, bool] = {}
-            else:
-                pred_outputs = [
-                    self.output_states.get(pred.id, {}) for pred in visited_preds
-                ]
-                input_state = pred_outputs[0].copy()
-                for pred_output in pred_outputs[1:]:
-                    input_state = self.join(input_state, pred_output)
-
-            # When entering a loop block, variables modified in the loop start as variant
-            if is_block_in_loop(block) and block.id not in visited_blocks:
-                for v in self.loop_assigned_vars:
-                    input_state[v] = False
-
-            self.input_states[block.id] = input_state
-            output_state = self.transfer(block.statements, input_state)
-            visited_blocks.add(block.id)
-
-            if output_state != self.output_states.get(block.id, {}):
-                self.output_states[block.id] = output_state
-                for succ in block.successors:
-                    if succ not in work_list:
-                        work_list.append(succ)
-
-
 def _get_array_module_var(prgm: GlamNode) -> Variable:
     """Find array library module variable (e.g. xp, np, ft) in the program."""
     for var in get_variables_in_stmt(prgm):
@@ -269,14 +109,6 @@ def _replace_variable_in_expr(
     return Rewrite(PostWalk(_visitor))(expr)
 
 
-def _get_stmt_sid(stmt: GlamNode) -> int | None:
-    match stmt:
-        case NumberedStatement(_, sid):
-            return sid
-        case _:
-            return None
-
-
 class ActiveSetPass:
     """
     Active Set Optimization pass.
@@ -288,11 +120,9 @@ class ActiveSetPass:
                 and an idempotent operation:
                 - Dict 1 (marked_stmts): keyed by statement id, values = non-loop-invariant variables.
                 - Dict 2 (active_vars_needed): marks all these non-loop-invariant variables as True.
-         4.2.2. When reaching a basic block where a variable is in the active set list,
-                inserts at the end of the basic block:
-                non_loop_invar_var_active = new_non_loop_invar_var_name - non_loop_invar_var_name;
-                non_loop_invar_var_name = new_non_loop_invar_var_name;
-                if all the active sets are empty then break;
+         4.2.2. Pre-loop and loop exit active set handling:
+                - Inserts pre-loop active set initialization.
+                - Updates While loop condition to include active set check.
          4.2.3. Modifies all marked statements from 4.2.1:
                 Transforms from A = <idem-op>(B, C) to:
                 B_active = B.where(active, B, identity)
@@ -302,7 +132,9 @@ class ActiveSetPass:
                 active = new_active
     """
 
-    def __init__(self, cfg: ControlFlowGraph, analysis: LoopInvariantAnalysis) -> None:
+    def __init__(
+        self, cfg: ControlFlowGraph, analysis: LoopInvariantAnalysis
+    ) -> None:
         self.cfg = cfg
         self.analysis = analysis
 
@@ -315,18 +147,22 @@ class ActiveSetPass:
 
         # 4.1 & 4.2: Loop through basic blocks
         for block in self.cfg.blocks.values():
-            if not is_block_in_loop(block):
+            if not self.analysis.loop_info.is_in_loop(block):
                 continue
 
-            state = self.analysis.input_states.get(block.id, {})
             for stmt in block.statements:
                 match stmt:
                     case NumberedStatement(Assign(_lhs, rhs), sid):
                         rhs_vars = get_variables_in_stmt(rhs)
                         non_invar_vars = [
-                            v for v in rhs_vars if state.get(v) is not True
+                            v
+                            for v in rhs_vars
+                            if not self.analysis.is_variable_invariant(v, block)
                         ]
-                        if non_invar_vars and get_idempotent_op_info(rhs) is not None:
+                        if (
+                            non_invar_vars
+                            and get_idempotent_op_info(rhs) is not None
+                        ):
                             marked_stmts[sid] = non_invar_vars
                             for v in non_invar_vars:
                                 active_vars_needed[v] = True
@@ -342,7 +178,7 @@ class ActiveSetPass:
         pre_loop_inits: dict[int, list[GlamStatement]] = {}
         for target_var in active_vars_needed:
             for block in self.cfg.blocks.values():
-                if is_block_in_loop(block):
+                if self.analysis.loop_info.is_in_loop(block):
                     continue
                 for stmt in block.statements:
                     match stmt:
@@ -449,7 +285,6 @@ class ActiveSetPass:
                     )
 
                     # Transform rhs by substituting target_var with b_active_var
-                    # Match pattern: A = <idem-op>(A, inner) or direct A = <idem-op>(B_active, C)
                     match rhs:
                         case Call(fn, args, kwargs) if (
                             len(args) == 2
@@ -561,17 +396,16 @@ def active_set_optimization(prgm: GlamNode) -> GlamNode:
     Apply active set optimization to a Glam AST.
 
     1. Numbers statements and builds CFG.
-    2. Runs LoopInvariantAnalysis dataflow pass.
-    3. Runs ActiveSetPass to transform idempotent loop statements and active set updates.
-    4. Unwraps numbered statements and unnests blocks.
+    2. Runs ReachingDefinitionsAnalysis and LoopInfo.
+    3. Runs iterative LoopInvariantAnalysis pass.
+    4. Runs ActiveSetPass to transform idempotent loop statements and active set updates.
+    5. Unwraps numbered statements and unnests blocks.
     """
     numbered_prgm, _ = number_statements(prgm)
     desugared_prgm = glam_desugar(numbered_prgm)
     cfg = glam_build_cfg(desugared_prgm)
 
     analysis = LoopInvariantAnalysis(cfg)
-    analysis.analyze()
-
     pass_runner = ActiveSetPass(cfg, analysis)
     transformed_prgm = pass_runner.run(numbered_prgm)
 

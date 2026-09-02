@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from __future__ import annotations
+
 from typing import cast
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
@@ -11,40 +12,18 @@ from ..nodes import (
     Function,
     GlamNode,
     GlamStatement,
-    GlamTree,
     If,
     Module,
+    NumberedStatement,
     Return,
     While,
 )
 
 
-@dataclass(eq=True, frozen=True)
-class NumberedStatement(GlamTree, GlamStatement):
-    """
-    Wrapper for GlamStatement that assigns a unique id to each statement
-    for easier tracking in the CFG.
-
-    Attributes:
-        stmt: The original GlamStatement being wrapped.
-        sid: A unique integer identifier for the statement.
-    """
-
-    stmt: GlamStatement
-    sid: int
-
-    def __str__(self) -> str:
-        return str(self.stmt)
-
-    @property
-    def children(self):
-        return (self.stmt, self.sid)
-
-
 def number_statements(node: GlamNode, sid: int = 0) -> tuple[GlamNode, int]:
     """
     Recursively traverse the AST and wrap each statement in a NumberedStatement
-      with a unique id.
+    with a unique id.
 
     Args:
         node: The root node of the AST to number.
@@ -58,7 +37,9 @@ def number_statements(node: GlamNode, sid: int = 0) -> tuple[GlamNode, int]:
     def go(node: GlamNode) -> GlamNode:
         match node:
             case Module(funcs):
-                return Module(cast(tuple[Function, ...], tuple(go(f) for f in funcs)))
+                return Module(
+                    cast(tuple[Function, ...], tuple(go(f) for f in funcs))
+                )
             case Function(name, args, body, defaults):
                 return Function(
                     name,
@@ -76,7 +57,11 @@ def number_statements(node: GlamNode, sid: int = 0) -> tuple[GlamNode, int]:
                         new_bodies.append(cast(GlamStatement, b2))
                 return Block(tuple(new_bodies))
             case If(cond, body, else_body):
-                new_else = cast(Block, go(else_body)) if else_body is not None else None
+                new_else = (
+                    cast(Block, go(else_body))
+                    if else_body is not None
+                    else None
+                )
                 return If(cond, cast(Block, go(body)), new_else)
             case While(cond, body):
                 return While(cond, cast(Block, go(body)))
@@ -97,23 +82,24 @@ def glam_desugar(node: GlamNode) -> GlamNode:
     """
     Lower surface syntax to a core AST shape before CFG construction.
 
-    - make function parameters explicit in the function body so they get statement ids
-         and can be referenced in the CFG (e.g. desugar `def f(x): return x + 1` to
-        `def f(x): x_1 = x; return x_1 + 1` so that the parameter `x` gets a statement
-        id and can be referenced in the CFG)
+    - Make function parameters explicit in the function body so they get statement ids
+      and can be referenced in the CFG (e.g. desugar `def f(x): return x + 1` to
+      `def f(x): x = x; return x + 1` so that parameter `x` gets a statement id).
     """
 
     def go(node: GlamNode) -> GlamNode:
         """Recursively desugar the AST."""
         match node:
             case Module(funcs):
-                return Module(cast(tuple[Function, ...], tuple(go(f) for f in funcs)))
+                return Module(
+                    cast(tuple[Function, ...], tuple(go(f) for f in funcs))
+                )
             case Function(name, args, body, defaults):
                 body_2 = cast(Block, go(body))
-
-                # Make argument definitions explicit so they get statement ids.
                 func_prologue = tuple((Assign(arg, arg)) for arg in args)
-                return Function(name, args, Block((*func_prologue, *body_2.body)), defaults)
+                return Function(
+                    name, args, Block((*func_prologue, *body_2.body)), defaults
+                )
             case Block(bodies):
                 new_bodies: list[GlamStatement] = []
                 for b in bodies:
@@ -121,7 +107,11 @@ def glam_desugar(node: GlamNode) -> GlamNode:
                     new_bodies.append(cast(GlamStatement, b2))
                 return Block(tuple(new_bodies))
             case If(cond, body, else_body):
-                new_else = cast(Block, go(else_body)) if else_body is not None else None
+                new_else = (
+                    cast(Block, go(else_body))
+                    if else_body is not None
+                    else None
+                )
                 return If(cond, cast(Block, go(body)), new_else)
             case While(cond, body):
                 return While(cond, cast(Block, go(body)))
@@ -140,7 +130,7 @@ class GlamCFGBuilder:
         self.cfg: ControlFlowGraph = ControlFlowGraph()
         self.current_block: BasicBlock = self.cfg.entry_block
 
-    def emit(self, stmt) -> None:
+    def emit(self, stmt: GlamNode) -> None:
         """Add a statement to the current block."""
         self.current_block.add_statement(stmt)
 
@@ -179,46 +169,37 @@ class GlamCFGBuilder:
                 before_block = self.current_block
                 self.emit(cond)
 
-                # create blocks for if, else, and after
                 if_block = self.cfg.new_block()
                 else_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
 
-                # connect before block to if and else blocks
                 before_block.add_successor(if_block)
                 before_block.add_successor(else_block)
 
-                # fill in the if block
                 self.current_block = if_block
                 self(body, break_block, return_block)
                 self.current_block.add_successor(after_block)
 
-                # fill in the else block
                 self.current_block = else_block
                 if else_body is not None:
                     self(else_body, break_block, return_block)
                 self.current_block.add_successor(after_block)
 
-                # continue building after the if-else
                 self.current_block = after_block
             case While(cond, body):
                 before_block = self.current_block
                 self.emit(cond)
 
-                # create blocks for the loop body and the code after the loop
                 body_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
 
-                # connect before block to the loop body and the after block
                 before_block.add_successor(body_block)
                 before_block.add_successor(after_block)
 
-                # fill in the loop body
                 self.current_block = body_block
                 self(body, after_block, return_block)
                 self.emit(cond)
 
-                # connect the end of loop body back to the beginning to form the loop
                 self.current_block.add_successor(body_block)
                 self.current_block.add_successor(after_block)
                 self.current_block = after_block
@@ -227,40 +208,29 @@ class GlamCFGBuilder:
                 body_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
 
-                # connect before block to the loop body and the after block
                 before_block.add_successor(body_block)
                 before_block.add_successor(after_block)
 
-                # fill in the loop body
                 self.current_block = body_block
                 self.emit(iter)
                 self(body, after_block, return_block)
 
-                # connect the end of loop body back to the beginning to form the loop
                 self.current_block.add_successor(body_block)
                 self.current_block.add_successor(after_block)
                 self.current_block = after_block
 
             case Function(func_name, _, body, _):
-                # set block names to the function name
                 self.cfg.block_name = str(func_name.val)
 
-                # create entry/exit block for the function
                 func_entry_block = self.cfg.new_block()
                 func_exit_block = self.cfg.new_block()
 
-                # connect CFG entry block to the function's entry block
                 self.cfg.entry_block.add_successor(func_entry_block)
 
-                # dive into the body of the function
                 self.current_block = func_entry_block
                 self(body, break_block, func_exit_block)
 
-                # connect last block in the function to the
-                # exit block of the function
                 self.current_block.add_successor(func_exit_block)
-
-                # connect function exit block to the exit block of the CFG
                 func_exit_block.add_successor(self.cfg.exit_block)
 
             case node:
@@ -272,8 +242,10 @@ class GlamCFGBuilder:
 def glam_build_cfg(node: GlamNode) -> ControlFlowGraph:
     """
     Build control-flow graph for a Glam AST node.
+
     Args:
         node: Root GlamNode to build CFG for.
+
     Returns:
         ControlFlowGraph: The constructed control-flow graph.
     """

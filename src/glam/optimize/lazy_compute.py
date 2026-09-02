@@ -1,11 +1,13 @@
+from __future__ import annotations
+
 from typing import cast
 
 from finch.interface import compute, defer
 from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
-from finch.symbolic.dataflow import DataFlowAnalysis
 
-from .cfg_builder import (
-    NumberedStatement,
+from ..analyze import (
+    LivenessAnalysis,
+    get_variables_in_stmt,
     glam_build_cfg,
     glam_desugar,
     number_statements,
@@ -18,66 +20,24 @@ from ..nodes import (
     GlamNode,
     GlamStatement,
     Literal,
+    NumberedStatement,
     Return,
-    Subscript,
     Variable,
 )
 
 
-def get_variables_in_stmt(stmt: GlamNode) -> set[Variable]:
-    var_set = set()
-
-    def _var_gatherer(node: GlamNode) -> GlamNode:
-        match node:
-            case Variable() as var:
-                var_set.add(var)
-                return node
-            case node:
-                return node
-
-    Rewrite(PostWalk(_var_gatherer))(stmt)
-    return var_set
+def maybedefer(arrs):
+    """
+    Wrap tensors in defer if they are multi-dimensional array-like objects.
+    """
+    return tuple(
+        defer(arr) if isinstance(getattr(arr, "ndim", None), int) else arr
+        for arr in arrs
+    )
 
 
-class LivenessAnalysis(DataFlowAnalysis):
-    def stmt_str(self, stmt: GlamNode, state: dict) -> str:
-        str_state = ", ".join(f"{var}" for var in state)
-        return f"Live vars: {{{str_state}}} | Stmt: {stmt}"
-
-    def transfer(self, stmts, state: dict) -> dict:
-        # Walk through the statements in reverse to compute
-        # liveness
-        new_state = state.copy()
-        for stmt in reversed(stmts):
-            match stmt:
-                case NumberedStatement(Assign(lhs, rhs), _) | Assign(lhs, rhs):
-                    if isinstance(lhs, Variable):
-                        if lhs in new_state:
-                            del new_state[lhs]
-                    elif isinstance(lhs, Subscript):
-                        for var in get_variables_in_stmt(lhs):
-                            new_state[var] = True
-                    elif isinstance(lhs, Call):  # Tuple unpack
-                        for var in get_variables_in_stmt(lhs):
-                            if var in new_state:
-                                del new_state[var]
-                    for var in get_variables_in_stmt(rhs):
-                        new_state[var] = True
-                case stmt:
-                    for var in get_variables_in_stmt(stmt):
-                        new_state[var] = True
-        return new_state
-
-    def join(self, state_1: dict, state_2: dict) -> dict:
-        return state_1 | state_2
-
-    def direction(self) -> str:
-        return "backward"
-
-
-# Find the first and last statement in the block to determine
-# where to insert lazy and compute calls
 def _get_stmt_bounds(stmts: list[GlamNode]) -> tuple[int, int]:
+    """Find the first and last numbered statement IDs in a block."""
     if not stmts:
         return -1, -1
 
@@ -91,13 +51,39 @@ def _get_stmt_bounds(stmts: list[GlamNode]) -> tuple[int, int]:
     return top_id, bot_id
 
 
-def _insert_compute(
-    prgm: GlamNode, compute_sid, vars: set[Variable], nspc: Namespace
+def _insert_lazy(
+    prgm: GlamNode, lazy_sid: int, vars: set[Variable]
 ) -> GlamNode:
-    def _visitor(node):
+    """Insert maybedefer call before the statement at lazy_sid."""
+
+    def _visitor(node: GlamNode) -> GlamNode:
         match node:
-            # In the case of returns, we need to assign the expressions,
-            # compute them, and then return the computed variables.
+            case NumberedStatement(stmt, sid) if sid == lazy_sid and not isinstance(
+                stmt, (Return, Break)
+            ):
+                lazy_vars = tuple(sorted(vars, key=lambda var: var.name))
+                lazy_vars_tuple = Call(Literal(tuple), lazy_vars)
+                lazies = (
+                    Assign(
+                        lazy_vars_tuple,
+                        Call(Literal(maybedefer), (lazy_vars_tuple,)),
+                    ),
+                )
+                return Block(lazies + (node,))
+            case node:
+                return node
+
+    return Rewrite(PostWalk(_visitor))(prgm)
+
+
+def _insert_compute(
+    prgm: GlamNode, compute_sid: int, vars: set[Variable], nspc: Namespace
+) -> GlamNode:
+    """Insert compute call after the statement at compute_sid."""
+
+    def _visitor(node: GlamNode) -> GlamNode:
+        match node:
+            # In the case of returns, assign expressions, compute, and return
             case NumberedStatement(Return(ret_expr), sid) if sid == compute_sid:
                 for expr in ret_expr:
                     for var in get_variables_in_stmt(expr):
@@ -105,7 +91,10 @@ def _insert_compute(
                 lazy_vars = tuple(sorted(vars, key=lambda var: var.name))
                 lazy_vars_tuple = Call(Literal(tuple), lazy_vars)
                 lazies = (
-                    Assign(lazy_vars_tuple, Call(Literal(defer), (lazy_vars_tuple,))),
+                    Assign(
+                        lazy_vars_tuple,
+                        Call(Literal(defer), (lazy_vars_tuple,)),
+                    ),
                 )
                 exprs_to_compute = ()
                 return_vars = ()
@@ -146,33 +135,6 @@ def _insert_compute(
     return Rewrite(PostWalk(_visitor))(prgm)
 
 
-def maybedefer(arrs):
-    return tuple(
-        defer(arr) if isinstance(getattr(arr, "ndim", None), int) else arr
-        for arr in arrs
-    )
-
-
-def _insert_lazy(prgm: GlamNode, lazy_sid: int, vars: set[Variable]) -> GlamNode:
-    def _visitor(node):
-        match node:
-            case NumberedStatement(stmt, sid) if sid == lazy_sid and not isinstance(
-                stmt, (Return, Break)
-            ):
-                lazy_vars = tuple(sorted(vars, key=lambda var: var.name))
-                lazy_vars_tuple = Call(Literal(tuple), lazy_vars)
-                lazies = (
-                    Assign(
-                        lazy_vars_tuple, Call(Literal(maybedefer), (lazy_vars_tuple,))
-                    ),
-                )
-                return Block(lazies + (node,))
-            case node:
-                return node
-
-    return Rewrite(PostWalk(_visitor))(prgm)
-
-
 def _unwrap_numbered_stmt(node: GlamNode) -> GlamNode:
     match node:
         case NumberedStatement(stmt, _):
@@ -197,7 +159,9 @@ def _unnest_block(node: GlamNode) -> GlamNode:
 
 
 def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
-    # desugar the input name and number additional statements for CFG construction
+    """
+    Insert defer/maybedefer and compute calls around basic blocks based on liveness analysis.
+    """
     nspc = Namespace(prgm)
     numbered_prgm, _ = number_statements(prgm)
     desugared_prgm = glam_desugar(numbered_prgm)
@@ -207,13 +171,15 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
     for block in cfg.blocks.values():
         live_outputs = set(
             liveness.input_states[block.id].keys()
-        )  # Backwards analysis, so live outputs are the input state of the block
+        )  # Backwards analysis: live outputs are block input state
         live_inputs = set(
             liveness.output_states[block.id].keys()
-        )  # Backwards analysis, so live inputs are the output state of the block
+        )  # Backwards analysis: live inputs are block output state
         min_id, max_id = _get_stmt_bounds(block.statements)
         numbered_prgm = _insert_lazy(numbered_prgm, min_id, live_inputs)
-        numbered_prgm = _insert_compute(numbered_prgm, max_id, live_outputs, nspc)
+        numbered_prgm = _insert_compute(
+            numbered_prgm, max_id, live_outputs, nspc
+        )
     return Rewrite(PostWalk(Chain([_unwrap_numbered_stmt, _unnest_block])))(
         numbered_prgm
     )

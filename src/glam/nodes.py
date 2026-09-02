@@ -313,6 +313,28 @@ class For(GlamTree, GlamStatement):
 
 
 @dataclass(eq=True, frozen=True)
+class NumberedStatement(GlamTree, GlamStatement):
+    """
+    Wrapper for GlamStatement that assigns a unique id to each statement
+    for easier tracking in the CFG.
+
+    Attributes:
+        stmt: The original GlamStatement being wrapped.
+        sid: A unique integer identifier for the statement.
+    """
+
+    stmt: GlamStatement
+    sid: int
+
+    def __str__(self) -> str:
+        return str(self.stmt)
+
+    @property
+    def children(self):
+        return (self.stmt, self.sid)
+
+
+@dataclass(eq=True, frozen=True)
 class Return(GlamTree, GlamStatement):
     values: tuple[GlamExpression, ...] = ()
 
@@ -470,6 +492,9 @@ class GlamPrinterContext(Context):
                     self.exec(f"{feed}return {self(values[0])}")
                 else:
                     self.exec(f"{feed}return ({', '.join(self(v) for v in values)})")
+                return None
+            case NumberedStatement(stmt, _sid):
+                self(stmt)
                 return None
             case Break():
                 self.exec(f"{feed}break")
