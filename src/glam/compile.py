@@ -1,49 +1,72 @@
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from typing import Any
+
 from finch.autoschedule.default_schedulers import get_default_scheduler
 
 from .frontend.parser import glam_function_to_python_function, parse_glam_function
-from .optimize.dataflow import insert_lazy_and_compute
+from .optimize import active_set_optimization, insert_lazy_and_compute
 
 
-def compile(f, /, ctx=None):
+def _should_apply_optimization(
+    opt_name: str, optimizations: str | Sequence[str] | None
+) -> bool:
+    """Check if a specific optimization pass should be applied."""
+    if optimizations is None or optimizations == "all":
+        return True
+    if isinstance(optimizations, str):
+        return optimizations == "all" or optimizations == opt_name
+    return "all" in optimizations or opt_name in optimizations
+
+
+def compile(
+    f: Callable | None = None,
+    /,
+    ctx: Any = None,
+    *,
+    optimizations: str | Sequence[str] | None = "all",
+) -> Any:
     """
-    A decorator that marks a function for compilation. This allows the
-    function to be compiled and optimized for performance when called.
+    A decorator that marks a function for compilation and optimization.
 
     Parameters:
-    - f: The function to be marked for compilation. This function can use
-        basic python control flow and operations (e.g. while, for, if). However,
-        it shouldn't use more complex features like generators, classes, or recursion.
-    - ctx: The scheduler to use for computation. Defaults to the result of
-        `get_default_scheduler()`.
+    - f: The function to be marked for compilation.
+    - ctx: The scheduler to use for computation. Defaults to `get_default_scheduler()`.
+    - optimizations: Which optimizations to apply.
+        - 'all': Applies all optimizations (e.g., active-set).
+        - 'active-set' or ['active-set']: Applies the active set optimization.
+        - []: Disables optional optimizations (lazy and compute are always applied).
 
     Returns:
-    - A transformed function that inserts defer and compute statements to do tracing
-       and optimization.
-
+    - A transformed compiled Python function.
 
     Example usage:
     @compile
-    def my_function(A, B, C):
-        D = A @ B
-        while some_condition(D):
-            D = D + C
-        return D
+    def my_function(A, B):
+        ...
 
-    In this example, `my_function` will be transformed to include defer and compute
-    statements, allowing it to be optimized and executed efficiently when called.
-    def opt_my_function(A, B, C):
-        A, B = defer(A), defer(B)
-        D = A @ B
-        D = compute(D)
-        while some_condition(D):
-            C = defer(C)
-            D = D + C
-            D = compute(D)
-        D = compute(D)
-        return D
+    @compile(optimizations=["active-set"])
+    def my_function(A, B):
+        ...
+
+    @compile(optimizations=[])
+    def my_function(A, B):
+        ...
     """
-    if ctx is None:
-        ctx = get_default_scheduler()
-    glam_fn = parse_glam_function(f)
-    transformed_fn = insert_lazy_and_compute(glam_fn)
-    return glam_function_to_python_function(transformed_fn)
+
+    def decorator(fn: Callable) -> Callable:
+        nonlocal ctx
+        if ctx is None:
+            ctx = get_default_scheduler()
+        glam_fn = parse_glam_function(fn)
+        transformed_fn = glam_fn
+        if _should_apply_optimization("active-set", optimizations):
+            transformed_fn = active_set_optimization(transformed_fn)
+        # lazy and compute is always applied
+        transformed_fn = insert_lazy_and_compute(transformed_fn)
+        return glam_function_to_python_function(transformed_fn)
+
+    if f is not None and callable(f):
+        return decorator(f)
+    return decorator
