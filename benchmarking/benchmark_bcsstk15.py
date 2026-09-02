@@ -30,7 +30,7 @@ set_default_scheduler(JULIA_SCHEDULER)
 
 
 @compile(optimizations=[])
-def bellman_ford_standard(G, n, max_iter, source=0, xp=np):
+def bellman_ford_standard(G, n, max_iter, xp, source=0):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
     t = 0
@@ -41,7 +41,7 @@ def bellman_ford_standard(G, n, max_iter, source=0, xp=np):
 
 
 @compile(optimizations=["active-set"])
-def bellman_ford_auto_activeset(G, n, max_iter, source=0, xp=np):
+def bellman_ford_auto_activeset(G, n, max_iter, xp, source=0):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
     t = 0
@@ -52,7 +52,7 @@ def bellman_ford_auto_activeset(G, n, max_iter, source=0, xp=np):
 
 
 @compile(optimizations=[])
-def bellman_ford_activeset(G, n, max_iter, source=0, xp=np):
+def bellman_ford_activeset(G, n, max_iter, xp, source=0):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
     active = xp.zeros(n, dtype=bool)
@@ -124,7 +124,7 @@ def run_benchmark():
 
     # Warmup / JIT compilation
     t0 = time.perf_counter()
-    res_ft_auto_act = bellman_ford_auto_activeset(G, n, n, source=source, xp=ft)
+    res_ft_auto_act = bellman_ford_auto_activeset(G, n, n, ft, source=source)
     jit_time_auto_act = (time.perf_counter() - t0) * 1000.0
     arr_ft_auto_act = ft.to_numpy(res_ft_auto_act)
     print(f"  First run (JIT + Execution): {jit_time_auto_act:.2f} ms")
@@ -132,7 +132,7 @@ def run_benchmark():
     times_auto_act = []
     for _ in range(5):
         t0 = time.perf_counter()
-        res = bellman_ford_auto_activeset(G, n, n, source=source, xp=ft)
+        res = bellman_ford_auto_activeset(G, n, n, ft, source=source)
         times_auto_act.append((time.perf_counter() - t0) * 1000.0)
     mean_auto_act = np.mean(times_auto_act)
     std_auto_act = np.std(times_auto_act)
@@ -147,7 +147,7 @@ def run_benchmark():
 
     # Warmup / JIT compilation
     t0 = time.perf_counter()
-    res_ft_act = bellman_ford_activeset(G, n, n, source=source, xp=ft)
+    res_ft_act = bellman_ford_activeset(G, n, n, ft, source=source)
     jit_time_act = (time.perf_counter() - t0) * 1000.0
     arr_ft_act = ft.to_numpy(res_ft_act)
     print(f"  First run (JIT + Execution): {jit_time_act:.2f} ms")
@@ -156,7 +156,7 @@ def run_benchmark():
     times_act = []
     for _ in range(5):
         t0 = time.perf_counter()
-        res = bellman_ford_activeset(G, n, n, source=source, xp=ft)
+        res = bellman_ford_activeset(G, n, n, ft, source=source)
         times_act.append((time.perf_counter() - t0) * 1000.0)
     mean_act = np.mean(times_act)
     std_act = np.std(times_act)
@@ -171,7 +171,7 @@ def run_benchmark():
 
     # Warmup / JIT compilation
     t0 = time.perf_counter()
-    res_ft_std = bellman_ford_standard(G, n, converge_iters, source=source, xp=ft)
+    res_ft_std = bellman_ford_standard(G, n, converge_iters, ft, source=source)
     arr_ft_std = ft.to_numpy(res_ft_std)
     jit_time_std = (time.perf_counter() - t0) * 1000.0
     print(f"  First run (JIT + Execution): {jit_time_std:.2f} ms")
@@ -180,7 +180,7 @@ def run_benchmark():
     times_std = []
     for _ in range(5):
         t0 = time.perf_counter()
-        res = bellman_ford_standard(G, n, converge_iters, source=source, xp=ft)
+        res = bellman_ford_standard(G, n, converge_iters, ft, source=source)
         _ = ft.to_numpy(res)
         times_std.append((time.perf_counter() - t0) * 1000.0)
     mean_std = np.mean(times_std)

@@ -21,7 +21,7 @@ def build_loop_invariant_analysis(fn):
     return cfg, analysis, numbered_prgm
 
 
-def bellman_ford_fn(G, n, source=0, xp=np):
+def bellman_ford_fn(G, n, xp, source=0):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
     t = 0
@@ -31,7 +31,7 @@ def bellman_ford_fn(G, n, source=0, xp=np):
     return D
 
 
-def loop_with_invariants_fn(G, n, xp=np):
+def loop_with_invariants_fn(G, n, xp):
     D = xp.full(n, xp.inf)
     t = 0
     while t < n:

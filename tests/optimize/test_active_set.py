@@ -1,4 +1,5 @@
 import ast
+import finch as ft
 import numpy as np
 import pytest
 from scipy.sparse.csgraph import shortest_path
@@ -11,7 +12,7 @@ from glam.frontend.parser import (
 from glam.optimize import active_set_optimization
 
 
-def bellman_ford(G, n, source=0, xp=np):
+def bellman_ford(G, n, xp, source=0):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
     t = 0
@@ -21,7 +22,7 @@ def bellman_ford(G, n, source=0, xp=np):
     return D
 
 
-def bellman_ford_activeset(G, n, source=0, xp=np):
+def bellman_ford_activeset(G, n, xp, source=0):
     D = xp.full(n, xp.inf)
     active_D = xp.full(n, True, dtype=bool)
     D[source] = 0.0
@@ -84,7 +85,7 @@ def test_numerical_correctness(sample_graph, source_idx):
     opt_glam = active_set_optimization(glam_fn)
     opt_fn = glam_function_to_python_function(opt_glam)
 
-    res = opt_fn(sample_graph, n, source=source_idx, xp=np)
+    res = opt_fn(sample_graph, n, ft, source=source_idx)
     scipy_res = shortest_path(sample_graph, method="BF", indices=source_idx)
 
-    np.testing.assert_allclose(res, scipy_res)
+    np.testing.assert_allclose(ft.to_numpy(res), scipy_res)
