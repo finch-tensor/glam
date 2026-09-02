@@ -79,6 +79,7 @@ def bellman_ford(G, n, source=0, xp=np):
     D[source] = 0.0
     t = 0
     while t < n:
+        # shouldnt this be just xp.min(D[:, None] + G, axis=0)
         D = xp.minimum(D, xp.min(D[:, None] + G, axis=0))
         t += 1
     return D

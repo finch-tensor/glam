@@ -471,6 +471,9 @@ class GlamPrinterContext(Context):
                 else:
                     self.exec(f"{feed}return ({', '.join(self(v) for v in values)})")
                 return None
+            case Break():
+                self.exec(f"{feed}break")
+                return None
             case Function(name, params, body, defaults):
                 param_strs = []
                 num_params = len(params)

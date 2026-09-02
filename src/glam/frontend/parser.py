@@ -146,6 +146,8 @@ class _GlamFunctionParser:
                         return glm.Return(tuple(self._parse_expr(elt) for elt in elts))
                     case _:
                         return glm.Return((self._parse_expr(value),))
+            case ast.Break():
+                return glm.Break()
             case ast.FunctionDef() | ast.AsyncFunctionDef():
                 raise self._unsupported(
                     stmt,
@@ -413,6 +415,8 @@ class _GlamToPythonAST:
                         ctx=ast.Load(),
                     )
                 )
+            case glm.Break():
+                return ast.Break()
             case _:
                 raise ValueError(
                     f"Unsupported glam statement type: {type(stmt).__name__}"
@@ -471,6 +475,30 @@ class _GlamToPythonAST:
                     return ast.Tuple(
                         elts=[self._expr_to_ast(arg) for arg in args],
                         ctx=ast.Load(),
+                    )
+                if (
+                    isinstance(fn, glm.Literal)
+                    and fn.val is getattr
+                    and len(args) == 2
+                    and isinstance(args[1], glm.Literal)
+                    and isinstance(args[1].val, str)
+                    and args[1].val.isidentifier()
+                ):
+                    return ast.Attribute(
+                        value=self._expr_to_ast(args[0]),
+                        attr=args[1].val,
+                        ctx=ast.Load(),
+                    )
+                if (
+                    isinstance(fn, glm.Literal)
+                    and fn.val in _REV_UNARY_OPS
+                    and len(args) == 1
+                    and len(kwargs) == 0
+                ):
+                    unary_op_cls = _REV_UNARY_OPS[fn.val]
+                    return ast.UnaryOp(
+                        op=unary_op_cls(),
+                        operand=self._expr_to_ast(args[0]),
                     )
                 keywords = [
                     ast.keyword(arg=kw.arg, value=self._expr_to_ast(kw.value))
