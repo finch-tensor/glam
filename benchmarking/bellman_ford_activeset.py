@@ -76,7 +76,7 @@ DEBUG_COMPILE_JULIA = DebuggingLogicNormalizer(
 set_default_scheduler(DEBUG_COMPILE_JULIA)
 
 
-@compile
+@compile(optimizations=[])
 def bellman_ford_activeset(G, n, source=0, xp=np):
     D = xp.full(n, xp.inf)
     D[source] = 0.0

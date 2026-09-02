@@ -29,7 +29,7 @@ JULIA_SCHEDULER = LogicExecutor(
 set_default_scheduler(JULIA_SCHEDULER)
 
 
-@compile
+@compile(optimizations=[])
 def bellman_ford_standard(G, n, max_iter, source=0, xp=np):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
@@ -40,7 +40,7 @@ def bellman_ford_standard(G, n, max_iter, source=0, xp=np):
     return D
 
 
-@compile
+@compile(optimizations=[])
 def bellman_ford_activeset(G, n, max_iter, source=0, xp=np):
     D = xp.full(n, xp.inf)
     D[source] = 0.0
