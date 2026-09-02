@@ -23,17 +23,14 @@ def bellman_ford(G, n, source=0, xp=np):
 
 def bellman_ford_activeset(G, n, source=0, xp=np):
     D = xp.full(n, xp.inf)
-    active = xp.zeros(n, dtype=bool)
+    active_D = xp.full(n, True, dtype=bool)
     D[source] = 0.0
-    active[source] = True
     t = 0
-    while t < n and xp.any(active):
-        D_active = xp.where(active, D, xp.inf)
-        new_dists = xp.min(D_active[:, None] + G, axis=0)
-        new_active = new_dists < D
-        D = xp.minimum(D, new_dists)
-        active = new_active
+    while t < n and xp.any(active_D):
+        D_old = D
+        D = xp.minimum(D, xp.min(xp.where(active_D, D, xp.inf)[:, None] + G, axis=0))
         t = t + 1
+        active_D = D - D_old
     return D
 
 

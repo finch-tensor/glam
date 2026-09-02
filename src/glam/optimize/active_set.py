@@ -3,7 +3,7 @@ from __future__ import annotations
 import operator
 from typing import Any, cast
 
-from finch.symbolic import Chain, PostWalk, Rewrite
+from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
 from finch.symbolic.dataflow import ControlFlowGraph
 
 from ..analyze import (
@@ -96,9 +96,9 @@ def _get_array_module_var(prgm: GlamNode) -> Variable:
 
 
 def _replace_variable_in_expr(
-    expr: GlamNode, target: Variable, replacement: Variable
+    expr: GlamNode, target: Variable, replacement: GlamNode
 ) -> GlamNode:
-    """Replace occurrences of target variable with replacement variable in an expression."""
+    """Replace occurrences of target variable with replacement in an expression."""
 
     def _visitor(node: GlamNode) -> GlamNode:
         if isinstance(node, Variable) and node.name == target.name:
@@ -115,20 +115,16 @@ class ActiveSetPass:
     Loops through basic blocks in the CFG:
     4.1. If the basic block is not within a loop (using LoopInfo API), continues to next basic block.
     4.2. If the basic block is within a loop:
-         4.2.1. For each statement with >= 1 non-loop-invariant variable in RHS
-                and an idempotent operation:
-                - Dict 1 (marked_stmts): keyed by statement id, values = non-loop-invariant variables.
-                - Dict 2 (active_vars_needed): marks all these non-loop-invariant variables as True.
-         4.2.2. Pre-loop and loop exit active set handling:
-                - Inserts pre-loop active set initialization.
-                - Updates While loop condition to include active set check.
-         4.2.3. Modifies all marked statements from 4.2.1:
-                Transforms from A = <idem-op>(B, C) to:
-                B_active = B.where(active, B, identity)
-                new_dists = <idem-op>(B_active, C)
-                new_active = new_dists < B
-                A = <idem-op>(A, new_dists)
-                active = new_active
+         4.2.1. For each statement with >= 1 loop-dependent variable (use loop invariant analysis) in RHS and an idempotent operation:
+                - Dict 1 (marked_stmts): keyed by statement id, values = loop-dependent variables.
+                - Dict 2 (active_vars_needed): use reaching defn analysis result to figure out which defn these variables map to and mark those definitions as needing to produce an active set
+                - Dict 3 (loop): append to the loop with the active set name 
+         4.2.3. Loop through all basic blocks
+            - [Active set initialization] When you reach a definition that needs to produce an active set append a statement after the definition which a creates a new variable with the same name as original prefixed with active (look at finch's gensym to get unique name) the tensor shape should be same as that of the definied variable just of a bool type initially set to all true
+            - [stopping condition] When the basic block is a loop header append to the loop header with the condition that and atleast one of the active sets in the loop have any true
+            - [using active sets] when you reach a marked statement that needs to use an active set fetch the created active set and transform statement A = <idem-op>(B, C) [assuming B needs active set] to A = <idem-op>(A, <idem-op>(B.where(B_active, B, identity of idem-op), C))
+            also append gensym(B_old) = B (you will need to keep track of this B_old to use at the end). For other consumers of B using the same definition we dont need to emit a new B_old we can just reuse this one
+            - [updating active sets] At the end of the loop ensure you add active = B - B_old
     """
 
     def __init__(
@@ -143,10 +139,16 @@ class ActiveSetPass:
 
     def run(self, prgm: GlamNode) -> GlamNode:
         xp_var = _get_array_module_var(prgm)
+        nspc = Namespace(prgm)
 
         # 4.2.1: Dicts to record marked statements and active set variables
+        # Dict 1 (marked_stmts): keyed by statement id, values = loop-dependent variables
         marked_stmts: dict[int, list[Variable]] = {}
-        active_vars_needed: dict[Variable, bool] = {}
+        # Dict 2 (active_vars_needed): defn -> active_var
+        active_vars_needed: dict[Definition, Variable] = {}
+        var_to_active_var: dict[str, Variable] = {}
+        # Dict 3 (loop): loop header block id -> list of active set variables
+        loop_active_sets: dict[str, list[Variable]] = {}
 
         # 4.1 & 4.2: Loop through basic blocks
         for block in self.cfg.blocks.values():
@@ -160,108 +162,154 @@ class ActiveSetPass:
                 match stmt:
                     case NumberedStatement(Assign(_lhs, rhs), sid):
                         rhs_vars = get_variables_in_stmt(rhs)
-                        non_invar_vars = [
+                        loop_dep_vars = [
                             v
                             for v in rhs_vars
                             if not self.analysis.is_variable_invariant(v, block)
                         ]
                         if (
-                            non_invar_vars
+                            loop_dep_vars
                             and get_idempotent_op_info(rhs) is not None
                         ):
-                            marked_stmts[sid] = non_invar_vars
-                            for v in non_invar_vars:
-                                active_vars_needed[v] = True
+                            marked_stmts[sid] = loop_dep_vars
+                            for v in loop_dep_vars:
+                                defs = self.analysis.reaching_defs.input_states[
+                                    block.id
+                                ].get(v, set())
+                                for d in defs:
+                                    if not loop.contains(d.block_id):
+                                        if d not in active_vars_needed:
+                                            act_name = nspc.freshen(f"active_{d.var.name}")
+                                            act_var = Variable(act_name)
+                                            active_vars_needed[d] = act_var
+                                            var_to_active_var[d.var.name] = act_var
+                                            loop_list = loop_active_sets.setdefault(
+                                                loop.header.id, []
+                                            )
+                                            if act_var not in loop_list:
+                                                loop_list.append(act_var)
 
         if not marked_stmts:
             return prgm
 
-        active_var = Variable("active")
-        new_dists_var = Variable("new_dists")
-        new_active_var = Variable("new_active")
-
         # Collect pre-loop initialization statements for active set variables
         pre_loop_inits: dict[int, list[GlamStatement]] = {}
-        for target_var in active_vars_needed:
-            for block in self.cfg.blocks.values():
-                # Only inspect pre-loop blocks (not in loop)
-                if self.loop_info.is_in_loop(block):
-                    continue
-                for stmt in block.statements:
-                    match stmt:
-                        case NumberedStatement(
-                            Assign(Variable(name), rhs), sid
-                        ) if name == target_var.name:
-                            match rhs:
-                                case Call(_fn, args, _kwargs) if len(args) > 0:
-                                    shape_arg = args[0]
-                                    zeros_fn = Call(
-                                        Literal(getattr),
-                                        (xp_var, Literal("zeros")),
-                                    )
-                                    active_init = Assign(
-                                        active_var,
-                                        Call(
-                                            zeros_fn,
-                                            (shape_arg,),
-                                            (
-                                                Keyword(
-                                                    "dtype",
-                                                    Literal(bool),
-                                                ),
-                                            ),
-                                        ),
-                                    )
-                                    pre_loop_inits[sid] = [
-                                        cast(GlamStatement, stmt),
-                                        active_init,
-                                    ]
-                        case NumberedStatement(
-                            Assign(Subscript(Variable(name), slice_expr), _rhs),
-                            sid,
-                        ) if name == target_var.name:
-                            active_set = Assign(
-                                Subscript(active_var, slice_expr),
-                                Literal(True),
-                            )
-                            pre_loop_inits[sid] = [
-                                cast(GlamStatement, stmt),
-                                active_set,
-                            ]
+        for d, act_var in active_vars_needed.items():
+            if d.sid != -1:
+                shape_arg = None
+                target_sid = d.sid
+                match d.stmt:
+                    case Assign(_lhs, rhs):
+                        match rhs:
+                            case Call(_fn, args, _kwargs) if len(args) > 0:
+                                shape_arg = args[0]
+                            case _:
+                                pass
+                if shape_arg is None:
+                    for block in self.cfg.blocks.values():
+                        if self.loop_info.is_in_loop(block):
+                            continue
+                        for stmt in block.statements:
+                            match stmt:
+                                case NumberedStatement(
+                                    Assign(Variable(name), rhs), sid
+                                ) if name == d.var.name:
+                                    target_sid = sid
+                                    match rhs:
+                                        case Call(_fn, args, _kwargs) if len(args) > 0:
+                                            shape_arg = args[0]
+                                        case _:
+                                            shape_arg = Call(
+                                                Literal(getattr),
+                                                (d.var, Literal("shape")),
+                                            )
+                if shape_arg is None:
+                    shape_arg = Call(
+                        Literal(getattr), (d.var, Literal("shape"))
+                    )
 
-        # 4.2.3 & 4.2.2 AST Transformations
+                full_fn = Call(Literal(getattr), (xp_var, Literal("full")))
+                active_init = Assign(
+                    act_var,
+                    Call(
+                        full_fn,
+                        (shape_arg, Literal(True)),
+                        (Keyword("dtype", Literal(bool)),),
+                    ),
+                )
+                pre_loop_inits[target_sid] = active_init
+
+        old_vars: dict[str, Variable] = {}
+        emitted_old: set[str] = set()
+
+        # 4.2.3: AST Transformations
         def _visitor(node: GlamNode) -> GlamNode:
             match node:
-                # Pre-loop active set initialization
+                # [Active set initialization]
                 case NumberedStatement(stmt, sid) if sid in pre_loop_inits:
-                    return Block(tuple(pre_loop_inits[sid]))
+                    return Block(
+                        (
+                            NumberedStatement(stmt, sid),
+                            pre_loop_inits[sid],
+                        )
+                    )
 
-                # Loop condition: while cond and xp.any(active)
+                # [stopping condition] & [updating active sets]
                 case While(cond, body):
-                    any_fn = Call(
-                        Literal(getattr), (xp_var, Literal("any"))
-                    )
-                    any_active = Call(any_fn, (active_var,))
-                    new_cond = BinaryOp(
-                        cond, Literal(operator.and_), any_active
-                    )
-                    return While(new_cond, body)
+                    loop_acts = list(var_to_active_var.values())
+                    if loop_acts:
+                        any_fn = Call(
+                            Literal(getattr), (xp_var, Literal("any"))
+                        )
+                        act_conds = [Call(any_fn, (av,)) for av in loop_acts]
+                        combined_act_cond = act_conds[0]
+                        for c in act_conds[1:]:
+                            combined_act_cond = BinaryOp(
+                                combined_act_cond, Literal(operator.or_), c
+                            )
+                        new_cond = BinaryOp(
+                            cond, Literal(operator.and_), combined_act_cond
+                        )
+                    else:
+                        new_cond = cond
 
-                # 4.2.3: Modify marked statements from 4.2.1
+                    # Append active = B - B_old at end of loop body
+                    updated_body_stmts = list(body.body)
+                    for target_name, b_old_var in old_vars.items():
+                        b_var = Variable(target_name)
+                        act_var = var_to_active_var.get(
+                            target_name, Variable(f"active_{target_name}")
+                        )
+                        active_update = Assign(
+                            act_var,
+                            BinaryOp(b_var, Literal(operator.sub), b_old_var),
+                        )
+                        updated_body_stmts.append(active_update)
+
+                    return While(new_cond, Block(tuple(updated_body_stmts)))
+
+                # [using active sets]
                 case NumberedStatement(Assign(lhs, rhs), sid) if sid in marked_stmts:
-                    non_invar_vars = marked_stmts[sid]
-                    target_var = non_invar_vars[0]
+                    loop_dep_vars = marked_stmts[sid]
+                    target_var = loop_dep_vars[0]
+                    act_var = var_to_active_var.get(
+                        target_var.name, Variable(f"active_{target_var.name}")
+                    )
+
+                    if target_var.name not in old_vars:
+                        old_vars[target_var.name] = Variable(
+                            nspc.freshen(f"{target_var.name}_old")
+                        )
+
+                    b_old_var = old_vars[target_var.name]
+                    stmts_to_emit: list[GlamStatement] = []
+                    if target_var.name not in emitted_old:
+                        stmts_to_emit.append(Assign(b_old_var, target_var))
+                        emitted_old.add(target_var.name)
 
                     op_info = get_idempotent_op_info(rhs)
                     identity_attr = (
                         op_info[1].get("identity_attr") if op_info else "inf"
-                    )
-
-                    b_active_var = Variable(f"{target_var.name}_active")
-
-                    # B_active = xp.where(active, B, identity element)
-                    where_fn = Call(
-                        Literal(getattr), (xp_var, Literal("where"))
                     )
                     if identity_attr is not None:
                         if identity_attr.startswith("-"):
@@ -286,88 +334,39 @@ class ActiveSetPass:
                             else Literal(float("inf"))
                         )
 
-                    b_active_stmt = Assign(
-                        b_active_var,
-                        Call(where_fn, (active_var, target_var, inf_val)),
+                    where_fn = Call(
+                        Literal(getattr), (xp_var, Literal("where"))
                     )
+                    where_call = Call(where_fn, (act_var, target_var, inf_val))
 
-                    # Transform rhs by substituting target_var with b_active_var
                     match rhs:
                         case Call(fn, args, kwargs) if (
                             len(args) == 2
                             and isinstance(args[0], Variable)
                             and args[0].name == target_var.name
                         ):
-                            # xp.minimum(D, inner)
                             second_arg = args[1]
                             transformed_inner = _replace_variable_in_expr(
-                                second_arg, target_var, b_active_var
-                            )
-                            new_dists_stmt = Assign(
-                                new_dists_var, transformed_inner
-                            )
-                            new_active_stmt = Assign(
-                                new_active_var,
-                                Compare(
-                                    new_dists_var,
-                                    Literal(operator.lt),
-                                    target_var,
-                                ),
+                                second_arg, target_var, where_call
                             )
                             update_stmt = Assign(
                                 lhs,
-                                Call(fn, (target_var, new_dists_var), kwargs),
-                            )
-                            active_update_stmt = Assign(
-                                active_var, new_active_var
-                            )
-                            return Block(
-                                (
-                                    b_active_stmt,
-                                    new_dists_stmt,
-                                    new_active_stmt,
-                                    update_stmt,
-                                    active_update_stmt,
-                                )
+                                Call(fn, (target_var, transformed_inner), kwargs),
                             )
                         case _:
-                            # Direct xp.min(D[:, None] + G, axis=0)
                             transformed_rhs = _replace_variable_in_expr(
-                                rhs, target_var, b_active_var
-                            )
-                            new_dists_stmt = Assign(
-                                new_dists_var, transformed_rhs
-                            )
-                            new_active_stmt = Assign(
-                                new_active_var,
-                                Compare(
-                                    new_dists_var,
-                                    Literal(operator.lt),
-                                    target_var,
-                                ),
+                                rhs, target_var, where_call
                             )
                             minimum_fn = Call(
                                 Literal(getattr), (xp_var, Literal("minimum"))
                             )
                             update_stmt = Assign(
                                 lhs,
-                                Call(
-                                    minimum_fn,
-                                    (target_var, new_dists_var),
-                                ),
+                                Call(minimum_fn, (target_var, transformed_rhs)),
                             )
-                            active_update_stmt = Assign(
-                                active_var, new_active_var
-                            )
-                            return Block(
-                                (
-                                    b_active_stmt,
-                                    new_dists_stmt,
-                                    new_active_stmt,
-                                    update_stmt,
-                                    active_update_stmt,
-                                )
-                            )
+
+                    stmts_to_emit.append(update_stmt)
+                    return Block(tuple(stmts_to_emit))
 
                 case _:
                     return node
