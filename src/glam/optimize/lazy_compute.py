@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import cast
 
 from finch.interface import compute, defer
-from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
+from finch.symbolic import Chain, Namespace, PostWalk, Rewrite, reset_gensym
 
 from ..analyze import (
     LivenessAnalysis,
+    get_lhs_variables,
     get_variables_in_stmt,
     glam_build_cfg,
     glam_desugar,
@@ -30,6 +31,7 @@ def maybedefer(arrs):
     """
     Wrap tensors in defer if they are multi-dimensional array-like objects.
     """
+    reset_gensym()
     return tuple(
         defer(arr) if isinstance(getattr(arr, "ndim", None), int) else arr
         for arr in arrs
@@ -85,10 +87,11 @@ def _insert_compute(
         match node:
             # In the case of returns, assign expressions, compute, and return
             case NumberedStatement(Return(ret_expr), sid) if sid == compute_sid:
+                return_vars_to_defer = set()
                 for expr in ret_expr:
                     for var in get_variables_in_stmt(expr):
-                        vars.add(var)
-                lazy_vars = tuple(sorted(vars, key=lambda var: var.name))
+                        return_vars_to_defer.add(var)
+                lazy_vars = tuple(sorted(return_vars_to_defer, key=lambda var: var.name))
                 lazy_vars_tuple = Call(Literal(tuple), lazy_vars)
                 lazies = (
                     Assign(
@@ -99,7 +102,7 @@ def _insert_compute(
                 exprs_to_compute = ()
                 return_vars = ()
                 for i, expr in enumerate(ret_expr):
-                    if isinstance(expr, Variable) and expr in vars:
+                    if isinstance(expr, Variable) and expr in return_vars_to_defer:
                         return_vars += (expr,)
                     else:
                         new_var = Variable(nspc.freshen("ret_" + str(i)))
@@ -114,6 +117,8 @@ def _insert_compute(
                 )
                 return Block(lazies + exprs_to_compute + (Return(return_vars),))
             case NumberedStatement(stmt, sid) if sid == compute_sid:
+                if not vars:
+                    return node
                 compute_vars = tuple(sorted(vars, key=lambda var: var.name))
                 compute_vars_tuple = Call(Literal(tuple), compute_vars)
                 computes = (
@@ -158,6 +163,16 @@ def _unnest_block(node: GlamNode) -> GlamNode:
             return node
 
 
+def _get_lhs_non_identity(stmt: GlamNode) -> set[Variable]:
+    match stmt:
+        case NumberedStatement(Assign(Variable(n1), Variable(n2)), _) if n1 == n2:
+            return set()
+        case Assign(Variable(n1), Variable(n2)) if n1 == n2:
+            return set()
+        case _:
+            return get_lhs_variables(stmt)
+
+
 def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
     """
     Insert defer/maybedefer and compute calls around basic blocks based on liveness analysis.
@@ -175,11 +190,21 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
         live_inputs = set(
             liveness.output_states[block.id].keys()
         )  # Backwards analysis: live inputs are block output state
+
+        block_defs: set[Variable] = set()
+        for s in block.statements:
+            block_defs.update(_get_lhs_non_identity(s))
+
+        lazy_vars = live_inputs.intersection(block_defs)
+        compute_vars = live_outputs.intersection(block_defs)
+
         min_id, max_id = _get_stmt_bounds(block.statements)
-        numbered_prgm = _insert_lazy(numbered_prgm, min_id, live_inputs)
-        numbered_prgm = _insert_compute(
-            numbered_prgm, max_id, live_outputs, nspc
-        )
+        if lazy_vars and min_id != -1:
+            numbered_prgm = _insert_lazy(numbered_prgm, min_id, lazy_vars)
+        if compute_vars and max_id != -1:
+            numbered_prgm = _insert_compute(
+                numbered_prgm, max_id, compute_vars, nspc
+            )
     return Rewrite(PostWalk(Chain([_unwrap_numbered_stmt, _unnest_block])))(
         numbered_prgm
     )
