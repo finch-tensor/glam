@@ -15,7 +15,6 @@ from ..analyze import (
     get_variables_in_stmt,
     glam_build_cfg,
     glam_desugar,
-    is_block_in_loop,
     number_statements,
 )
 from ..nodes import (
@@ -114,7 +113,7 @@ class ActiveSetPass:
     Active Set Optimization pass.
 
     Loops through basic blocks in the CFG:
-    4.1. If the basic block is not within a loop, continues to next basic block.
+    4.1. If the basic block is not within a loop (using LoopInfo API), continues to next basic block.
     4.2. If the basic block is within a loop:
          4.2.1. For each statement with >= 1 non-loop-invariant variable in RHS
                 and an idempotent operation:
@@ -133,10 +132,14 @@ class ActiveSetPass:
     """
 
     def __init__(
-        self, cfg: ControlFlowGraph, analysis: LoopInvariantAnalysis
+        self,
+        cfg: ControlFlowGraph,
+        analysis: LoopInvariantAnalysis,
+        loop_info: LoopInfo | None = None,
     ) -> None:
         self.cfg = cfg
         self.analysis = analysis
+        self.loop_info = loop_info if loop_info is not None else analysis.loop_info
 
     def run(self, prgm: GlamNode) -> GlamNode:
         xp_var = _get_array_module_var(prgm)
@@ -147,9 +150,12 @@ class ActiveSetPass:
 
         # 4.1 & 4.2: Loop through basic blocks
         for block in self.cfg.blocks.values():
-            if not self.analysis.loop_info.is_in_loop(block):
+            # 4.1: If the basic block is not within a loop (using LoopInfo API), continue
+            loop = self.loop_info.get_loop_for(block)
+            if loop is None:
                 continue
 
+            # 4.2: If the basic block is within a loop
             for stmt in block.statements:
                 match stmt:
                     case NumberedStatement(Assign(_lhs, rhs), sid):
@@ -178,7 +184,8 @@ class ActiveSetPass:
         pre_loop_inits: dict[int, list[GlamStatement]] = {}
         for target_var in active_vars_needed:
             for block in self.cfg.blocks.values():
-                if self.analysis.loop_info.is_in_loop(block):
+                # Only inspect pre-loop blocks (not in loop)
+                if self.loop_info.is_in_loop(block):
                     continue
                 for stmt in block.statements:
                     match stmt:
@@ -398,15 +405,16 @@ def active_set_optimization(prgm: GlamNode) -> GlamNode:
     1. Numbers statements and builds CFG.
     2. Runs ReachingDefinitionsAnalysis and LoopInfo.
     3. Runs iterative LoopInvariantAnalysis pass.
-    4. Runs ActiveSetPass to transform idempotent loop statements and active set updates.
+    4. Runs ActiveSetPass using LoopInfo to transform idempotent loop statements and active set updates.
     5. Unwraps numbered statements and unnests blocks.
     """
     numbered_prgm, _ = number_statements(prgm)
     desugared_prgm = glam_desugar(numbered_prgm)
     cfg = glam_build_cfg(desugared_prgm)
 
+    loop_info = LoopInfo(cfg)
     analysis = LoopInvariantAnalysis(cfg)
-    pass_runner = ActiveSetPass(cfg, analysis)
+    pass_runner = ActiveSetPass(cfg, analysis, loop_info=loop_info)
     transformed_prgm = pass_runner.run(numbered_prgm)
 
     return Rewrite(PostWalk(Chain([_unwrap_numbered_stmt, _unnest_block])))(
