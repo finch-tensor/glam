@@ -100,11 +100,32 @@ class _GlamFunctionParser:
                     glm.Literal(tuple),
                     tuple(self._parse_target(elt) for elt in elts),
                 )
+            case ast.Subscript(value=val, slice=sl):
+                return glm.Subscript(
+                    self._parse_expr(val),
+                    self._parse_slice_or_expr(sl),
+                )
             case _:
                 raise self._unsupported(
                     target,
                     f"Unsupported assignment target: {type(target).__name__}",
                 )
+
+    def _parse_slice_or_expr(self, expr: ast.expr) -> glm.GlamExpression:
+        match expr:
+            case ast.Slice(lower=lower, upper=upper, step=step):
+                return glm.Slice(
+                    self._parse_expr(lower) if lower is not None else glm.Literal(None),
+                    self._parse_expr(upper) if upper is not None else glm.Literal(None),
+                    self._parse_expr(step) if step is not None else glm.Literal(None),
+                )
+            case ast.Tuple(elts=elts):
+                return glm.Call(
+                    glm.Literal(tuple),
+                    tuple(self._parse_slice_or_expr(elt) for elt in elts),
+                )
+            case _:
+                return self._parse_expr(expr)
 
     def _parse_stmt(self, stmt: ast.stmt) -> glm.GlamStatement:
         match stmt:
@@ -175,6 +196,17 @@ class _GlamFunctionParser:
                     self._parse_expr(func),
                     parsed_args,
                     parsed_kwargs,
+                )
+            case ast.Subscript(value=val, slice=sl):
+                return glm.Subscript(
+                    self._parse_expr(val),
+                    self._parse_slice_or_expr(sl),
+                )
+            case ast.Slice(lower=lower, upper=upper, step=step):
+                return glm.Slice(
+                    self._parse_expr(lower) if lower is not None else glm.Literal(None),
+                    self._parse_expr(upper) if upper is not None else glm.Literal(None),
+                    self._parse_expr(step) if step is not None else glm.Literal(None),
                 )
             case ast.BinOp(left=left, op=op, right=right):
                 return glm.BinaryOp(
@@ -390,6 +422,22 @@ class _GlamToPythonAST:
                     f"Unsupported glam statement type: {type(stmt).__name__}"
                 )
 
+    def _slice_or_expr_to_ast(self, sl: glm.GlamExpression) -> ast.expr:
+        match sl:
+            case glm.Slice(lower=lower, upper=upper, step=step):
+                return ast.Slice(
+                    lower=self._expr_to_ast(lower) if lower != glm.Literal(None) else None,
+                    upper=self._expr_to_ast(upper) if upper != glm.Literal(None) else None,
+                    step=self._expr_to_ast(step) if step != glm.Literal(None) else None,
+                )
+            case glm.Call(fn=glm.Literal(val=fn), args=args) if fn is tuple:
+                return ast.Tuple(
+                    elts=[self._slice_or_expr_to_ast(arg) for arg in args],
+                    ctx=ast.Load(),
+                )
+            case _:
+                return self._expr_to_ast(sl)
+
     def _target_to_ast(self, target: glm.GlamExpression) -> ast.expr:
         match target:
             case glm.Variable(name=name):
@@ -397,6 +445,12 @@ class _GlamToPythonAST:
             case glm.Call(fn=glm.Literal(val=fn), args=args) if fn is tuple:
                 return ast.Tuple(
                     elts=[self._target_to_ast(arg) for arg in args],
+                    ctx=ast.Store(),
+                )
+            case glm.Subscript(value=val, slice=sl):
+                return ast.Subscript(
+                    value=self._expr_to_ast(val),
+                    slice=self._slice_or_expr_to_ast(sl),
                     ctx=ast.Store(),
                 )
             case _:
@@ -414,6 +468,12 @@ class _GlamToPythonAST:
                 return ast.Name(id=name, ctx=ast.Load())
             case glm.Literal(val=value):
                 return self._literal_to_expr(value)
+            case glm.Subscript(value=val, slice=sl):
+                return ast.Subscript(
+                    value=self._expr_to_ast(val),
+                    slice=self._slice_or_expr_to_ast(sl),
+                    ctx=ast.Load(),
+                )
             case glm.Keyword(arg=arg, value=val):
                 return ast.keyword(arg=arg, value=self._expr_to_ast(val))
             case glm.Call(fn=fn, args=args, kwargs=kwargs):

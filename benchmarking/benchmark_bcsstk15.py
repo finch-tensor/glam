@@ -57,7 +57,7 @@ def bellman_ford_activeset(G, n, max_iter, xp, source=0):
 
 
 def load_bcsstk15():
-    mtx_path = "/Users/joelmathew/core/projects/thesis/finch-tensor/bcsstk15/bcsstk15.mtx"
+    mtx_path = "/Users/joelmathew/core/projects/thesis/benchmark-graphs/bcsstk15.mtx"
     mat = sio.mmread(mtx_path).tocsr()
     mat.data = np.abs(mat.data)
     mat.data[mat.data == 0] = 1.0

@@ -17,6 +17,7 @@ This language models simple Python functions with imperative control flow:
 - If / else
 - While
 - For
+- Subscript / Slicing
 
 Nested function declarations are intentionally not representable in this IR.
 """
@@ -139,6 +140,43 @@ class Call(GlamTree, GlamExpression):
         arg_types = [arg.result_type for arg in self.args]
         if isinstance(self.fn, Literal):
             return return_type(self.fn.val, *arg_types)
+        return None
+
+
+@dataclass(eq=True, frozen=True)
+class Slice(GlamTree, GlamExpression):
+    lower: GlamExpression = Literal(None)
+    upper: GlamExpression = Literal(None)
+    step: GlamExpression = Literal(None)
+
+    @property
+    def children(self):
+        return [self.lower, self.upper, self.step]
+
+    @classmethod
+    def from_children(cls, lower, upper, step=Literal(None)):
+        return cls(lower, upper, step)
+
+    @property
+    def result_type(self):
+        return slice
+
+
+@dataclass(eq=True, frozen=True)
+class Subscript(GlamTree, GlamExpression):
+    value: GlamExpression
+    slice: GlamExpression
+
+    @property
+    def children(self):
+        return [self.value, self.slice]
+
+    @classmethod
+    def from_children(cls, value, slice):
+        return cls(value, slice)
+
+    @property
+    def result_type(self):
         return None
 
 
@@ -387,6 +425,14 @@ class GlamPrinterContext(Context):
                 return name
             case Keyword(arg, value):
                 return f"{arg}={self(value)}"
+            case Slice(lower, upper, step):
+                l_str = self(lower) if lower != Literal(None) else ""
+                u_str = self(upper) if upper != Literal(None) else ""
+                if step != Literal(None):
+                    return f"{l_str}:{u_str}:{self(step)}"
+                return f"{l_str}:{u_str}"
+            case Subscript(value, slice):
+                return f"{self(value)}[{self(slice)}]"
             case Call(fn, args, kwargs):
                 all_args = [self(arg) for arg in args] + [self(kw) for kw in kwargs]
                 if isinstance(fn, Literal) and fn.val is tuple:
