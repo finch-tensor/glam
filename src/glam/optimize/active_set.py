@@ -9,10 +9,8 @@ from finch.symbolic.dataflow import ControlFlowGraph
 
 from ..analyze import (
     Definition,
-    Loop,
     LoopInfo,
     LoopInvariantAnalysis,
-    ReachingDefinitionsAnalysis,
     get_variables_in_stmt,
     glam_build_cfg,
     glam_desugar,
@@ -118,7 +116,7 @@ class ActiveSetPass:
          4.2.1. For each statement with >= 1 loop-dependent variable (use loop invariant analysis) in RHS and an idempotent operation:
                 - Dict 1 (marked_stmts): keyed by statement id, values = loop-dependent variables.
                 - Dict 2 (active_vars_needed): use reaching defn analysis result to figure out which defn these variables map to and mark those definitions as needing to produce an active set
-                - Dict 3 (loop): append to the loop with the active set name 
+                - Dict 3 (loop): append to the loop with the active set name
          4.2.3. Loop through all basic blocks
             - [Active set initialization] When you reach a definition that needs to produce an active set append a statement after the definition which a creates a new variable with the same name as original prefixed with active (look at finch's gensym to get unique name) the tensor shape should be same as that of the definied variable just of a bool type initially set to all true
             - [stopping condition] When the basic block is a loop header append to the loop header with the condition that and atleast one of the active sets in the loop have any true
@@ -167,27 +165,26 @@ class ActiveSetPass:
                             for v in rhs_vars
                             if not self.analysis.is_variable_invariant(v, block)
                         ]
-                        if (
-                            loop_dep_vars
-                            and get_idempotent_op_info(rhs) is not None
-                        ):
+                        if loop_dep_vars and get_idempotent_op_info(rhs) is not None:
                             marked_stmts[sid] = loop_dep_vars
                             for v in loop_dep_vars:
                                 defs = self.analysis.reaching_defs.input_states[
                                     block.id
                                 ].get(v, set())
                                 for d in defs:
-                                    if not loop.contains(d.block_id):
-                                        if d not in active_vars_needed:
-                                            act_name = nspc.freshen(f"active_{d.var.name}")
-                                            act_var = Variable(act_name)
-                                            active_vars_needed[d] = act_var
-                                            var_to_active_var[d.var.name] = act_var
-                                            loop_list = loop_active_sets.setdefault(
-                                                loop.header.id, []
-                                            )
-                                            if act_var not in loop_list:
-                                                loop_list.append(act_var)
+                                    if (
+                                        not loop.contains(d.block_id)
+                                        and d not in active_vars_needed
+                                    ):
+                                        act_name = nspc.freshen(f"active_{d.var.name}")
+                                        act_var = Variable(act_name)
+                                        active_vars_needed[d] = act_var
+                                        var_to_active_var[d.var.name] = act_var
+                                        loop_list = loop_active_sets.setdefault(
+                                            loop.header.id, []
+                                        )
+                                        if act_var not in loop_list:
+                                            loop_list.append(act_var)
 
         if not marked_stmts:
             return prgm
@@ -201,7 +198,14 @@ class ActiveSetPass:
                 match d.stmt:
                     case Assign(_lhs, rhs):
                         match rhs:
-                            case Call(_fn, args, _kwargs) if len(args) > 0:
+                            case Call(
+                                Call(
+                                    Literal(getattr),
+                                    (Variable(name), Literal("full")),
+                                ),
+                                args,
+                                _kwargs,
+                            ) if name == xp_var.name and len(args) > 0:
                                 shape_arg = args[0]
                             case _:
                                 pass
@@ -216,7 +220,14 @@ class ActiveSetPass:
                                 ) if name == d.var.name:
                                     target_sid = sid
                                     match rhs:
-                                        case Call(_fn, args, _kwargs) if len(args) > 0:
+                                        case Call(
+                                            Call(
+                                                Literal(getattr),
+                                                (Variable(xp_name), Literal("full")),
+                                            ),
+                                            args,
+                                            _kwargs,
+                                        ) if xp_name == xp_var.name and len(args) > 0:
                                             shape_arg = args[0]
                                         case _:
                                             shape_arg = Call(
@@ -224,9 +235,7 @@ class ActiveSetPass:
                                                 (d.var, Literal("shape")),
                                             )
                 if shape_arg is None:
-                    shape_arg = Call(
-                        Literal(getattr), (d.var, Literal("shape"))
-                    )
+                    shape_arg = Call(Literal(getattr), (d.var, Literal("shape")))
 
                 full_fn = Call(Literal(getattr), (xp_var, Literal("full")))
                 active_init = Assign(
@@ -258,9 +267,7 @@ class ActiveSetPass:
                 case While(cond, body):
                     loop_acts = list(var_to_active_var.values())
                     if loop_acts:
-                        any_fn = Call(
-                            Literal(getattr), (xp_var, Literal("any"))
-                        )
+                        any_fn = Call(Literal(getattr), (xp_var, Literal("any")))
                         act_conds = [Call(any_fn, (av,)) for av in loop_acts]
                         combined_act_cond = act_conds[0]
                         for c in act_conds[1:]:
@@ -336,9 +343,7 @@ class ActiveSetPass:
                             else Literal(math.inf)
                         )
 
-                    where_fn = Call(
-                        Literal(getattr), (xp_var, Literal("where"))
-                    )
+                    where_fn = Call(Literal(getattr), (xp_var, Literal("where")))
                     where_call = Call(where_fn, (act_var, target_var, inf_val))
 
                     match rhs:
