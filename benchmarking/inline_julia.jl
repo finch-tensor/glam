@@ -79,7 +79,7 @@ println("="^75)
 println("Inlined Julia Active-Set Bellman-Ford on SuiteSparse HB/bcsstk15")
 println("="^75)
 
-mtx_path = "/Users/joelmathew/core/projects/thesis/finch-tensor/bcsstk15/bcsstk15.mtx"
+mtx_path = "/Users/joelmathew/core/projects/thesis/benchmark-graphs/bcsstk15.mtx"
 mat = MatrixMarket.mmread(mtx_path)
 mat = abs.(mat)
 for i in 1:length(mat.nzval)

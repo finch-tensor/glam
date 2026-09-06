@@ -20,7 +20,7 @@ set_default_scheduler(COMPILE_JULIA)
 @compile(optimizations=[])
 def bellman_ford_standard(G, n, max_iter, xp, source=0):
     D = xp.full(n, math.inf)
-    D[source] = 0.0
+    D = xp.where(xp.equal(xp.arange(n), source), 0.0, D)
     t = 0
     while t < max_iter:
         D = xp.min(xp.expand_dims(D, 1) + G, axis=0)
@@ -31,7 +31,7 @@ def bellman_ford_standard(G, n, max_iter, xp, source=0):
 @compile(optimizations=["active-set"])
 def bellman_ford_auto_activeset(G, n, max_iter, xp, source=0):
     D = xp.full(n, math.inf)
-    D[source] = 0.0
+    D = xp.where(xp.equal(xp.arange(n), source), 0.0, D)
     t = 0
     while t < max_iter:
         D = xp.min(xp.expand_dims(D, 1) + G, axis=0)
@@ -42,9 +42,9 @@ def bellman_ford_auto_activeset(G, n, max_iter, xp, source=0):
 @compile(optimizations=[])
 def bellman_ford_activeset(G, n, max_iter, xp, source=0):
     D = xp.full(n, math.inf)
-    D[source] = 0.0
+    D = xp.where(xp.equal(xp.arange(n), source), 0.0, D)
     active = xp.zeros(n, dtype=bool)
-    active[source] = True
+    active = xp.where(xp.equal(xp.arange(n), source), True, active)
     t = 0
     while t < max_iter and xp.any(active):
         D_active = xp.where(active, D, math.inf)
