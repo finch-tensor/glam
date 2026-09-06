@@ -1,4 +1,5 @@
 import ast
+import math
 import finch as ft
 import numpy as np
 import pytest
@@ -13,23 +14,23 @@ from glam.optimize import active_set_optimization
 
 
 def bellman_ford(G, n, xp, source=0):
-    D = xp.full(n, xp.inf)
+    D = xp.full(n, math.inf)
     D[source] = 0.0
     t = 0
     while t < n:
-        D = xp.min(D[:, None] + G, axis=0)
+        D = xp.min(xp.expand_dims(D, 1) + G, axis=0)
         t += 1
     return D
 
 
 def bellman_ford_activeset(G, n, xp, source=0):
-    D = xp.full(n, xp.inf)
+    D = xp.full(n, math.inf)
     active_D = xp.full(n, True, dtype=bool)
     D[source] = 0.0
     t = 0
     while t < n and xp.any(active_D):
         D_old = D
-        D = xp.minimum(D, xp.min(xp.where(active_D, D, xp.inf)[:, None] + G, axis=0))
+        D = xp.minimum(D, xp.min(xp.expand_dims(xp.where(active_D, D, math.inf), 1) + G, axis=0))
         t = t + 1
         active_D = D != D_old
     return D

@@ -5,7 +5,6 @@ from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 from ..nodes import (
     Assign,
     NumberedStatement,
-    Subscript,
     Variable,
 )
 from .liveness_analysis import get_variables_in_stmt
@@ -55,10 +54,6 @@ class LoopInvariantAnalysis:
                                 continue
 
                             rhs_vars = get_variables_in_stmt(rhs)
-                            if isinstance(lhs, Subscript):
-                                rhs_vars = rhs_vars | get_variables_in_stmt(
-                                    lhs.slice
-                                )
 
                             all_operands_invar = True
                             for v in rhs_vars:

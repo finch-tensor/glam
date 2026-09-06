@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import pytest
 
@@ -22,17 +23,17 @@ def build_loop_invariant_analysis(fn):
 
 
 def bellman_ford_fn(G, n, xp, source=0):
-    D = xp.full(n, xp.inf)
+    D = xp.full(n, math.inf)
     D[source] = 0.0
     t = 0
     while t < n:
-        D = xp.min(D[:, None] + G, axis=0)
+        D = xp.min(xp.expand_dims(D, 1) + G, axis=0)
         t = t + 1
     return D
 
 
 def loop_with_invariants_fn(G, n, xp):
-    D = xp.full(n, xp.inf)
+    D = xp.full(n, math.inf)
     t = 0
     while t < n:
         W = G * 2

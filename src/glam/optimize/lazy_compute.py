@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import cast
 
 from finch.interface import compute, defer
-from finch.symbolic import Chain, Namespace, PostWalk, Rewrite, reset_gensym
+from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
 
 from ..analyze import (
     LivenessAnalysis,
@@ -31,7 +31,6 @@ def maybedefer(arrs):
     """
     Wrap tensors in defer if they are multi-dimensional array-like objects.
     """
-    reset_gensym()
     return tuple(
         defer(arr) if isinstance(getattr(arr, "ndim", None), int) else arr
         for arr in arrs

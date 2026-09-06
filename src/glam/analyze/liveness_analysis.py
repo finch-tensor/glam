@@ -8,7 +8,6 @@ from ..nodes import (
     Call,
     GlamNode,
     NumberedStatement,
-    Subscript,
     Variable,
 )
 
@@ -47,9 +46,6 @@ class LivenessAnalysis(DataFlowAnalysis):
                     if isinstance(lhs, Variable):
                         if lhs in new_state:
                             del new_state[lhs]
-                    elif isinstance(lhs, Subscript):
-                        for var in get_variables_in_stmt(lhs):
-                            new_state[var] = True
                     elif isinstance(lhs, Call):  # Tuple unpack
                         for var in get_variables_in_stmt(lhs):
                             if var in new_state:

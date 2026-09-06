@@ -12,7 +12,6 @@ from ..nodes import (
     GlamStatement,
     Literal,
     NumberedStatement,
-    Subscript,
     Variable,
 )
 
@@ -45,18 +44,6 @@ def get_lhs_variables(stmt: GlamNode) -> set[Variable]:
             match lhs:
                 case Variable():
                     return {lhs}
-                case Subscript(val, _):
-                    if isinstance(val, Variable):
-                        return {val}
-                    var_set: set[Variable] = set()
-
-                    def _gatherer(node: GlamNode) -> GlamNode:
-                        if isinstance(node, Variable):
-                            var_set.add(node)
-                        return node
-
-                    Rewrite(PostWalk(_gatherer))(val)
-                    return var_set
                 case Call(Literal(val), args) if val is tuple:
                     res: set[Variable] = set()
 

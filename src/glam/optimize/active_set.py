@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import operator
 from typing import Any, cast
 
@@ -28,17 +29,16 @@ from ..nodes import (
     Keyword,
     Literal,
     NumberedStatement,
-    Subscript,
     Variable,
     While,
 )
 
 # Supported idempotent operations with their identity elements
 IDEMPOTENT_OPS: dict[str, dict[str, Any]] = {
-    "min": {"identity": float("inf"), "identity_attr": "inf"},
-    "max": {"identity": float("-inf"), "identity_attr": "-inf"},
-    "minimum": {"identity": float("inf"), "identity_attr": "inf"},
-    "maximum": {"identity": float("-inf"), "identity_attr": "-inf"},
+    "min": {"identity": math.inf, "identity_attr": "inf"},
+    "max": {"identity": -math.inf, "identity_attr": "-inf"},
+    "minimum": {"identity": math.inf, "identity_attr": "inf"},
+    "maximum": {"identity": -math.inf, "identity_attr": "-inf"},
     "or_": {"identity": False, "identity_attr": None},
     "and_": {"identity": True, "identity_attr": None},
 }
@@ -312,6 +312,7 @@ class ActiveSetPass:
                         op_info[1].get("identity_attr") if op_info else "inf"
                     )
                     if identity_attr is not None:
+                        math_module = Literal(math)
                         if identity_attr.startswith("-"):
                             raw_attr = identity_attr[1:]
                             inf_val = Call(
@@ -319,19 +320,20 @@ class ActiveSetPass:
                                 (
                                     Call(
                                         Literal(getattr),
-                                        (xp_var, Literal(raw_attr)),
+                                        (math_module, Literal(raw_attr)),
                                     ),
                                 ),
                             )
                         else:
                             inf_val = Call(
-                                Literal(getattr), (xp_var, Literal(identity_attr))
+                                Literal(getattr),
+                                (math_module, Literal(identity_attr)),
                             )
                     else:
                         inf_val = (
                             Literal(op_info[1]["identity"])
                             if op_info
-                            else Literal(float("inf"))
+                            else Literal(math.inf)
                         )
 
                     where_fn = Call(
