@@ -176,22 +176,57 @@ function load_bcsstk15_graph(path)
     return Tensor(graph_level), matrix, n
 end
 
-function verify_with_scipy(path)
-    G, matrix, n = load_bcsstk15_graph(path)
-    distances, iterations = bellman_ford_auto_activeset_generated(G, n, n; source=1)
+function matches_scipy(distances, matrix, n)
     scipy_csgraph = pyimport("scipy.sparse.csgraph")
     scipy_sparse = pyimport("scipy.sparse")
     scipy_matrix = scipy_sparse.csc_matrix(matrix)
     reference = pyconvert(Vector{Float64}, scipy_csgraph.shortest_path(
         scipy_matrix, method="BF", indices=0))
     generated = [distances[i] for i in 1:n]
-    matches = all(isapprox.(generated, reference; rtol=1e-8, atol=1e-10))
+    return all(isapprox.(generated, reference; rtol=1e-8, atol=1e-10))
+end
+
+function verify_with_scipy(path)
+    G, matrix, n = load_bcsstk15_graph(path)
+    distances, iterations = bellman_ford_auto_activeset_generated(G, n, n; source=1)
+    matches = matches_scipy(distances, matrix, n)
     println("Converged in $iterations iterations.")
     println("Generated Julia kernels match SciPy: $matches")
     return matches
 end
 
+"""Time the generated auto-active-set implementation as the Python benchmark does."""
+function benchmark_generated(path; runs=5)
+    G, matrix, n = load_bcsstk15_graph(path)
+    println("="^70)
+    println("Generated Julia Auto Active-Set BF on SuiteSparse HB/bcsstk15")
+    println("="^70)
+    println("Matrix: HB/bcsstk15 | Nodes (n): $n | Non-zeros: $(nnz(matrix))")
+
+    # Warmup includes Julia/Finch compilation, matching the Python benchmark.
+    t0 = time_ns()
+    distances, iterations = bellman_ford_auto_activeset_generated(G, n, n; source=1)
+    first_run_ms = (time_ns() - t0) / 1e6
+    println("First run (JIT + Execution): $(round(first_run_ms; digits=2)) ms")
+
+    matches = matches_scipy(distances, matrix, n)
+    println("Converged in $iterations iterations.")
+    println("Generated Julia kernels match SciPy: $matches")
+    matches || error("generated kernels do not match SciPy")
+
+    times_ms = Float64[]
+    for _ in 1:runs
+        t0 = time_ns()
+        bellman_ford_auto_activeset_generated(G, n, n; source=1)
+        push!(times_ms, (time_ns() - t0) / 1e6)
+    end
+    mean_ms = sum(times_ms) / length(times_ms)
+    std_ms = sqrt(sum((time - mean_ms)^2 for time in times_ms) / length(times_ms))
+    println("Execution time ($runs runs): $(round(mean_ms; digits=2)) ms ± $(round(std_ms; digits=2)) ms (min: $(round(minimum(times_ms); digits=2)) ms)")
+    return (; first_run_ms, times_ms, mean_ms, std_ms, iterations, matches)
+end
+
 if abspath(PROGRAM_FILE) == @__FILE__
     graph_path = joinpath(@__DIR__, "..", "..", "benchmark-graphs", "bcsstk15.mtx")
-    verify_with_scipy(graph_path) || error("generated kernels do not match SciPy")
+    benchmark_generated(graph_path)
 end
