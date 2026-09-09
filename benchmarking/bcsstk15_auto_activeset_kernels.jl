@@ -85,46 +85,17 @@ eval(let
     end
 end)
 
+# Store the graph by dense columns with sparse-list entries. Its `Inf` fill
+# represents non-edges. This is the generated sparse-input relaxation layout.
 eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v2 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v3 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
-        v4 = Finch.Tensor(Finch.SparseHashLevel{Int,true}(Finch.ElementLevel(Inf, Float64[]), 1, 1, Finch.PlusOneVector(Int64[]), UInt8[], Tuple{Int64,Int64,Int64}[], Int64[], Finch.PlusOneVector(Int64[])))
-        v5 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
-        v6 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
-    Finch.@finch_kernel function kernel_68bbe7ff8aff46e9ae4b7ac69e30593f(v0,v1,v2,v3,v4,v5,v6)
-        v4 .= Inf
-        for v7 = _
-            for v8 = _
-                v4[v8] <<min>>= (ifelse(v1[v7],v0[v7],v2[]) + v3[v8,v7])
-            end
-        end
-        v5 .= 0.0
-        for v9 = _
-            v5[v9] = min(v0[v9],v4[v9])
-        end
-        v6 .= false
-        for v10 = _
-            v6[v10] = (v5[v10] != v0[v10])
-        end
-        return v5,v6
-    end
-end)
-
-# This is the relaxation kernel emitted by the Python benchmark when `G` is
-# built with `ft.asarray(mat.toarray())`: both tensor dimensions are dense.
-# Keep this separate from the older sparse-input capture above so this file can
-# be used to compare the same storage representation as the Python path.
-eval(let
-        v0 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
-        v1 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
-        v2 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
-        v3 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v4 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1))
         v5 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
-    Finch.@finch_kernel function kernel_dense_auto_activeset(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_68bbe7ff8aff46e9ae4b7ac69e30593f(v0,v1,v2,v3,v4,v5,v6)
         v4 .= Inf
         for v7 = _
             for v8 = _
@@ -177,12 +148,10 @@ function bellman_ford_auto_activeset_generated(G, n, max_iter; source=1)
     while iteration < max_iter
         any_active = kernel_6382a16461574f4092531d21bdcd1269(active, any_active).v1
         !any_active[] && break
-        # The dense-input Python kernel also materializes its min-reduction
-        # accumulator densely (its fourth argument is a DenseLevel).
         tentative = Tensor(Dense(Element(Inf)), n)
         next_distances = Tensor(Dense(Element(0.0)), n)
         next_active = Tensor(Dense(Element(false)), n)
-        result = kernel_dense_auto_activeset(
+        result = kernel_68bbe7ff8aff46e9ae4b7ac69e30593f(
             distances, active, inactive_distance, G, tentative, next_distances, next_active)
         distances, active = result.v5, result.v6
         iteration += 1
@@ -198,13 +167,14 @@ function load_bcsstk15_graph(path)
     # lockstep with ``load_bcsstk15`` in benchmark_bcsstk15.py.
     matrix[diagind(matrix)] .= 0.0
     n = size(matrix, 1)
-    # Match Python's `graph = mat.toarray()` followed by replacement of every
-    # zero with Inf and restoration of the zero-cost diagonal. This deliberately
-    # creates a dense × dense Finch tensor, including explicit Inf non-edges.
-    graph = Matrix(matrix)
-    graph[graph .== 0.0] .= Inf
-    graph[diagind(graph)] .= 0.0
-    return Tensor(Dense(Dense(Element(0.0))), graph), matrix, n
+    # SparseList's `Inf` fill represents omitted entries as non-edges. The
+    # captured Python kernel uses zero-based sparse-list coordinates, which
+    # `PlusOneVector` exposes as Finch's one-based coordinates.
+    graph = Tensor(Finch.DenseLevel(Finch.SparseListLevel(
+        Finch.ElementLevel(Inf, copy(matrix.nzval)), n,
+        Finch.PlusOneVector(matrix.colptr .- 1),
+        Finch.PlusOneVector(matrix.rowval .- 1)), n))
+    return graph, matrix, n
 end
 
 function matches_scipy(distances, matrix, n)
@@ -270,10 +240,17 @@ function benchmark_generated(path; runs=5)
     matches || error("generated kernels do not match SciPy")
 
     times_ms = Float64[]
+    timed_matches = Bool[]
     for _ in 1:runs
         t0 = time_ns()
-        bellman_ford_auto_activeset_generated(G, n, n; source=1)
+        timed_distances, _ = bellman_ford_auto_activeset_generated(G, n, 39; source=1)
         push!(times_ms, (time_ns() - t0) / 1e6)
+        timed_generated = [timed_distances[i] for i in 1:n]
+        push!(timed_matches, all(isapprox.(timed_generated, reference; rtol=1e-8, atol=1e-10)))
+    end
+    println("  Timed runs (39 iterations each):")
+    for (run, elapsed_ms) in enumerate(times_ms)
+        println("    Run $run: $(round(elapsed_ms; digits=2)) ms (matches SciPy: $(timed_matches[run]))")
     end
     mean_ms = sum(times_ms) / length(times_ms)
     std_ms = sqrt(sum((time - mean_ms)^2 for time in times_ms) / length(times_ms))
@@ -282,7 +259,7 @@ function benchmark_generated(path; runs=5)
     println("Summary of Performance Comparison")
     println("="^70)
     println("  SciPy sparse BF:                      $(round(scipy_time_ms; digits=2)) ms")
-    println("  Auto Active-Set Finch (39 iters):      $(round(mean_ms; digits=2)) ms")
+    println("  Auto Active-Set Finch (timed 39 iters): $(round(mean_ms; digits=2)) ms")
     println("="^70)
     return (; scipy_time_ms, first_run_ms, times_ms, mean_ms, std_ms, iterations, matches)
 end
