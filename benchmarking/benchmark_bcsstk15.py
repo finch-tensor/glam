@@ -5,21 +5,11 @@ import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
 
 import finch as ft
-from finch.autoschedule import (
-    COMPILE_JULIA,
-    set_default_scheduler,
-    with_default_scheduler,
-)
-from glam import compile
+from finch.autoschedule import set_default_scheduler, with_default_scheduler
+from glam import COMPILE_JULIA, compile
 
 # Setup Julia compiled scheduler
 set_default_scheduler(COMPILE_JULIA)
-
-
-# Correctness-check note: the Julia scheduler may return a SparseHash result.
-# `ft.to_numpy` only reshapes a tensor's physical value buffer, so it does not
-# preserve SparseHash logical index order. Reformat such results to a dense
-# tensor in Julia before comparing them with SciPy.
 @compile(optimizations=[])
 def bellman_ford_standard(G, n, max_iter, xp, source=0):
     D = xp.full(n, math.inf)
@@ -79,8 +69,10 @@ def load_bcsstk15():
     # Materialize CSR as Dense(SparseList) with Inf implicit fill: absent edges
     # have infinite cost while the explicitly stored zero-cost diagonal remains
     # available to the min-plus update.
-    graph_format = ft.fiber_tensor(ft.dense(ft.sparse_list(ft.element(math.inf))))
-    G = ft.asarray(mat, format=graph_format)
+    G = ft.FiberTensor.from_scipy_csr(mat)
+    G.lvl.lvl.lvl._format = G.lvl.lvl.lvl._format.with_fill(
+        np.asarray(math.inf, dtype=mat.data.dtype)[()]
+    )
     return G, mat, n
 
 

@@ -3,8 +3,9 @@
 from pathlib import Path
 
 import finch as ft
-from finch.autoschedule import COMPILE_JULIA, with_default_scheduler
+from finch.autoschedule import with_default_scheduler
 from finch.compile_jl.compiler import CompiledJLKernel
+from glam import COMPILE_JULIA
 
 from benchmark_bcsstk15 import bellman_ford_auto_activeset, load_bcsstk15
 
