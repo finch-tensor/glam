@@ -17,6 +17,10 @@ from glam import compile
 set_default_scheduler(COMPILE_JULIA)
 
 
+# Correctness-check note: the Julia scheduler may return a SparseHash result.
+# `ft.to_numpy` only reshapes a tensor's physical value buffer, so it does not
+# preserve SparseHash logical index order. Reformat such results to a dense
+# tensor in Julia before comparing them with SciPy.
 @compile(optimizations=[])
 def bellman_ford_standard(G, n, max_iter, xp, source=0):
     D = xp.full(n, math.inf)
@@ -61,15 +65,23 @@ def load_bcsstk15():
     mat = sio.mmread(mtx_path).tocsr()
     mat.data = np.abs(mat.data)
     mat.data[mat.data == 0] = 1.0
-    mat.setdiag(0.0)
+    mat.sum_duplicates()
+    # Keep zero-cost self-edges as explicitly stored sparse entries; do not
+    # call eliminate_zeros() after this assignment.
+    mat.setdiag(np.zeros(mat.shape[0], dtype=mat.dtype))
+    mat.sort_indices()
+    # The Julia kernels use Int64 sparse coordinates.  SciPy commonly loads
+    # Matrix Market data with Int32 indices, which otherwise produces a kernel
+    # signature mismatch for the Dense(SparseList) representation.
+    mat.indices = mat.indices.astype(np.int64, copy=False)
+    mat.indptr = mat.indptr.astype(np.int64, copy=False)
     n = mat.shape[0]
 
-    # Dense storage makes absent edges explicit as infinite-cost edges while
-    # preserving the zero-cost self edges required by the bare min-plus update.
-    graph = mat.toarray()
-    graph[graph == 0] = math.inf
-    np.fill_diagonal(graph, 0.0)
-    G = ft.asarray(graph)
+    # Materialize CSR as Dense(SparseList) with Inf implicit fill: absent edges
+    # have infinite cost while the explicitly stored zero-cost diagonal remains
+    # available to the min-plus update.
+    graph_format = ft.fiber_tensor(ft.dense(ft.sparse_list(ft.element(math.inf))))
+    G = ft.asarray(mat, format=graph_format)
     return G, mat, n
 
 
