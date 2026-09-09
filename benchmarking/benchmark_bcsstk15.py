@@ -5,9 +5,6 @@ import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
 
 import finch as ft
-from finch.algebra import ftype
-from finch.codegen import NumpyBuffer
-from finch.tensor import DenseLevel, ElementLevel, FiberTensor, SparseListLevel
 from finch.autoschedule import (
     COMPILE_JULIA,
     set_default_scheduler,
@@ -20,42 +17,13 @@ from glam import compile
 set_default_scheduler(COMPILE_JULIA)
 
 
-def as_finch_csr_with_fill(matrix, fill_value):
-    """Wrap a canonical SciPy CSR matrix with a nonzero implicit fill value."""
-    if not matrix.has_canonical_format:
-        matrix = matrix.copy()
-        matrix.sum_duplicates()
-
-    data = matrix.data
-    indices = matrix.indices
-    indptr = matrix.indptr
-    index_type = ftype(indices.dtype)
-    element_format = ft.element(
-        fill_value=fill_value,
-        element_type=ftype(data.dtype),
-        position_type=index_type,
-    )
-
-    return FiberTensor(
-        DenseLevel(
-            SparseListLevel(
-                ElementLevel(element_format, NumpyBuffer(data)),
-                dimension=index_type(matrix.shape[1]),
-                ptr=NumpyBuffer(indptr),
-                idx=NumpyBuffer(indices),
-            ),
-            dimension=index_type(matrix.shape[0]),
-        )
-    )
-
-
 @compile(optimizations=[])
 def bellman_ford_standard(G, n, max_iter, xp, source=0):
     D = xp.full(n, math.inf)
     D = xp.where(xp.equal(xp.arange(n), source), 0.0, D)
     t = 0
     while t < max_iter:
-        D = xp.minimum(D, xp.min(xp.expand_dims(D, 1) + G, axis=0))
+        D = xp.min(xp.expand_dims(D, 1) + G, axis=0)
         t += 1
     return D
 
@@ -93,13 +61,15 @@ def load_bcsstk15():
     mat = sio.mmread(mtx_path).tocsr()
     mat.data = np.abs(mat.data)
     mat.data[mat.data == 0] = 1.0
-    mat.indices = mat.indices.astype(np.int64)
-    mat.indptr = mat.indptr.astype(np.int64)
+    mat.setdiag(0.0)
     n = mat.shape[0]
 
-    # A sparse matrix's implicit zero denotes an absent edge, which must have
-    # infinite cost for shortest-path relaxation rather than zero cost.
-    G = as_finch_csr_with_fill(mat, math.inf)
+    # Dense storage makes absent edges explicit as infinite-cost edges while
+    # preserving the zero-cost self edges required by the bare min-plus update.
+    graph = mat.toarray()
+    graph[graph == 0] = math.inf
+    np.fill_diagonal(graph, 0.0)
+    G = ft.asarray(graph)
     return G, mat, n
 
 
