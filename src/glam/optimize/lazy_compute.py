@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from typing import cast
+from uuid import uuid4
 
-from finch.interface import compute, defer
+from finch.interface import defer
 from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
 
+from ..compute_cache import cached_array_namespace, cached_compute
 from ..analyze import (
     LivenessAnalysis,
     get_lhs_variables,
@@ -18,6 +20,7 @@ from ..nodes import (
     Block,
     Break,
     Call,
+    Function,
     GlamNode,
     GlamStatement,
     Literal,
@@ -52,6 +55,32 @@ def _get_stmt_bounds(stmts: list[GlamNode]) -> tuple[int, int]:
     return top_id, bot_id
 
 
+def _cache_eager_array_calls(prgm: GlamNode) -> GlamNode:
+    """Route direct Finch Array-API calls through the prepared-plan cache."""
+
+    if not isinstance(prgm, Function):
+        return prgm
+    array_var = next(
+        (param for param in prgm.params if param.name in {"xp", "np", "ft"}),
+        None,
+    )
+    if array_var is None:
+        return prgm
+    wrap_namespace = Assign(
+        array_var,
+        Call(
+            Literal(cached_array_namespace),
+            (array_var, Literal(uuid4().hex)),
+        ),
+    )
+    return Function(
+        prgm.name,
+        prgm.params,
+        Block((wrap_namespace, *prgm.body.body)),
+        prgm.defaults,
+    )
+
+
 def _insert_lazy(
     prgm: GlamNode, lazy_sid: int, vars: set[Variable]
 ) -> GlamNode:
@@ -82,6 +111,11 @@ def _insert_compute(
 ) -> GlamNode:
     """Insert compute call after the statement at compute_sid."""
 
+    # ``Namespace`` names are unique only within one transformed Glam
+    # function.  The execution-template cache is process-wide (per thread),
+    # so qualify them with a compilation-unique prefix as well.
+    site_namespace = uuid4().hex
+
     def _visitor(node: GlamNode) -> GlamNode:
         match node:
             # In the case of returns, assign expressions, compute, and return
@@ -108,10 +142,16 @@ def _insert_compute(
                         exprs_to_compute += (Assign(new_var, expr),)
                         return_vars += (new_var,)
                 return_vars_tuple = Call(Literal(tuple), return_vars)
+                site_id = Literal(
+                    f"{site_namespace}:{nspc.freshen('compute_site')}"
+                )
                 exprs_to_compute += (
                     Assign(
                         return_vars_tuple,
-                        Call(Literal(compute), (return_vars_tuple,)),
+                        Call(
+                            Literal(cached_compute),
+                            (return_vars_tuple, site_id),
+                        ),
                     ),
                 )
                 return Block(lazies + exprs_to_compute + (Return(return_vars),))
@@ -120,10 +160,18 @@ def _insert_compute(
                     return node
                 compute_vars = tuple(sorted(vars, key=lambda var: var.name))
                 compute_vars_tuple = Call(Literal(tuple), compute_vars)
+                # The ID is embedded in the generated function, so a loop
+                # revisits the same execution-template cache on every trip.
+                site_id = Literal(
+                    f"{site_namespace}:{nspc.freshen('compute_site')}"
+                )
                 computes = (
                     Assign(
                         compute_vars_tuple,
-                        Call(Literal(compute), (compute_vars_tuple,)),
+                        Call(
+                            Literal(cached_compute),
+                            (compute_vars_tuple, site_id),
+                        ),
                     ),
                 )
                 match stmt:
@@ -204,6 +252,7 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
             numbered_prgm = _insert_compute(
                 numbered_prgm, max_id, compute_vars, nspc
             )
-    return Rewrite(PostWalk(Chain([_unwrap_numbered_stmt, _unnest_block])))(
+    result = Rewrite(PostWalk(Chain([_unwrap_numbered_stmt, _unnest_block])))(
         numbered_prgm
     )
+    return _cache_eager_array_calls(result)
