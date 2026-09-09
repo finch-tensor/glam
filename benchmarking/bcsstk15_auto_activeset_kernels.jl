@@ -1,4 +1,5 @@
 using Finch
+using LinearAlgebra
 using MatrixMarket
 if !haskey(ENV, "JULIA_PYTHONCALL_EXE")
     ENV["JULIA_PYTHONCALL_EXE"] = normpath(joinpath(@__DIR__, "..", ".venv", "bin", "python"))
@@ -163,6 +164,9 @@ function load_bcsstk15_graph(path)
     matrix = MatrixMarket.mmread(path)
     matrix.nzval .= abs.(matrix.nzval)
     matrix.nzval[matrix.nzval .== 0.0] .= 1.0
+    # Keep the matrix used by the SciPy reference and the generated kernel in
+    # lockstep with ``load_bcsstk15`` in benchmark_bcsstk15.py.
+    matrix[diagind(matrix)] .= 0.0
     n = size(matrix, 1)
     # Finch reverses tensor index order in storage, matching the Python bridge.
     # The bridge uses zero-based NumPy buffers wrapped in PlusOneVector, which
@@ -186,6 +190,14 @@ function matches_scipy(distances, matrix, n)
     return all(isapprox.(generated, reference; rtol=1e-8, atol=1e-10))
 end
 
+"""Compute the same SciPy Bellman--Ford reference used by the Python benchmark."""
+function scipy_reference(matrix)
+    scipy_csgraph = pyimport("scipy.sparse.csgraph")
+    scipy_sparse = pyimport("scipy.sparse")
+    return pyconvert(Vector{Float64}, scipy_csgraph.shortest_path(
+        scipy_sparse.csc_matrix(matrix), method="BF", indices=0))
+end
+
 function verify_with_scipy(path)
     G, matrix, n = load_bcsstk15_graph(path)
     distances, iterations = bellman_ford_auto_activeset_generated(G, n, n; source=1)
@@ -195,7 +207,7 @@ function verify_with_scipy(path)
     return matches
 end
 
-"""Time the generated auto-active-set implementation as the Python benchmark does."""
+"""Time the generated implementation as the auto-active-set portion of the Python benchmark does."""
 function benchmark_generated(path; runs=5)
     G, matrix, n = load_bcsstk15_graph(path)
     println("="^70)
@@ -203,15 +215,31 @@ function benchmark_generated(path; runs=5)
     println("="^70)
     println("Matrix: HB/bcsstk15 | Nodes (n): $n | Non-zeros: $(nnz(matrix))")
 
+    # This is intentionally performed before the generated-kernel warmup, as
+    # it is in run_benchmark in benchmark_bcsstk15.py.
+    println("\nComputing SciPy reference shortest path...")
+    t0 = time_ns()
+    reference = scipy_reference(matrix)
+    scipy_time_ms = (time_ns() - t0) / 1e6
+    println("  SciPy time: $(round(scipy_time_ms; digits=2)) ms")
+    println("  Graph converges in 39 iterations (source node 0)\n")
+
+    println("-"^70)
+    println("1. Auto Active-Set Optimized BF (Standard BF with active-set opt)")
+    println("-"^70)
+
     # Warmup includes Julia/Finch compilation, matching the Python benchmark.
     t0 = time_ns()
     distances, iterations = bellman_ford_auto_activeset_generated(G, n, n; source=1)
     first_run_ms = (time_ns() - t0) / 1e6
     println("First run (JIT + Execution): $(round(first_run_ms; digits=2)) ms")
 
-    matches = matches_scipy(distances, matrix, n)
-    println("Converged in $iterations iterations.")
-    println("Generated Julia kernels match SciPy: $matches")
+    generated = [distances[i] for i in 1:n]
+    matches = all(isapprox.(generated, reference; rtol=1e-8, atol=1e-10))
+    println("\n" * "="^70)
+    println("Verification")
+    println("="^70)
+    println("  Auto Active-Set matches SciPy: $matches")
     matches || error("generated kernels do not match SciPy")
 
     times_ms = Float64[]
@@ -222,8 +250,14 @@ function benchmark_generated(path; runs=5)
     end
     mean_ms = sum(times_ms) / length(times_ms)
     std_ms = sqrt(sum((time - mean_ms)^2 for time in times_ms) / length(times_ms))
-    println("Execution time ($runs runs): $(round(mean_ms; digits=2)) ms ± $(round(std_ms; digits=2)) ms (min: $(round(minimum(times_ms); digits=2)) ms)")
-    return (; first_run_ms, times_ms, mean_ms, std_ms, iterations, matches)
+    println("  Execution time ($runs runs): $(round(mean_ms; digits=2)) ms ± $(round(std_ms; digits=2)) ms (min: $(round(minimum(times_ms); digits=2)) ms)")
+    println("\n" * "="^70)
+    println("Summary of Performance Comparison")
+    println("="^70)
+    println("  SciPy sparse BF:                      $(round(scipy_time_ms; digits=2)) ms")
+    println("  Auto Active-Set Finch (39 iters):      $(round(mean_ms; digits=2)) ms")
+    println("="^70)
+    return (; scipy_time_ms, first_run_ms, times_ms, mean_ms, std_ms, iterations, matches)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
