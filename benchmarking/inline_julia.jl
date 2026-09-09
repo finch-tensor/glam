@@ -2,6 +2,10 @@ using Finch
 using SparseArrays
 using MatrixMarket
 using Printf
+if !haskey(ENV, "JULIA_PYTHONCALL_EXE")
+    ENV["JULIA_PYTHONCALL_EXE"] = normpath(joinpath(@__DIR__, "..", ".venv", "bin", "python"))
+end
+using PythonCall
 
 function bellman_ford_activeset_inlined(G, n, src=1)
     D_prev = Tensor(Dense(Element(Inf)), n)
@@ -53,23 +57,12 @@ function bellman_ford_activeset_inlined(G, n, src=1)
     return D_prev, iters
 end
 
-function bellman_ford_standard_ref(G, n, max_iters, src=1)
-    D = Tensor(Dense(Element(Inf)), n)
-    @finch D[src] = 0.0
-    D_next = Tensor(Dense(Element(Inf)), n)
-
-    for t in 1:max_iters
-        @finch begin
-            D_next .= Inf
-            for j = _
-                for i = _
-                    D_next[i] <<min>>= D[j] + G[i, j]
-                end
-            end
-        end
-        D, D_next = D_next, D
-    end
-    return D
+"""Compute the SciPy Bellman--Ford reference used by the generated-kernel benchmark."""
+function scipy_reference(adjacency, source)
+    scipy_csgraph = pyimport("scipy.sparse.csgraph")
+    scipy_sparse = pyimport("scipy.sparse")
+    return pyconvert(Vector{Float64}, scipy_csgraph.shortest_path(
+        scipy_sparse.csc_matrix(adjacency), method="BF", indices=source - 1))
 end
 
 # -------------------------------------------------------------
@@ -117,11 +110,17 @@ source = 1
 # Warmup & Verification
 println("Running warmup & correctness check...")
 D_act, iters = bellman_ford_activeset_inlined(G, n, source)
-D_std = bellman_ford_standard_ref(G, n, iters, source)
+# SciPy's sparse reference represents absent edges as implicit zeros. Convert
+# the Finch graph's Inf-filled non-edges back to that representation.
+scipy_adjacency = copy(G_dense)
+scipy_adjacency[.!isfinite.(scipy_adjacency)] .= 0.0
+D_scipy = scipy_reference(scipy_adjacency, source)
+D_generated = [D_act[i] for i in 1:n]
 
-is_exact = (D_act == D_std)
+matches_scipy = all(isapprox.(D_generated, D_scipy; rtol=1e-8, atol=1e-10))
 println("Converged in: $iters iterations.")
-println("Exact match with standard Bellman-Ford: $is_exact")
+println("Inlined Julia Active-Set matches SciPy: $matches_scipy")
+matches_scipy || error("inlined active-set Bellman-Ford does not match SciPy")
 
 # -------------------------------------------------------------
 # Benchmarking

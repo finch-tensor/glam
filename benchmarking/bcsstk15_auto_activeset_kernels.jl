@@ -112,6 +112,37 @@ eval(let
     end
 end)
 
+# This is the relaxation kernel emitted by the Python benchmark when `G` is
+# built with `ft.asarray(mat.toarray())`: both tensor dimensions are dense.
+# Keep this separate from the older sparse-input capture above so this file can
+# be used to compare the same storage representation as the Python path.
+eval(let
+        v0 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
+        v1 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
+        v2 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
+        v3 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
+        v4 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1))
+        v5 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
+        v6 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
+    Finch.@finch_kernel function kernel_dense_auto_activeset(v0,v1,v2,v3,v4,v5,v6)
+        v4 .= Inf
+        for v7 = _
+            for v8 = _
+                v4[v8] <<min>>= (ifelse(v1[v7],v0[v7],v2[]) + v3[v8,v7])
+            end
+        end
+        v5 .= 0.0
+        for v9 = _
+            v5[v9] = min(v0[v9],v4[v9])
+        end
+        v6 .= false
+        for v10 = _
+            v6[v10] = (v5[v10] != v0[v10])
+        end
+        return v5,v6
+    end
+end)
+
 """Run the auto-active-set Bellman-Ford kernels emitted by Glam.
 
 The orchestration mirrors `bellman_ford_auto_activeset`: initialize the
@@ -146,13 +177,12 @@ function bellman_ford_auto_activeset_generated(G, n, max_iter; source=1)
     while iteration < max_iter
         any_active = kernel_6382a16461574f4092531d21bdcd1269(active, any_active).v1
         !any_active[] && break
-        tentative = Tensor(Finch.SparseHashLevel{Int,true}(
-            Finch.ElementLevel(Inf, Float64[]), n, 1,
-            Finch.PlusOneVector(Int[]), UInt8[], Tuple{Int64,Int64,Int64}[],
-            Int[], Finch.PlusOneVector(Int[])))
+        # The dense-input Python kernel also materializes its min-reduction
+        # accumulator densely (its fourth argument is a DenseLevel).
+        tentative = Tensor(Dense(Element(Inf)), n)
         next_distances = Tensor(Dense(Element(0.0)), n)
         next_active = Tensor(Dense(Element(false)), n)
-        result = kernel_68bbe7ff8aff46e9ae4b7ac69e30593f(
+        result = kernel_dense_auto_activeset(
             distances, active, inactive_distance, G, tentative, next_distances, next_active)
         distances, active = result.v5, result.v6
         iteration += 1
@@ -168,16 +198,13 @@ function load_bcsstk15_graph(path)
     # lockstep with ``load_bcsstk15`` in benchmark_bcsstk15.py.
     matrix[diagind(matrix)] .= 0.0
     n = size(matrix, 1)
-    # Finch reverses tensor index order in storage, matching the Python bridge.
-    # The bridge uses zero-based NumPy buffers wrapped in PlusOneVector, which
-    # is also required by the generated kernel's concrete argument signature.
-    storage = sparse(transpose(matrix))
-    graph_level = Finch.DenseLevel(
-        Finch.SparseListLevel(
-            Finch.ElementLevel(Inf, storage.nzval), n,
-            Finch.PlusOneVector(Int.(storage.colptr .- 1)),
-            Finch.PlusOneVector(Int.(storage.rowval .- 1))), n)
-    return Tensor(graph_level), matrix, n
+    # Match Python's `graph = mat.toarray()` followed by replacement of every
+    # zero with Inf and restoration of the zero-cost diagonal. This deliberately
+    # creates a dense × dense Finch tensor, including explicit Inf non-edges.
+    graph = Matrix(matrix)
+    graph[graph .== 0.0] .= Inf
+    graph[diagind(graph)] .= 0.0
+    return Tensor(Dense(Dense(Element(0.0))), graph), matrix, n
 end
 
 function matches_scipy(distances, matrix, n)
