@@ -24,15 +24,17 @@ def bellman_ford(G, n, xp, source=0):
 
 
 def bellman_ford_activeset(G, n, xp, source=0):
+    active_sets_have_values = True
     D = xp.full(n, math.inf)
     active_D = xp.full(n, True, dtype=bool)
     D[source] = 0.0
     t = 0
-    while t < n and xp.any(active_D):
+    while t < n and active_sets_have_values:
         D_old = D
         D = xp.minimum(D, xp.min(xp.expand_dims(xp.where(active_D, D, math.inf), 1) + G, axis=0))
         t = t + 1
         active_D = D != D_old
+        active_sets_have_values = xp.any(active_D)
     return D
 
 

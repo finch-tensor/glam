@@ -239,11 +239,17 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
         )  # Backwards analysis: live inputs are block output state
 
         block_defs: set[Variable] = set()
+        control_uses: set[Variable] = set()
         for s in block.statements:
             block_defs.update(_get_lhs_non_identity(s))
+            # CFG loop and branch conditions are emitted as unnumbered
+            # expressions.  Values they consume must be materialized before
+            # control returns to the Python interpreter.
+            if not isinstance(s, NumberedStatement):
+                control_uses.update(get_variables_in_stmt(s))
 
         lazy_vars = live_inputs.intersection(block_defs)
-        compute_vars = live_outputs.intersection(block_defs)
+        compute_vars = (live_outputs | control_uses).intersection(block_defs)
 
         min_id, max_id = _get_stmt_bounds(block.statements)
         if lazy_vars and min_id != -1:

@@ -22,6 +22,7 @@ from ..nodes import (
     Block,
     Call,
     Compare,
+    Function,
     GlamNode,
     GlamStatement,
     Keyword,
@@ -189,6 +190,14 @@ class ActiveSetPass:
         if not marked_stmts:
             return prgm
 
+        # Store the active-set stopping condition in a variable rather than
+        # evaluating ``xp.any`` in the loop header.  It starts true so the
+        # first iteration is always considered, then is refreshed after the
+        # active sets have been updated at the end of each iteration.
+        active_sets_have_values = Variable(
+            nspc.freshen("active_sets_have_values")
+        )
+
         # Collect pre-loop initialization statements for active set variables
         pre_loop_inits: dict[int, list[GlamStatement]] = {}
         for d, act_var in active_vars_needed.items():
@@ -275,7 +284,9 @@ class ActiveSetPass:
                                 combined_act_cond, Literal(operator.or_), c
                             )
                         new_cond = BinaryOp(
-                            cond, Literal(operator.and_), combined_act_cond
+                            cond,
+                            Literal(operator.and_),
+                            active_sets_have_values,
                         )
                     else:
                         new_cond = cond
@@ -292,6 +303,11 @@ class ActiveSetPass:
                             Compare(b_var, Literal(operator.ne), b_old_var),
                         )
                         updated_body_stmts.append(active_update)
+
+                    if loop_acts:
+                        updated_body_stmts.append(
+                            Assign(active_sets_have_values, combined_act_cond)
+                        )
 
                     return While(new_cond, Block(tuple(updated_body_stmts)))
 
@@ -378,7 +394,20 @@ class ActiveSetPass:
                 case _:
                     return node
 
-        return Rewrite(PostWalk(_visitor))(prgm)
+        transformed_prgm = Rewrite(PostWalk(_visitor))(prgm)
+        if isinstance(transformed_prgm, Function):
+            return Function(
+                transformed_prgm.name,
+                transformed_prgm.params,
+                Block(
+                    (
+                        Assign(active_sets_have_values, Literal(True)),
+                        *transformed_prgm.body.body,
+                    )
+                ),
+                transformed_prgm.defaults,
+            )
+        return transformed_prgm
 
 
 def _unwrap_numbered_stmt(node: GlamNode) -> GlamNode:
