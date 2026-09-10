@@ -34,18 +34,17 @@ def bellman_ford_auto_activeset(G, n, max_iter, xp, source=0):
 
 @compile(optimizations=[])
 def bellman_ford_activeset(G, n, max_iter, xp, source=0):
+    active_sets_have_values = True
     D = xp.full(n, math.inf)
+    active_D = xp.full(n, True, dtype=bool)
     D = xp.where(xp.equal(xp.arange(n), source), 0.0, D)
-    active = xp.zeros(n, dtype=bool)
-    active = xp.where(xp.equal(xp.arange(n), source), True, active)
     t = 0
-    while t < max_iter and xp.any(active):
-        D_active = xp.where(active, D, math.inf)
-        new_dists = xp.min(xp.expand_dims(D_active, 1) + G, axis=0)
-        new_active = new_dists < D
-        D = xp.minimum(D, new_dists)
-        active = new_active
-        t += 1
+    while t < max_iter and active_sets_have_values:
+        D_old = D
+        D = xp.minimum(D, xp.min(xp.expand_dims(xp.where(active_D, D, math.inf), 1) + G, axis=0))
+        t = t + 1
+        active_D = D != D_old
+        active_sets_have_values = xp.any(active_D)
     return D
 
 
