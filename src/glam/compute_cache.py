@@ -176,12 +176,17 @@ class PreparedCompute:
     locators: tuple[_TensorLocator, ...]
     input_ftypes: tuple[TensorFType, ...]
 
-    def run(self, root: EffectBlob):
-        try:
-            inputs = tuple(locator.resolve(root) for locator in self.locators)
-        except (IndexError, TypeError):
-            return _MISSING
-        if tuple(tns.ftype for tns in inputs) != self.input_ftypes:
+    def run_inputs(
+        self, inputs: tuple[Tensor, ...], *, check_ftypes: bool = True
+    ):
+        """Run the compiled entry with its already extracted tensor bindings.
+
+        Unlike :meth:`run`, this deliberately does not walk an ``EffectBlob``.
+        It is used by Glam's second-stage Python lowering after a compute site
+        has established which live Python values supply these bindings.
+        """
+
+        if check_ftypes and tuple(tns.ftype for tns in inputs) != self.input_ftypes:
             return _MISSING
 
         mod, binding_ftypes, binding_idxs, final_prgm = self.entry
@@ -215,6 +220,13 @@ class PreparedCompute:
                 bindings[var] = tns_ftype.construct(shape)
 
         return tuple(mod.main(*bindings.values()))
+
+    def run(self, root: EffectBlob):
+        try:
+            inputs = tuple(locator.resolve(root) for locator in self.locators)
+        except (IndexError, TypeError):
+            return _MISSING
+        return self.run_inputs(inputs)
 
 
 def _prepare(prgm: Plan, root_ctx: EffectBlob, ctx) -> PreparedCompute | None:
