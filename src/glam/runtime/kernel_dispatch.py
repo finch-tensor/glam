@@ -62,6 +62,7 @@ class BufferLease:
     raw: Any
     key: tuple[str, tuple[int, ...]]
     poolable: bool
+    wrapper: Tensor | None = None
 
 
 class JuliaBufferPool:
@@ -70,6 +71,7 @@ class JuliaBufferPool:
     def __init__(self) -> None:
         self.free: dict[tuple[str, tuple[int, ...]], list[BufferLease]] = defaultdict(list)
         self.by_value: dict[int, BufferLease] = {}
+        self.by_raw: dict[int, BufferLease] = {}
 
     @staticmethod
     def prototype(tensor: Tensor) -> tuple[str, tuple[int, ...]]:
@@ -80,9 +82,15 @@ class JuliaBufferPool:
         if lease is not None:
             return lease
         raw = kernel.to_julia_buffer(tensor, position)
+        lease = self.by_raw.get(kernel.buffer_identity(raw))
+        if lease is not None:
+            self.by_value[id(tensor)] = lease
+            return lease
         # Non-poolable caller values never need a compatibility key. Avoid a
         # Julia type/shape query on every loop-carried input.
-        return BufferLease(tensor, raw, ("", ()), False)
+        lease = BufferLease(tensor, raw, ("", ()), False)
+        self.by_raw[kernel.buffer_identity(raw)] = lease
+        return lease
 
     def acquire(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
         key = self.prototype(tensor)
@@ -90,14 +98,24 @@ class JuliaBufferPool:
             lease = self.free[key].pop()
             return lease
         raw = kernel.to_julia_buffer(tensor, position)
-        return BufferLease(tensor, raw, key, True)
+        lease = BufferLease(tensor, raw, key, True)
+        self.by_raw[kernel.buffer_identity(raw)] = lease
+        return lease
 
     def bind_result(self, value: Tensor, lease: BufferLease) -> None:
         self.by_value[id(value)] = lease
 
+    def lease_for_raw(self, kernel: Any, raw: Any) -> BufferLease | None:
+        return self.by_raw.get(kernel.buffer_identity(raw))
+
     def release(self, value: Any) -> None:
         lease = self.by_value.pop(id(value), None)
         if lease is not None and lease.poolable:
+            self.free[lease.key].append(lease)
+
+    def release_lease(self, lease: BufferLease) -> None:
+        """Return an unreturned reset scratch lease to its exact pool."""
+        if lease.poolable:
             self.free[lease.key].append(lease)
 
 
@@ -233,7 +251,27 @@ class PreparedKernel:
             leases.append(lease)
 
         raw_result = kernel.invoke_julia_buffers(raw_args)
-        result = tuple(kernel.from_julia_buffer(value) for value in raw_result)
+        returned_positions = set(kernel.metadata.return_positions)
+        for position in kernel.metadata.reset_positions - returned_positions:
+            if position < len(leases):
+                pool.release_lease(leases[position])
+        result_values: list[Any] = []
+        for value, position in zip(
+            raw_result, kernel.metadata.return_positions, strict=True
+        ):
+            lease = pool.lease_for_raw(kernel, value)
+            if lease is None and position < len(leases):
+                lease = leases[position]
+            if lease is not None and lease.wrapper is not None:
+                result_values.append(lease.wrapper)
+                continue
+            wrapper = kernel.from_julia_buffer(value)
+            if lease is not None and isinstance(wrapper, Tensor):
+                # This is the sole wrapper constructed from the Julia-owned
+                # result. Reusing it preserves its Julia-backed buffers.
+                lease.wrapper = wrapper
+            result_values.append(wrapper)
+        result = tuple(result_values)
         for value, position in zip(result, kernel.metadata.return_positions, strict=True):
             if position < len(leases) and isinstance(value, Tensor):
                 pool.bind_result(value, leases[position])
@@ -309,7 +347,10 @@ class KernelSite:
             outputs[position] = (
                 asarray(value.item(), device=device)
                 if len(value.shape) == 0
-                else asarray(value, device=device)
+                # The direct branch already has a materialized Finch tensor.
+                # Rewrapping it as a lazy array only recreates Python wrappers
+                # before the next direct Julia call.
+                else value
             )
         # Every current output is overwritten by this compute boundary. Its
         # old lease is now dead unless the Julia call returned that same lease.
