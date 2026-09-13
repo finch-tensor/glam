@@ -6,11 +6,11 @@ from uuid import uuid4
 from finch.interface import defer
 from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
 
-from ..compute_cache import cached_array_namespace, cached_compute
-from ..kernel_dispatch import (
+from ..runtime.kernel_dispatch import (
     begin_kernel_invocation,
     capture_compiled_kernel,
     kernel_site_ready,
+    materialize,
     run_compiled_kernel,
 )
 from ..analyze import (
@@ -62,32 +62,6 @@ def _get_stmt_bounds(stmts: list[GlamNode]) -> tuple[int, int]:
                 top_id = stmt.sid
             bot_id = stmt.sid
     return top_id, bot_id
-
-
-def _cache_eager_array_calls(prgm: GlamNode) -> GlamNode:
-    """Route direct Finch Array-API calls through the prepared-plan cache."""
-
-    if not isinstance(prgm, Function):
-        return prgm
-    array_var = next(
-        (param for param in prgm.params if param.name in {"xp", "np", "ft"}),
-        None,
-    )
-    if array_var is None:
-        return prgm
-    wrap_namespace = Assign(
-        array_var,
-        Call(
-            Literal(cached_array_namespace),
-            (array_var, Literal(uuid4().hex)),
-        ),
-    )
-    return Function(
-        prgm.name,
-        prgm.params,
-        Block((wrap_namespace, *prgm.body.body)),
-        prgm.defaults,
-    )
 
 
 def _insert_lazy(
@@ -158,7 +132,7 @@ def _insert_compute(
                     Assign(
                         return_vars_tuple,
                         Call(
-                            Literal(cached_compute),
+                            Literal(materialize),
                             (return_vars_tuple, site_id),
                         ),
                     ),
@@ -178,7 +152,7 @@ def _insert_compute(
                     Assign(
                         compute_vars_tuple,
                         Call(
-                            Literal(cached_compute),
+                            Literal(materialize),
                             (compute_vars_tuple, site_id),
                         ),
                     ),
@@ -341,7 +315,7 @@ def _outline_kernel_regions(
                 j
                 for j in range(i + 1, len(body))
                 if isinstance(body[j], Assign)
-                and _is_call_to(body[j].rhs, cached_compute)
+                and _is_call_to(body[j].rhs, materialize)
             ),
             None,
         )
@@ -480,4 +454,4 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
             Block((*invocation_start, *outlined_body.body)),
             result.defaults,
         )
-    return _cache_eager_array_calls(result)
+    return result
