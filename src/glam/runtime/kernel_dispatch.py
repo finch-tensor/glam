@@ -9,7 +9,10 @@ calls ``mod.main`` directly.  In particular, the fast path never traverses an
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
+import inspect
+from functools import wraps
 from threading import local
 from typing import Any
 
@@ -20,6 +23,7 @@ from finch.autoschedule.executor import LogicExecutor, extract_tensors
 from finch.autoschedule.normalize import LogicNormalizer, normalize_names
 from finch.finch_logic import Alias, Field, Literal, Plan, Produces, Query, Table
 from finch.interface.fuse import compute as finch_compute
+from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
 from finch.symbolic import gensym
 
@@ -48,6 +52,61 @@ def _next_epoch() -> int:
     epoch = getattr(_state, "next_epoch", 0) + 1
     _state.next_epoch = epoch
     return epoch
+
+
+@dataclass
+class BufferLease:
+    """One GLAM-owned Julia buffer and its Python-facing tensor wrapper."""
+
+    tensor: Tensor
+    raw: Any
+    key: tuple[str, tuple[int, ...]]
+    poolable: bool
+
+
+class JuliaBufferPool:
+    """Thread-local pool owned by GLAM, not by individual Finch kernels."""
+
+    def __init__(self) -> None:
+        self.free: dict[tuple[str, tuple[int, ...]], list[BufferLease]] = defaultdict(list)
+        self.by_value: dict[int, BufferLease] = {}
+
+    @staticmethod
+    def prototype(tensor: Tensor) -> tuple[str, tuple[int, ...]]:
+        return repr(tensor.ftype), tuple(int(dim) for dim in tensor.shape)
+
+    def input(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
+        lease = self.by_value.get(id(tensor))
+        if lease is not None:
+            return lease
+        raw = kernel.to_julia_buffer(tensor, position)
+        # Non-poolable caller values never need a compatibility key. Avoid a
+        # Julia type/shape query on every loop-carried input.
+        return BufferLease(tensor, raw, ("", ()), False)
+
+    def acquire(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
+        key = self.prototype(tensor)
+        if self.free[key]:
+            lease = self.free[key].pop()
+            return lease
+        raw = kernel.to_julia_buffer(tensor, position)
+        return BufferLease(tensor, raw, key, True)
+
+    def bind_result(self, value: Tensor, lease: BufferLease) -> None:
+        self.by_value[id(value)] = lease
+
+    def release(self, value: Any) -> None:
+        lease = self.by_value.pop(id(value), None)
+        if lease is not None and lease.poolable:
+            self.free[lease.key].append(lease)
+
+
+def _buffer_pool() -> JuliaBufferPool:
+    try:
+        return _state.buffer_pool
+    except AttributeError:
+        _state.buffer_pool = JuliaBufferPool()
+        return _state.buffer_pool
 
 
 def _split_args(arg):
@@ -105,6 +164,7 @@ class PreparedKernel:
         Plan,
     ]
     input_tensors: tuple[Tensor, ...]
+    input_slots: tuple[int, ...]
     input_ftypes: tuple[TensorFType, ...]
 
     def run_inputs(self, inputs: tuple[Tensor, ...], *, check_ftypes: bool = True):
@@ -112,7 +172,12 @@ class PreparedKernel:
             return _MISSING
 
         mod, binding_ftypes, binding_idxs, final_prgm = self.entry
-        bindings = dict(zip(binding_ftypes.keys(), inputs, strict=False))
+        variables = tuple(binding_ftypes)
+        bindings = {
+            variables[slot]: tensor
+            for slot, tensor in zip(self.input_slots, inputs, strict=True)
+        }
+        provided_vars = set(bindings)
         binding_shapes: dict[Field | None, int] = {}
         for var, tns in bindings.items():
             for idx, dim in zip(binding_idxs[var], tns.shape, strict=True):
@@ -141,10 +206,43 @@ class PreparedKernel:
             else:
                 bindings[var] = tns_ftype.construct(shape)
 
-        return tuple(mod.main(*bindings.values()))
+        kernel = mod.main
+        # The Julia bridge is optional so other Finch backends retain their
+        # ordinary call semantics.
+        if not all(
+            hasattr(kernel, attr)
+            for attr in ("metadata", "to_julia_buffer", "from_julia_buffer", "invoke_julia_buffers")
+        ):
+            return tuple(kernel(*bindings.values()))
+
+        pool = _buffer_pool()
+        raw_args: list[Any] = []
+        leases: list[BufferLease] = []
+        for position, var in enumerate(variables):
+            tensor = bindings[var]
+            if var not in provided_vars:
+                # This is a compiler-created writable argument. Only a Finch
+                # proof that it resets before read permits pooled reuse.
+                if position in kernel.metadata.reset_positions:
+                    lease = pool.acquire(kernel, tensor, position)
+                else:
+                    lease = pool.input(kernel, tensor, position)
+            else:
+                lease = pool.input(kernel, tensor, position)
+            raw_args.append(lease.raw)
+            leases.append(lease)
+
+        raw_result = kernel.invoke_julia_buffers(raw_args)
+        result = tuple(kernel.from_julia_buffer(value) for value in raw_result)
+        for value, position in zip(result, kernel.metadata.return_positions, strict=True):
+            if position < len(leases) and isinstance(value, Tensor):
+                pool.bind_result(value, leases[position])
+        return result
 
 
-def _prepared_kernel(prgm: Plan, ctx: Any) -> PreparedKernel | None:
+def _prepared_kernel(
+    prgm: Plan, ctx: Any, entry: Any | None = None
+) -> PreparedKernel | None:
     """Recover Finch's just-compiled entry without inspecting an EffectBlob."""
 
     if not isinstance(ctx, LogicNormalizer) or not isinstance(ctx.ctx, LogicExecutor):
@@ -156,11 +254,28 @@ def _prepared_kernel(prgm: Plan, ctx: Any) -> PreparedKernel | None:
     stmt, bindings = normalize_names(prgm, {})
     stmt, bindings = extract_tensors(stmt, bindings)
     binding_ftypes = {var: val.ftype for var, val in bindings.items()}
-    entry = executor.cached_kernels.get((stmt, tuple(binding_ftypes.items())))
+    entry = entry or executor.cached_kernels.get((stmt, tuple(binding_ftypes.items())))
     if entry is None:
         return None
-    inputs = tuple(bindings.values())
-    return PreparedKernel(entry, inputs, tuple(tns.ftype for tns in inputs))
+    entry_ftypes = tuple(entry[1].values())
+    available = list(bindings.values())
+    input_slots: list[int] = []
+    inputs: list[Tensor] = []
+    for slot, expected in enumerate(entry_ftypes):
+        match = next(
+            (i for i, tensor in enumerate(available) if tensor.ftype == expected),
+            None,
+        )
+        if match is None:
+            continue
+        inputs.append(available.pop(match))
+        input_slots.append(slot)
+    return PreparedKernel(
+        entry,
+        tuple(inputs),
+        tuple(input_slots),
+        tuple(tns.ftype for tns in inputs),
+    )
 
 
 @dataclass
@@ -196,6 +311,12 @@ class KernelSite:
                 if len(value.shape) == 0
                 else asarray(value, device=device)
             )
+        # Every current output is overwritten by this compute boundary. Its
+        # old lease is now dead unless the Julia call returned that same lease.
+        # Other source aliases keep their own mappings, so aliases such as
+        # ``previous = D`` are retained until they are themselves replaced.
+        for value in current_outputs:
+            _buffer_pool().release(value)
         return tuple(outputs)
 
 
@@ -242,6 +363,68 @@ def materialize(arg, site_id: str | None = None):
     return finch_compute(arg)
 
 
+def _tensor_candidates(value: Any) -> tuple[Tensor, ...]:
+    """Flatten Tensor leaves for a direct eager Array-API call site."""
+
+    if isinstance(value, Tensor):
+        return (value,)
+    if isinstance(value, tuple | list):
+        return tuple(item for child in value for item in _tensor_candidates(child))
+    if isinstance(value, dict):
+        return tuple(item for child in value.values() for item in _tensor_candidates(child))
+    return ()
+
+
+def _contains_lazy(value: Any) -> bool:
+    if isinstance(value, LazyTensor):
+        return True
+    if isinstance(value, tuple | list):
+        return any(_contains_lazy(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_lazy(item) for item in value.values())
+    return False
+
+
+class DirectArrayNamespace:
+    """Materialize eager Array-API calls through the direct-kernel cache."""
+
+    def __init__(self, namespace: Any, cache_namespace: str) -> None:
+        self._namespace = namespace
+        self._cache_namespace = cache_namespace
+
+    def __getattr__(self, name: str):
+        eager_fn = getattr(self._namespace, name)
+        lazy_fn = getattr(finch_lazy, name, None)
+        if not callable(eager_fn) or not callable(lazy_fn):
+            return eager_fn
+
+        @wraps(eager_fn)
+        def direct_eager(*args, **kwargs):
+            if _contains_lazy(args) or _contains_lazy(kwargs):
+                return eager_fn(*args, **kwargs)
+            lazy_result = lazy_fn(*args, **kwargs)
+            if not isinstance(lazy_result, LazyTensor):
+                return lazy_result
+            caller = inspect.currentframe().f_back
+            assert caller is not None
+            site_id = (
+                f"{self._cache_namespace}:{caller.f_code.co_name}:"
+                f"{caller.f_lasti}:{name}"
+            )
+            candidates = _tensor_candidates((args, kwargs))
+            if kernel_site_ready(site_id, candidates):
+                return run_compiled_kernel(candidates, (lazy_result,), site_id)[0]
+            return capture_compiled_kernel(lazy_result, candidates, site_id)
+
+        return direct_eager
+
+
+def direct_array_namespace(namespace: Any, cache_namespace: str) -> DirectArrayNamespace:
+    """Wrap a Finch Array-API namespace with direct eager dispatch sites."""
+
+    return DirectArrayNamespace(namespace, cache_namespace)
+
+
 def capture_compiled_kernel(
     arg: tuple[Any, ...], candidates: tuple[Any, ...], site_id: str
 ):
@@ -253,8 +436,16 @@ def capture_compiled_kernel(
 
     prgm = _make_plan(lazy_args)
     ctx = get_default_scheduler()
+    before: set[Any] | None = None
+    if isinstance(ctx, LogicNormalizer) and isinstance(ctx.ctx, LogicExecutor):
+        before = set(ctx.ctx.cached_kernels)
     result = ctx(prgm)
-    prepared = _prepared_kernel(prgm, ctx)
+    fresh_entry = None
+    if before is not None:
+        new_keys = [key for key in ctx.ctx.cached_kernels if key not in before]
+        if len(new_keys) == 1:
+            fresh_entry = ctx.ctx.cached_kernels[new_keys[0]]
+    prepared = _prepared_kernel(prgm, ctx, fresh_entry)
     if prepared is None:
         return _finish(arg, outputs, lazy_args, lazy_arg_idxs, result)
 

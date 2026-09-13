@@ -9,6 +9,7 @@ from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
 from ..runtime.kernel_dispatch import (
     begin_kernel_invocation,
     capture_compiled_kernel,
+    direct_array_namespace,
     kernel_site_ready,
     materialize,
     run_compiled_kernel,
@@ -62,6 +63,36 @@ def _get_stmt_bounds(stmts: list[GlamNode]) -> tuple[int, int]:
                 top_id = stmt.sid
             bot_id = stmt.sid
     return top_id, bot_id
+
+
+def _direct_eager_array_calls(prgm: GlamNode) -> GlamNode:
+    """Route eager Array-API calls through direct Julia dispatch sites."""
+
+    if not isinstance(prgm, Function):
+        return prgm
+    array_var = next(
+        (param for param in prgm.params if param.name in {"xp", "np", "ft"}),
+        None,
+    )
+    if array_var is None:
+        return prgm
+    return Function(
+        prgm.name,
+        prgm.params,
+        Block(
+            (
+                Assign(
+                    array_var,
+                    Call(
+                        Literal(direct_array_namespace),
+                        (array_var, Literal(uuid4().hex)),
+                    ),
+                ),
+                *prgm.body.body,
+            )
+        ),
+        prgm.defaults,
+    )
 
 
 def _insert_lazy(
@@ -454,4 +485,5 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
             Block((*invocation_start, *outlined_body.body)),
             result.defaults,
         )
-    return result
+    return _direct_eager_array_calls(result)
+    direct_array_namespace,
