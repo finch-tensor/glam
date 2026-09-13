@@ -74,8 +74,12 @@ class JuliaBufferPool:
         self.by_raw: dict[int, BufferLease] = {}
 
     @staticmethod
-    def prototype(tensor: Tensor) -> tuple[str, tuple[int, ...]]:
-        return repr(tensor.ftype), tuple(int(dim) for dim in tensor.shape)
+    def prototype(
+        ftype: TensorFType, shape: tuple[int, ...]
+    ) -> tuple[str, tuple[int, ...]]:
+        """Return a pool key without materializing a Python tensor."""
+
+        return repr(ftype), shape
 
     def input(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
         lease = self.by_value.get(id(tensor))
@@ -92,11 +96,26 @@ class JuliaBufferPool:
         self.by_raw[kernel.buffer_identity(raw)] = lease
         return lease
 
-    def acquire(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
-        key = self.prototype(tensor)
+    def acquire(
+        self,
+        kernel: Any,
+        ftype: TensorFType,
+        shape: tuple[int, ...],
+        position: int,
+        *,
+        fill_value: AbstractFill | None = None,
+    ) -> BufferLease:
+        """Lease reset-safe scratch storage, constructing it only when cold."""
+
+        key = self.prototype(ftype, shape)
         if self.free[key]:
             lease = self.free[key].pop()
             return lease
+        tensor = (
+            ftype.construct(shape, fill_value=fill_value)
+            if fill_value is not None
+            else ftype.construct(shape)
+        )
         raw = kernel.to_julia_buffer(tensor, position)
         lease = BufferLease(tensor, raw, key, True)
         self.by_raw[kernel.buffer_identity(raw)] = lease
@@ -212,39 +231,68 @@ class PreparedKernel:
                 {var: tns.ftype.fill_value for var, tns in bindings.items()}
             )
 
+        kernel = mod.main
+        # Keep reset-safe temporaries out of ``bindings`` until the pool has
+        # determined whether it already owns a compatible buffer.  Previously
+        # every invocation constructed these tensors before ``acquire`` could
+        # return a reusable Julia buffer.
+        pool = _buffer_pool()
+        has_julia_buffer_bridge = all(
+            hasattr(kernel, attr)
+            for attr in (
+                "metadata",
+                "to_julia_buffer",
+                "from_julia_buffer",
+                "invoke_julia_buffers",
+            )
+        )
+        reset_positions = (
+            kernel.metadata.reset_positions if has_julia_buffer_bridge else frozenset()
+        )
+        preacquired: dict[Alias, BufferLease] = {}
+        variable_positions = {var: position for position, var in enumerate(variables)}
         for var, tns_ftype in binding_ftypes.items():
             if var in bindings:
                 continue
             shape = tuple(binding_shapes.get(idx, 1) for idx in binding_idxs[var])
+            fill_value: AbstractFill | None = None
             if is_dynamic(tns_ftype.fill_value):
                 assert fill_map is not None
-                bindings[var] = tns_ftype.construct(
-                    shape, fill_value=as_fill(fill_map[var]).as_dynamic()
+                fill_value = as_fill(fill_map[var]).as_dynamic()
+
+            position = variable_positions[var]
+            if position in reset_positions:
+                lease = pool.acquire(
+                    kernel,
+                    tns_ftype,
+                    shape,
+                    position,
+                    fill_value=fill_value,
                 )
+                preacquired[var] = lease
+                # The binding is retained for the existing shape and fill
+                # inference machinery; its Julia buffer is used directly.
+                bindings[var] = lease.tensor
+            elif fill_value is not None:
+                bindings[var] = tns_ftype.construct(shape, fill_value=fill_value)
             else:
                 bindings[var] = tns_ftype.construct(shape)
 
-        kernel = mod.main
         # The Julia bridge is optional so other Finch backends retain their
         # ordinary call semantics.
-        if not all(
-            hasattr(kernel, attr)
-            for attr in ("metadata", "to_julia_buffer", "from_julia_buffer", "invoke_julia_buffers")
-        ):
+        if not has_julia_buffer_bridge:
             return tuple(kernel(*bindings.values()))
 
-        pool = _buffer_pool()
         raw_args: list[Any] = []
         leases: list[BufferLease] = []
         for position, var in enumerate(variables):
             tensor = bindings[var]
-            if var not in provided_vars:
+            if var in preacquired:
+                lease = preacquired[var]
+            elif var not in provided_vars:
                 # This is a compiler-created writable argument. Only a Finch
                 # proof that it resets before read permits pooled reuse.
-                if position in kernel.metadata.reset_positions:
-                    lease = pool.acquire(kernel, tensor, position)
-                else:
-                    lease = pool.input(kernel, tensor, position)
+                lease = pool.input(kernel, tensor, position)
             else:
                 lease = pool.input(kernel, tensor, position)
             raw_args.append(lease.raw)
