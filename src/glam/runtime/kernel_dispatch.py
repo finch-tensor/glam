@@ -62,6 +62,8 @@ class BufferLease:
     raw: Any
     key: tuple[str, tuple[int, ...]]
     poolable: bool
+    ftype: TensorFType
+    shape: tuple[int, ...]
     wrapper: Tensor | None = None
     available: bool = False
 
@@ -81,8 +83,11 @@ class JuliaOwnedTensor(Tensor):
     ) -> None:
         self.raw = raw
         self.lease = lease
-        self._ftype = lease.tensor.ftype
-        self._shape = lease.tensor.shape
+        # These values are invariant for a pool lease. Reading ``ftype`` from
+        # BufferizedNDArray rebuilds a full FType object, so reuse the metadata
+        # captured at lease creation for every Julia-owned result wrapper.
+        self._ftype = lease.ftype
+        self._shape = lease.shape
         self._kernel = kernel
         self._pool = pool
         self._materialized: Tensor | None = None
@@ -169,7 +174,14 @@ class JuliaBufferPool:
             return lease
         # Non-poolable caller values never need a compatibility key. Avoid a
         # Julia type/shape query on every loop-carried input.
-        lease = BufferLease(tensor, raw, ("", ()), False)
+        lease = BufferLease(
+            tensor,
+            raw,
+            ("", ()),
+            False,
+            tensor.ftype,
+            tuple(int(dim) for dim in tensor.shape),
+        )
         self.by_raw[kernel.buffer_identity(raw)] = lease
         return lease
 
@@ -195,7 +207,7 @@ class JuliaBufferPool:
             else ftype.construct(shape)
         )
         raw = kernel.to_julia_buffer(tensor, position)
-        lease = BufferLease(tensor, raw, key, True)
+        lease = BufferLease(tensor, raw, key, True, ftype, shape)
         self.by_raw[kernel.buffer_identity(raw)] = lease
         return lease
 
