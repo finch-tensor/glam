@@ -63,6 +63,7 @@ class BufferLease:
     key: tuple[str, tuple[int, ...]]
     poolable: bool
     wrapper: Tensor | None = None
+    available: bool = False
 
 
 class JuliaOwnedTensor(Tensor):
@@ -75,13 +76,27 @@ class JuliaOwnedTensor(Tensor):
     only when code leaves the direct-dispatch path (for example, ``to_numpy``).
     """
 
-    def __init__(self, raw: Any, lease: BufferLease, kernel: Any) -> None:
+    def __init__(
+        self, raw: Any, lease: BufferLease, kernel: Any, pool: "JuliaBufferPool"
+    ) -> None:
         self.raw = raw
         self.lease = lease
         self._ftype = lease.tensor.ftype
         self._shape = lease.tensor.shape
         self._kernel = kernel
+        self._pool = pool
         self._materialized: Tensor | None = None
+
+    def __del__(self) -> None:
+        # Loop-carried results commonly replace the preceding value at the
+        # next iteration. Reclaim that old output when its final Python alias
+        # disappears, so the pool can alternate buffers instead of allocating
+        # one new reset-safe result per iteration.
+        try:
+            self._pool.release(self)
+        except (AttributeError, TypeError):
+            # Interpreter shutdown may have already cleared module globals.
+            pass
 
     @property
     def __finch_julia_buffer__(self):
@@ -172,6 +187,7 @@ class JuliaBufferPool:
         key = self.prototype(ftype, shape)
         if self.free[key]:
             lease = self.free[key].pop()
+            lease.available = False
             return lease
         tensor = (
             ftype.construct(shape, fill_value=fill_value)
@@ -191,13 +207,14 @@ class JuliaBufferPool:
 
     def release(self, value: Any) -> None:
         lease = self.by_value.pop(id(value), None)
-        if lease is not None and lease.poolable:
-            self.free[lease.key].append(lease)
+        if lease is not None:
+            self.release_lease(lease)
 
     def release_lease(self, lease: BufferLease) -> None:
         """Return an unreturned reset scratch lease to its exact pool."""
-        if lease.poolable:
+        if lease.poolable and not lease.available:
             self.free[lease.key].append(lease)
+            lease.available = True
 
 
 def _buffer_pool() -> JuliaBufferPool:
@@ -376,8 +393,7 @@ class PreparedKernel:
             if position >= len(leases):
                 raise RuntimeError("Julia kernel returned an invalid argument position")
             lease = leases[position]
-            wrapper = JuliaOwnedTensor(value, lease, kernel)
-            lease.wrapper = wrapper
+            wrapper = JuliaOwnedTensor(value, lease, kernel, pool)
             result_values.append(wrapper)
         result = tuple(result_values)
         for value, position in zip(result, kernel.metadata.return_positions, strict=True):
