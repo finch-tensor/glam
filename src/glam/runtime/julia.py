@@ -8,7 +8,7 @@ kernels from a Python loop.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from threading import local
 from typing import Any
 import weakref
@@ -25,12 +25,19 @@ from finch.tensor.np_wrapper import NumPyWrapper
 from .kernel_analyze import reset_positions, return_positions
 
 
-@dataclass(frozen=True)
+@dataclass
 class JuliaKernelMetadata:
     """Formal-argument facts GLAM needs to manage reusable outputs."""
 
     reset_positions: frozenset[int]
     return_positions: tuple[int, ...]
+    variables: tuple[Any, ...] = ()
+    argument_ftypes: tuple[TensorFType, ...] = ()
+    argument_idxs: tuple[tuple[Any, ...], ...] = ()
+    program: Any | None = None
+    fill_maps: dict[tuple[tuple[Any, AbstractFill], ...], dict[Any, AbstractFill]] = (
+        field(default_factory=dict)
+    )
 
 
 @dataclass(frozen=True)
@@ -159,6 +166,28 @@ class GlamRuntime(FinchJLRuntime):
     def metadata(self, kernel: FinchJLKernel) -> JuliaKernelMetadata:
         return self._metadata[kernel.func_name]
 
+    def register_call_metadata(
+        self,
+        kernel: FinchJLKernel,
+        binding_ftypes: dict[Any, TensorFType],
+        binding_idxs: dict[Any, tuple[Any, ...]],
+        program: Any,
+    ) -> None:
+        """Record the captured-plan facts needed by ``kernel_call``.
+
+        The registration happens once for a prepared kernel.  Thereafter the
+        runtime can reconstruct compiler-created formals from ``func_name``
+        and the supplied argument tuple alone.
+        """
+
+        metadata = self.metadata(kernel)
+        if metadata.argument_ftypes:
+            return
+        metadata.variables = tuple(binding_ftypes)
+        metadata.argument_ftypes = tuple(binding_ftypes.values())
+        metadata.argument_idxs = tuple(binding_idxs[var] for var in metadata.variables)
+        metadata.program = program
+
     def _pool(self):
         try:
             return self._state.pool
@@ -257,15 +286,108 @@ class GlamRuntime(FinchJLRuntime):
     def _julia_buffer_id(obj: Any) -> int:
         return int(jl.objectid(obj))
 
-    def kernel_call(self, func_name, args):
+    def kernel_call(
+        self, func_name: str, args: tuple[Tensor | None, ...]
+    ) -> tuple[Tensor, ...]:
+        """Call a compiled Julia kernel using only its name and arguments."""
         kernel = self._kernels_by_name[func_name]
-        finch_fn = getattr(jl, func_name)
-        raw_args = [
-            self._tensor_to_jl(arg, pin_fill=i in kernel.dynamic_args)
-            for i, arg in enumerate(args)
-        ]
-        results = finch_fn(*raw_args)
-        return tuple(self._tensor_to_python(result) for result in results)
+        metadata = self.metadata(kernel)
+        if not metadata.argument_ftypes:
+            # Finch's initial eager execution compiles and captures the site
+            # before GLAM has access to its prepared binding metadata.
+            raw_args = [
+                self._tensor_to_jl(arg, pin_fill=i in kernel.dynamic_args)
+                for i, arg in enumerate(args)
+            ]
+            results = getattr(jl, func_name)(*raw_args)
+            return tuple(self._tensor_to_python(result) for result in results)
+        if len(args) != len(metadata.argument_ftypes):
+            raise ValueError("kernel received the wrong number of arguments")
+
+        binding_shapes: dict[Any, int] = {}
+        input_fills: list[tuple[Any, AbstractFill]] = []
+        for var, idxs, tensor in zip(
+            metadata.variables, metadata.argument_idxs, args, strict=True
+        ):
+            if tensor is None:
+                continue
+            input_fills.append((var, tensor.ftype.fill_value))
+            for idx, dim in zip(idxs, tensor.shape, strict=True):
+                if idx is not None:
+                    binding_shapes[idx] = dim
+
+        fill_map: dict[Any, AbstractFill] | None = None
+        if any(
+            is_dynamic(ftype.fill_value) for ftype in metadata.argument_ftypes
+        ):
+            fill_key = tuple(input_fills)
+            fill_map = metadata.fill_maps.get(fill_key)
+            if fill_map is None:
+                assert metadata.program is not None
+                fill_map = metadata.program.infer_fill_value(dict(fill_key))
+                metadata.fill_maps[fill_key] = fill_map
+
+        pool = self._pool()
+        leases: list[BufferLease] = []
+        raw_args: list[Any] = []
+        resolved_args = list(args)
+        for position, tensor in enumerate(resolved_args):
+            ftype = metadata.argument_ftypes[position]
+            if tensor is None:
+                shape = tuple(
+                    binding_shapes.get(idx, 1)
+                    for idx in metadata.argument_idxs[position]
+                )
+                fill_value = (
+                    as_fill(fill_map[metadata.variables[position]]).as_dynamic()
+                    if is_dynamic(ftype.fill_value)
+                    else None
+                )
+                if position in metadata.reset_positions:
+                    lease = pool.acquire(
+                        self, kernel, ftype, shape, position, fill_value=fill_value
+                    )
+                    assert lease.owner is not None
+                    tensor = lease.owner
+                elif fill_value is not None:
+                    tensor = ftype.construct(shape, fill_value=fill_value)
+                    lease = pool.input(self, kernel, tensor, position)
+                else:
+                    tensor = ftype.construct(shape)
+                    lease = pool.input(self, kernel, tensor, position)
+                resolved_args[position] = tensor
+            else:
+                lease = pool.input(self, kernel, tensor, position)
+            leases.append(lease)
+            raw_args.append(lease.raw)
+
+        raw_result = tuple(getattr(jl, func_name)(*raw_args))
+        for position in metadata.reset_positions - set(metadata.return_positions):
+            if position < len(leases):
+                pool.discard(leases[position], self)
+        result: list[Tensor] = []
+        for _value, position in zip(raw_result, metadata.return_positions, strict=True):
+            if position >= len(leases):
+                raise RuntimeError("Julia kernel returned an invalid argument position")
+            lease = leases[position]
+            owned = lease.owner
+            if owned is None:
+                bound = resolved_args[position]
+                assert bound is not None
+                owned = (
+                    bound
+                    if isinstance(bound, JuliaOwnedTensor)
+                    else self._owned_by_python_buffer.get(
+                        self._tensor_cache_key(bound, pin_fill=lease.pin_fill)
+                    )
+                )
+                if owned is None:
+                    raise RuntimeError("Julia result has no registered owner")
+            if lease.poolable:
+                lease.owner = None
+                pool.bind_result(owned, lease)
+            result.append(owned)
+        return tuple(result)
 
     @staticmethod
     def _tensor_cache_key(obj, *, pin_fill: bool = False) -> BufferID:
@@ -294,77 +416,6 @@ class GlamRuntime(FinchJLRuntime):
         self._tensors.clear()
         self._tensors_by_julia_buffer.clear()
         self._metadata.clear()
-
-    def invoke_direct(
-        self,
-        kernel: FinchJLKernel,
-        variables: tuple[Any, ...],
-        bindings: dict[Any, Tensor],
-        binding_ftypes: dict[Any, TensorFType],
-        binding_idxs: dict[Any, tuple[Any, ...]],
-        binding_shapes: dict[Any, int],
-        fill_map: dict[Any, AbstractFill] | None,
-    ) -> tuple[Tensor, ...]:
-        metadata = self.metadata(kernel)
-        pool = self._pool()
-        preacquired: dict[Any, BufferLease] = {}
-        positions = {var: position for position, var in enumerate(variables)}
-        for var, ftype in binding_ftypes.items():
-            if var in bindings:
-                continue
-            shape = tuple(binding_shapes.get(idx, 1) for idx in binding_idxs[var])
-            fill_value = (
-                as_fill(fill_map[var]).as_dynamic()
-                if is_dynamic(ftype.fill_value)
-                else None
-            )
-            position = positions[var]
-            if position in metadata.reset_positions:
-                lease = pool.acquire(
-                    self, kernel, ftype, shape, position, fill_value=fill_value
-                )
-                preacquired[var] = lease
-                assert lease.owner is not None
-                bindings[var] = lease.owner
-            elif fill_value is not None:
-                bindings[var] = ftype.construct(shape, fill_value=fill_value)
-            else:
-                bindings[var] = ftype.construct(shape)
-
-        leases: list[BufferLease] = []
-        raw_args: list[Any] = []
-        for position, var in enumerate(variables):
-            tensor = bindings[var]
-            lease = preacquired.get(var) or pool.input(self, kernel, tensor, position)
-            leases.append(lease)
-            raw_args.append(lease.raw)
-
-        raw_result = tuple(getattr(jl, kernel.func_name)(*raw_args))
-        for position in metadata.reset_positions - set(metadata.return_positions):
-            if position < len(leases):
-                pool.discard(leases[position], self)
-        result: list[Tensor] = []
-        for _value, position in zip(raw_result, metadata.return_positions, strict=True):
-            if position >= len(leases):
-                raise RuntimeError("Julia kernel returned an invalid argument position")
-            lease = leases[position]
-            owned = lease.owner
-            if owned is None:
-                bound = bindings[variables[position]]
-                owned = (
-                    bound
-                    if isinstance(bound, JuliaOwnedTensor)
-                    else self._owned_by_python_buffer.get(
-                        self._tensor_cache_key(bound, pin_fill=lease.pin_fill)
-                    )
-                )
-                if owned is None:
-                    raise RuntimeError("Julia result has no registered owner")
-            if lease.poolable:
-                lease.owner = None
-                pool.bind_result(owned, lease)
-            result.append(owned)
-        return tuple(result)
 
     def release(self, value: Any) -> None:
         self._pool().release(value)

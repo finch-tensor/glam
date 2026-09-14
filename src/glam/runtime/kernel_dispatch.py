@@ -9,13 +9,13 @@ calls ``mod.main`` directly.  In particular, the fast path never traverses an
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import inspect
 from functools import partial, wraps
 from threading import local
 from typing import Any
 
-from finch.algebra import AbstractFill, as_fill, is_dynamic
+from finch.algebra import as_fill, is_dynamic
 from finch.algebra.tensor import Tensor, TensorFType
 from finch.autoschedule import get_default_scheduler
 from finch.autoschedule.executor import LogicExecutor, extract_tensors
@@ -112,12 +112,6 @@ class PreparedKernel:
     input_tensors: tuple[Tensor, ...]
     input_slots: tuple[int, ...]
     input_ftypes: tuple[TensorFType, ...]
-    # Fill inference is invariant for a given ordered set of input fills, but
-    # a prepared kernel can run many times with that same configuration.
-    fill_maps: dict[
-        tuple[tuple[Alias, AbstractFill], ...], dict[Alias, AbstractFill]
-    ] = field(default_factory=dict)
-
     def run_inputs(self, inputs: tuple[Tensor, ...], *, check_ftypes: bool = True):
         if check_ftypes and tuple(tns.ftype for tns in inputs) != self.input_ftypes:
             return _MISSING
@@ -128,42 +122,32 @@ class PreparedKernel:
             variables[slot]: tensor
             for slot, tensor in zip(self.input_slots, inputs, strict=True)
         }
-        provided_vars = set(bindings)
+        kernel = mod.main
+        runtime = getattr(kernel, "runtime", None)
+        if isinstance(runtime, GlamRuntime):
+            runtime.register_call_metadata(
+                kernel, binding_ftypes, binding_idxs, final_prgm
+            )
+            # Compiler-created formals remain absent.  ``kernel_call`` uses
+            # its per-kernel metadata to allocate them directly from the pool.
+            return runtime.kernel_call(
+                kernel.func_name,
+                tuple(bindings.get(var) for var in variables),
+            )
         binding_shapes: dict[Field | None, int] = {}
         for var, tns in bindings.items():
             for idx, dim in zip(binding_idxs[var], tns.shape, strict=True):
                 if idx is not None:
                     binding_shapes[idx] = dim
-
-        fill_map: dict[Alias, AbstractFill] | None = None
+        fill_map = None
         if any(
             is_dynamic(tns_ftype.fill_value)
             for var, tns_ftype in binding_ftypes.items()
             if var not in bindings
         ):
-            input_fills = tuple(
-                (var, tns.ftype.fill_value) for var, tns in bindings.items()
+            fill_map = final_prgm.infer_fill_value(
+                {var: tns.ftype.fill_value for var, tns in bindings.items()}
             )
-            fill_map = self.fill_maps.get(input_fills)
-            if fill_map is None:
-                fill_map = final_prgm.infer_fill_value(dict(input_fills))
-                self.fill_maps[input_fills] = fill_map
-
-        kernel = mod.main
-        runtime = getattr(kernel, "runtime", None)
-        if isinstance(runtime, GlamRuntime):
-            # Finch owns compilation; GLAM's runtime owns direct invocation,
-            # Julia-buffer lifetimes, and loop-carried output reuse.
-            return runtime.invoke_direct(
-                kernel,
-                variables,
-                bindings,
-                binding_ftypes,
-                binding_idxs,
-                binding_shapes,
-                fill_map,
-            )
-        # Other Finch runtimes retain their ordinary eager semantics.
         for var, tns_ftype in binding_ftypes.items():
             if var in bindings:
                 continue
@@ -175,6 +159,7 @@ class PreparedKernel:
                 )
             else:
                 bindings[var] = tns_ftype.construct(shape)
+        # Other Finch runtimes retain their ordinary eager semantics.
         return tuple(kernel(*bindings.values()))
 
 
