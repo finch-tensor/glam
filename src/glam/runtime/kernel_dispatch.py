@@ -9,7 +9,7 @@ calls ``mod.main`` directly.  In particular, the fast path never traverses an
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import inspect
 from functools import partial, wraps
 from threading import local
@@ -112,6 +112,11 @@ class PreparedKernel:
     input_tensors: tuple[Tensor, ...]
     input_slots: tuple[int, ...]
     input_ftypes: tuple[TensorFType, ...]
+    # Fill inference is invariant for a given ordered set of input fills, but
+    # a prepared kernel can run many times with that same configuration.
+    fill_maps: dict[
+        tuple[tuple[Alias, AbstractFill], ...], dict[Alias, AbstractFill]
+    ] = field(default_factory=dict)
 
     def run_inputs(self, inputs: tuple[Tensor, ...], *, check_ftypes: bool = True):
         if check_ftypes and tuple(tns.ftype for tns in inputs) != self.input_ftypes:
@@ -136,9 +141,13 @@ class PreparedKernel:
             for var, tns_ftype in binding_ftypes.items()
             if var not in bindings
         ):
-            fill_map = final_prgm.infer_fill_value(
-                {var: tns.ftype.fill_value for var, tns in bindings.items()}
+            input_fills = tuple(
+                (var, tns.ftype.fill_value) for var, tns in bindings.items()
             )
+            fill_map = self.fill_maps.get(input_fills)
+            if fill_map is None:
+                fill_map = final_prgm.infer_fill_value(dict(input_fills))
+                self.fill_maps[input_fills] = fill_map
 
         kernel = mod.main
         runtime = getattr(kernel, "runtime", None)

@@ -11,6 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from threading import local
 from typing import Any
+import weakref
 
 import finch.finch_notation.nodes as ntn
 from finch.algebra import AbstractFill, Tensor, TensorFType, as_fill, is_dynamic
@@ -18,7 +19,7 @@ from finch.compile_jl.compiler import FinchJLKernel
 from finch.compile_jl.interop import jl_tensor_to_python, python_tensor_to_jl
 from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import FinchJLRuntime
-from finch.tensor import BufferizedNDArray, FiberTensor
+from finch.tensor import BufferizedNDArray
 from finch.tensor.np_wrapper import NumPyWrapper
 
 from .kernel_analyze import reset_positions, return_positions
@@ -35,6 +36,8 @@ class JuliaKernelMetadata:
 @dataclass(frozen=True)
 class BufferID:
     """Stable identifier for a Python tensor's backing buffer."""
+
+    pin_fill: bool
 
 
 @dataclass(frozen=True)
@@ -54,14 +57,6 @@ class FiberTensorBufferID(BufferID):
     object_id: int
 
 
-@dataclass(frozen=True)
-class TensorCacheEntry:
-    """A Python tensor and its corresponding Julia tensor wrapper."""
-
-    python_tensor_obj: Any
-    julia_buffer_obj: Any
-
-
 @dataclass
 class BufferLease:
     tensor: Tensor
@@ -70,31 +65,40 @@ class BufferLease:
     poolable: bool
     ftype: TensorFType
     shape: tuple[int, ...]
+    pin_fill: bool
     available: bool = False
+    owner: "JuliaOwnedTensor | None" = None
 
 
 class JuliaOwnedTensor(Tensor):
     """A Python tensor handle whose storage remains owned by Julia."""
 
     def __init__(
-        self, raw: Any, lease: BufferLease, runtime: "GlamRuntime"
+        self,
+        ftype: TensorFType,
+        shape: tuple[int, ...],
+        runtime: "GlamRuntime",
+        *,
+        pin_fill: bool,
+        lease: BufferLease | None = None,
     ) -> None:
-        self.raw = raw
         self.lease = lease
-        self._ftype = lease.ftype
-        self._shape = lease.shape
+        self._ftype = ftype
+        self._shape = shape
         self._runtime = runtime
+        self._pin_fill = pin_fill
+        self._reverse_registered = False
         self._materialized: Tensor | None = None
 
     def __del__(self) -> None:
         try:
             self._runtime.release(self)
-        except (AttributeError, TypeError):
+        except (AttributeError, RuntimeError, TypeError):
             pass
 
     @property
     def __finch_julia_buffer__(self):
-        return self.raw
+        return self._runtime._julia_tensor(self)
 
     @property
     def ftype(self) -> TensorFType:
@@ -106,13 +110,13 @@ class JuliaOwnedTensor(Tensor):
 
     def _as_tensor(self) -> Tensor:
         if self._materialized is None:
-            self._materialized = self._runtime._tensor_to_python(self.raw)
+            self._materialized = jl_tensor_to_python(self.__finch_julia_buffer__)
         return self._materialized
 
     def item(self):
         if not self._shape:
             try:
-                return self.raw.lvl.val.to_numpy(copy=False)[0].item()
+                return self.__finch_julia_buffer__.lvl.val.to_numpy(copy=False)[0].item()
             except (AttributeError, IndexError, TypeError):
                 pass
         return self._as_tensor().item()
@@ -130,7 +134,14 @@ class GlamRuntime(FinchJLRuntime):
     def __init__(self) -> None:
         self._kernels: dict[Any, FinchJLKernel] = {}
         self._kernels_by_name: dict[str, FinchJLKernel] = {}
-        self._tensors: dict[BufferID, TensorCacheEntry] = {}
+        self._owned_by_python_buffer: dict[BufferID, JuliaOwnedTensor] = {}
+        self._python_buffer_tokens: dict[BufferID, int] = {}
+        self._source_finalizers: dict[int, weakref.finalize] = {}
+        self._tensors: dict[int, Any] = {}
+        self._tensors_by_julia_buffer: weakref.WeakValueDictionary[
+            int, JuliaOwnedTensor
+        ] = weakref.WeakValueDictionary()
+        self._next_buffer_token = 0
         self._metadata: dict[str, JuliaKernelMetadata] = {}
         self._state = local()
 
@@ -156,22 +167,95 @@ class GlamRuntime(FinchJLRuntime):
             return self._state.pool
 
     def _tensor_to_jl(self, obj, *, pin_fill: bool = False):
-        retained = getattr(obj, "__finch_julia_buffer__", None)
-        if retained is not None:
-            return retained
-        key = self._tensor_cache_key(obj)
-        cached = self._tensors.get(key)
-        if cached is not None:
-            return cached.julia_buffer_obj
+        if isinstance(obj, JuliaOwnedTensor):
+            return self._julia_tensor(self._owned_variant(obj, pin_fill))
+        key = self._tensor_cache_key(obj, pin_fill=pin_fill)
+        owned = self._owned_by_python_buffer.get(key)
+        if owned is not None:
+            if owned._pin_fill != pin_fill:
+                raise RuntimeError("Julia buffer requested with a conflicting pin_fill")
+            return self._julia_tensor(owned)
         jl_obj = python_tensor_to_jl(obj, pin_fill=pin_fill)
-        self._tensors[key] = TensorCacheEntry(obj, jl_obj)
+        owned = JuliaOwnedTensor(
+            obj.ftype,
+            tuple(int(dim) for dim in obj.shape),
+            self,
+            pin_fill=pin_fill,
+        )
+        self._register_owned(owned, jl_obj)
+        self._owned_by_python_buffer[key] = owned
+        self._next_buffer_token += 1
+        token = self._next_buffer_token
+        self._python_buffer_tokens[key] = token
+        self._source_finalizers[token] = weakref.finalize(
+            obj, self._drop_python_buffer, key, token
+        )
         return jl_obj
 
     def _tensor_to_python(self, obj):
-        result = jl_tensor_to_python(obj)
-        if isinstance(result, FiberTensor):
-            self._tensors[self._tensor_cache_key(result)] = TensorCacheEntry(result, obj)
-        return result
+        owned = self._tensors_by_julia_buffer.get(self._julia_buffer_id(obj))
+        if owned is None:
+            raise RuntimeError("Julia result has no registered JuliaOwnedTensor")
+        return owned
+
+    def _register_owned(
+        self, owned: JuliaOwnedTensor, julia_tensor: Any, *, reverse: bool = True
+    ) -> None:
+        self._tensors[id(owned)] = julia_tensor
+        if reverse:
+            self._tensors_by_julia_buffer[self._julia_buffer_id(julia_tensor)] = owned
+            owned._reverse_registered = True
+
+    def _unregister_owned(self, owned: JuliaOwnedTensor) -> None:
+        julia_tensor = self._tensors.pop(id(owned), None)
+        if julia_tensor is not None and owned._reverse_registered:
+            julia_id = self._julia_buffer_id(julia_tensor)
+            if self._tensors_by_julia_buffer.get(julia_id) is owned:
+                self._tensors_by_julia_buffer.pop(julia_id, None)
+            owned._reverse_registered = False
+
+    def _julia_tensor(self, owned: JuliaOwnedTensor) -> Any:
+        try:
+            return self._tensors[id(owned)]
+        except KeyError as error:
+            raise RuntimeError("JuliaOwnedTensor is no longer registered") from error
+
+    def _drop_python_buffer(self, key: BufferID, token: int) -> None:
+        if self._python_buffer_tokens.get(key) != token:
+            return
+        self._python_buffer_tokens.pop(key, None)
+        self._source_finalizers.pop(token, None)
+        self._owned_by_python_buffer.pop(key, None)
+
+    def _register_pooled_owned(self, lease: BufferLease) -> JuliaOwnedTensor:
+        owned = JuliaOwnedTensor(
+            lease.ftype,
+            lease.shape,
+            self,
+            pin_fill=lease.pin_fill,
+            lease=lease,
+        )
+        lease.owner = owned
+        self._register_owned(owned, lease.raw, reverse=False)
+        return owned
+
+    def _owned_variant(
+        self, owned: JuliaOwnedTensor, pin_fill: bool
+    ) -> JuliaOwnedTensor:
+        if owned._pin_fill == pin_fill:
+            return owned
+        source = owned._as_tensor()
+        self._tensor_to_jl(source, pin_fill=pin_fill)
+        variant = self._owned_by_python_buffer.get(
+            self._tensor_cache_key(source, pin_fill=pin_fill)
+        )
+        if variant is None:
+            raise RuntimeError("Julia buffer variant was not registered")
+        return variant
+
+    @staticmethod
+    def _julia_buffer_id(obj: Any) -> int:
+        return int(jl.objectid(obj))
 
     def kernel_call(self, func_name, args):
         kernel = self._kernels_by_name[func_name]
@@ -184,21 +268,31 @@ class GlamRuntime(FinchJLRuntime):
         return tuple(self._tensor_to_python(result) for result in results)
 
     @staticmethod
-    def _tensor_cache_key(obj):
+    def _tensor_cache_key(obj, *, pin_fill: bool = False) -> BufferID:
         if isinstance(obj, BufferizedNDArray):
             arr = obj.to_numpy()
             pointer = arr.__array_interface__["data"][0]
-            return NumPyBufferID(pointer, arr.shape, arr.strides, arr.dtype.str)
+            return NumPyBufferID(
+                pin_fill, pointer, arr.shape, arr.strides, arr.dtype.str
+            )
         if isinstance(obj, NumPyWrapper):
             arr = obj._data
             pointer = arr.__array_interface__["data"][0]
-            return NumPyBufferID(pointer, arr.shape, arr.strides, arr.dtype.str)
-        return FiberTensorBufferID(id(obj))
+            return NumPyBufferID(
+                pin_fill, pointer, arr.shape, arr.strides, arr.dtype.str
+            )
+        return FiberTensorBufferID(pin_fill, id(obj))
 
     def close(self) -> None:
+        for finalizer in self._source_finalizers.values():
+            finalizer.detach()
         self._kernels.clear()
         self._kernels_by_name.clear()
+        self._owned_by_python_buffer.clear()
+        self._python_buffer_tokens.clear()
+        self._source_finalizers.clear()
         self._tensors.clear()
+        self._tensors_by_julia_buffer.clear()
         self._metadata.clear()
 
     def invoke_direct(
@@ -230,7 +324,8 @@ class GlamRuntime(FinchJLRuntime):
                     self, kernel, ftype, shape, position, fill_value=fill_value
                 )
                 preacquired[var] = lease
-                bindings[var] = lease.tensor
+                assert lease.owner is not None
+                bindings[var] = lease.owner
             elif fill_value is not None:
                 bindings[var] = ftype.construct(shape, fill_value=fill_value)
             else:
@@ -247,18 +342,34 @@ class GlamRuntime(FinchJLRuntime):
         raw_result = tuple(getattr(jl, kernel.func_name)(*raw_args))
         for position in metadata.reset_positions - set(metadata.return_positions):
             if position < len(leases):
-                pool.release_lease(leases[position])
+                pool.discard(leases[position], self)
         result: list[Tensor] = []
-        for value, position in zip(raw_result, metadata.return_positions, strict=True):
+        for _value, position in zip(raw_result, metadata.return_positions, strict=True):
             if position >= len(leases):
                 raise RuntimeError("Julia kernel returned an invalid argument position")
-            wrapper = JuliaOwnedTensor(value, leases[position], self)
-            pool.bind_result(wrapper, leases[position])
-            result.append(wrapper)
+            lease = leases[position]
+            owned = lease.owner
+            if owned is None:
+                bound = bindings[variables[position]]
+                owned = (
+                    bound
+                    if isinstance(bound, JuliaOwnedTensor)
+                    else self._owned_by_python_buffer.get(
+                        self._tensor_cache_key(bound, pin_fill=lease.pin_fill)
+                    )
+                )
+                if owned is None:
+                    raise RuntimeError("Julia result has no registered owner")
+            if lease.poolable:
+                lease.owner = None
+                pool.bind_result(owned, lease)
+            result.append(owned)
         return tuple(result)
 
     def release(self, value: Any) -> None:
         self._pool().release(value)
+        if isinstance(value, JuliaOwnedTensor):
+            self._unregister_owned(value)
 
 
 class _BufferPool:
@@ -280,7 +391,20 @@ class _BufferPool:
         position: int,
     ) -> BufferLease:
         if isinstance(tensor, JuliaOwnedTensor):
-            return tensor.lease
+            tensor = runtime._owned_variant(
+                tensor, position in kernel.dynamic_args
+            )
+            if tensor.lease is not None:
+                return tensor.lease
+            return BufferLease(
+                tensor,
+                runtime._julia_tensor(tensor),
+                ("", ()),
+                False,
+                tensor.ftype,
+                tensor.shape,
+                tensor._pin_fill,
+            )
         lease = self.by_value.get(id(tensor))
         if lease is not None:
             return lease
@@ -292,6 +416,7 @@ class _BufferPool:
             False,
             tensor.ftype,
             tuple(int(x) for x in tensor.shape),
+            position in kernel.dynamic_args,
         )
 
     def acquire(
@@ -308,20 +433,24 @@ class _BufferPool:
         if self.free[key]:
             lease = self.free[key].pop()
             lease.available = False
+            runtime._register_pooled_owned(lease)
             return lease
         tensor = (
             ftype.construct(shape, fill_value=fill_value)
             if fill_value is not None
             else ftype.construct(shape)
         )
-        return BufferLease(
+        lease = BufferLease(
             tensor,
-            runtime._tensor_to_jl(tensor, pin_fill=position in kernel.dynamic_args),
+            python_tensor_to_jl(tensor, pin_fill=position in kernel.dynamic_args),
             key,
             True,
             ftype,
             shape,
+            position in kernel.dynamic_args,
         )
+        runtime._register_pooled_owned(lease)
+        return lease
 
     def bind_result(self, value: Tensor, lease: BufferLease) -> None:
         self.by_value[id(value)] = lease
@@ -330,6 +459,12 @@ class _BufferPool:
         lease = self.by_value.pop(id(value), None)
         if lease is not None:
             self.release_lease(lease)
+
+    def discard(self, lease: BufferLease, runtime: GlamRuntime) -> None:
+        if lease.owner is not None:
+            runtime._unregister_owned(lease.owner)
+            lease.owner = None
+        self.release_lease(lease)
 
     def release_lease(self, lease: BufferLease) -> None:
         if lease.poolable and not lease.available:
