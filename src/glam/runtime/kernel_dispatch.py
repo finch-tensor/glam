@@ -65,6 +65,64 @@ class BufferLease:
     wrapper: Tensor | None = None
 
 
+class JuliaOwnedTensor(Tensor):
+    """A Python tensor handle whose storage remains owned by Julia.
+
+    Direct Julia kernels exchange opaque ``Finch.Tensor`` values.  Decoding a
+    returned value into a ``FiberTensor`` only to encode it again at the next
+    direct call walks its complete level hierarchy twice.  This handle keeps
+    the returned Julia object live and materializes a regular Finch tensor
+    only when code leaves the direct-dispatch path (for example, ``to_numpy``).
+    """
+
+    def __init__(self, raw: Any, lease: BufferLease, kernel: Any) -> None:
+        self.raw = raw
+        self.lease = lease
+        self._ftype = lease.tensor.ftype
+        self._shape = lease.tensor.shape
+        self._kernel = kernel
+        self._materialized: Tensor | None = None
+
+    @property
+    def __finch_julia_buffer__(self):
+        """Interop protocol for passing this Julia-owned value through Finch."""
+
+        return self.raw
+
+    @property
+    def ftype(self) -> TensorFType:
+        return self._ftype
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        return self._shape
+
+    def _as_tensor(self) -> Tensor:
+        if self._materialized is None:
+            value = self._kernel.from_julia_buffer(self.raw)
+            if not isinstance(value, Tensor):
+                raise TypeError("Julia tensor buffer did not produce a Finch tensor")
+            self._materialized = value
+        return self._materialized
+
+    def item(self):
+        # Loop predicates are scalar Julia tensors.  Reading their sole Julia
+        # buffer entry avoids reconstructing an ElementLevel/FiberTensor just
+        # to branch in the Python orchestrator.
+        if not self._shape:
+            try:
+                return self.raw.lvl.val.to_numpy(copy=False)[0].item()
+            except (AttributeError, IndexError, TypeError):
+                pass
+        return self._as_tensor().item()
+
+    def to_numpy(self):
+        return self._as_tensor().to_numpy()
+
+    def to_scipy(self):
+        return self._as_tensor().to_scipy()
+
+
 class JuliaBufferPool:
     """Thread-local pool owned by GLAM, not by individual Finch kernels."""
 
@@ -82,6 +140,10 @@ class JuliaBufferPool:
         return repr(ftype), shape
 
     def input(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
+        if isinstance(tensor, JuliaOwnedTensor):
+            # The previous direct kernel already returned the Julia buffer
+            # needed by this call.  Do not decode and re-encode it.
+            return tensor.lease
         lease = self.by_value.get(id(tensor))
         if lease is not None:
             return lease
@@ -303,21 +365,19 @@ class PreparedKernel:
         for position in kernel.metadata.reset_positions - returned_positions:
             if position < len(leases):
                 pool.release_lease(leases[position])
+        # ``return_positions`` is computed from the Finch kernel's formal
+        # return arguments, so each result corresponds to this exact input
+        # lease.  Preserve the returned Julia buffer rather than decoding a
+        # FiberTensor that the next direct kernel would immediately re-encode.
         result_values: list[Any] = []
         for value, position in zip(
             raw_result, kernel.metadata.return_positions, strict=True
         ):
-            lease = pool.lease_for_raw(kernel, value)
-            if lease is None and position < len(leases):
-                lease = leases[position]
-            if lease is not None and lease.wrapper is not None:
-                result_values.append(lease.wrapper)
-                continue
-            wrapper = kernel.from_julia_buffer(value)
-            if lease is not None and isinstance(wrapper, Tensor):
-                # This is the sole wrapper constructed from the Julia-owned
-                # result. Reusing it preserves its Julia-backed buffers.
-                lease.wrapper = wrapper
+            if position >= len(leases):
+                raise RuntimeError("Julia kernel returned an invalid argument position")
+            lease = leases[position]
+            wrapper = JuliaOwnedTensor(value, lease, kernel)
+            lease.wrapper = wrapper
             result_values.append(wrapper)
         result = tuple(result_values)
         for value, position in zip(result, kernel.metadata.return_positions, strict=True):
@@ -435,8 +495,14 @@ def kernel_site_ready(site_id: str, candidates: tuple[Any, ...] | None = None) -
         )
     except IndexError:
         return False
-    compatible = all(isinstance(value, Tensor) for value in inputs) and (
-        tuple(value.ftype for value in inputs) == site.prepared.input_ftypes
+    compatible = all(
+        isinstance(value, Tensor)
+        and (
+            isinstance(value, JuliaOwnedTensor) or value.ftype == expected_ftype
+        )
+        for value, expected_ftype in zip(
+            inputs, site.prepared.input_ftypes, strict=True
+        )
     )
     if compatible and epoch is not None:
         site.validated_epoch = epoch
