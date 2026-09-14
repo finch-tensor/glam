@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import inspect
-from functools import wraps
+from functools import partial, wraps
 from threading import local
 from typing import Any
 
@@ -26,7 +26,7 @@ from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
 from finch.symbolic import gensym
 
-from .julia import GlamRuntime, JuliaOwnedTensor as GlamJuliaOwnedTensor
+from .julia import GlamRuntime
 
 
 _MISSING = object()
@@ -238,9 +238,7 @@ class KernelSite:
             outputs[position] = (
                 asarray(value.item(), device=device)
                 if len(value.shape) == 0
-                # The direct branch already has a Finch tensor handle (often
-                # a JuliaOwnedTensor). Rewrapping it as a lazy array only
-                # recreates Python wrappers before the next Julia call.
+                # The direct branch already has a Finch tensor handle.
                 else value
             )
         return tuple(outputs)
@@ -273,10 +271,7 @@ def kernel_site_ready(site_id: str, candidates: tuple[Any, ...] | None = None) -
     except IndexError:
         return False
     compatible = all(
-        isinstance(value, Tensor)
-        and (
-            isinstance(value, GlamJuliaOwnedTensor) or value.ftype == expected_ftype
-        )
+            isinstance(value, Tensor) and value.ftype == expected_ftype
         for value, expected_ftype in zip(
             inputs, site.prepared.input_ftypes, strict=True
         )
@@ -317,6 +312,28 @@ def _contains_lazy(value: Any) -> bool:
     return False
 
 
+def _direct_eager(
+    eager_fn: Any,
+    lazy_fn: Any,
+    cache_namespace: str,
+    name: str,
+    *args: Any,
+    **kwargs: Any,
+) -> Any:
+    if _contains_lazy(args) or _contains_lazy(kwargs):
+        return eager_fn(*args, **kwargs)
+    lazy_result = lazy_fn(*args, **kwargs)
+    if not isinstance(lazy_result, LazyTensor):
+        return lazy_result
+    caller = inspect.currentframe().f_back
+    assert caller is not None
+    site_id = f"{cache_namespace}:{caller.f_code.co_name}:{caller.f_lasti}:{name}"
+    candidates = _tensor_candidates((args, kwargs))
+    if kernel_site_ready(site_id, candidates):
+        return run_compiled_kernel(candidates, (lazy_result,), site_id)[0]
+    return capture_compiled_kernel(lazy_result, candidates, site_id)
+
+
 class DirectArrayNamespace:
     """Materialize eager Array-API calls through the direct-kernel cache."""
 
@@ -330,25 +347,9 @@ class DirectArrayNamespace:
         if not callable(eager_fn) or not callable(lazy_fn):
             return eager_fn
 
-        @wraps(eager_fn)
-        def direct_eager(*args, **kwargs):
-            if _contains_lazy(args) or _contains_lazy(kwargs):
-                return eager_fn(*args, **kwargs)
-            lazy_result = lazy_fn(*args, **kwargs)
-            if not isinstance(lazy_result, LazyTensor):
-                return lazy_result
-            caller = inspect.currentframe().f_back
-            assert caller is not None
-            site_id = (
-                f"{self._cache_namespace}:{caller.f_code.co_name}:"
-                f"{caller.f_lasti}:{name}"
-            )
-            candidates = _tensor_candidates((args, kwargs))
-            if kernel_site_ready(site_id, candidates):
-                return run_compiled_kernel(candidates, (lazy_result,), site_id)[0]
-            return capture_compiled_kernel(lazy_result, candidates, site_id)
-
-        return direct_eager
+        return wraps(eager_fn)(
+            partial(_direct_eager, eager_fn, lazy_fn, self._cache_namespace, name)
+        )
 
 
 def direct_array_namespace(namespace: Any, cache_namespace: str) -> DirectArrayNamespace:

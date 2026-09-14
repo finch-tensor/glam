@@ -14,11 +14,14 @@ from typing import Any
 
 import finch.finch_notation.nodes as ntn
 from finch.algebra import AbstractFill, Tensor, TensorFType, as_fill, is_dynamic
-from finch.algebra.ffuncs import make_tuple
 from finch.compile_jl.compiler import FinchJLKernel
-from finch.compile_jl.runtime import DefaultFinchJLRuntime
+from finch.compile_jl.interop import python_tensor_to_jl
 from finch.compile_jl.julia import jl
-from finch.symbolic import PostWalk, Rewrite, TermTree
+from finch.compile_jl.runtime import FinchJLRuntime
+from finch.tensor import BufferizedNDArray
+from finch.tensor.np_wrapper import NumPyWrapper
+
+from .kernel_analyze import reset_positions, return_positions
 
 
 @dataclass(frozen=True)
@@ -29,95 +32,45 @@ class JuliaKernelMetadata:
     return_positions: tuple[int, ...]
 
 
-def _reset_positions(func: ntn.Function) -> frozenset[int]:
-    def aliases(arg: ntn.Variable) -> set[str]:
-        found = {arg.name}
+@dataclass(frozen=True)
+class BufferID:
+    """Stable identifier for a Python tensor's backing buffer."""
 
-        def rule(node):
-            match node:
-                case ntn.Unpack(
-                    ntn.Slot(name, _), ntn.Variable(rhs_name, _)
-                ) if rhs_name in found:
-                    found.add(name)
-            return None
 
-        Rewrite(PostWalk(rule))(func.body)
-        return found
+@dataclass(frozen=True)
+class NumPyBufferID(BufferID):
+    """Identify a NumPy-backed buffer by its allocation and view metadata."""
 
-    def references(node, names: set[str]) -> bool:
-        if isinstance(node, (ntn.Variable, ntn.Slot)):
-            return node.name in names
-        return isinstance(node, TermTree) and any(
-            references(child, names) for child in node.children
-        )
+    pointer: int
+    shape: tuple[int, ...]
+    strides: tuple[int, ...]
+    dtype: str
 
-    def reset_before_read(node, names: set[str]) -> bool | None:
-        match node:
-            case ntn.Block(bodies):
-                for body in bodies:
-                    result = reset_before_read(body, names)
-                    if result is not None:
-                        return result
-                return None
-            case ntn.If(cond, body):
-                return (
-                    False
-                    if references(cond, names)
-                    else reset_before_read(body, names)
-                )
-            case ntn.IfElse(cond, then_body, else_body):
-                if references(cond, names):
-                    return False
-                left = reset_before_read(then_body, names)
-                right = reset_before_read(else_body, names)
-                return (
-                    True
-                    if left is True and right is True
-                    else (False if False in (left, right) else None)
-                )
-            case ntn.Loop(_, extent, body):
-                if references(extent, names):
-                    return False
-                return False if reset_before_read(body, names) is False else None
-            case ntn.Assign(_, ntn.Dimension()) | ntn.Unpack():
-                return None
-            case ntn.Declare(tns, _, _, _) if isinstance(
-                tns, (ntn.Variable, ntn.Slot)
-            ):
-                return True if tns.name in names else None
-            case _:
-                return False if references(node, names) else None
 
-    return frozenset(
-        i
-        for i, arg in enumerate(func.args)
-        if reset_before_read(func.body, aliases(arg))
+@dataclass(frozen=True)
+class FiberTensorBufferID(BufferID):
+    """Identify a FiberTensor-backed buffer by object identity."""
+
+    object_id: int
+
+
+@dataclass(frozen=True)
+class TensorCacheEntry:
+    """A Python tensor and its corresponding Julia tensor wrapper."""
+
+    python_tensor_obj: Any
+    julia_buffer_obj: Any
+
+
+def _julia_tensor_values(julia_tensor: Any) -> tuple[Any, Any]:
+    """Return a dense Julia tensor's zero-copy values and actual fill."""
+    level = julia_tensor.lvl
+    while not hasattr(level, "val"):
+        level = level.lvl
+    return (
+        level.val.to_numpy(copy=False),
+        jl.Finch.level_fill_value(jl.typeof(level)),
     )
-
-
-def _return_positions(func: ntn.Function) -> tuple[int, ...]:
-    positions = {arg.name: i for i, arg in enumerate(func.args)}
-    returned: list[tuple[Any, ...] | None] = []
-
-    def rule(node):
-        match node:
-            case ntn.Return(ntn.Call(ntn.Literal(op), values)) if op == make_tuple:
-                returned.append(values)
-            case ntn.Return(ntn.Variable() as value):
-                returned.append((value,))
-            case ntn.Return():
-                returned.append(None)
-        return None
-
-    Rewrite(PostWalk(rule))(func.body)
-    if len(returned) != 1 or returned[0] is None:
-        raise ValueError("Julia kernels must contain one concrete return")
-    values = returned[0]
-    if not all(
-        isinstance(value, ntn.Variable) and value.name in positions for value in values
-    ):
-        raise ValueError("Julia kernels must return formal arguments")
-    return tuple(positions[value.name] for value in values)
 
 
 @dataclass
@@ -131,70 +84,26 @@ class BufferLease:
     available: bool = False
 
 
-class JuliaOwnedTensor(Tensor):
-    """A Python tensor handle whose storage remains owned by Julia."""
-
-    def __init__(
-        self, raw: Any, lease: BufferLease, runtime: "GlamRuntime"
-    ) -> None:
-        self.raw = raw
-        self.lease = lease
-        self._ftype = lease.ftype
-        self._shape = lease.shape
-        self._runtime = runtime
-        self._materialized: Tensor | None = None
-
-    def __del__(self) -> None:
-        try:
-            self._runtime.release(self)
-        except (AttributeError, TypeError):
-            pass
-
-    @property
-    def __finch_julia_buffer__(self):
-        return self.raw
-
-    @property
-    def ftype(self) -> TensorFType:
-        return self._ftype
-
-    @property
-    def shape(self) -> tuple[int, ...]:
-        return self._shape
-
-    def _as_tensor(self) -> Tensor:
-        if self._materialized is None:
-            self._materialized = self._runtime._tensor_to_python(self.raw)
-        return self._materialized
-
-    def item(self):
-        if not self._shape:
-            try:
-                return self.raw.lvl.val.to_numpy(copy=False)[0].item()
-            except (AttributeError, IndexError, TypeError):
-                pass
-        return self._as_tensor().item()
-
-    def to_numpy(self):
-        return self._as_tensor().to_numpy()
-
-    def to_scipy(self):
-        return self._as_tensor().to_scipy()
-
-
-class GlamRuntime(DefaultFinchJLRuntime):
+class GlamRuntime(FinchJLRuntime):
     """Finch Julia runtime with GLAM's direct-dispatch buffer ownership."""
 
     def __init__(self) -> None:
-        super().__init__()
+        self._kernels: dict[Any, FinchJLKernel] = {}
+        self._kernels_by_name: dict[str, FinchJLKernel] = {}
+        self._tensors: dict[BufferID, TensorCacheEntry] = {}
+        self._tensors_by_julia_buffer: dict[int, TensorCacheEntry] = {}
         self._metadata: dict[str, JuliaKernelMetadata] = {}
         self._state = local()
 
+    def get_cached_kernel(self, key):
+        return self._kernels.get(key)
+
     def cache_kernel(self, key, kernel):
-        super().cache_kernel(key, kernel)
+        self._kernels[key] = kernel
+        self._kernels_by_name[kernel.func_name] = kernel
         self._metadata[kernel.func_name] = JuliaKernelMetadata(
-            _reset_positions(kernel.finch_program),
-            _return_positions(kernel.finch_program),
+            reset_positions(kernel.finch_program),
+            return_positions(kernel.finch_program),
         )
 
     def metadata(self, kernel: FinchJLKernel) -> JuliaKernelMetadata:
@@ -208,10 +117,68 @@ class GlamRuntime(DefaultFinchJLRuntime):
             return self._state.pool
 
     def _tensor_to_jl(self, obj, *, pin_fill: bool = False):
-        retained = getattr(obj, "__finch_julia_buffer__", None)
-        if retained is not None:
-            return retained
-        return super()._tensor_to_jl(obj, pin_fill=pin_fill)
+        key = self._tensor_cache_key(obj)
+        cached = self._tensors.get(key)
+        if cached is not None:
+            return cached.julia_buffer_obj
+        jl_obj = python_tensor_to_jl(obj, pin_fill=pin_fill)
+        python_tensor = self._julia_backed_tensor(obj, jl_obj)
+        entry = TensorCacheEntry(python_tensor, jl_obj)
+        self._tensors[self._tensor_cache_key(python_tensor)] = entry
+        self._tensors_by_julia_buffer[self._julia_buffer_id(jl_obj)] = entry
+        return jl_obj
+
+    @staticmethod
+    def _julia_backed_tensor(obj, jl_obj):
+        if not isinstance(obj, BufferizedNDArray):
+            return obj
+        values, fill_value = _julia_tensor_values(jl_obj)
+        return BufferizedNDArray.from_numpy(
+            values.reshape(obj.shape, copy=False),
+            fill_value=fill_value,
+            device=obj.device,
+        )
+
+    def _tensor_to_python(self, obj):
+        try:
+            return self._tensors_by_julia_buffer[
+                self._julia_buffer_id(obj)
+            ].python_tensor_obj
+        except KeyError as error:
+            raise RuntimeError("Julia result has no registered Python tensor") from error
+
+    def kernel_call(self, func_name, args):
+        kernel = self._kernels_by_name[func_name]
+        finch_fn = getattr(jl, func_name)
+        raw_args = [
+            self._tensor_to_jl(arg, pin_fill=i in kernel.dynamic_args)
+            for i, arg in enumerate(args)
+        ]
+        results = finch_fn(*raw_args)
+        return tuple(self._tensor_to_python(result) for result in results)
+
+    @staticmethod
+    def _tensor_cache_key(obj):
+        if isinstance(obj, BufferizedNDArray):
+            arr = obj.to_numpy()
+            pointer = arr.__array_interface__["data"][0]
+            return NumPyBufferID(pointer, arr.shape, arr.strides, arr.dtype.str)
+        if isinstance(obj, NumPyWrapper):
+            arr = obj._data
+            pointer = arr.__array_interface__["data"][0]
+            return NumPyBufferID(pointer, arr.shape, arr.strides, arr.dtype.str)
+        return FiberTensorBufferID(id(obj))
+
+    @staticmethod
+    def _julia_buffer_id(obj) -> int:
+        return int(jl.objectid(obj))
+
+    def close(self) -> None:
+        self._kernels.clear()
+        self._kernels_by_name.clear()
+        self._tensors.clear()
+        self._tensors_by_julia_buffer.clear()
+        self._metadata.clear()
 
     def invoke_direct(
         self,
@@ -264,9 +231,9 @@ class GlamRuntime(DefaultFinchJLRuntime):
         for value, position in zip(raw_result, metadata.return_positions, strict=True):
             if position >= len(leases):
                 raise RuntimeError("Julia kernel returned an invalid argument position")
-            wrapper = JuliaOwnedTensor(value, leases[position], self)
-            pool.bind_result(wrapper, leases[position])
-            result.append(wrapper)
+            tensor = self._tensor_to_python(value)
+            pool.bind_result(tensor, leases[position])
+            result.append(tensor)
         return tuple(result)
 
     def release(self, value: Any) -> None:
@@ -291,8 +258,6 @@ class _BufferPool:
         tensor: Tensor,
         position: int,
     ) -> BufferLease:
-        if isinstance(tensor, JuliaOwnedTensor):
-            return tensor.lease
         lease = self.by_value.get(id(tensor))
         if lease is not None:
             return lease
