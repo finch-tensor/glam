@@ -2,32 +2,31 @@
 
 from pathlib import Path
 
-import finch as ft
-from finch.autoschedule import with_default_scheduler
-from finch.compile_jl.compiler import CompiledJLKernel
+from benchmark_bcsstk15 import bellman_ford_auto_activeset, load_bcsstk15
 from glam import COMPILE_JULIA
 
-from benchmark_bcsstk15 import bellman_ford_auto_activeset, load_bcsstk15
-
+import finch as ft
+from finch.autoschedule import with_default_scheduler
+from finch.compile_jl.compiler import FinchJLKernel
 
 OUTPUT_PATH = Path(__file__).with_name("bcsstk15_auto_activeset_generated_kernels.jl")
 
 
 def main():
     sources = []
-    original_evaluate = CompiledJLKernel.evaluate
+    original_init = FinchJLKernel.__init__
 
-    def capture_evaluate(self, *args, **kwargs):
-        sources.append(self.jl_code)
-        return original_evaluate(self, *args, **kwargs)
+    def capture_init(self, func_name, jl_code, *args, **kwargs):
+        sources.append(jl_code)
+        original_init(self, func_name, jl_code, *args, **kwargs)
 
-    CompiledJLKernel.evaluate = capture_evaluate
+    FinchJLKernel.__init__ = capture_init
     try:
         with with_default_scheduler(COMPILE_JULIA):
             graph, _, n = load_bcsstk15()
             bellman_ford_auto_activeset(graph, n, n, ft, source=0)
     finally:
-        CompiledJLKernel.evaluate = original_evaluate
+        FinchJLKernel.__init__ = original_init
 
     unique_sources = list(dict.fromkeys(sources))
     output = [

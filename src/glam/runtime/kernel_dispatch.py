@@ -9,7 +9,6 @@ calls ``mod.main`` directly.  In particular, the fast path never traverses an
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass
 import inspect
 from functools import wraps
@@ -26,6 +25,8 @@ from finch.interface.fuse import compute as finch_compute
 from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
 from finch.symbolic import gensym
+
+from .julia import GlamRuntime, JuliaOwnedTensor as GlamJuliaOwnedTensor
 
 
 _MISSING = object()
@@ -52,189 +53,6 @@ def _next_epoch() -> int:
     epoch = getattr(_state, "next_epoch", 0) + 1
     _state.next_epoch = epoch
     return epoch
-
-
-@dataclass
-class BufferLease:
-    """One GLAM-owned Julia buffer and its Python-facing tensor wrapper."""
-
-    tensor: Tensor
-    raw: Any
-    key: tuple[str, tuple[int, ...]]
-    poolable: bool
-    ftype: TensorFType
-    shape: tuple[int, ...]
-    wrapper: Tensor | None = None
-    available: bool = False
-
-
-class JuliaOwnedTensor(Tensor):
-    """A Python tensor handle whose storage remains owned by Julia.
-
-    Direct Julia kernels exchange opaque ``Finch.Tensor`` values.  Decoding a
-    returned value into a ``FiberTensor`` only to encode it again at the next
-    direct call walks its complete level hierarchy twice.  This handle keeps
-    the returned Julia object live and materializes a regular Finch tensor
-    only when code leaves the direct-dispatch path (for example, ``to_numpy``).
-    """
-
-    def __init__(
-        self, raw: Any, lease: BufferLease, kernel: Any, pool: "JuliaBufferPool"
-    ) -> None:
-        self.raw = raw
-        self.lease = lease
-        # These values are invariant for a pool lease. Reading ``ftype`` from
-        # BufferizedNDArray rebuilds a full FType object, so reuse the metadata
-        # captured at lease creation for every Julia-owned result wrapper.
-        self._ftype = lease.ftype
-        self._shape = lease.shape
-        self._kernel = kernel
-        self._pool = pool
-        self._materialized: Tensor | None = None
-
-    def __del__(self) -> None:
-        # Loop-carried results commonly replace the preceding value at the
-        # next iteration. Reclaim that old output when its final Python alias
-        # disappears, so the pool can alternate buffers instead of allocating
-        # one new reset-safe result per iteration.
-        try:
-            self._pool.release(self)
-        except (AttributeError, TypeError):
-            # Interpreter shutdown may have already cleared module globals.
-            pass
-
-    @property
-    def __finch_julia_buffer__(self):
-        """Interop protocol for passing this Julia-owned value through Finch."""
-
-        return self.raw
-
-    @property
-    def ftype(self) -> TensorFType:
-        return self._ftype
-
-    @property
-    def shape(self) -> tuple[int, ...]:
-        return self._shape
-
-    def _as_tensor(self) -> Tensor:
-        if self._materialized is None:
-            value = self._kernel.from_julia_buffer(self.raw)
-            if not isinstance(value, Tensor):
-                raise TypeError("Julia tensor buffer did not produce a Finch tensor")
-            self._materialized = value
-        return self._materialized
-
-    def item(self):
-        # Loop predicates are scalar Julia tensors.  Reading their sole Julia
-        # buffer entry avoids reconstructing an ElementLevel/FiberTensor just
-        # to branch in the Python orchestrator.
-        if not self._shape:
-            try:
-                return self.raw.lvl.val.to_numpy(copy=False)[0].item()
-            except (AttributeError, IndexError, TypeError):
-                pass
-        return self._as_tensor().item()
-
-    def to_numpy(self):
-        return self._as_tensor().to_numpy()
-
-    def to_scipy(self):
-        return self._as_tensor().to_scipy()
-
-
-class JuliaBufferPool:
-    """Thread-local pool owned by GLAM, not by individual Finch kernels."""
-
-    def __init__(self) -> None:
-        self.free: dict[tuple[str, tuple[int, ...]], list[BufferLease]] = defaultdict(list)
-        self.by_value: dict[int, BufferLease] = {}
-        self.by_raw: dict[int, BufferLease] = {}
-
-    @staticmethod
-    def prototype(
-        ftype: TensorFType, shape: tuple[int, ...]
-    ) -> tuple[str, tuple[int, ...]]:
-        """Return a pool key without materializing a Python tensor."""
-
-        return repr(ftype), shape
-
-    def input(self, kernel: Any, tensor: Tensor, position: int) -> BufferLease:
-        if isinstance(tensor, JuliaOwnedTensor):
-            # The previous direct kernel already returned the Julia buffer
-            # needed by this call.  Do not decode and re-encode it.
-            return tensor.lease
-        lease = self.by_value.get(id(tensor))
-        if lease is not None:
-            return lease
-        raw = kernel.to_julia_buffer(tensor, position)
-        lease = self.by_raw.get(kernel.buffer_identity(raw))
-        if lease is not None:
-            self.by_value[id(tensor)] = lease
-            return lease
-        # Non-poolable caller values never need a compatibility key. Avoid a
-        # Julia type/shape query on every loop-carried input.
-        lease = BufferLease(
-            tensor,
-            raw,
-            ("", ()),
-            False,
-            tensor.ftype,
-            tuple(int(dim) for dim in tensor.shape),
-        )
-        self.by_raw[kernel.buffer_identity(raw)] = lease
-        return lease
-
-    def acquire(
-        self,
-        kernel: Any,
-        ftype: TensorFType,
-        shape: tuple[int, ...],
-        position: int,
-        *,
-        fill_value: AbstractFill | None = None,
-    ) -> BufferLease:
-        """Lease reset-safe scratch storage, constructing it only when cold."""
-
-        key = self.prototype(ftype, shape)
-        if self.free[key]:
-            lease = self.free[key].pop()
-            lease.available = False
-            return lease
-        tensor = (
-            ftype.construct(shape, fill_value=fill_value)
-            if fill_value is not None
-            else ftype.construct(shape)
-        )
-        raw = kernel.to_julia_buffer(tensor, position)
-        lease = BufferLease(tensor, raw, key, True, ftype, shape)
-        self.by_raw[kernel.buffer_identity(raw)] = lease
-        return lease
-
-    def bind_result(self, value: Tensor, lease: BufferLease) -> None:
-        self.by_value[id(value)] = lease
-
-    def lease_for_raw(self, kernel: Any, raw: Any) -> BufferLease | None:
-        return self.by_raw.get(kernel.buffer_identity(raw))
-
-    def release(self, value: Any) -> None:
-        lease = self.by_value.pop(id(value), None)
-        if lease is not None:
-            self.release_lease(lease)
-
-    def release_lease(self, lease: BufferLease) -> None:
-        """Return an unreturned reset scratch lease to its exact pool."""
-        if lease.poolable and not lease.available:
-            self.free[lease.key].append(lease)
-            lease.available = True
-
-
-def _buffer_pool() -> JuliaBufferPool:
-    try:
-        return _state.buffer_pool
-    except AttributeError:
-        _state.buffer_pool = JuliaBufferPool()
-        return _state.buffer_pool
 
 
 def _split_args(arg):
@@ -323,95 +141,32 @@ class PreparedKernel:
             )
 
         kernel = mod.main
-        # Keep reset-safe temporaries out of ``bindings`` until the pool has
-        # determined whether it already owns a compatible buffer.  Previously
-        # every invocation constructed these tensors before ``acquire`` could
-        # return a reusable Julia buffer.
-        pool = _buffer_pool()
-        has_julia_buffer_bridge = all(
-            hasattr(kernel, attr)
-            for attr in (
-                "metadata",
-                "to_julia_buffer",
-                "from_julia_buffer",
-                "invoke_julia_buffers",
+        runtime = getattr(kernel, "runtime", None)
+        if isinstance(runtime, GlamRuntime):
+            # Finch owns compilation; GLAM's runtime owns direct invocation,
+            # Julia-buffer lifetimes, and loop-carried output reuse.
+            return runtime.invoke_direct(
+                kernel,
+                variables,
+                bindings,
+                binding_ftypes,
+                binding_idxs,
+                binding_shapes,
+                fill_map,
             )
-        )
-        reset_positions = (
-            kernel.metadata.reset_positions if has_julia_buffer_bridge else frozenset()
-        )
-        preacquired: dict[Alias, BufferLease] = {}
-        variable_positions = {var: position for position, var in enumerate(variables)}
+        # Other Finch runtimes retain their ordinary eager semantics.
         for var, tns_ftype in binding_ftypes.items():
             if var in bindings:
                 continue
             shape = tuple(binding_shapes.get(idx, 1) for idx in binding_idxs[var])
-            fill_value: AbstractFill | None = None
             if is_dynamic(tns_ftype.fill_value):
                 assert fill_map is not None
-                fill_value = as_fill(fill_map[var]).as_dynamic()
-
-            position = variable_positions[var]
-            if position in reset_positions:
-                lease = pool.acquire(
-                    kernel,
-                    tns_ftype,
-                    shape,
-                    position,
-                    fill_value=fill_value,
+                bindings[var] = tns_ftype.construct(
+                    shape, fill_value=as_fill(fill_map[var]).as_dynamic()
                 )
-                preacquired[var] = lease
-                # The binding is retained for the existing shape and fill
-                # inference machinery; its Julia buffer is used directly.
-                bindings[var] = lease.tensor
-            elif fill_value is not None:
-                bindings[var] = tns_ftype.construct(shape, fill_value=fill_value)
             else:
                 bindings[var] = tns_ftype.construct(shape)
-
-        # The Julia bridge is optional so other Finch backends retain their
-        # ordinary call semantics.
-        if not has_julia_buffer_bridge:
-            return tuple(kernel(*bindings.values()))
-
-        raw_args: list[Any] = []
-        leases: list[BufferLease] = []
-        for position, var in enumerate(variables):
-            tensor = bindings[var]
-            if var in preacquired:
-                lease = preacquired[var]
-            elif var not in provided_vars:
-                # This is a compiler-created writable argument. Only a Finch
-                # proof that it resets before read permits pooled reuse.
-                lease = pool.input(kernel, tensor, position)
-            else:
-                lease = pool.input(kernel, tensor, position)
-            raw_args.append(lease.raw)
-            leases.append(lease)
-
-        raw_result = kernel.invoke_julia_buffers(raw_args)
-        returned_positions = set(kernel.metadata.return_positions)
-        for position in kernel.metadata.reset_positions - returned_positions:
-            if position < len(leases):
-                pool.release_lease(leases[position])
-        # ``return_positions`` is computed from the Finch kernel's formal
-        # return arguments, so each result corresponds to this exact input
-        # lease.  Preserve the returned Julia buffer rather than decoding a
-        # FiberTensor that the next direct kernel would immediately re-encode.
-        result_values: list[Any] = []
-        for value, position in zip(
-            raw_result, kernel.metadata.return_positions, strict=True
-        ):
-            if position >= len(leases):
-                raise RuntimeError("Julia kernel returned an invalid argument position")
-            lease = leases[position]
-            wrapper = JuliaOwnedTensor(value, lease, kernel, pool)
-            result_values.append(wrapper)
-        result = tuple(result_values)
-        for value, position in zip(result, kernel.metadata.return_positions, strict=True):
-            if position < len(leases) and isinstance(value, Tensor):
-                pool.bind_result(value, leases[position])
-        return result
+        return tuple(kernel(*bindings.values()))
 
 
 def _prepared_kernel(
@@ -488,12 +243,6 @@ class KernelSite:
                 # recreates Python wrappers before the next Julia call.
                 else value
             )
-        # Every current output is overwritten by this compute boundary. Its
-        # old lease is now dead unless the Julia call returned that same lease.
-        # Other source aliases keep their own mappings, so aliases such as
-        # ``previous = D`` are retained until they are themselves replaced.
-        for value in current_outputs:
-            _buffer_pool().release(value)
         return tuple(outputs)
 
 
@@ -526,7 +275,7 @@ def kernel_site_ready(site_id: str, candidates: tuple[Any, ...] | None = None) -
     compatible = all(
         isinstance(value, Tensor)
         and (
-            isinstance(value, JuliaOwnedTensor) or value.ftype == expected_ftype
+            isinstance(value, GlamJuliaOwnedTensor) or value.ftype == expected_ftype
         )
         for value, expected_ftype in zip(
             inputs, site.prepared.input_ftypes, strict=True
