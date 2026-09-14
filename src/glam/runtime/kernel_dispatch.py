@@ -26,7 +26,7 @@ from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
 from finch.symbolic import gensym
 
-from .julia import GlamRuntime
+from .julia import GlamRuntime, JuliaOwnedTensor as GlamJuliaOwnedTensor
 
 
 _MISSING = object()
@@ -238,7 +238,9 @@ class KernelSite:
             outputs[position] = (
                 asarray(value.item(), device=device)
                 if len(value.shape) == 0
-                # The direct branch already has a Finch tensor handle.
+                # The direct branch already has a Finch tensor handle (often
+                # a JuliaOwnedTensor). Rewrapping it as a lazy array only
+                # recreates Python wrappers before the next Julia call.
                 else value
             )
         return tuple(outputs)
@@ -271,7 +273,10 @@ def kernel_site_ready(site_id: str, candidates: tuple[Any, ...] | None = None) -
     except IndexError:
         return False
     compatible = all(
-            isinstance(value, Tensor) and value.ftype == expected_ftype
+        isinstance(value, Tensor)
+        and (
+            isinstance(value, GlamJuliaOwnedTensor) or value.ftype == expected_ftype
+        )
         for value, expected_ftype in zip(
             inputs, site.prepared.input_ftypes, strict=True
         )
