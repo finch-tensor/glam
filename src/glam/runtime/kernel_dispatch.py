@@ -455,9 +455,9 @@ class KernelSite:
             outputs[position] = (
                 asarray(value.item(), device=device)
                 if len(value.shape) == 0
-                # The direct branch already has a materialized Finch tensor.
-                # Rewrapping it as a lazy array only recreates Python wrappers
-                # before the next direct Julia call.
+                # The direct branch already has a Finch tensor handle (often
+                # a JuliaOwnedTensor). Rewrapping it as a lazy array only
+                # recreates Python wrappers before the next Julia call.
                 else value
             )
         # Every current output is overwritten by this compute boundary. Its
