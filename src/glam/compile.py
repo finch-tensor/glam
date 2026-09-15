@@ -6,7 +6,7 @@ from typing import Any
 from finch.autoschedule.default_schedulers import get_default_scheduler
 
 from .frontend.parser import glam_function_to_python_function, parse_glam_function
-from .optimize import active_set_optimization, insert_lazy_and_compute
+from .optimize import active_set_optimization, insert_lazy_and_compute, kernelize
 
 
 def _should_apply_optimization(
@@ -65,6 +65,7 @@ def compile(
             transformed_fn = active_set_optimization(transformed_fn)
         # lazy and compute is always applied
         transformed_fn = insert_lazy_and_compute(transformed_fn)
+        transformed_fn = kernelize(transformed_fn)
         return glam_function_to_python_function(transformed_fn)
 
     if f is not None and callable(f):

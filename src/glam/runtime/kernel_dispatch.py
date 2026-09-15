@@ -19,7 +19,6 @@ from finch.autoschedule.executor import extract_tensors
 from finch.autoschedule.normalize import normalize_names
 from finch.finch_logic import Alias, Field, Literal, Plan, Produces, Query, Table
 from finch.finch_assembly.stages import AssemblyLibrary
-from finch.interface.fuse import compute as finch_compute
 from finch.interface.lazy import LazyTensor, asarray
 from finch.symbolic import gensym
 
@@ -218,15 +217,6 @@ def kernel_site_ready(site_id: str) -> bool:
     return site is not None
 
 
-def materialize(arg, site_id: str | None = None):
-    """Preserve ordinary Finch materialization outside outlined loop regions."""
-
-    # ``site_id`` is retained in generated code so the outlining pass can
-    # recognize a compute site.  Ordinary materialization does not cache it.
-    del site_id
-    return finch_compute(arg)
-
-
 def _make_plan(input_args: tuple[LazyTensor, ...]) -> Plan:
     """Build the one-off plan used for a site's lazy warm-up."""
 
@@ -252,7 +242,7 @@ def capture_compiled_kernel(
 
     classified = classify_args(arg)
     if not classified.input_args:
-        return materialize(arg)
+        return arg
 
     input_args = tuple(value for _, value in classified.input_args)
     prgm = _make_plan(input_args)

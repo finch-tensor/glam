@@ -21,6 +21,7 @@ from .lazy_compute import (
     insert_lazy_and_compute,
     maybedefer,
 )
+from .insert_kernels import kernelize
 
 __all__ = [
     "ActiveSetPass",
@@ -38,6 +39,7 @@ __all__ = [
     "glam_desugar",
     "insert_lazy_and_compute",
     "is_block_in_loop",
+    "kernelize",
     "maybedefer",
     "number_statements",
 ]
