@@ -29,6 +29,6 @@ def test_loop_compute_site_has_direct_julia_kernel_fast_path():
     assert "capture_compiled_kernel" in generated
     assert "run_compiled_kernel" in generated
     assert "if kernel_site_ready" in generated
-    assert "begin_kernel_invocation" in generated
+    assert "begin_kernel_invocation" not in generated
     # The counter remains Python control flow, outside the compiled kernel.
     assert "t = t + 1\n        if kernel_site_ready" in generated

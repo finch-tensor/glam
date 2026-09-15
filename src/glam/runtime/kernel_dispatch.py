@@ -12,15 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 import inspect
 from functools import partial, wraps
-from threading import local
-from typing import Any
+from typing import Any, Self, TypeAlias, cast
 
 from finch.algebra import as_fill, is_dynamic
 from finch.algebra.tensor import Tensor, TensorFType
 from finch.autoschedule import get_default_scheduler
-from finch.autoschedule.executor import LogicExecutor, extract_tensors
-from finch.autoschedule.normalize import LogicNormalizer, normalize_names
+from finch.autoschedule.executor import extract_tensors
+from finch.autoschedule.normalize import normalize_names
 from finch.finch_logic import Alias, Field, Literal, Plan, Produces, Query, Table
+from finch.finch_assembly.stages import AssemblyLibrary
 from finch.interface.fuse import compute as finch_compute
 from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
@@ -29,85 +29,70 @@ from finch.symbolic import gensym
 
 
 _MISSING = object()
-_state = local()
+_kernel_sites_state: dict[str, KernelSite] = {}
+FinchKernelEntry: TypeAlias = tuple[
+    AssemblyLibrary,
+    dict[Alias, TensorFType],
+    dict[Alias, tuple[Field | None, ...]],
+    Plan,
+]
 
 
-def _kernel_sites() -> dict[str, "KernelSite"]:
-    try:
-        return _state.kernel_sites
-    except AttributeError:
-        _state.kernel_sites = {}
-        return _state.kernel_sites
+@dataclass
+class KernelEntry:
+    """A named view of a Finch cached-kernel entry."""
+
+    module: AssemblyLibrary
+    binding_ftypes: dict[Alias, TensorFType]
+    binding_idxs: dict[Alias, tuple[Field | None, ...]]
+    final_prgm: Plan
+
+    @classmethod
+    def from_finch(cls, entry: FinchKernelEntry) -> Self:
+        return cls(*entry)
 
 
-def _invocation_epochs() -> dict[str, int]:
-    try:
-        return _state.invocation_epochs
-    except AttributeError:
-        _state.invocation_epochs = {}
-        return _state.invocation_epochs
+@dataclass
+class ClassifiedArgs:
+    """Arguments grouped into kernel inputs and outputs."""
+
+    output_args: tuple[tuple[int, Any], ...]
+    input_args: tuple[tuple[int, LazyTensor], ...]
 
 
-def _next_epoch() -> int:
-    epoch = getattr(_state, "next_epoch", 0) + 1
-    _state.next_epoch = epoch
-    return epoch
-
-
-def _split_args(arg):
-    args = arg if isinstance(arg, tuple) else (arg,)
-    outputs = [None for _ in args]
-    lazy_args: list[LazyTensor] = []
-    lazy_arg_idxs: list[int] = []
-    for i, arg_i in enumerate(args):
+def classify_args(arg: tuple[Any, ...]) -> ClassifiedArgs:
+    output_args: list[tuple[int, Any]] = []
+    input_args: list[tuple[int, LazyTensor]] = []
+    for i, arg_i in enumerate(arg):
         if isinstance(arg_i, LazyTensor):
-            lazy_args.append(arg_i)
-            lazy_arg_idxs.append(i)
+            input_args.append((i, arg_i))
         else:
-            outputs[i] = arg_i
-    return args, outputs, lazy_args, lazy_arg_idxs
+            output_args.append((i, arg_i))
+    return ClassifiedArgs(tuple(output_args), tuple(input_args))
 
 
-def _finish(arg, outputs, lazy_args, lazy_arg_idxs, result):
-    for lazy_idx, out_idx in enumerate(lazy_arg_idxs):
-        device = lazy_args[lazy_idx].device
-        value = result[lazy_idx]
-        outputs[out_idx] = (
-            asarray(value.item(), device=device)
-            if len(value.shape) == 0
-            else asarray(value, device=device)
-        )
-    return tuple(outputs) if isinstance(arg, tuple) else outputs[0]
+def _reconstruct_args(classified: ClassifiedArgs, result: tuple[Tensor, ...]):
+    """Reconstruct all original arguments, including non-kernel inputs."""
 
-
-def _make_plan(lazy_args: list[LazyTensor]) -> Plan:
-    """Build the one-off plan used for a site's lazy warm-up."""
-
-    vars = tuple(Alias(gensym("A")) for _ in lazy_args)
-    root_ctx = lazy_args[0].ctx.join(*[x.ctx for x in lazy_args[1:]])
-    bodies = tuple(
-        Query(
-            var,
-            Table(
-                arg.data,
-                tuple(Field(gensym("i")) for _ in range(len(arg.shape))),
-            ),
-        )
-        for arg, var in zip(lazy_args, vars, strict=True)
+    args = [None] * (
+        len(classified.input_args) + len(classified.output_args)
     )
-    return Plan(root_ctx.trace() + bodies + (Produces(vars),))
+    for value, (output_idx, _) in zip(
+        result,
+        classified.input_args,
+        strict=True,
+    ):
+        args[output_idx] = asarray(value)
+    for output_idx, value in classified.output_args:
+        args[output_idx] = value
+    return tuple(args)
 
 
 @dataclass
 class PreparedKernel:
     """A Finch cached-kernel entry and the tensors bound during warm-up."""
 
-    entry: tuple[
-        Any,
-        dict[Alias, TensorFType],
-        dict[Alias, tuple[Field | None, ...]],
-        Plan,
-    ]
+    entry: KernelEntry
     input_tensors: tuple[Tensor, ...]
     input_slots: tuple[int, ...]
     input_ftypes: tuple[TensorFType, ...]
@@ -115,31 +100,33 @@ class PreparedKernel:
         if check_ftypes and tuple(tns.ftype for tns in inputs) != self.input_ftypes:
             return _MISSING
 
-        mod, binding_ftypes, binding_idxs, final_prgm = self.entry
-        variables = tuple(binding_ftypes)
+        variables = tuple(self.entry.binding_ftypes)
         bindings = {
             variables[slot]: tensor
             for slot, tensor in zip(self.input_slots, inputs, strict=True)
         }
-        kernel = mod.main
         binding_shapes: dict[Field | None, int] = {}
         for var, tns in bindings.items():
-            for idx, dim in zip(binding_idxs[var], tns.shape, strict=True):
+            for idx, dim in zip(
+                self.entry.binding_idxs[var], tns.shape, strict=True
+            ):
                 if idx is not None:
                     binding_shapes[idx] = dim
         fill_map = None
         if any(
             is_dynamic(tns_ftype.fill_value)
-            for var, tns_ftype in binding_ftypes.items()
+            for var, tns_ftype in self.entry.binding_ftypes.items()
             if var not in bindings
         ):
-            fill_map = final_prgm.infer_fill_value(
+            fill_map = self.entry.final_prgm.infer_fill_value(
                 {var: tns.ftype.fill_value for var, tns in bindings.items()}
             )
-        for var, tns_ftype in binding_ftypes.items():
+        for var, tns_ftype in self.entry.binding_ftypes.items():
             if var in bindings:
                 continue
-            shape = tuple(binding_shapes.get(idx, 1) for idx in binding_idxs[var])
+            shape = tuple(
+                binding_shapes.get(idx, 1) for idx in self.entry.binding_idxs[var]
+            )
             if is_dynamic(tns_ftype.fill_value):
                 assert fill_map is not None
                 bindings[var] = tns_ftype.construct(
@@ -147,27 +134,15 @@ class PreparedKernel:
                 )
             else:
                 bindings[var] = tns_ftype.construct(shape)
-        return tuple(kernel(*bindings.values()))
+        return tuple(self.entry.module.main(*bindings.values()))
 
 
-def _prepared_kernel(
-    prgm: Plan, ctx: Any, entry: Any | None = None
-) -> PreparedKernel | None:
+def _prepared_kernel(prgm: Plan, kernel_entry: KernelEntry) -> PreparedKernel:
     """Recover Finch's just-compiled entry without inspecting an EffectBlob."""
-
-    if not isinstance(ctx, LogicNormalizer) or not isinstance(ctx.ctx, LogicExecutor):
-        return None
-    executor = ctx.ctx
-    if not executor.cache:
-        return None
 
     stmt, bindings = normalize_names(prgm, {})
     stmt, bindings = extract_tensors(stmt, bindings)
-    binding_ftypes = {var: val.ftype for var, val in bindings.items()}
-    entry = entry or executor.cached_kernels.get((stmt, tuple(binding_ftypes.items())))
-    if entry is None:
-        return None
-    entry_ftypes = tuple(entry[1].values())
+    entry_ftypes = tuple(kernel_entry.binding_ftypes.values())
     available = list(bindings.values())
     input_slots: list[int] = []
     inputs: list[Tensor] = []
@@ -181,10 +156,24 @@ def _prepared_kernel(
         inputs.append(available.pop(match))
         input_slots.append(slot)
     return PreparedKernel(
-        entry,
+        kernel_entry,
         tuple(inputs),
         tuple(input_slots),
         tuple(tns.ftype for tns in inputs),
+    )
+
+
+def _cached_kernel_entry(prgm: Plan, ctx: Any) -> KernelEntry | None:
+    """Find an existing Finch cache entry for a normalized plan."""
+
+    stmt, bindings = normalize_names(prgm, {})
+    stmt, bindings = extract_tensors(stmt, bindings)
+    binding_ftypes = {var: val.ftype for var, val in bindings.items()}
+    entry = ctx.ctx.cached_kernels.get((stmt, tuple(binding_ftypes.items())))
+    return (
+        KernelEntry.from_finch(cast(FinchKernelEntry, entry))
+        if entry is not None
+        else None
     )
 
 
@@ -197,7 +186,6 @@ class KernelSite:
     input_sources: tuple[int | Tensor, ...]
     lazy_positions: tuple[int, ...]
     devices: tuple[Any, ...]
-    validated_epoch: int | None = None
 
     def run(self, candidates: tuple[Any, ...], current_outputs: tuple[Any, ...]):
         try:
@@ -227,44 +215,13 @@ class KernelSite:
         return tuple(outputs)
 
 
-def begin_kernel_invocation(site_ids: tuple[str, ...]) -> None:
-    """Start an invocation epoch for every direct site in a Glam function."""
+def kernel_site_ready(site_id: str) -> bool:
+    """Whether a captured direct Julia call is available at this site."""
 
-    epochs = _invocation_epochs()
-    for site_id in site_ids:
-        epochs[site_id] = _next_epoch()
-
-
-def kernel_site_ready(site_id: str, candidates: tuple[Any, ...] | None = None) -> bool:
-    """Whether a compatible direct Julia call is available at this site."""
-
-    site = _kernel_sites().get(site_id)
-    if site is None:
-        return False
-    epoch = _invocation_epochs().get(site_id)
-    if epoch is not None and site.validated_epoch == epoch:
-        return True
-    if candidates is None:
-        return True
-    try:
-        inputs = tuple(
-            candidates[source] if isinstance(source, int) else source
-            for source in site.input_sources
-        )
-    except IndexError:
-        return False
-    compatible = all(
-        isinstance(value, Tensor)
-        and (
-            isinstance(value, JuliaOwnedTensor) or value.ftype == expected_ftype
-        )
-        for value, expected_ftype in zip(
-            inputs, site.prepared.input_ftypes, strict=True
-        )
-    )
-    if compatible and epoch is not None:
-        site.validated_epoch = epoch
-    return compatible
+    # TODO: Reconsider this cache policy if generated functions are called with
+    # different tensor specializations after a site has been captured.
+    site = _kernel_sites_state.get(site_id)
+    return site is not None
 
 
 def materialize(arg, site_id: str | None = None):
@@ -315,9 +272,9 @@ def _direct_eager(
     assert caller is not None
     site_id = f"{cache_namespace}:{caller.f_code.co_name}:{caller.f_lasti}:{name}"
     candidates = _tensor_candidates((args, kwargs))
-    if kernel_site_ready(site_id, candidates):
+    if kernel_site_ready(site_id):
         return run_compiled_kernel(candidates, (lazy_result,), site_id)[0]
-    return capture_compiled_kernel(lazy_result, candidates, site_id)
+    return capture_compiled_kernel((lazy_result,), candidates, site_id)[0]
 
 
 class DirectArrayNamespace:
@@ -344,29 +301,49 @@ def direct_array_namespace(namespace: Any, cache_namespace: str) -> DirectArrayN
     return DirectArrayNamespace(namespace, cache_namespace)
 
 
+def _make_plan(input_args: tuple[LazyTensor, ...]) -> Plan:
+    """Build the one-off plan used for a site's lazy warm-up."""
+
+    vars = tuple(Alias(gensym("A")) for _ in input_args)
+    root_ctx = input_args[0].ctx.join(*[x.ctx for x in input_args[1:]])
+    bodies = tuple(
+        Query(
+            var,
+            Table(
+                arg.data,
+                tuple(Field(gensym("i")) for _ in range(len(arg.shape))),
+            ),
+        )
+        for arg, var in zip(input_args, vars, strict=True)
+    )
+    return Plan(root_ctx.trace() + bodies + (Produces(vars),))
+
+
 def capture_compiled_kernel(
     arg: tuple[Any, ...], candidates: tuple[Any, ...], site_id: str
 ):
     """Warm up a lazy site once, then bind its kernel to live Python values."""
 
-    _, outputs, lazy_args, lazy_arg_idxs = _split_args(arg)
-    if not lazy_args:
+    classified = classify_args(arg)
+    if not classified.input_args:
         return materialize(arg)
 
-    prgm = _make_plan(lazy_args)
+    input_args = tuple(value for _, value in classified.input_args)
+    prgm = _make_plan(input_args)
     ctx = get_default_scheduler()
-    before: set[Any] | None = None
-    if isinstance(ctx, LogicNormalizer) and isinstance(ctx.ctx, LogicExecutor):
-        before = set(ctx.ctx.cached_kernels)
+    before = set(ctx.ctx.cached_kernels)
     result = ctx(prgm)
-    fresh_entry = None
-    if before is not None:
-        new_keys = [key for key in ctx.ctx.cached_kernels if key not in before]
-        if len(new_keys) == 1:
-            fresh_entry = ctx.ctx.cached_kernels[new_keys[0]]
-    prepared = _prepared_kernel(prgm, ctx, fresh_entry)
-    if prepared is None:
-        return _finish(arg, outputs, lazy_args, lazy_arg_idxs, result)
+    new_keys = [key for key in ctx.ctx.cached_kernels if key not in before]
+    kernel_entry: KernelEntry | None = (
+        KernelEntry.from_finch(
+            cast(FinchKernelEntry, ctx.ctx.cached_kernels[new_keys[0]])
+        )
+        if len(new_keys) == 1
+        else _cached_kernel_entry(prgm, ctx)
+    )
+    if kernel_entry is None:
+        return _reconstruct_args(classified, result)
+    prepared = _prepared_kernel(prgm, kernel_entry)
 
     candidate_by_id = {
         id(value): index
@@ -376,13 +353,13 @@ def capture_compiled_kernel(
     sources = tuple(
         candidate_by_id.get(id(value), value) for value in prepared.input_tensors
     )
-    _kernel_sites()[site_id] = KernelSite(
+    _kernel_sites_state[site_id] = KernelSite(
         prepared=prepared,
         input_sources=sources,
-        lazy_positions=tuple(lazy_arg_idxs),
-        devices=tuple(value.device for value in lazy_args),
+        lazy_positions=tuple(index for index, _ in classified.input_args),
+        devices=tuple(value.device for _, value in classified.input_args),
     )
-    return _finish(arg, outputs, lazy_args, lazy_arg_idxs, result)
+    return _reconstruct_args(classified, result)
 
 
 def run_compiled_kernel(
@@ -390,11 +367,11 @@ def run_compiled_kernel(
 ):
     """Invoke a captured Julia kernel without constructing a lazy graph."""
 
-    site = _kernel_sites().get(site_id)
+    site = _kernel_sites_state.get(site_id)
     if site is None:
         raise RuntimeError(f"Julia kernel site {site_id!r} has not been captured")
     result = site.run(candidates, current_outputs)
     if result is _MISSING:
-        _kernel_sites().pop(site_id, None)
+        _kernel_sites_state.pop(site_id, None)
         raise RuntimeError("stale Glam Julia kernel specialization")
     return result

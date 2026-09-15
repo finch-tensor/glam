@@ -7,7 +7,6 @@ from finch.interface import defer
 from finch.symbolic import Chain, Namespace, PostWalk, Rewrite
 
 from ..runtime.kernel_dispatch import (
-    begin_kernel_invocation,
     capture_compiled_kernel,
     direct_array_namespace,
     kernel_site_ready,
@@ -27,7 +26,6 @@ from ..nodes import (
     Block,
     Break,
     Call,
-    ExprStmt,
     Function,
     GlamNode,
     GlamStatement,
@@ -277,7 +275,6 @@ def _outline_kernel_regions(
     block: Block,
     scalar_vars: set[Variable],
     in_loop: bool,
-    kernel_site_ids: set[str],
 ) -> Block:
     """Replace a lazy loop region with a direct-Julia fast branch.
 
@@ -294,7 +291,7 @@ def _outline_kernel_regions(
                 While(
                     stmt.cond,
                     _outline_kernel_regions(
-                        stmt.body, current_scalars, True, kernel_site_ids
+                        stmt.body, current_scalars, True
                     ),
                 )
             )
@@ -304,14 +301,13 @@ def _outline_kernel_regions(
                 If(
                     stmt.cond,
                     _outline_kernel_regions(
-                        stmt.then_body, current_scalars, in_loop, kernel_site_ids
+                        stmt.then_body, current_scalars, in_loop
                     ),
                     (
                         _outline_kernel_regions(
                             stmt.else_body,
                             current_scalars,
                             in_loop,
-                            kernel_site_ids,
                         )
                         if stmt.else_body is not None
                         else None
@@ -363,7 +359,6 @@ def _outline_kernel_regions(
             continue
         site_id = compute.rhs.args[1]
         assert isinstance(site_id.val, str)
-        kernel_site_ids.add(site_id.val)
         region = tuple(body[i:end])
         candidates = _free_variables(region)
         if not candidates:
@@ -405,7 +400,7 @@ def _outline_kernel_regions(
                 Assign(input_var, inputs),
                 *shared,
                 If(
-                    Call(Literal(kernel_site_ready), (site_id, input_var)),
+                    Call(Literal(kernel_site_ready), (site_id,)),
                     Block((fast_compute,)),
                     Block((*slow_region, slow_compute)),
                 ),
@@ -457,32 +452,11 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
         numbered_prgm
     )
     if isinstance(result, Function):
-        kernel_site_ids: set[str] = set()
-        outlined_body = _outline_kernel_regions(
-            result.body, set(), False, kernel_site_ids
-        )
-        invocation_start: tuple[GlamStatement, ...] = ()
-        if kernel_site_ids:
-            invocation_start = (
-                ExprStmt(
-                    Call(
-                        Literal(begin_kernel_invocation),
-                        (
-                            Call(
-                                Literal(tuple),
-                                tuple(
-                                    Literal(site_id)
-                                    for site_id in sorted(kernel_site_ids)
-                                ),
-                            ),
-                        ),
-                    )
-                ),
-            )
+        outlined_body = _outline_kernel_regions(result.body, set(), False)
         result = Function(
             result.name,
             result.params,
-            Block((*invocation_start, *outlined_body.body)),
+            outlined_body,
             result.defaults,
         )
     return _direct_eager_array_calls(result)
