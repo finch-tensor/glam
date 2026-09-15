@@ -5,9 +5,8 @@ from finch.autoschedule.loop_ordering import DefaultLoopOrderer
 from finch.autoschedule.normalize import LogicNormalizer
 from finch.autoschedule.optimize import DefaultLogicOptimizer
 from finch.compile_jl.compiler import FinchJLCompiler
+from finch.compile_jl.runtime import DefaultFinchJLRuntime
 from finch.finch_logic import LogicSimplify
-
-from .runtime.julia import GlamRuntime
 
 
 COMPILE_JULIA = LogicNormalizer(
@@ -15,7 +14,9 @@ COMPILE_JULIA = LogicNormalizer(
         DefaultLogicOptimizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(LogicCompiler(FinchJLCompiler(GlamRuntime())))
+                    DefaultLogicFormatter(
+                        LogicCompiler(FinchJLCompiler(DefaultFinchJLRuntime()))
+                    )
                 )
             )
         ),

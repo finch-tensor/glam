@@ -24,9 +24,8 @@ from finch.finch_logic import Alias, Field, Literal, Plan, Produces, Query, Tabl
 from finch.interface.fuse import compute as finch_compute
 from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
+from finch.compile_jl.runtime import JuliaOwnedTensor
 from finch.symbolic import gensym
-
-from .julia import GlamRuntime, JuliaOwnedTensor as GlamJuliaOwnedTensor
 
 
 _MISSING = object()
@@ -123,17 +122,6 @@ class PreparedKernel:
             for slot, tensor in zip(self.input_slots, inputs, strict=True)
         }
         kernel = mod.main
-        runtime = getattr(kernel, "runtime", None)
-        if isinstance(runtime, GlamRuntime):
-            runtime.register_call_metadata(
-                kernel, binding_ftypes, binding_idxs, final_prgm
-            )
-            # Compiler-created formals remain absent.  ``kernel_call`` uses
-            # its per-kernel metadata to allocate them directly from the pool.
-            return runtime.kernel_call(
-                kernel.func_name,
-                tuple(bindings.get(var) for var in variables),
-            )
         binding_shapes: dict[Field | None, int] = {}
         for var, tns in bindings.items():
             for idx, dim in zip(binding_idxs[var], tns.shape, strict=True):
@@ -159,7 +147,6 @@ class PreparedKernel:
                 )
             else:
                 bindings[var] = tns_ftype.construct(shape)
-        # Other Finch runtimes retain their ordinary eager semantics.
         return tuple(kernel(*bindings.values()))
 
 
@@ -269,7 +256,7 @@ def kernel_site_ready(site_id: str, candidates: tuple[Any, ...] | None = None) -
     compatible = all(
         isinstance(value, Tensor)
         and (
-            isinstance(value, GlamJuliaOwnedTensor) or value.ftype == expected_ftype
+            isinstance(value, JuliaOwnedTensor) or value.ftype == expected_ftype
         )
         for value, expected_ftype in zip(
             inputs, site.prepared.input_ftypes, strict=True
