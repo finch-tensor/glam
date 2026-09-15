@@ -10,8 +10,6 @@ calls ``mod.main`` directly.  In particular, the fast path never traverses an
 from __future__ import annotations
 
 from dataclasses import dataclass
-import inspect
-from functools import partial, wraps
 from typing import Any, Self, TypeAlias, cast
 
 from finch.algebra import as_fill, is_dynamic
@@ -22,9 +20,7 @@ from finch.autoschedule.normalize import normalize_names
 from finch.finch_logic import Alias, Field, Literal, Plan, Produces, Query, Table
 from finch.finch_assembly.stages import AssemblyLibrary
 from finch.interface.fuse import compute as finch_compute
-from finch.interface import lazy as finch_lazy
 from finch.interface.lazy import LazyTensor, asarray
-from finch.compile_jl.runtime import JuliaOwnedTensor
 from finch.symbolic import gensym
 
 
@@ -207,9 +203,7 @@ class KernelSite:
             outputs[position] = (
                 asarray(value.item(), device=device)
                 if len(value.shape) == 0
-                # The direct branch already has a Finch tensor handle (often
-                # a JuliaOwnedTensor). Rewrapping it as a lazy array only
-                # recreates Python wrappers before the next Julia call.
+                # The direct branch already has a Finch tensor handle.
                 else value
             )
         return tuple(outputs)
@@ -231,74 +225,6 @@ def materialize(arg, site_id: str | None = None):
     # recognize a compute site.  Ordinary materialization does not cache it.
     del site_id
     return finch_compute(arg)
-
-
-def _tensor_candidates(value: Any) -> tuple[Tensor, ...]:
-    """Flatten Tensor leaves for a direct eager Array-API call site."""
-
-    if isinstance(value, Tensor):
-        return (value,)
-    if isinstance(value, tuple | list):
-        return tuple(item for child in value for item in _tensor_candidates(child))
-    if isinstance(value, dict):
-        return tuple(item for child in value.values() for item in _tensor_candidates(child))
-    return ()
-
-
-def _contains_lazy(value: Any) -> bool:
-    if isinstance(value, LazyTensor):
-        return True
-    if isinstance(value, tuple | list):
-        return any(_contains_lazy(item) for item in value)
-    if isinstance(value, dict):
-        return any(_contains_lazy(item) for item in value.values())
-    return False
-
-
-def _direct_eager(
-    eager_fn: Any,
-    lazy_fn: Any,
-    cache_namespace: str,
-    name: str,
-    *args: Any,
-    **kwargs: Any,
-) -> Any:
-    if _contains_lazy(args) or _contains_lazy(kwargs):
-        return eager_fn(*args, **kwargs)
-    lazy_result = lazy_fn(*args, **kwargs)
-    if not isinstance(lazy_result, LazyTensor):
-        return lazy_result
-    caller = inspect.currentframe().f_back
-    assert caller is not None
-    site_id = f"{cache_namespace}:{caller.f_code.co_name}:{caller.f_lasti}:{name}"
-    candidates = _tensor_candidates((args, kwargs))
-    if kernel_site_ready(site_id):
-        return run_compiled_kernel(candidates, (lazy_result,), site_id)[0]
-    return capture_compiled_kernel((lazy_result,), candidates, site_id)[0]
-
-
-class DirectArrayNamespace:
-    """Materialize eager Array-API calls through the direct-kernel cache."""
-
-    def __init__(self, namespace: Any, cache_namespace: str) -> None:
-        self._namespace = namespace
-        self._cache_namespace = cache_namespace
-
-    def __getattr__(self, name: str):
-        eager_fn = getattr(self._namespace, name)
-        lazy_fn = getattr(finch_lazy, name, None)
-        if not callable(eager_fn) or not callable(lazy_fn):
-            return eager_fn
-
-        return wraps(eager_fn)(
-            partial(_direct_eager, eager_fn, lazy_fn, self._cache_namespace, name)
-        )
-
-
-def direct_array_namespace(namespace: Any, cache_namespace: str) -> DirectArrayNamespace:
-    """Wrap a Finch Array-API namespace with direct eager dispatch sites."""
-
-    return DirectArrayNamespace(namespace, cache_namespace)
 
 
 def _make_plan(input_args: tuple[LazyTensor, ...]) -> Plan:
