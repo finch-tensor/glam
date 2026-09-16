@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import uuid4
 
+from finch.symbolic.dataflow import ControlFlowGraph
+
 from ..analyze import (
     LoopInfo,
     get_lhs_variables,
@@ -133,14 +135,14 @@ def _region_is_lexically_contiguous(
     return False
 
 
-def _find_kernel_regions(prgm: Function) -> dict[int, _KernelRegion]:
+def _find_kernel_regions(
+    numbered_prgm: Function, cfg: ControlFlowGraph
+) -> dict[int, _KernelRegion]:
     """Find unambiguous lazy regions in loop CFG blocks, keyed by first ID."""
 
-    numbered_prgm, _ = number_statements(prgm)
     scalar_before: dict[int, frozenset[Variable]] = {}
     _scalar_variables_before_statements(numbered_prgm.body, set(), scalar_before)
 
-    cfg = glam_build_cfg(glam_desugar(numbered_prgm))
     loop_info = LoopInfo(cfg)
     regions: dict[int, _KernelRegion] = {}
     for cfg_block in cfg.blocks.values():
@@ -332,7 +334,8 @@ def insert_kernels(prgm: Function) -> Function:
     """Outline unambiguous lazy loop CFG blocks for direct Julia dispatch."""
 
     numbered_prgm, _ = number_statements(prgm)
-    regions = _find_kernel_regions(prgm)
+    cfg = glam_build_cfg(glam_desugar(numbered_prgm))
+    regions = _find_kernel_regions(numbered_prgm, cfg)
     return Function(
         prgm.name,
         prgm.params,
