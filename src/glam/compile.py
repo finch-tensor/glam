@@ -65,7 +65,7 @@ def compile(
             transformed_fn = active_set_optimization(transformed_fn)
         # lazy and compute is always applied
         transformed_fn = insert_lazy_and_compute(transformed_fn)
-        transformed_fn = insert_kernels(transformed_fn)
+        # transformed_fn = insert_kernels(transformed_fn)
         return glam_function_to_python_function(transformed_fn)
 
     if f is not None and callable(f):
