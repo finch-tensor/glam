@@ -8,6 +8,7 @@ from glam.analyze import (
     number_statements,
 )
 from glam.frontend.parser import parse_glam_function
+from glam.nodes import NumberedStatement
 
 
 def build_loop_info(fn):
@@ -102,6 +103,17 @@ def test_single_loop_detection(single_loop):
     # Non-loop blocks (like entry/exit)
     assert loop_info.get_loop_for(cfg.entry_block) is None
     assert loop_info.get_loop_depth(cfg.entry_block) == 0
+
+
+def test_while_header_contains_only_the_condition(single_loop):
+    """Loop tests live in a dedicated header, not the preceding/body block."""
+
+    _, loop_info = single_loop
+    header = loop_info.loops[0].header
+
+    assert len(header.statements) == 1
+    assert not isinstance(header.statements[0], NumberedStatement)
+    assert len(header.successors) == 2
 
 
 def test_nested_loops_hierarchy(nested_loops):

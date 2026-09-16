@@ -1,8 +1,16 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from uuid import uuid4
 
-from ..analyze import get_lhs_variables, get_variables_in_stmt
+from ..analyze import (
+    LoopInfo,
+    get_lhs_variables,
+    get_variables_in_stmt,
+    glam_build_cfg,
+    glam_desugar,
+    number_statements,
+)
 from ..nodes import (
     Assign,
     Block,
@@ -12,6 +20,7 @@ from ..nodes import (
     GlamStatement,
     If,
     Literal,
+    NumberedStatement,
     Variable,
     While,
 )
@@ -21,6 +30,14 @@ from ..runtime.kernel_dispatch import (
     run_compiled_kernel,
 )
 from .lazy_compute import compute_with_site_id, maybedefer
+
+
+@dataclass(frozen=True)
+class _KernelRegion:
+    """A lexical lazy segment selected from one loop CFG block."""
+
+    statement_ids: tuple[int, ...]
+    scalar_vars: frozenset[Variable]
 
 
 def _is_call_to(expr: GlamNode, fn: object) -> bool:
@@ -58,140 +75,267 @@ def _is_scalar_expr(expr: GlamNode, scalar_vars: set[Variable]) -> bool:
             )
 
 
-def _outline_kernel_regions(
+def _scalar_variables_before_statements(
     block: Block,
     scalar_vars: set[Variable],
-    in_loop: bool,
-) -> Block:
-    """Replace lazy loop regions with direct Julia-kernel dispatch."""
+    result: dict[int, frozenset[Variable]],
+) -> None:
+    """Record the conservative scalar state at each numbered statement."""
 
-    body: list[GlamStatement] = []
     current_scalars = set(scalar_vars)
     for stmt in block.body:
         if isinstance(stmt, While):
-            body.append(
-                While(
-                    stmt.cond,
-                    _outline_kernel_regions(stmt.body, current_scalars, True),
-                )
-            )
+            _scalar_variables_before_statements(stmt.body, current_scalars, result)
             continue
         if isinstance(stmt, If):
+            _scalar_variables_before_statements(
+                stmt.then_body, current_scalars, result
+            )
+            if stmt.else_body is not None:
+                _scalar_variables_before_statements(
+                    stmt.else_body, current_scalars, result
+                )
+            continue
+        if not isinstance(stmt, NumberedStatement):
+            continue
+        result[stmt.sid] = frozenset(current_scalars)
+        inner = stmt.stmt
+        if isinstance(inner, Assign) and isinstance(inner.lhs, Variable):
+            if _is_scalar_expr(inner.rhs, current_scalars):
+                current_scalars.add(inner.lhs)
+            else:
+                current_scalars.discard(inner.lhs)
+
+
+def _region_is_lexically_contiguous(
+    block: Block, statement_ids: tuple[int, ...]
+) -> bool:
+    """Whether IDs occur consecutively in one source-level Glam block."""
+
+    body_ids = tuple(
+        stmt.sid for stmt in block.body if isinstance(stmt, NumberedStatement)
+    )
+    width = len(statement_ids)
+    if any(body_ids[i : i + width] == statement_ids for i in range(len(body_ids))):
+        return True
+    for stmt in block.body:
+        if isinstance(stmt, While) and _region_is_lexically_contiguous(
+            stmt.body, statement_ids
+        ):
+            return True
+        if isinstance(stmt, If):
+            if _region_is_lexically_contiguous(stmt.then_body, statement_ids):
+                return True
+            if stmt.else_body is not None and _region_is_lexically_contiguous(
+                stmt.else_body, statement_ids
+            ):
+                return True
+    return False
+
+
+def _find_kernel_regions(prgm: Function) -> dict[int, _KernelRegion]:
+    """Find unambiguous lazy regions in loop CFG blocks, keyed by first ID."""
+
+    numbered_prgm, _ = number_statements(prgm)
+    scalar_before: dict[int, frozenset[Variable]] = {}
+    _scalar_variables_before_statements(numbered_prgm.body, set(), scalar_before)
+
+    cfg = glam_build_cfg(glam_desugar(numbered_prgm))
+    loop_info = LoopInfo(cfg)
+    regions: dict[int, _KernelRegion] = {}
+    for cfg_block in cfg.blocks.values():
+        if not loop_info.is_in_loop(cfg_block):
+            continue
+        stmts = tuple(
+            stmt
+            for stmt in cfg_block.statements
+            if isinstance(stmt, NumberedStatement)
+        )
+        lazy_starts = tuple(
+            index
+            for index, stmt in enumerate(stmts)
+            if isinstance(stmt.stmt, Assign)
+            and _is_call_to(stmt.stmt.rhs, maybedefer)
+        )
+        computes = tuple(
+            index
+            for index, stmt in enumerate(stmts)
+            if isinstance(stmt.stmt, Assign)
+            and _is_call_to(stmt.stmt.rhs, compute_with_site_id)
+        )
+        # A block containing more than one marker pair is deliberately left
+        # alone.  Keeping one CFG block equal to one outlined segment makes
+        # this pass conservative around unusual liveness boundaries.
+        if len(lazy_starts) != 1 or len(computes) != 1:
+            continue
+        start, end = lazy_starts[0], computes[0]
+        if start >= end:
+            continue
+        compute = stmts[end].stmt
+        assert isinstance(compute, Assign) and isinstance(compute.rhs, Call)
+        if len(compute.rhs.args) != 2 or not isinstance(
+            compute.rhs.args[1], Literal
+        ):
+            continue
+        statement_ids = tuple(stmt.sid for stmt in stmts[start : end + 1])
+        if not _region_is_lexically_contiguous(numbered_prgm.body, statement_ids):
+            continue
+        if statement_ids[0] in regions:
+            continue
+        regions[statement_ids[0]] = _KernelRegion(
+            statement_ids, scalar_before[statement_ids[0]]
+        )
+    return regions
+
+
+def _outline_region(
+    region: tuple[GlamStatement, ...], scalar_vars: frozenset[Variable]
+) -> tuple[GlamStatement, ...]:
+    """Replace one lazy segment with a warm-up/direct-dispatch branch."""
+
+    compute = region[-1]
+    if not (
+        isinstance(compute, Assign)
+        and isinstance(compute.rhs, Call)
+        and len(compute.rhs.args) == 2
+        and isinstance(compute.rhs.args[1], Literal)
+    ):
+        return region
+    site_id = compute.rhs.args[1]
+    if not isinstance(site_id.val, str):
+        return region
+
+    slow_region = region[:-1]
+    candidates = _free_variables(slow_region)
+    if not candidates:
+        return region
+
+    current_scalars = set(scalar_vars)
+    deferred_vars: set[Variable] = set()
+    shared: list[GlamStatement] = []
+    lazy_stmts: list[GlamStatement] = []
+    for stmt in slow_region:
+        if isinstance(stmt, Assign) and _is_call_to(stmt.rhs, maybedefer):
+            # maybedefer is the lazy-region boundary.  Its tuple targets that
+            # have not already been proven scalar are the deferred dataflow
+            # roots for the rest of this CFG segment.
+            deferred_vars.update(get_lhs_variables(stmt) - current_scalars)
+            lazy_stmts.append(stmt)
+            continue
+        is_scalar = (
+            isinstance(stmt, Assign)
+            and isinstance(stmt.lhs, Variable)
+            and _is_scalar_expr(stmt.rhs, current_scalars)
+        )
+        if is_scalar:
+            shared.append(stmt)
+            current_scalars.add(stmt.lhs)
+            continue
+
+        operands = (
+            get_variables_in_stmt(stmt.rhs)
+            if isinstance(stmt, Assign)
+            else get_variables_in_stmt(stmt)
+        )
+        if not operands & deferred_vars:
+            # This is neither scalar bookkeeping nor dataflow derived from a
+            # deferred value.  Keeping it in the warm-up branch would make
+            # the direct branch observably skip eager Python work.
+            return region
+        lazy_stmts.append(stmt)
+        if isinstance(stmt, Assign):
+            deferred_vars.update(get_lhs_variables(stmt))
+            if isinstance(stmt.lhs, Variable):
+                current_scalars.discard(stmt.lhs)
+
+    input_var = Variable(f"_glam_kernel_inputs_{uuid4().hex}")
+    current_outputs = compute.rhs.args[0]
+    if not isinstance(current_outputs, Call):
+        return region
+    slow_compute = Assign(
+        compute.lhs,
+        Call(
+            Literal(capture_compiled_kernel),
+            (current_outputs, input_var, site_id),
+        ),
+    )
+    fast_compute = Assign(
+        compute.lhs,
+        Call(
+            Literal(run_compiled_kernel),
+            (input_var, current_outputs, site_id),
+        ),
+    )
+    return (
+        Assign(input_var, Call(Literal(tuple), candidates)),
+        *shared,
+        If(
+            Call(Literal(kernel_site_ready), (site_id,)),
+            Block((fast_compute,)),
+            Block((*lazy_stmts, slow_compute)),
+        ),
+    )
+
+
+def _rewrite_kernel_regions(
+    block: Block, regions: dict[int, _KernelRegion]
+) -> Block:
+    """Apply CFG-selected regions while removing temporary statement numbers."""
+
+    body: list[GlamStatement] = []
+    index = 0
+    while index < len(block.body):
+        stmt = block.body[index]
+        if isinstance(stmt, NumberedStatement):
+            region = regions.get(stmt.sid)
+            if region is not None:
+                width = len(region.statement_ids)
+                numbered_region = block.body[index : index + width]
+                if (
+                    len(numbered_region) == width
+                    and all(
+                        isinstance(item, NumberedStatement)
+                        for item in numbered_region
+                    )
+                    and tuple(item.sid for item in numbered_region) == region.statement_ids
+                ):
+                    body.extend(
+                        _outline_region(
+                            tuple(item.stmt for item in numbered_region),
+                            region.scalar_vars,
+                        )
+                    )
+                    index += width
+                    continue
+            body.append(stmt.stmt)
+        elif isinstance(stmt, While):
+            body.append(While(stmt.cond, _rewrite_kernel_regions(stmt.body, regions)))
+        elif isinstance(stmt, If):
             body.append(
                 If(
                     stmt.cond,
-                    _outline_kernel_regions(
-                        stmt.then_body, current_scalars, in_loop
-                    ),
+                    _rewrite_kernel_regions(stmt.then_body, regions),
                     (
-                        _outline_kernel_regions(
-                            stmt.else_body, current_scalars, in_loop
-                        )
+                        _rewrite_kernel_regions(stmt.else_body, regions)
                         if stmt.else_body is not None
                         else None
                     ),
                 )
             )
-            continue
-        body.append(stmt)
-        if isinstance(stmt, Assign) and isinstance(stmt.lhs, Variable):
-            if _is_scalar_expr(stmt.rhs, current_scalars):
-                current_scalars.add(stmt.lhs)
-            else:
-                current_scalars.discard(stmt.lhs)
-
-    if not in_loop:
-        return Block(tuple(body))
-
-    outlined: list[GlamStatement] = []
-    i = 0
-    while i < len(body):
-        if not (
-            isinstance(body[i], Assign)
-            and _is_call_to(body[i].rhs, maybedefer)
-        ):
-            outlined.append(body[i])
-            i += 1
-            continue
-
-        end = next(
-            (
-                j
-                for j in range(i + 1, len(body))
-                if isinstance(body[j], Assign)
-                and _is_call_to(body[j].rhs, compute_with_site_id)
-            ),
-            None,
-        )
-        if end is None:
-            outlined.append(body[i])
-            i += 1
-            continue
-
-        compute = body[end]
-        assert isinstance(compute, Assign) and isinstance(compute.rhs, Call)
-        if len(compute.rhs.args) != 2 or not isinstance(compute.rhs.args[1], Literal):
-            outlined.extend(body[i : end + 1])
-            i = end + 1
-            continue
-        site_id = compute.rhs.args[1]
-        assert isinstance(site_id.val, str)
-        region = tuple(body[i:end])
-        candidates = _free_variables(region)
-        if not candidates:
-            outlined.extend(body[i : end + 1])
-            i = end + 1
-            continue
-
-        shared = tuple(
-            stmt
-            for stmt in region
-            if isinstance(stmt, Assign)
-            and isinstance(stmt.lhs, Variable)
-            and _is_scalar_expr(stmt.rhs, current_scalars)
-        )
-        slow_region = tuple(stmt for stmt in region if stmt not in shared)
-        input_var = Variable(f"_glam_kernel_inputs_{uuid4().hex}")
-        inputs = Call(Literal(tuple), candidates)
-        current_outputs = compute.rhs.args[0]
-        assert isinstance(current_outputs, Call)
-        slow_compute = Assign(
-            compute.lhs,
-            Call(
-                Literal(capture_compiled_kernel),
-                (current_outputs, input_var, site_id),
-            ),
-        )
-        fast_compute = Assign(
-            compute.lhs,
-            Call(
-                Literal(run_compiled_kernel),
-                (input_var, current_outputs, site_id),
-            ),
-        )
-        outlined.extend(
-            (
-                Assign(input_var, inputs),
-                *shared,
-                If(
-                    Call(Literal(kernel_site_ready), (site_id,)),
-                    Block((fast_compute,)),
-                    Block((*slow_region, slow_compute)),
-                ),
-            )
-        )
-        i = end + 1
-    return Block(tuple(outlined))
+        else:
+            body.append(stmt)
+        index += 1
+    return Block(tuple(body))
 
 
-def kernelize(prgm: GlamNode) -> GlamNode:
-    """Outline lazy loop regions for direct Julia-kernel dispatch."""
+def insert_kernels(prgm: Function) -> Function:
+    """Outline unambiguous lazy loop CFG blocks for direct Julia dispatch."""
 
-    if not isinstance(prgm, Function):
-        return prgm
+    numbered_prgm, _ = number_statements(prgm)
+    regions = _find_kernel_regions(prgm)
     return Function(
         prgm.name,
         prgm.params,
-        _outline_kernel_regions(prgm.body, set(), False),
+        _rewrite_kernel_regions(numbered_prgm.body, regions),
         prgm.defaults,
     )

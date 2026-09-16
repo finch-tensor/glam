@@ -213,17 +213,10 @@ def insert_lazy_and_compute(prgm: GlamNode) -> GlamNode:
             liveness.output_states[block.id].keys()
         )  # Backwards analysis: live inputs are block output state
 
-        # If the BB has a control statement, the uses within that
-        # statement need to be computed since python can't handle lazy
-        control_uses: set[Variable] = set()
-        for stmt in block.statements:
-            if not isinstance(stmt, NumberedStatement):
-                control_uses.update(get_variables_in_stmt(stmt))
-
         min_id, max_id = _get_stmt_bounds(block.statements)
         numbered_prgm = _insert_lazy(numbered_prgm, min_id, live_inputs)
         numbered_prgm = _insert_compute(
-            numbered_prgm, max_id, live_outputs | control_uses, nspc
+            numbered_prgm, max_id, live_outputs, nspc
         )
     result = Rewrite(PostWalk(Chain([_unwrap_numbered_stmt, _unnest_block])))(
         numbered_prgm

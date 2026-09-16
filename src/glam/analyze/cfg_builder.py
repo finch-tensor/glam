@@ -188,20 +188,23 @@ class GlamCFGBuilder:
                 self.current_block = after_block
             case While(cond, body):
                 before_block = self.current_block
-                self.emit(cond)
-
+                header_block = self.cfg.new_block()
                 body_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
 
-                before_block.add_successor(body_block)
-                before_block.add_successor(after_block)
+                # Keep the loop test in its own header block.  Besides being
+                # the conventional CFG shape, this makes values consumed by
+                # the test ordinary live outputs of the predecessor block.
+                before_block.add_successor(header_block)
+
+                self.current_block = header_block
+                self.emit(cond)
+                header_block.add_successor(body_block)
+                header_block.add_successor(after_block)
 
                 self.current_block = body_block
                 self(body, after_block, return_block)
-                self.emit(cond)
-
-                self.current_block.add_successor(body_block)
-                self.current_block.add_successor(after_block)
+                self.current_block.add_successor(header_block)
                 self.current_block = after_block
             case For(_, iter, body):
                 before_block = self.current_block

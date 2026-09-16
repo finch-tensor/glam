@@ -77,11 +77,15 @@ def test_bellman_ford_invariance(bf_analysis):
     cfg, analysis, _ = bf_analysis
 
     # Find the loop block
-    loop_block = None
-    for block in cfg.blocks.values():
-        if analysis.loop_info.is_in_loop(block):
-            loop_block = block
-            break
+    loop_block = next(
+        (
+            block
+            for block in cfg.blocks.values()
+            if analysis.loop_info.is_in_loop(block)
+            and any(isinstance(stmt, NumberedStatement) for stmt in block.statements)
+        ),
+        None,
+    )
 
     assert loop_block is not None
 
@@ -111,11 +115,15 @@ def test_iterative_loop_invariant_discovery(invar_analysis):
     """
     cfg, analysis, _ = invar_analysis
 
-    loop_block = None
-    for block in cfg.blocks.values():
-        if analysis.loop_info.is_in_loop(block):
-            loop_block = block
-            break
+    loop_block = next(
+        (
+            block
+            for block in cfg.blocks.values()
+            if analysis.loop_info.is_in_loop(block)
+            and any(isinstance(stmt, NumberedStatement) for stmt in block.statements)
+        ),
+        None,
+    )
 
     assert loop_block is not None
 
