@@ -49,7 +49,7 @@ def maybedefer(arrs):
 def compute_with_site_id(arg, site_id: str):
     """Materialize through Finch; ``site_id`` identifies this site to outlining."""
 
-    return finch_compute(arg, graph_id=site_id)
+    return finch_compute(arg)
 
 
 def _get_stmt_bounds(stmts: list[GlamNode]) -> tuple[int, int]:
