@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Self, cast
+from finch.finch_logic import Plan as FinchLogicPlan
 from finch.symbolic.term import Term, TermTree
 
 
@@ -92,6 +93,11 @@ class Alias(Node):
 
     def get_idxs(self) -> set["Index"]:
         return set()
+
+
+@dataclass(eq=True, frozen=True)
+class OpaqueFinchLogicPlan(Node):
+    plan: FinchLogicPlan
 
 
 @dataclass(eq=True, frozen=True)
