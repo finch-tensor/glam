@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from ..analyze.cfg_builder import glam_build_cfg
 from ..analyze.liveness_analysis import LivenessAnalysis
-from ..compiler.finch_logic_compiler import FinchLogicCompiler
+from ..backend.logic_compiler import FinchLogicCompiler
 from ..nodes import (
     Body,
     Break,

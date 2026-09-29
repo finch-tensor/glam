@@ -1,6 +1,6 @@
 from .frontend.ir.parser import GlamParser
 from .optimize.condition_extraction import ConditionExtraction
-from .optimize.finch_logic_lowering import FinchLogicLowering
+from .optimize.logic_lowering import FinchLogicLowering
 
 
 class GlamExecutor:

@@ -1,5 +1,5 @@
 from glam.nodes import OpaqueFinchLogicPlan, Return
-from glam.optimize.finch_logic_lowering import FinchLogicLowering
+from glam.optimize.logic_lowering import FinchLogicLowering
 from glam.frontend.ir.parser import GlamParser
 
 

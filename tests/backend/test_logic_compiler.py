@@ -3,7 +3,7 @@ from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Aggregate, Field, Plan, Produces, Query, Reorder
 from finch.symbolic.dataflow import BasicBlock
 
-from glam.compiler.finch_logic_compiler import FinchLogicCompiler
+from glam.backend.logic_compiler import FinchLogicCompiler
 from glam.frontend.ir.parser import GlamParser
 from glam.nodes import Alias as GlamAlias
 from glam.nodes import Einsum
