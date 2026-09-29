@@ -32,6 +32,14 @@ class GlamCFGBuilder:
     def _emit(self, statement: Node) -> None:
         self._ensure_current_block().add_statement(statement)
 
+    def _start_terminator_block(self) -> BasicBlock:
+        current_block = self._ensure_current_block()
+        if current_block.statements:
+            terminator_block = self.cfg.new_block()
+            current_block.add_successor(terminator_block)
+            self.current_block = terminator_block
+        return self._ensure_current_block()
+
     def _build_block(
         self,
         body: Body,
@@ -59,6 +67,7 @@ class GlamCFGBuilder:
                 self._emit(node)
 
             case Return():
+                self._start_terminator_block()
                 self._emit(node)
                 self._ensure_current_block().add_successor(return_block)
                 self.current_block = None
@@ -66,6 +75,7 @@ class GlamCFGBuilder:
             case Break():
                 if break_block is None:
                     raise ValueError("break is only valid inside a loop")
+                self._start_terminator_block()
                 self._emit(node)
                 self._ensure_current_block().add_successor(break_block)
                 self.current_block = None
@@ -73,6 +83,7 @@ class GlamCFGBuilder:
             case Continue():
                 if continue_block is None:
                     raise ValueError("continue is only valid inside a loop")
+                self._start_terminator_block()
                 self._emit(node)
                 self._ensure_current_block().add_successor(continue_block)
                 self.current_block = None
