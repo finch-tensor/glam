@@ -1,6 +1,6 @@
 from glam.analyze.cfg_builder import glam_build_cfg
 from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Break, Continue, Return
+from glam.nodes import Break, Call, Continue, Return
 
 
 def test_cfg_builder_models_control_flow():
@@ -47,3 +47,11 @@ def test_cfg_builder_models_control_flow():
     assert break_block.successors
     assert continue_block.successors != break_block.successors
     assert return_block.successors[0] in cfg.exit_block.predecessors
+
+    condition_blocks = [
+        block
+        for block in cfg.blocks.values()
+        if any(isinstance(statement, Call) for statement in block.statements)
+    ]
+    assert condition_blocks
+    assert all(len(block.statements) == 1 for block in condition_blocks)

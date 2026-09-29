@@ -78,13 +78,17 @@ class GlamCFGBuilder:
                 self.current_block = None
 
             case IfElse(cond, if_bodies, else_bodies):
-                branch_block = self._ensure_current_block()
-                self._emit(cond)
+                before_block = self._ensure_current_block()
+                condition_block = self.cfg.new_block()
                 if_block = self.cfg.new_block()
                 else_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
-                branch_block.add_successor(if_block)
-                branch_block.add_successor(else_block)
+                before_block.add_successor(condition_block)
+
+                self.current_block = condition_block
+                self._emit(cond)
+                condition_block.add_successor(if_block)
+                condition_block.add_successor(else_block)
 
                 self.current_block = if_block
                 self._build_block(
