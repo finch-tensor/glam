@@ -1,0 +1,154 @@
+"""Interpreter for lowered GLAM programs."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from finch.algebra import Tensor
+from finch.finch_logic import Alias as LogicAlias
+from finch.finch_logic import Produces
+
+from .nodes import (
+    Access,
+    Alias,
+    Body,
+    Break,
+    Continue,
+    ForLoop,
+    Function,
+    IfElse,
+    Node,
+    OpaqueFinchLogicPlan,
+    Return,
+    While,
+)
+from .backend.scheduler import COMPILE_GLAM
+
+
+@dataclass
+class _Return:
+    values: tuple[Tensor, ...]
+
+
+class _Break:
+    pass
+
+
+class _Continue:
+    pass
+
+
+class GlamInterpreter:
+    """Evaluate lowered GLAM control flow and opaque Finch Logic plans."""
+
+    def __init__(
+        self,
+        function: Function,
+        *args: Any,
+        scheduler: Callable[..., tuple[Tensor, ...]] = COMPILE_GLAM,
+    ):
+        self.function = function
+        self.scheduler = scheduler
+        self.bindings: dict[Alias, Tensor] = {}
+        if args:
+            self._bind_arguments(args)
+
+    def _bind_arguments(self, args: tuple[Any, ...]) -> None:
+        if len(args) != len(self.function.args):
+            raise TypeError(
+                f"{self.function.name.val} expects {len(self.function.args)} arguments, "
+                f"got {len(args)}"
+            )
+        if any(not isinstance(value, Tensor) for value in args):
+            raise TypeError("GlamInterpreter arguments must be Finch tensors")
+        self.bindings = dict(zip(self.function.args, args, strict=True))
+
+    def _scalar(self, expression: Access) -> Any:
+        if not isinstance(expression, Access) or expression.idxs:
+            raise NotImplementedError("Control-flow conditions must be scalar accesses")
+        try:
+            value = self.bindings[expression.tns]
+        except KeyError as error:
+            raise NameError(f"Unbound scalar {expression.tns.name}") from error
+        if value.shape != ():
+            raise ValueError(f"{expression.tns.name} is not a scalar")
+        return value.item()
+
+    @staticmethod
+    def _produces(plan) -> tuple[LogicAlias, ...]:
+        produces = [statement for statement in plan.bodies if isinstance(statement, Produces)]
+        if len(produces) != 1:
+            raise ValueError("Opaque Finch Logic plans must contain exactly one Produces")
+        return produces[0].args
+
+    def _evaluate_plan(self, opaque_plan: OpaqueFinchLogicPlan) -> None:
+        logic_bindings = {
+            LogicAlias(alias.name): value for alias, value in self.bindings.items()
+        }
+        results = self.scheduler(opaque_plan.plan, logic_bindings)
+        produced = self._produces(opaque_plan.plan)
+        self.bindings.update(
+            (Alias(alias.name), value) for alias, value in zip(produced, results, strict=True)
+        )
+
+    def _evaluate_body(self, body: Body) -> _Return | _Break | _Continue | None:
+        for statement in body.bodies:
+            result = self._evaluate_statement(statement)
+            if result is not None:
+                return result
+        return None
+
+    def _evaluate_statement(self, statement: Node) -> _Return | _Break | _Continue | None:
+        match statement:
+            case Body():
+                return self._evaluate_body(statement)
+            case OpaqueFinchLogicPlan():
+                self._evaluate_plan(statement)
+            case IfElse(condition, if_bodies, else_bodies):
+                branch = if_bodies if self._scalar(condition) else else_bodies
+                return self._evaluate_body(Body(branch))
+            case While(condition, bodies):
+                while self._scalar(condition):
+                    result = self._evaluate_body(Body(bodies))
+                    if isinstance(result, _Return):
+                        return result
+                    if isinstance(result, _Break):
+                        break
+            case ForLoop(_, iterable, bodies):
+                for _ in range(int(self._scalar(iterable))):
+                    result = self._evaluate_body(Body(bodies))
+                    if isinstance(result, _Return):
+                        return result
+                    if isinstance(result, _Break):
+                        break
+            case Return(args):
+                try:
+                    return _Return(tuple(self.bindings[alias] for alias in args))
+                except KeyError as error:
+                    raise NameError(f"Unbound return value {error.args[0].name}") from error
+            case Break():
+                return _Break()
+            case Continue():
+                return _Continue()
+            case _:
+                raise NotImplementedError(
+                    f"GlamInterpreter cannot evaluate {type(statement).__name__}"
+                )
+        return None
+
+    def run(self, *args: Any):
+        """Run the function, optionally replacing the constructor arguments."""
+        if args:
+            self._bind_arguments(args)
+        elif self.function.args and not self.bindings:
+            raise TypeError(f"{self.function.name.val} requires arguments")
+
+        result = self._evaluate_body(self.function.body)
+        if not isinstance(result, _Return):
+            raise RuntimeError(f"{self.function.name.val} completed without returning")
+        return result.values[0] if len(result.values) == 1 else result.values
+
+    def __call__(self, *args: Any):
+        return self.run(*args)
