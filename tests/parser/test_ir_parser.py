@@ -41,3 +41,38 @@ def test_parser_builds_control_flow_nodes():
     assert einsum.op.val is ffuncs.overwrite
     assert isinstance(continue_, Continue)
     assert isinstance(if_else.else_bodies[0], Break)
+
+
+def test_parser_builds_bellman_ford_ir():
+    program = GlamParser().parse_glam(
+        """
+        function bellman_ford_standard(G, n, max_iter, source)
+            D[i] = full(n[], Inf)
+            D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+            t[] = 0
+            while t[] < max_iter[]
+                D[j] min= D[i] + G[i, j]
+                t[] = t[] + 1
+            end
+            return D
+        end
+        """
+    )
+
+    initialize_d, initialize_source, initialize_t, while_loop, return_ = program.body.bodies
+    assert isinstance(initialize_d, Einsum)
+    assert initialize_d.tns.name == "D"
+    assert isinstance(initialize_source, Einsum)
+    assert initialize_source.tns.name == "D"
+    assert isinstance(initialize_t, Einsum)
+    assert initialize_t.tns.name == "t"
+    assert isinstance(while_loop, While)
+    assert isinstance(return_, Return)
+
+    relax, increment_t = while_loop.bodies
+    assert isinstance(relax, Einsum)
+    assert relax.tns.name == "D"
+    assert tuple(index.name for index in relax.idxs) == ("j",)
+    assert relax.op.val is ffuncs.min
+    assert isinstance(increment_t, Einsum)
+    assert increment_t.tns.name == "t"

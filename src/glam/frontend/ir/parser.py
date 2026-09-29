@@ -3,6 +3,7 @@ Original Grammar from finch-tensor. Modified for use in GLAM.
 Ref: https://github.com/finch-tensor/finch-tensor/blob/main/src/finch/finch_einsum/parser.py
 """
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -53,7 +54,8 @@ lark_parser = Lark(
     mul_expr: unary_expr ((MUL | DIV | FLOORDIV | MOD) unary_expr)*
     unary_expr: (PLUS | MINUS | TILDE) unary_expr | power_expr
     power_expr: primary (POW unary_expr)?
-    primary: access | literal | "(" expr ")"
+    primary: call | access | literal | "(" expr ")"
+    call: FUNC_NAME "(" [expr ("," expr)*] ")"
 
     OR: "or"
     AND: "and"
@@ -82,11 +84,12 @@ lark_parser = Lark(
           | "//" | "/" | "%" | "**" | ">" | "<" | ">=" | "<=" | "==" | "!="
 
     access: TNS "[" (IDX ",")* IDX? "]"
-    literal: bool_literal | complex_literal | float_literal | int_literal
+    literal: bool_literal | complex_literal | float_literal | int_literal | infinity_literal
     bool_literal: BOOL
     int_literal: SIGNED_INT
     float_literal: SIGNED_FLOAT
     complex_literal: COMPLEX
+    infinity_literal: INF | NEG_INF
 
     WHILE: "while"
     FOR: "for"
@@ -100,6 +103,8 @@ lark_parser = Lark(
                    
     BOOL: "True" | "False"
     COMPLEX: (SIGNED_FLOAT | SIGNED_INT) ("j" | "J")
+    INF.2: "Inf"
+    NEG_INF.2: "-Inf"
     IDX: CNAME
     TNS: CNAME
     FUNC_NAME: CNAME
@@ -201,8 +206,11 @@ class GlamParser:
                 op = self._make_operator(nary_ops, args[1])
                 return glm.Call(op, (left, right))
             case Tree("unary_expr" | "not_expr", [op, arg]):
+                arg = self._parse_einsum_expr(arg)
+                if op.value == "-" and isinstance(arg, glm.Literal) and arg.val == math.inf:
+                    return glm.Literal(-math.inf)
                 op = self._make_operator(unary_ops, op)
-                return glm.Call(op, (self._parse_einsum_expr(arg),))
+                return glm.Call(op, (arg,))
             case Tree("access", [tns, *idxs]):
                 if tns.value not in self.defined_variables:
                     raise SemanticError(f"Undefined variable {tns.value} in expression")
@@ -210,6 +218,11 @@ class GlamParser:
                 return glm.Access(
                     glm.Alias(tns.value),
                     tuple(glm.Index(idx.value) for idx in idxs),
+                )
+            case Tree("call", [function, *args]):
+                return glm.Call(
+                    glm.Literal(function.value),
+                    tuple(self._parse_einsum_expr(arg) for arg in args),
                 )
             case Tree("bool_literal", (val,)):
                 return glm.Literal(val.value == "True")
@@ -219,6 +232,10 @@ class GlamParser:
                 return glm.Literal(float(val.value))
             case Tree("complex_literal", (val,)):
                 return glm.Literal(complex(val.value))
+            case Tree("infinity_literal", [Token("INF", _)]):
+                return glm.Literal(math.inf)
+            case Tree("infinity_literal", [Token("NEG_INF", _)]):
+                return glm.Literal(-math.inf)
             case _:
                 raise SyntaxError(f"Unknown tree structure: {tree}")
 

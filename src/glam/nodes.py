@@ -316,6 +316,8 @@ class GlamPrinterContext:
                 return f"{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
             case Call(fn, args):
                 args_e = tuple(self(arg) for arg in args)
+                if isinstance(fn.val, str):
+                    return f"{fn.val}({', '.join(args_e)})"
                 if len(args) == 2:
                     return f"({args_e[0]} {fn.val} {args_e[1]})"
                 if len(args) == 1:
