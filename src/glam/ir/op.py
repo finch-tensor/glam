@@ -4,11 +4,12 @@ from abc import ABC, abstractmethod
 from typing import Any, Callable
 
 import finch
+from finch.algebra import AbstractFill, DynamicFill, StaticFill, apply_fill, ftype
 
 from . import nodes as glm
 
 
-class _GlamOp(ABC):
+class GlamOp(ABC):
     def __str__(self) -> str:
         return type(self).__name__.removesuffix("Op").lower()
 
@@ -16,8 +17,22 @@ class _GlamOp(ABC):
     def element_type(self, arg_types: tuple[Any, ...]):
         pass
 
+    @abstractmethod
+    def fill_value(self, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
+        """Infer this operation's tensor fill from its operand fills."""
+        pass
 
-class _ResolvableOp(_GlamOp):
+
+def infer_fill(op: Any, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
+    """Dispatch fill inference without exposing operation details to analyses."""
+    if isinstance(op, GlamOp):
+        return op.fill_value(arg_fills)
+    if all(isinstance(fill, StaticFill) for fill in arg_fills):
+        return StaticFill(op(*tuple(fill.value for fill in arg_fills)))
+    return apply_fill(op, *arg_fills)
+
+
+class _ResolvableOp(GlamOp):
     @abstractmethod
     def resolve(
         self,
@@ -27,21 +42,24 @@ class _ResolvableOp(_GlamOp):
         pass
 
 
-class _EagerOnlyOp(_GlamOp):
+class EagerOnlyOp(GlamOp):
     @abstractmethod
     def evaluate(self, args: tuple[Any, ...]):
         pass
 
 
-class _ArangeOp(_EagerOnlyOp):
+class _ArangeOp(EagerOnlyOp):
     def evaluate(self, args: tuple[Any, ...]):
         return finch.arange(*args)
 
     def element_type(self, arg_types: tuple[Any, ...]):
         return arg_types[0]
 
+    def fill_value(self, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
+        return StaticFill(0)
 
-class _FillTensorOp(_EagerOnlyOp):
+# TODO: deprecated remove
+class _FillTensorOp(EagerOnlyOp):
     def evaluate(self, args: tuple[Any, ...]):
         if len(args) != 2:
             raise TypeError("fill tensor expects shape and fill value")
@@ -51,15 +69,22 @@ class _FillTensorOp(_EagerOnlyOp):
     def element_type(self, arg_types: tuple[Any, ...]):
         return arg_types[1]
 
+    def fill_value(self, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
+        return arg_fills[1]
 
-class _FullOp(_EagerOnlyOp):
+
+class _FullOp(EagerOnlyOp):
     def evaluate(self, args: tuple[Any, ...]):
         return finch.full(*args)
 
     def element_type(self, arg_types: tuple[Any, ...]):
         return arg_types[1]
 
+    def fill_value(self, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
+        return arg_fills[1]
+
 
 arange = _ArangeOp()
+# TODO: deprecated remove
 fill_tensor = _FillTensorOp()
 full = _FullOp()

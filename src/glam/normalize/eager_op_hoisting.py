@@ -5,7 +5,7 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.op import _EagerOnlyOp
+from ..ir.op import EagerOnlyOp
 from ..ir.nodes import (
     Access,
     Alias,
@@ -38,7 +38,7 @@ class EagerOpHoisting:
     def _is_eager_call(cls, expression: Expression) -> bool:
         return (
             isinstance(expression, Call)
-            and isinstance(expression.op.val, _EagerOnlyOp)
+            and isinstance(expression.op.val, EagerOnlyOp)
         )
 
     def _rewrite_expression(

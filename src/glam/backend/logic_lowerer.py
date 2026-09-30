@@ -29,7 +29,7 @@ from ..analyze.cfg_builder import glam_build_cfg
 from ..analyze.fill_analysis import FillAnalysis
 from ..analyze.liveness_analysis import LivenessAnalysis
 from ..ir.metadata import STATIC_FILL
-from ..ir.op import _EagerOnlyOp, _GlamOp
+from ..ir.op import EagerOnlyOp, GlamOp
 from ..ir.nodes import (
     Access,
     Alias as GlamAlias,
@@ -60,7 +60,7 @@ class FinchLogicLowerer:
     def _is_eager_only_statement(statement: Einsum) -> bool:
         return (
             isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, _EagerOnlyOp)
+            and isinstance(statement.arg.op.val, EagerOnlyOp)
         )
 
     def _compile_expression(self, expression: Expression) -> LogicExpression:
@@ -95,7 +95,7 @@ class FinchLogicLowerer:
                 return self.element_types[Alias(tns.name)]
             case Call(GlamLiteral(op), args):
                 arg_types = tuple(self._expression_type(arg) for arg in args)
-                if isinstance(op, _GlamOp):
+                if isinstance(op, GlamOp):
                     return op.element_type(arg_types)
                 return return_type(op.ftype, *arg_types)
             case _:

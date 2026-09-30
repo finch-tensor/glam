@@ -25,7 +25,7 @@ from ..ir.nodes import (
     Return,
     While,
 )
-from ..ir.op import _EagerOnlyOp
+from ..ir.op import EagerOnlyOp
 
 
 class GlamCFGBuilder:
@@ -47,7 +47,7 @@ class GlamCFGBuilder:
     def _is_eager_only_einsum(statement: Einsum) -> bool:
         return (
             isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, _EagerOnlyOp)
+            and isinstance(statement.arg.op.val, EagerOnlyOp)
         )
 
     def _emit_eager_only_einsum(self, statement: Einsum) -> None:

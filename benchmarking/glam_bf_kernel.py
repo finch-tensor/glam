@@ -25,7 +25,7 @@ end
 def bellman_ford_standard(G, n, max_iter, source=0):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM)
-    return executor(G, ft.Scalar(n), ft.Scalar(max_iter), ft.Scalar(source))
+    return executor(G, ft.Scalar(n), ft.Scalar(max_iter), ft.ConstantScalar(source))
 
 
 def load_bcsstk15():
@@ -89,11 +89,13 @@ def run_benchmark():
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM)
-    executor(G, ft.Scalar(n), ft.Scalar(converge_iters), ft.Scalar(source))
+    executor(G, ft.Scalar(n), ft.Scalar(converge_iters), ft.ConstantScalar(source))
     times_std = []
     for _ in range(5):
         t0 = time.perf_counter()
-        res = executor(G, ft.Scalar(n), ft.Scalar(converge_iters), ft.Scalar(source))
+        res = executor(
+            G, ft.Scalar(n), ft.Scalar(converge_iters), ft.ConstantScalar(source)
+        )
         _ = ft.to_numpy(res)
         times_std.append((time.perf_counter() - t0) * 1000.0)
     mean_std = np.mean(times_std)

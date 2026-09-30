@@ -30,7 +30,7 @@ from .ir.nodes import (
 )
 from .backend.scheduler import COMPILE_GLAM
 from .ir.metadata import STATIC_FILL, get_metadata
-from .ir.op import _EagerOnlyOp
+from .ir.op import EagerOnlyOp
 
 
 @dataclass
@@ -121,7 +121,7 @@ class GlamInterpreter:
 
     def _evaluate_eager_einsum(self, einsum: Einsum) -> None:
         if einsum.op.val is not finch.ffuncs.overwrite or not (
-            isinstance(einsum.arg, Call) and isinstance(einsum.arg.op.val, _EagerOnlyOp)
+            isinstance(einsum.arg, Call) and isinstance(einsum.arg.op.val, EagerOnlyOp)
         ):
             raise ValueError("Expected an eager-only overwrite assignment")
 

@@ -21,7 +21,7 @@ from ..ir.nodes import (
     Return,
     While,
 )
-from ..ir.op import _EagerOnlyOp
+from ..ir.op import EagerOnlyOp
 
 
 class EagerArgHoisting:
@@ -44,7 +44,7 @@ class EagerArgHoisting:
             args.append(rewritten)
             assignments.extend(hoisted)
 
-        if not isinstance(expression.op.val, _EagerOnlyOp):
+        if not isinstance(expression.op.val, EagerOnlyOp):
             return Call(expression.op, tuple(args)), tuple(assignments)
 
         eager_args: list[Expression] = []

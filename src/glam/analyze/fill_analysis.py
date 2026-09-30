@@ -10,11 +10,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from finch.algebra import DynamicFill, StaticFill, Tensor, apply_fill, ffuncs, ftype, init_value
+from finch.algebra import DynamicFill, StaticFill, Tensor, apply_fill, ffuncs, init_value
 from finch.symbolic.dataflow import DataFlowAnalysis
 
 from ..ir.nodes import Access, Alias, Call, Einsum, Expression, Literal, Node
-from ..ir.op import _ArangeOp, _EagerOnlyOp, _FillTensorOp, _FullOp
+from ..ir.op import infer_fill
 
 FillState = StaticFill | DynamicFill
 
@@ -53,15 +53,7 @@ class FillAnalysis(DataFlowAnalysis):
                     raise NameError(f"No fill state for {alias.name}") from error
             case Call(Literal(op), args):
                 fills = tuple(self._expression_fill(arg, state) for arg in args)
-                if isinstance(op, _FullOp | _FillTensorOp):
-                    return fills[1]
-                if isinstance(op, _ArangeOp):
-                    return StaticFill(0)
-                if isinstance(op, _EagerOnlyOp):
-                    return DynamicFill(0, ftype(op.element_type(tuple(fill.ftype for fill in fills))))
-                if all(isinstance(fill, StaticFill) for fill in fills):
-                    return StaticFill(op(*tuple(fill.value for fill in fills)))
-                return apply_fill(op, *fills)
+                return infer_fill(op, fills)
             case _:
                 raise NotImplementedError(f"Cannot infer fill for {type(expression).__name__}")
 
