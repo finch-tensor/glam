@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from ..nodes import (
+from ..ir.nodes import (
     Body,
     Break,
     Call,
@@ -25,7 +25,7 @@ from ..nodes import (
     Return,
     While,
 )
-from ..op import _EagerOnlyOp
+from ..ir.op import _EagerOnlyOp
 
 
 class GlamCFGBuilder:

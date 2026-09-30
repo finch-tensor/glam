@@ -1,4 +1,4 @@
-from .frontend.ir.parser import GlamParser
+from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .backend.logic_lowerer import FinchLogicLowerer
 from .normalize.eager_arg_hoisting import EagerArgHoisting

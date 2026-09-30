@@ -11,7 +11,7 @@ from finch.algebra import Tensor
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Produces
 
-from .nodes import (
+from .ir.nodes import (
     Access,
     Alias,
     Body,
@@ -29,7 +29,8 @@ from .nodes import (
     While,
 )
 from .backend.scheduler import COMPILE_GLAM
-from .op import _EagerOnlyOp
+from .ir.metadata import STATIC_FILL, get_metadata
+from .ir.op import _EagerOnlyOp
 
 
 @dataclass
@@ -94,6 +95,13 @@ class GlamInterpreter:
         }
         results = self.scheduler(opaque_plan.plan, logic_bindings)
         produced = self._produces(opaque_plan.plan)
+        static_fills = dict(get_metadata(opaque_plan, STATIC_FILL, ()))
+        results = tuple(
+            value.with_fill(static_fills[alias.name])
+            if alias.name in static_fills
+            else value
+            for alias, value in zip(produced, results, strict=True)
+        )
         self.bindings.update(
             (Alias(alias.name), value) for alias, value in zip(produced, results, strict=True)
         )
@@ -119,6 +127,10 @@ class GlamInterpreter:
 
         arguments = tuple(self._eager_argument(argument) for argument in einsum.arg.args)
         result = einsum.arg.op.val.evaluate(arguments)
+
+        static_fill = get_metadata(einsum, STATIC_FILL)
+        if static_fill is not None:
+            result = result.with_fill(static_fill)
 
         if result.ndim != len(einsum.idxs):
             raise ValueError(

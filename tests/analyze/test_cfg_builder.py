@@ -1,6 +1,6 @@
 from glam.analyze.cfg_builder import glam_build_cfg
-from glam.frontend.ir.parser import GlamParser, glam_operations
-from glam.nodes import Break, Call, Continue, Einsum, Return
+from glam.frontend.lark.parser import GlamParser, glam_operations
+from glam.ir.nodes import Break, Call, Continue, Einsum, Return
 
 
 def test_cfg_builder_models_control_flow():

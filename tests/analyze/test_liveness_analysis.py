@@ -1,7 +1,7 @@
 from glam.analyze.cfg_builder import glam_build_cfg
 from glam.analyze.liveness_analysis import LivenessAnalysis
-from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Alias
+from glam.frontend.lark.parser import GlamParser
+from glam.ir.nodes import Alias
 
 
 def test_liveness_tracks_einsum_uses_and_definitions():

@@ -1,9 +1,9 @@
 from finch.algebra import ffuncs
 
-from glam.frontend.ir.parser import GlamParser, glam_operations
-from glam.nodes import Access, Call, Einsum, Literal
+from glam.frontend.lark.parser import GlamParser, glam_operations
+from glam.ir.nodes import Access, Call, Einsum, Literal
 from glam.normalize.op_resolution import OpResolution
-from glam.op import fill_tensor
+from glam.ir.op import fill_tensor
 
 
 def test_resolution_rewrites_full_to_a_broadcast_with_a_fill_tensor_witness():

@@ -5,8 +5,8 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..op import _EagerOnlyOp
-from ..nodes import (
+from ..ir.op import _EagerOnlyOp
+from ..ir.nodes import (
     Access,
     Alias,
     Body,

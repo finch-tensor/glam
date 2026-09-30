@@ -1,5 +1,5 @@
-from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Access, Break, Call, Continue, Einsum, IfElse, While
+from glam.frontend.lark.parser import GlamParser
+from glam.ir.nodes import Access, Break, Call, Continue, Einsum, IfElse, While
 from glam.normalize.eager_arg_hoisting import EagerArgHoisting
 
 

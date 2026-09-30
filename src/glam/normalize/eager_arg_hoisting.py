@@ -3,7 +3,7 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..nodes import (
+from ..ir.nodes import (
     Access,
     Alias,
     Body,
@@ -21,7 +21,7 @@ from ..nodes import (
     Return,
     While,
 )
-from ..op import _EagerOnlyOp
+from ..ir.op import _EagerOnlyOp
 
 
 class EagerArgHoisting:

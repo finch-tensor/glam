@@ -1,9 +1,11 @@
 import finch
+from finch.algebra import StaticFill
 from finch.finch_logic import Plan, Produces
 
 import glam.runtime as runtime
-from glam.nodes import Access, Einsum, OpaqueFinchLogicPlan, Return, While
+from glam.ir.nodes import Access, Einsum, OpaqueFinchLogicPlan, Return, While
 from glam.runtime import GlamExecutor
+from glam.ir.metadata import STATIC_FILL, get_metadata
 
 
 def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
@@ -76,3 +78,6 @@ def test_executor_evaluates_eager_only_operations():
     n = finch.Scalar(3)
     assert finch.to_numpy(arange_executor(n)).tolist() == [0, 1, 2]
     assert finch.to_numpy(full_executor(n)).tolist() == [2.0, 2.0, 2.0]
+    assert full_executor(n).ftype.fill_value == StaticFill(2.0)
+    eager = full_executor.program.body.bodies[0]
+    assert get_metadata(eager, STATIC_FILL) == StaticFill(2.0)

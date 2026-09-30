@@ -4,6 +4,7 @@ from typing import Any
 
 from finch.algebra import (
     FType,
+    StaticFill,
     Tensor,
     ffuncs,
     ftype,
@@ -25,9 +26,11 @@ from finch.finch_logic import (
 )
 from finch.finch_logic.nodes import LogicExpression
 from ..analyze.cfg_builder import glam_build_cfg
+from ..analyze.fill_analysis import FillAnalysis
 from ..analyze.liveness_analysis import LivenessAnalysis
-from ..op import _EagerOnlyOp, _GlamOp
-from ..nodes import (
+from ..ir.metadata import STATIC_FILL
+from ..ir.op import _EagerOnlyOp, _GlamOp
+from ..ir.nodes import (
     Access,
     Alias as GlamAlias,
     Body,
@@ -158,6 +161,8 @@ class FinchLogicLowerer:
         cfg = glam_build_cfg(program)
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
+        fills = FillAnalysis(cfg, bindings)
+        fills.analyze()
         plans_by_first_statement: dict[int, OpaqueFinchLogicPlan] = {}
         lowered_statements: set[int] = set()
 
@@ -182,7 +187,16 @@ class FinchLogicLowerer:
             plan = self._compile_statements(
                 statements, set(liveness.input_states[block.id])
             )
-            plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(plan)
+            block_fills = fills.fills_after_block(block)
+            static_fills = tuple(
+                (alias.name, block_fills[GlamAlias(alias.name)])
+                for alias in plan.bodies[-1].args
+                if isinstance(block_fills.get(GlamAlias(alias.name)), StaticFill)
+            )
+            metadata = ((STATIC_FILL, static_fills),) if static_fills else ()
+            plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(
+                plan, metadata=metadata
+            )
             lowered_statements.update(id(statement) for statement in statements)
 
         def lower_body(body: Body) -> Body:
@@ -213,7 +227,12 @@ class FinchLogicLowerer:
                     return node
                 case Einsum():
                     if self._is_eager_only_statement(node):
-                        return node
+                        fill = fills.fill_after(node)
+                        static_fill = fill if isinstance(fill, StaticFill) else None
+                        metadata = ((STATIC_FILL, static_fill),) if static_fill else ()
+                        return Einsum(
+                            node.op, node.tns, node.idxs, node.arg, metadata=metadata
+                        )
                     raise RuntimeError("Einsum was not assigned to a CFG basic block")
                 case _:
                     raise NotImplementedError(

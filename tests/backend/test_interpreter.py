@@ -5,7 +5,7 @@ from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Plan, Produces
 
 from glam.interpreter import GlamInterpreter
-from glam.nodes import (
+from glam.ir.nodes import (
     Access,
     Alias,
     Body,

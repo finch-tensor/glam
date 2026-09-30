@@ -5,8 +5,8 @@ from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Aggregate, Field, Plan, Produces, Query, Reorder
 
 from glam.backend.logic_lowerer import FinchLogicLowerer
-from glam.frontend.ir.parser import GlamParser, glam_operations
-from glam.nodes import Einsum, OpaqueFinchLogicPlan, Return
+from glam.frontend.lark.parser import GlamParser, glam_operations
+from glam.ir.nodes import Einsum, OpaqueFinchLogicPlan, Return
 
 
 def test_lowerer_compiles_einsum_blocks_to_one_logic_plan():
@@ -84,4 +84,26 @@ def test_lowerer_leaves_eager_only_einsums_for_the_interpreter():
     assert isinstance(eager, Einsum)
     assert eager.arg.op.val is glam_operations["arange"]
     assert isinstance(plan, OpaqueFinchLogicPlan)
+    assert isinstance(return_, Return)
+
+
+def test_lowerer_keeps_standalone_scalar_literals_as_logic_literals():
+    program = GlamParser().parse_glam(
+        """
+        function f(A)
+            t[] = 0
+            result[] = A[] + t[]
+            return result
+        end
+        """
+    )
+
+    lowered = FinchLogicLowerer()(program, (finch.Scalar(1),))
+
+    plan, return_ = lowered.body.bodies
+    assert isinstance(plan, OpaqueFinchLogicPlan)
+    first_query = plan.plan.bodies[0]
+    assert isinstance(first_query, Query)
+    assert isinstance(first_query.rhs, Reorder)
+    assert first_query.rhs.arg.val == 0
     assert isinstance(return_, Return)

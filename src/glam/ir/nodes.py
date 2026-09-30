@@ -1,11 +1,16 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Self, cast
 from finch.finch_logic import Plan as FinchLogicPlan
 from finch.symbolic.term import Term, TermTree
 
 
+@dataclass(frozen=True)
 class Node(Term):
+    metadata: tuple[tuple[str, Any], ...] = field(
+        default=(), kw_only=True, compare=False
+    )
+
     @classmethod
     def head(cls):
         return cls

@@ -8,8 +8,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from lark import Lark, Tree, Token
-from ... import nodes as glm
-from ...op import arange, full
+from ...ir import nodes as glm
+from ...ir.op import arange, full
 from finch.algebra import ffuncs
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
