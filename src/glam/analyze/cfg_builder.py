@@ -1,256 +1,212 @@
-from __future__ import annotations
+"""Build GLAM control-flow graphs with lowering-friendly basic blocks.
 
-from typing import cast
+Contiguous ordinary Einsums with no control-flow boundary share a basic block.
+Each eager-only Einsum occupies its own basic block, with separate predecessor
+and successor blocks, so it can be interpreted without splitting Finch Logic
+plans. Loop and branch predicates, terminators, and control-flow joins form
+their own CFG boundaries.
+"""
+
+from __future__ import annotations
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from ..nodes import (
-    Assign,
-    Block,
+from ..ir.nodes import (
+    Body,
     Break,
-    For,
+    Call,
+    Continue,
+    Einsum,
+    ForLoop,
     Function,
-    GlamNode,
-    GlamStatement,
-    If,
-    Module,
-    NumberedStatement,
+    IfElse,
+    Node,
+    OpaqueFinchLogicPlan,
     Return,
     While,
 )
-
-
-def number_statements(node: GlamNode, sid: int = 0) -> tuple[GlamNode, int]:
-    """
-    Recursively traverse the AST and wrap each statement in a NumberedStatement
-    with a unique id.
-
-    Args:
-        node: The root node of the AST to number.
-        sid: The starting statement id for numbering. Defaults to 0.
-
-    Returns:
-        A tuple containing the new AST with numbered statements and the next
-        available statement id.
-    """
-
-    def go(node: GlamNode) -> GlamNode:
-        match node:
-            case Module(funcs):
-                return Module(
-                    cast(tuple[Function, ...], tuple(go(f) for f in funcs))
-                )
-            case Function(name, args, body, defaults):
-                return Function(
-                    name,
-                    args,
-                    cast(Block, go(body)),
-                    tuple(cast(GlamNode, go(d)) for d in defaults),
-                )
-            case Block(bodies):
-                new_bodies: list[GlamStatement] = []
-                for b in bodies:
-                    b2 = go(b)
-                    if isinstance(b2, Block):
-                        new_bodies.extend(b2.body)
-                    else:
-                        new_bodies.append(cast(GlamStatement, b2))
-                return Block(tuple(new_bodies))
-            case If(cond, body, else_body):
-                new_else = (
-                    cast(Block, go(else_body))
-                    if else_body is not None
-                    else None
-                )
-                return If(cond, cast(Block, go(body)), new_else)
-            case While(cond, body):
-                return While(cond, cast(Block, go(body)))
-            case For(target, iter, body):
-                return For(target, iter, cast(Block, go(body)))
-            case node:
-                if isinstance(node, (Assign, Return, Break)):
-                    nonlocal sid
-                    s = NumberedStatement(node, sid)
-                    sid += 1
-                    return s
-                return node
-
-    return go(node), sid
-
-
-def glam_desugar(node: GlamNode) -> GlamNode:
-    """
-    Lower surface syntax to a core AST shape before CFG construction.
-
-    - Make function parameters explicit in the function body so they get statement ids
-      and can be referenced in the CFG (e.g. desugar `def f(x): return x + 1` to
-      `def f(x): x = x; return x + 1` so that parameter `x` gets a statement id).
-    """
-
-    def go(node: GlamNode) -> GlamNode:
-        """Recursively desugar the AST."""
-        match node:
-            case Module(funcs):
-                return Module(
-                    cast(tuple[Function, ...], tuple(go(f) for f in funcs))
-                )
-            case Function(name, args, body, defaults):
-                body_2 = cast(Block, go(body))
-                func_prologue = tuple((Assign(arg, arg)) for arg in args)
-                return Function(
-                    name, args, Block((*func_prologue, *body_2.body)), defaults
-                )
-            case Block(bodies):
-                new_bodies: list[GlamStatement] = []
-                for b in bodies:
-                    b2 = go(b)
-                    new_bodies.append(cast(GlamStatement, b2))
-                return Block(tuple(new_bodies))
-            case If(cond, body, else_body):
-                new_else = (
-                    cast(Block, go(else_body))
-                    if else_body is not None
-                    else None
-                )
-                return If(cond, cast(Block, go(body)), new_else)
-            case While(cond, body):
-                return While(cond, cast(Block, go(body)))
-            case For(target, iter, body):
-                return For(target, iter, cast(Block, go(body)))
-            case node:
-                return node
-
-    return go(node)
+from ..ir.op import EagerOnlyOp
 
 
 class GlamCFGBuilder:
-    """Incrementally builds control-flow graph for Glam IR."""
+    """Build a control-flow graph from a GLAM function AST."""
 
     def __init__(self) -> None:
-        self.cfg: ControlFlowGraph = ControlFlowGraph()
-        self.current_block: BasicBlock = self.cfg.entry_block
+        self.cfg = ControlFlowGraph()
+        self.current_block: BasicBlock | None = self.cfg.entry_block
 
-    def emit(self, stmt: GlamNode) -> None:
-        """Add a statement to the current block."""
-        self.current_block.add_statement(stmt)
+    def _ensure_current_block(self) -> BasicBlock:
+        if self.current_block is None:
+            self.current_block = self.cfg.new_block()
+        return self.current_block
 
-    def build(self, node: GlamNode) -> ControlFlowGraph:
-        return self(node)
+    def _emit(self, statement: Node) -> None:
+        self._ensure_current_block().add_statement(statement)
 
-    def __call__(
+    @staticmethod
+    def _is_eager_only_einsum(statement: Einsum) -> bool:
+        return (
+            isinstance(statement.arg, Call)
+            and isinstance(statement.arg.op.val, EagerOnlyOp)
+        )
+
+    def _emit_eager_only_einsum(self, statement: Einsum) -> None:
+        current_block = self._ensure_current_block()
+        if current_block.statements:
+            eager_block = self.cfg.new_block()
+            current_block.add_successor(eager_block)
+            self.current_block = eager_block
+        self._emit(statement)
+        next_block = self.cfg.new_block()
+        self._ensure_current_block().add_successor(next_block)
+        self.current_block = next_block
+
+    def _start_terminator_block(self) -> BasicBlock:
+        current_block = self._ensure_current_block()
+        if current_block.statements:
+            terminator_block = self.cfg.new_block()
+            current_block.add_successor(terminator_block)
+            self.current_block = terminator_block
+        return self._ensure_current_block()
+
+    def _build_block(
         self,
-        node: GlamNode,
-        break_block: BasicBlock | None = None,
-        return_block: BasicBlock | None = None,
-    ) -> ControlFlowGraph:
-        match node:
-            case Assign():
-                self.emit(node)
-            case NumberedStatement(stmt, _):
-                match stmt:
-                    case Return(_):
-                        self.emit(node)
-                        assert return_block
-                        self.current_block.add_successor(return_block)
-                        unreachable_block = self.cfg.new_block()
-                        self.current_block = unreachable_block
-                    case Break():
-                        self.emit(node)
-                        assert break_block
-                        self.current_block.add_successor(break_block)
-                        unreachable_block = self.cfg.new_block()
-                        self.current_block = unreachable_block
-                    case _:
-                        self.emit(node)
-            case Block(bodies):
-                for body in bodies:
-                    self(body, break_block, return_block)
-            case If(cond, body, else_body):
-                before_block = self.current_block
-                self.emit(cond)
+        body: Body,
+        break_block: BasicBlock | None,
+        continue_block: BasicBlock | None,
+        return_block: BasicBlock,
+    ) -> None:
+        for statement in body.bodies:
+            if self.current_block is None:
+                return
+            self._build(statement, break_block, continue_block, return_block)
 
+    def _build(
+        self,
+        node: Node,
+        break_block: BasicBlock | None,
+        continue_block: BasicBlock | None,
+        return_block: BasicBlock,
+    ) -> None:
+        match node:
+            case Body():
+                self._build_block(node, break_block, continue_block, return_block)
+
+            case Einsum() as einsum:
+                if self._is_eager_only_einsum(einsum):
+                    self._emit_eager_only_einsum(einsum)
+                else:
+                    self._emit(einsum)
+
+            case OpaqueFinchLogicPlan():
+                self._emit(node)
+
+            case Return():
+                self._start_terminator_block()
+                self._emit(node)
+                self._ensure_current_block().add_successor(return_block)
+                self.current_block = None
+
+            case Break():
+                if break_block is None:
+                    raise ValueError("break is only valid inside a loop")
+                self._start_terminator_block()
+                self._emit(node)
+                self._ensure_current_block().add_successor(break_block)
+                self.current_block = None
+
+            case Continue():
+                if continue_block is None:
+                    raise ValueError("continue is only valid inside a loop")
+                self._start_terminator_block()
+                self._emit(node)
+                self._ensure_current_block().add_successor(continue_block)
+                self.current_block = None
+
+            case IfElse(cond, if_bodies, else_bodies):
+                before_block = self._ensure_current_block()
+                condition_block = self.cfg.new_block()
                 if_block = self.cfg.new_block()
                 else_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
+                before_block.add_successor(condition_block)
 
-                before_block.add_successor(if_block)
-                before_block.add_successor(else_block)
+                self.current_block = condition_block
+                self._emit(cond)
+                condition_block.add_successor(if_block)
+                condition_block.add_successor(else_block)
 
                 self.current_block = if_block
-                self(body, break_block, return_block)
-                self.current_block.add_successor(after_block)
+                self._build_block(
+                    Body(if_bodies), break_block, continue_block, return_block
+                )
+                if_reaches_after = self.current_block is not None
+                if if_reaches_after:
+                    self.current_block.add_successor(after_block)
 
                 self.current_block = else_block
-                if else_body is not None:
-                    self(else_body, break_block, return_block)
-                self.current_block.add_successor(after_block)
+                self._build_block(
+                    Body(else_bodies), break_block, continue_block, return_block
+                )
+                else_reaches_after = self.current_block is not None
+                if else_reaches_after:
+                    self.current_block.add_successor(after_block)
 
-                self.current_block = after_block
-            case While(cond, body):
-                before_block = self.current_block
+                self.current_block = after_block if if_reaches_after or else_reaches_after else None
+
+            case While(cond, bodies):
+                before_block = self._ensure_current_block()
                 header_block = self.cfg.new_block()
-                body_block = self.cfg.new_block()
+                loop_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
-
-                # Keep the loop test in its own header block.  Besides being
-                # the conventional CFG shape, this makes values consumed by
-                # the test ordinary live outputs of the predecessor block.
                 before_block.add_successor(header_block)
 
                 self.current_block = header_block
-                self.emit(cond)
-                header_block.add_successor(body_block)
+                self._emit(cond)
+                header_block.add_successor(loop_block)
                 header_block.add_successor(after_block)
 
-                self.current_block = body_block
-                self(body, after_block, return_block)
-                self.current_block.add_successor(header_block)
+                self.current_block = loop_block
+                self._build_block(Body(bodies), after_block, header_block, return_block)
+                if self.current_block is not None:
+                    self.current_block.add_successor(header_block)
                 self.current_block = after_block
-            case For(_, iter, body):
-                before_block = self.current_block
-                body_block = self.cfg.new_block()
+
+            case ForLoop(_, iterable, bodies):
+                before_block = self._ensure_current_block()
+                header_block = self.cfg.new_block()
+                loop_block = self.cfg.new_block()
                 after_block = self.cfg.new_block()
+                before_block.add_successor(header_block)
 
-                before_block.add_successor(body_block)
-                before_block.add_successor(after_block)
+                self.current_block = header_block
+                self._emit(iterable)
+                header_block.add_successor(loop_block)
+                header_block.add_successor(after_block)
 
-                self.current_block = body_block
-                self.emit(iter)
-                self(body, after_block, return_block)
-
-                self.current_block.add_successor(body_block)
-                self.current_block.add_successor(after_block)
+                self.current_block = loop_block
+                self._build_block(Body(bodies), after_block, header_block, return_block)
+                if self.current_block is not None:
+                    self.current_block.add_successor(header_block)
                 self.current_block = after_block
 
-            case Function(func_name, _, body, _):
-                self.cfg.block_name = str(func_name.val)
+            case _:
+                raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
-                func_entry_block = self.cfg.new_block()
-                func_exit_block = self.cfg.new_block()
+    def build(self, function: Function) -> ControlFlowGraph:
+        self.cfg.block_name = str(function.name.val)
+        function_entry = self.cfg.new_block()
+        function_exit = self.cfg.new_block()
+        self.cfg.entry_block.add_successor(function_entry)
 
-                self.cfg.entry_block.add_successor(func_entry_block)
-
-                self.current_block = func_entry_block
-                self(body, break_block, func_exit_block)
-
-                self.current_block.add_successor(func_exit_block)
-                func_exit_block.add_successor(self.cfg.exit_block)
-
-            case node:
-                raise NotImplementedError(node, "GlamCFGBuilder")
-
+        self.current_block = function_entry
+        self._build_block(function.body, None, None, function_exit)
+        if self.current_block is not None:
+            self.current_block.add_successor(function_exit)
+        function_exit.add_successor(self.cfg.exit_block)
         return self.cfg
 
 
-def glam_build_cfg(node: GlamNode) -> ControlFlowGraph:
-    """
-    Build control-flow graph for a Glam AST node.
-
-    Args:
-        node: Root GlamNode to build CFG for.
-
-    Returns:
-        ControlFlowGraph: The constructed control-flow graph.
-    """
-    ctx = GlamCFGBuilder()
-    return ctx.build(node)
+def glam_build_cfg(function: Function) -> ControlFlowGraph:
+    """Build a control-flow graph for a GLAM function."""
+    return GlamCFGBuilder().build(function)

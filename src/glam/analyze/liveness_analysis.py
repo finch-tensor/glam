@@ -1,63 +1,67 @@
 from __future__ import annotations
 
-from finch.symbolic import PostWalk, Rewrite
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ..nodes import (
-    Assign,
-    Call,
-    GlamNode,
-    NumberedStatement,
-    Variable,
-)
+from ..ir.nodes import Access, Alias, Call, Einsum, Expression, Node, Return
 
 
-def get_variables_in_stmt(stmt: GlamNode) -> set[Variable]:
-    """Gather all Variable nodes within an AST node."""
-    var_set: set[Variable] = set()
+def get_variables_in_expr(expression: Expression) -> set[Alias]:
+    """Return the tensor aliases read by an expression."""
+    match expression:
+        case Access(tns, idxs):
+            return {tns} | {
+                variable for index in idxs for variable in get_variables_in_expr(index)
+            }
+        case Call(_, args):
+            return {
+                variable for arg in args for variable in get_variables_in_expr(arg)
+            }
+        case _:
+            return set()
 
-    def _var_gatherer(node: GlamNode) -> GlamNode:
-        match node:
-            case Variable() as var:
-                var_set.add(var)
-                return node
-            case node:
-                return node
 
-    Rewrite(PostWalk(_var_gatherer))(stmt)
-    return var_set
+def get_variables_in_stmt(statement: Node) -> set[Alias]:
+    """Return the tensor aliases read by a CFG statement."""
+    match statement:
+        case Einsum(_, _, _, arg):
+            return get_variables_in_expr(arg)
+        case Return(args):
+            return set(args)
+        case Expression():
+            return get_variables_in_expr(statement)
+        case _:
+            return set()
+
+
+def get_definitions_in_stmt(statement: Node) -> set[Alias]:
+    """Return the tensor aliases defined by a CFG statement."""
+    match statement:
+        case Einsum(_, tns, _, _):
+            return {tns}
+        case _:
+            return set()
 
 
 class LivenessAnalysis(DataFlowAnalysis):
-    """
-    Backward dataflow analysis to compute live variables at each program point.
-    """
+    """Backward dataflow analysis that computes live tensor aliases."""
 
-    def stmt_str(self, stmt: GlamNode, state: dict) -> str:
-        str_state = ", ".join(f"{var}" for var in state)
-        return f"Live vars: {{{str_state}}} | Stmt: {stmt}"
+    def stmt_str(self, stmt: Node, state: dict[Alias, bool]) -> str:
+        variables = ", ".join(str(variable) for variable in state)
+        return f"Live vars: {{{variables}}} | Stmt: {stmt}"
 
-    def transfer(self, stmts: list[GlamNode], state: dict) -> dict:
-        # Walk through the statements in reverse to compute liveness
-        new_state = state.copy()
-        for stmt in reversed(stmts):
-            match stmt:
-                case NumberedStatement(Assign(lhs, rhs), _) | Assign(lhs, rhs):
-                    if isinstance(lhs, Variable):
-                        if lhs in new_state:
-                            del new_state[lhs]
-                    elif isinstance(lhs, Call):  # Tuple unpack
-                        for var in get_variables_in_stmt(lhs):
-                            if var in new_state:
-                                del new_state[var]
-                    for var in get_variables_in_stmt(rhs):
-                        new_state[var] = True
-                case stmt:
-                    for var in get_variables_in_stmt(stmt):
-                        new_state[var] = True
-        return new_state
+    def transfer(
+        self, stmts: list[Node], state: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        live = state.copy()
+        for statement in reversed(stmts):
+            for variable in get_definitions_in_stmt(statement):
+                live.pop(variable, None)
+            live.update({variable: True for variable in get_variables_in_stmt(statement)})
+        return live
 
-    def join(self, state_1: dict, state_2: dict) -> dict:
+    def join(
+        self, state_1: dict[Alias, bool], state_2: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
         return state_1 | state_2
 
     def direction(self) -> str:
