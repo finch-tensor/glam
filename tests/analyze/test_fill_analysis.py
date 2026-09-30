@@ -6,6 +6,8 @@ from glam.analyze.fill_analysis import FillAnalysis, FillMetadataAnnotation
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.metadata import FILL, get_metadata
 from glam.ir.nodes import Einsum, Literal, While
+from glam.backend.logic_lowerer import FinchLogicLowerer
+from glam.ir.nodes import OpaqueFinchLogicPlan
 
 
 def _analyze(source: str, *args):
@@ -134,3 +136,22 @@ def test_annotation_uses_the_final_loop_header_fill_state():
     initialization = annotated.body.bodies[0]
     assert isinstance(initialization, Einsum)
     assert is_dynamic(get_metadata(initialization, FILL))
+
+
+def test_lowered_plan_carries_dynamic_loop_state_metadata():
+    function = GlamParser().parse_glam(
+        """
+        function f(limit)
+            t[] = 0
+            while t[] < limit[]
+                t[] = t[] + 1
+            end
+            return t
+        end
+        """
+    )
+    lowered = FinchLogicLowerer()(function, (finch.ConstantScalar(2),))
+    initialization = lowered.body.bodies[0]
+    assert isinstance(initialization, OpaqueFinchLogicPlan)
+    output_fills = dict(get_metadata(initialization, FILL))
+    assert is_dynamic(output_fills["t"])

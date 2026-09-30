@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import finch
-from finch.algebra import Tensor
+from finch.algebra import DynamicFill, StaticFill, Tensor
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Produces
 
@@ -95,17 +95,26 @@ class GlamInterpreter:
         }
         results = self.scheduler(opaque_plan.plan, logic_bindings)
         produced = self._produces(opaque_plan.plan)
-        static_fills = dict(get_metadata(opaque_plan, FILL, ()))
+        output_fills = dict(get_metadata(opaque_plan, FILL, ()))
         results = tuple(
-            value
-            if alias.name not in static_fills
-            or value.ftype.fill_value == static_fills[alias.name]
-            else value.with_fill(static_fills[alias.name])
+            self._apply_output_fill(value, output_fills.get(alias.name))
             for alias, value in zip(produced, results, strict=True)
         )
         self.bindings.update(
             (Alias(alias.name), value) for alias, value in zip(produced, results, strict=True)
         )
+
+    @staticmethod
+    def _apply_output_fill(value: Tensor, output_fill):
+        if output_fill is None or value.ftype.fill_value == output_fill:
+            return value
+        if isinstance(output_fill, StaticFill):
+            return value.with_fill(output_fill)
+        if isinstance(output_fill, DynamicFill) and value.shape == ():
+            # TODO: Generalize this handoff to preserve the storage format of
+            # non-scalar JuliaOwnedTensor outputs while changing their fill.
+            return finch.Scalar(value.item())
+        return value
 
     def _eager_argument(self, expression) -> Any:
         match expression:

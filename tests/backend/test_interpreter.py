@@ -1,10 +1,12 @@
 from collections.abc import Iterator
 
 import finch
+from finch.algebra import DynamicFill, is_dynamic
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Plan, Produces
 
 from glam.interpreter import GlamInterpreter
+from glam.ir.metadata import FILL
 from glam.ir.nodes import (
     Access,
     Alias,
@@ -52,3 +54,19 @@ def test_interpreter_evaluates_lowered_control_flow():
     result = GlamInterpreter(function, finch.Scalar(2), scheduler=scheduler)()
 
     assert result.item() is False
+
+
+def test_interpreter_rehomes_dynamic_scalar_plan_output():
+    t = Alias("t")
+    plan = OpaqueFinchLogicPlan(
+        Plan((Produces((LogicAlias(t.name),)),)),
+        metadata=((FILL, ((t.name, DynamicFill(0)),)),),
+    )
+    function = Function(Literal("f"), (), Body((plan, Return((t,)))))
+
+    result = GlamInterpreter(
+        function, scheduler=lambda _, __: (finch.ConstantScalar(0),)
+    )()
+
+    assert result.item() == 0
+    assert is_dynamic(result.ftype.fill_value)

@@ -4,7 +4,6 @@ from typing import Any
 
 from finch.algebra import (
     FType,
-    StaticFill,
     Tensor,
     ffuncs,
     ftype,
@@ -194,12 +193,12 @@ class FinchLogicLowerer:
                 statement.tns.name: get_metadata(statement, FILL)
                 for statement in statements
             }
-            static_fills = tuple(
+            output_fills = tuple(
                 (alias.name, fills_by_alias[alias.name])
                 for alias in plan.bodies[-1].args
-                if isinstance(fills_by_alias.get(alias.name), StaticFill)
+                if alias.name in fills_by_alias
             )
-            metadata = ((FILL, static_fills),) if static_fills else ()
+            metadata = ((FILL, output_fills),) if output_fills else ()
             plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(
                 plan, metadata=metadata
             )
