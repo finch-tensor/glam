@@ -40,7 +40,7 @@ def test_compiler_lowers_basic_block_einsums_to_one_logic_plan():
     assert plan.bodies[-1] == Produces((LogicAlias("D"),))
 
     reduction = plan.bodies[1]
-    assert reduction.lhs.name == "D"
+    assert reduction.lhs.tns.name == "D"
     assert isinstance(reduction.rhs, Reorder)
     assert isinstance(reduction.rhs.arg, Aggregate)
     assert reduction.rhs.arg.op.val is ffuncs.min

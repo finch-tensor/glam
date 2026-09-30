@@ -114,7 +114,10 @@ class FinchLogicCompiler:
             rhs = arg
 
         self.element_types[Alias(einsum.tns.name)] = element_type
-        return Query(Alias(einsum.tns.name), Reorder(rhs, output_fields))
+        return Query(
+            Table(Alias(einsum.tns.name), output_fields),
+            Reorder(rhs, output_fields),
+        )
 
     def compile(self, block: BasicBlock, live_out: dict[GlamAlias, bool]) -> Plan:
         """Compile an Einsum block and produce the aliases live at its exit."""
