@@ -29,7 +29,7 @@ from .ir.nodes import (
     While,
 )
 from .backend.scheduler import COMPILE_GLAM
-from .ir.metadata import STATIC_FILL, get_metadata
+from .ir.metadata import FILL, get_metadata
 from .ir.op import EagerOnlyOp
 
 
@@ -95,11 +95,12 @@ class GlamInterpreter:
         }
         results = self.scheduler(opaque_plan.plan, logic_bindings)
         produced = self._produces(opaque_plan.plan)
-        static_fills = dict(get_metadata(opaque_plan, STATIC_FILL, ()))
+        static_fills = dict(get_metadata(opaque_plan, FILL, ()))
         results = tuple(
-            value.with_fill(static_fills[alias.name])
-            if alias.name in static_fills
-            else value
+            value
+            if alias.name not in static_fills
+            or value.ftype.fill_value == static_fills[alias.name]
+            else value.with_fill(static_fills[alias.name])
             for alias, value in zip(produced, results, strict=True)
         )
         self.bindings.update(
@@ -128,7 +129,7 @@ class GlamInterpreter:
         arguments = tuple(self._eager_argument(argument) for argument in einsum.arg.args)
         result = einsum.arg.op.val.evaluate(arguments)
 
-        static_fill = get_metadata(einsum, STATIC_FILL)
+        static_fill = get_metadata(einsum, FILL)
         if static_fill is not None:
             result = result.with_fill(static_fill)
 

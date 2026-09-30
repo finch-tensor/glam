@@ -2,8 +2,9 @@ import finch
 from finch.algebra import StaticFill, is_dynamic
 
 from glam.analyze.cfg_builder import glam_build_cfg
-from glam.analyze.fill_analysis import FillAnalysis
+from glam.analyze.fill_analysis import FillAnalysis, FillMetadataAnnotation
 from glam.frontend.lark.parser import GlamParser
+from glam.ir.metadata import FILL, get_metadata
 from glam.ir.nodes import Einsum, Literal, While
 
 
@@ -111,3 +112,25 @@ def test_dynamic_argument_degrades_the_bellman_ford_source_update():
 def test_metadata_is_available_on_every_ir_node():
     literal = Literal(0, metadata=(("test.key", "value"),))
     assert literal.metadata == (("test.key", "value"),)
+
+
+def test_annotation_uses_the_final_loop_header_fill_state():
+    function = GlamParser().parse_glam(
+        """
+        function f(limit)
+            t[] = 0
+            while t[] < limit[]
+                t[] = t[] + 1
+            end
+            return t
+        end
+        """
+    )
+    cfg = glam_build_cfg(function)
+    analysis = FillAnalysis(cfg, {function.args[0]: finch.ConstantScalar(2)})
+    analysis.analyze()
+    annotated = FillMetadataAnnotation(cfg, analysis)(function)
+
+    initialization = annotated.body.bodies[0]
+    assert isinstance(initialization, Einsum)
+    assert is_dynamic(get_metadata(initialization, FILL))

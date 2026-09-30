@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 
-STATIC_FILL = "glam.fill.static"
+FILL = "glam.fill"
 
 
 def get_metadata(node: Any, key: str, default: Any = None) -> Any:

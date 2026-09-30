@@ -8,13 +8,16 @@ runtime-dependent operation or a control-flow join proves otherwise.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from finch.algebra import DynamicFill, StaticFill, Tensor, apply_fill, ffuncs, init_value
+from finch.symbolic import PostWalk, Rewrite
 from finch.symbolic.dataflow import DataFlowAnalysis
 
 from ..ir.nodes import Access, Alias, Call, Einsum, Expression, Literal, Node
 from ..ir.op import infer_fill
+from ..ir.metadata import FILL
 
 FillState = StaticFill | DynamicFill
 
@@ -112,3 +115,44 @@ class FillAnalysis(DataFlowAnalysis):
             if isinstance(statement, Einsum):
                 state[statement.tns] = self._einsum_fill(statement, state)
         return state
+
+    def required_fills_after_block(self, block) -> dict[Alias, FillState]:
+        """Return the finalized fill state required by all outgoing CFG edges.
+
+        A block-local definition can be static on its first execution but still
+        need a dynamic representation at a loop header because its back-edge
+        changes the fill. Annotations must use this edge state, not the local
+        transfer result.
+        """
+        if not block.successors:
+            return self.output_states[block.id]
+        states = [self.input_states[successor.id] for successor in block.successors]
+        required = states[0].copy()
+        for state in states[1:]:
+            required = self.join(required, state)
+        return required
+
+
+class FillMetadataAnnotation:
+    """Attach final, edge-aware fill facts to IR definitions with a rewrite."""
+
+    def __init__(self, cfg, analysis: FillAnalysis):
+        self.analysis = analysis
+        self.blocks_by_statement = {
+            id(statement): block
+            for block in cfg.blocks.values()
+            for statement in block.statements
+        }
+
+    def __call__(self, function):
+        def annotate(node):
+            if not isinstance(node, Einsum):
+                return None
+            block = self.blocks_by_statement[id(node)]
+            fill = self.analysis.required_fills_after_block(block).get(node.tns)
+            if fill is None:
+                return None
+            metadata = tuple(item for item in node.metadata if item[0] != FILL)
+            return replace(node, metadata=(*metadata, (FILL, fill)))
+
+        return Rewrite(PostWalk(annotate))(function)

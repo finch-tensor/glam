@@ -26,9 +26,9 @@ from finch.finch_logic import (
 )
 from finch.finch_logic.nodes import LogicExpression
 from ..analyze.cfg_builder import glam_build_cfg
-from ..analyze.fill_analysis import FillAnalysis
+from ..analyze.fill_analysis import FillAnalysis, FillMetadataAnnotation
 from ..analyze.liveness_analysis import LivenessAnalysis
-from ..ir.metadata import STATIC_FILL
+from ..ir.metadata import FILL, get_metadata
 from ..ir.op import EagerOnlyOp, GlamOp
 from ..ir.nodes import (
     Access,
@@ -158,11 +158,14 @@ class FinchLogicLowerer:
         self.element_types = {
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
+        analysis_cfg = glam_build_cfg(program)
+        fills = FillAnalysis(analysis_cfg, bindings)
+        fills.analyze()
+        program = FillMetadataAnnotation(analysis_cfg, fills)(program)
+
         cfg = glam_build_cfg(program)
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
-        fills = FillAnalysis(cfg, bindings)
-        fills.analyze()
         plans_by_first_statement: dict[int, OpaqueFinchLogicPlan] = {}
         lowered_statements: set[int] = set()
 
@@ -187,13 +190,16 @@ class FinchLogicLowerer:
             plan = self._compile_statements(
                 statements, set(liveness.input_states[block.id])
             )
-            block_fills = fills.fills_after_block(block)
+            fills_by_alias = {
+                statement.tns.name: get_metadata(statement, FILL)
+                for statement in statements
+            }
             static_fills = tuple(
-                (alias.name, block_fills[GlamAlias(alias.name)])
+                (alias.name, fills_by_alias[alias.name])
                 for alias in plan.bodies[-1].args
-                if isinstance(block_fills.get(GlamAlias(alias.name)), StaticFill)
+                if isinstance(fills_by_alias.get(alias.name), StaticFill)
             )
-            metadata = ((STATIC_FILL, static_fills),) if static_fills else ()
+            metadata = ((FILL, static_fills),) if static_fills else ()
             plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(
                 plan, metadata=metadata
             )
@@ -227,12 +233,7 @@ class FinchLogicLowerer:
                     return node
                 case Einsum():
                     if self._is_eager_only_statement(node):
-                        fill = fills.fill_after(node)
-                        static_fill = fill if isinstance(fill, StaticFill) else None
-                        metadata = ((STATIC_FILL, static_fill),) if static_fill else ()
-                        return Einsum(
-                            node.op, node.tns, node.idxs, node.arg, metadata=metadata
-                        )
+                        return node
                     raise RuntimeError("Einsum was not assigned to a CFG basic block")
                 case _:
                     raise NotImplementedError(
