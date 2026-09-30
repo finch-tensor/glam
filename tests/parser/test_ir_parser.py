@@ -3,7 +3,7 @@ from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
 from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Break, Continue, Einsum, ForLoop, Function, IfElse, Return, While
+from glam.nodes import Break, Call, Continue, Einsum, ForLoop, Function, IfElse, Return, While
 
 
 def test_parser_builds_control_flow_nodes():
@@ -76,3 +76,22 @@ def test_parser_builds_bellman_ford_ir():
     assert relax.op.val is ffuncs.min
     assert isinstance(increment_t, Einsum)
     assert increment_t.tns.name == "t"
+
+
+def test_parser_uses_finch_operators_for_equal_and_where_calls():
+    program = GlamParser().parse_glam(
+        """
+        function select(A, B)
+            C[i] = where(equal(A[i], B[i]), A[i], B[i])
+            return C
+        end
+        """
+    )
+
+    select, _ = program.body.bodies
+    assert isinstance(select, Einsum)
+    assert isinstance(select.arg, Call)
+    assert select.arg.op.val is ffuncs.where
+    equal, _, _ = select.arg.args
+    assert isinstance(equal, Call)
+    assert equal.op.val is ffuncs.equal

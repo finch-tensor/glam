@@ -17,6 +17,12 @@ class SemanticError(ValueError):
     """Raised when a program refers to an undefined variable."""
 
 
+named_call_ops = {
+    "equal": ffuncs.equal,
+    "where": ffuncs.where,
+}
+
+
 lark_parser = Lark(
     """
     %import common.CNAME
@@ -220,9 +226,11 @@ class GlamParser:
                     tuple(glm.Index(idx.value) for idx in idxs),
                 )
             case Tree("call", [function, *args]):
+                parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
+                operator = named_call_ops.get(function.value, function.value)
                 return glm.Call(
-                    glm.Literal(function.value),
-                    tuple(self._parse_einsum_expr(arg) for arg in args),
+                    glm.Literal(operator),
+                    parsed_args,
                 )
             case Tree("bool_literal", (val,)):
                 return glm.Literal(val.value == "True")
