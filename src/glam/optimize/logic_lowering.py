@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from typing import Any
+
+from finch.algebra import Tensor
+
 from ..analyze.cfg_builder import glam_build_cfg
 from ..analyze.liveness_analysis import LivenessAnalysis
 from ..backend.logic_compiler import FinchLogicCompiler
@@ -21,11 +25,18 @@ from ..nodes import (
 class FinchLogicLowering:
     """Replace CFG Einsum blocks with opaque Finch Logic plans."""
 
-    def __call__(self, program: Function) -> Function:
+    def __call__(self, program: Function, args: tuple[Any, ...] = ()) -> Function:
+        if len(args) != len(program.args):
+            raise TypeError(
+                f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
+            )
+        if any(not isinstance(arg, Tensor) for arg in args):
+            raise TypeError("FinchLogicLowering arguments must be Finch tensors")
+        bindings = dict(zip(program.args, args, strict=True))
         cfg = glam_build_cfg(program)
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
-        lowerer = FinchLogicCompiler()
+        lowerer = FinchLogicCompiler(bindings)
         plans_by_first_statement: dict[int, OpaqueFinchLogicPlan] = {}
         lowered_statements: set[int] = set()
 

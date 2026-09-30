@@ -14,8 +14,9 @@ def test_finch_logic_lowering_replaces_einsum_blocks():
         """
     )
 
-    lowered = FinchLogicLowering()(program)
+    lowered = FinchLogicLowering()(program, (finch.Scalar(1), finch.Scalar(2)))
 
     plan, return_ = lowered.body.bodies
     assert isinstance(plan, OpaqueFinchLogicPlan)
     assert isinstance(return_, Return)
+import finch
