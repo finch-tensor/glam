@@ -1,6 +1,6 @@
 """Program-normalization passes for GLAM."""
 
-from .condition_extraction import ConditionExtraction
+from .eager_arg_hoisting import EagerArgHoisting
 from .eager_op_hoisting import EagerOpHoisting
 
-__all__ = ("ConditionExtraction", "EagerOpHoisting")
+__all__ = ("EagerArgHoisting", "EagerOpHoisting")

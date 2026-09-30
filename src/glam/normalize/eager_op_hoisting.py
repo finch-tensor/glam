@@ -5,6 +5,7 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
+from ..op import _EagerOnlyOp
 from ..nodes import (
     Access,
     Alias,
@@ -25,9 +26,6 @@ from ..nodes import (
 )
 
 
-eager_only_ops = ["full", "arange"]
-
-
 class EagerOpHoisting:
     """Materialize nested eager calls before the statement that consumes them.
 
@@ -40,8 +38,7 @@ class EagerOpHoisting:
     def _is_eager_call(cls, expression: Expression) -> bool:
         return (
             isinstance(expression, Call)
-            and isinstance(expression.op.val, str)
-            and expression.op.val in eager_only_ops
+            and isinstance(expression.op.val, _EagerOnlyOp)
         )
 
     def _rewrite_expression(

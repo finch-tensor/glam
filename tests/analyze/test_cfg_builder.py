@@ -1,6 +1,6 @@
 from glam.analyze.cfg_builder import glam_build_cfg
-from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Break, Call, Continue, Return
+from glam.frontend.ir.parser import GlamParser, glam_operations
+from glam.nodes import Break, Call, Continue, Einsum, Return
 
 
 def test_cfg_builder_models_control_flow():
@@ -55,3 +55,38 @@ def test_cfg_builder_models_control_flow():
     ]
     assert condition_blocks
     assert all(len(block.statements) == 1 for block in condition_blocks)
+
+
+def test_cfg_builder_isolates_eager_only_einsums():
+    function = GlamParser().parse_glam(
+        """
+        function f(A, n)
+            before[i] = A[i]
+            indices[i] = arange(n[])
+            after[i] = before[i] + indices[i]
+            return after
+        end
+        """
+    )
+
+    cfg = glam_build_cfg(function)
+    eager_block = next(
+        block
+        for block in cfg.blocks.values()
+        if len(block.statements) == 1
+        and isinstance(block.statements[0], Einsum)
+        and isinstance(block.statements[0].arg, Call)
+        and block.statements[0].arg.op.val is glam_operations["arange"]
+    )
+
+    assert eager_block.predecessors
+    assert eager_block.successors
+    assert all(
+        not any(
+            isinstance(statement, Einsum)
+            and isinstance(statement.arg, Call)
+            and statement.arg.op.val is glam_operations["arange"]
+            for statement in block.statements
+        )
+        for block in (*eager_block.predecessors, *eager_block.successors)
+    )

@@ -1,8 +1,9 @@
 from .frontend.ir.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .backend.logic_lowerer import FinchLogicLowerer
-from .normalize.condition_extraction import ConditionExtraction
+from .normalize.eager_arg_hoisting import EagerArgHoisting
 from .normalize.eager_op_hoisting import EagerOpHoisting
+# from .normalize.op_resolution_deprecated import OpResolution
 
 
 class GlamExecutor:
@@ -11,9 +12,9 @@ class GlamExecutor:
     def __init__(self, program: str):
         self.source_program = GlamParser().parse_glam(program)
         self.eager_ops_hoisted = EagerOpHoisting()(self.source_program)
-        self.condition_extracted = ConditionExtraction()(self.eager_ops_hoisted)
-        self.program = self.condition_extracted
+        self.eager_args_hoisted = EagerArgHoisting()(self.eager_ops_hoisted)
+        self.program = self.eager_args_hoisted
 
     def __call__(self, *args):
-        self.program = FinchLogicLowerer()(self.condition_extracted, args)
+        self.program = FinchLogicLowerer()(self.eager_args_hoisted, args)
         return GlamInterpreter(self.program, *args)()

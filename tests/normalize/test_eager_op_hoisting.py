@@ -1,6 +1,6 @@
 from finch.algebra import ffuncs
 
-from glam.frontend.ir.parser import GlamParser
+from glam.frontend.ir.parser import GlamParser, glam_operations
 from glam.nodes import Access, Call, Einsum, While
 from glam.normalize.eager_op_hoisting import EagerOpHoisting
 
@@ -22,7 +22,7 @@ def test_hoists_nested_arange_using_the_consuming_einsum_indices():
     assert eager.op.val is ffuncs.overwrite
     assert tuple(index.name for index in eager.idxs) == ("i",)
     assert isinstance(eager.arg, Call)
-    assert eager.arg.op.val == "arange"
+    assert eager.arg.op.val is glam_operations["arange"]
 
     assert isinstance(initialize, Einsum)
     assert isinstance(initialize.arg, Call)
@@ -53,6 +53,6 @@ def test_hoists_nested_eager_calls_inside_loop_bodies():
     assert isinstance(loop, While)
     eager, initialize, increment = loop.bodies
     assert isinstance(eager, Einsum)
-    assert eager.arg.op.val == "arange"
+    assert eager.arg.op.val is glam_operations["arange"]
     assert isinstance(initialize, Einsum)
     assert isinstance(increment, Einsum)

@@ -7,12 +7,13 @@ GLAM is domain-specific language for representing array programs with loops. Apa
 Before lowering to Finch Logic, GLAM normalizes a parsed program under these
 conditions:
 
-1. Every `if` and `while` predicate is materialized into a scalar assignment.
-   A `while` predicate is recomputed on each loop back-edge, including before a
-   `continue`.
+1. `EagerArgHoisting` materializes every `if` and `while` predicate into a
+   scalar assignment. A `while` predicate is recomputed on each loop back-edge,
+   including before a `continue`. It also materializes any non-literal,
+   non-access argument to an eager-only operation into a scalar temporary.
 2. An eager tensor-construction call nested inside another call is materialized
    into its own Einsum assignment. The original expression accesses that
-   temporary instead. The initial eager operations are `arange` and `full`.
+   temporary instead. The eager-only operations are `arange` and `full`.
 
 For example, the nested `arange` call below:
 
@@ -28,5 +29,5 @@ D[i] = where(equal(eager_tmp[i], source[]), 0.0, D[i])
 ```
 
 The temporary takes the consuming Einsum's indices, so it has the shape needed
-by the surrounding expression. Eager constructors that are already the
-top-level right-hand side are left unchanged.
+by the surrounding expression. Top-level eager operations remain directly
+interpreted by GLAM.

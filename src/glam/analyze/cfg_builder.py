@@ -1,3 +1,12 @@
+"""Build GLAM control-flow graphs with lowering-friendly basic blocks.
+
+Contiguous ordinary Einsums with no control-flow boundary share a basic block.
+Each eager-only Einsum occupies its own basic block, with separate predecessor
+and successor blocks, so it can be interpreted without splitting Finch Logic
+plans. Loop and branch predicates, terminators, and control-flow joins form
+their own CFG boundaries.
+"""
+
 from __future__ import annotations
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
@@ -5,6 +14,7 @@ from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 from ..nodes import (
     Body,
     Break,
+    Call,
     Continue,
     Einsum,
     ForLoop,
@@ -15,6 +25,7 @@ from ..nodes import (
     Return,
     While,
 )
+from ..op import _EagerOnlyOp
 
 
 class GlamCFGBuilder:
@@ -31,6 +42,24 @@ class GlamCFGBuilder:
 
     def _emit(self, statement: Node) -> None:
         self._ensure_current_block().add_statement(statement)
+
+    @staticmethod
+    def _is_eager_only_einsum(statement: Einsum) -> bool:
+        return (
+            isinstance(statement.arg, Call)
+            and isinstance(statement.arg.op.val, _EagerOnlyOp)
+        )
+
+    def _emit_eager_only_einsum(self, statement: Einsum) -> None:
+        current_block = self._ensure_current_block()
+        if current_block.statements:
+            eager_block = self.cfg.new_block()
+            current_block.add_successor(eager_block)
+            self.current_block = eager_block
+        self._emit(statement)
+        next_block = self.cfg.new_block()
+        self._ensure_current_block().add_successor(next_block)
+        self.current_block = next_block
 
     def _start_terminator_block(self) -> BasicBlock:
         current_block = self._ensure_current_block()
@@ -63,7 +92,13 @@ class GlamCFGBuilder:
             case Body():
                 self._build_block(node, break_block, continue_block, return_block)
 
-            case Einsum() | OpaqueFinchLogicPlan():
+            case Einsum() as einsum:
+                if self._is_eager_only_einsum(einsum):
+                    self._emit_eager_only_einsum(einsum)
+                else:
+                    self._emit(einsum)
+
+            case OpaqueFinchLogicPlan():
                 self._emit(node)
 
             case Return():

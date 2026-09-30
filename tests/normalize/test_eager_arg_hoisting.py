@@ -1,9 +1,9 @@
 from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Access, Break, Continue, Einsum, IfElse, While
-from glam.normalize.condition_extraction import ConditionExtraction
+from glam.nodes import Access, Break, Call, Continue, Einsum, IfElse, While
+from glam.normalize.eager_arg_hoisting import EagerArgHoisting
 
 
-def test_condition_extraction_materializes_if_and_while_conditions():
+def test_eager_arg_hoisting_materializes_if_and_while_conditions():
     function = GlamParser().parse_glam(
         """
         function f(A, N)
@@ -19,7 +19,7 @@ def test_condition_extraction_materializes_if_and_while_conditions():
         """
     )
 
-    extracted = ConditionExtraction()(function)
+    extracted = EagerArgHoisting()(function)
 
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
@@ -40,7 +40,7 @@ def test_condition_extraction_materializes_if_and_while_conditions():
     assert isinstance(if_else.else_bodies[0], Break)
 
 
-def test_condition_extraction_refreshes_while_condition_on_back_edges():
+def test_eager_arg_hoisting_refreshes_while_condition_on_back_edges():
     function = GlamParser().parse_glam(
         """
         function f(A, N)
@@ -52,9 +52,33 @@ def test_condition_extraction_refreshes_while_condition_on_back_edges():
         """
     )
 
-    extracted = ConditionExtraction()(function)
+    extracted = EagerArgHoisting()(function)
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
     assert isinstance(while_loop, While)
     assert isinstance(while_loop.bodies[-1], Einsum)
     assert while_loop.bodies[-1].tns == initial_condition.tns
+
+
+def test_eager_arg_hoisting_materializes_expression_arguments_to_eager_ops():
+    function = GlamParser().parse_glam(
+        """
+        function f(n, step)
+            values[i] = arange(n[] + step[])
+            return values
+        end
+        """
+    )
+
+    hoisted = EagerArgHoisting()(function)
+    eager_arg, arange, _ = hoisted.body.bodies
+
+    assert isinstance(eager_arg, Einsum)
+    assert eager_arg.idxs == ()
+    assert isinstance(eager_arg.arg, Call)
+    assert isinstance(arange, Einsum)
+    assert isinstance(arange.arg, Call)
+    (argument,) = arange.arg.args
+    assert isinstance(argument, Access)
+    assert argument.tns == eager_arg.tns
+    assert argument.idxs == ()

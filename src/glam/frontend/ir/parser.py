@@ -9,6 +9,7 @@ from typing import Any
 
 from lark import Lark, Tree, Token
 from ... import nodes as glm
+from ...op import arange, full
 from finch.algebra import ffuncs
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
@@ -17,9 +18,14 @@ class SemanticError(ValueError):
     """Raised when a program refers to an undefined variable."""
 
 
-named_call_ops = {
+finch_call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
+}
+
+glam_operations = {
+    "arange": arange,
+    "full": full,
 }
 
 
@@ -227,7 +233,10 @@ class GlamParser:
                 )
             case Tree("call", [function, *args]):
                 parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
-                operator = named_call_ops.get(function.value, function.value)
+                operator = glam_operations.get(
+                    function.value,
+                    finch_call_operators.get(function.value, function.value),
+                )
                 return glm.Call(
                     glm.Literal(operator),
                     parsed_args,

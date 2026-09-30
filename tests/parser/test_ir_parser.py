@@ -2,8 +2,9 @@ import pytest
 from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
-from glam.frontend.ir.parser import GlamParser
+from glam.frontend.ir.parser import GlamParser, glam_operations
 from glam.nodes import Break, Call, Continue, Einsum, ForLoop, Function, IfElse, Return, While
+from glam.op import arange, full
 
 
 def test_parser_builds_control_flow_nodes():
@@ -95,3 +96,21 @@ def test_parser_uses_finch_operators_for_equal_and_where_calls():
     equal, _, _ = select.arg.args
     assert isinstance(equal, Call)
     assert equal.op.val is ffuncs.equal
+
+
+def test_parser_uses_defined_operations_for_tensor_constructors():
+    program = GlamParser().parse_glam(
+        """
+        function initialize(n)
+            values[i] = full(n[], 0.0)
+            indices[i] = arange(n[])
+            return values
+        end
+        """
+    )
+
+    full_assignment, arange_assignment, _ = program.body.bodies
+    assert full_assignment.arg.op.val is glam_operations["full"]
+    assert arange_assignment.arg.op.val is glam_operations["arange"]
+    assert full_assignment.arg.op.val is full
+    assert arange_assignment.arg.op.val is arange

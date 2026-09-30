@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import finch
 from finch.algebra import Tensor
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Produces
@@ -16,15 +17,19 @@ from .nodes import (
     Body,
     Break,
     Continue,
+    Call,
+    Einsum,
     ForLoop,
     Function,
     IfElse,
+    Literal,
     Node,
     OpaqueFinchLogicPlan,
     Return,
     While,
 )
 from .backend.scheduler import COMPILE_GLAM
+from .op import _EagerOnlyOp
 
 
 @dataclass
@@ -93,6 +98,35 @@ class GlamInterpreter:
             (Alias(alias.name), value) for alias, value in zip(produced, results, strict=True)
         )
 
+    def _eager_argument(self, expression) -> Any:
+        match expression:
+            case Literal(value):
+                return value
+            case Access(tensor, ()):
+                return self._scalar(Access(tensor, ()))
+            case Access(tensor, _):
+                return self.bindings[tensor]
+            case _:
+                raise ValueError(
+                    "Eager-operation arguments must be literals or tensor accesses"
+                )
+
+    def _evaluate_eager_einsum(self, einsum: Einsum) -> None:
+        if einsum.op.val is not finch.ffuncs.overwrite or not (
+            isinstance(einsum.arg, Call) and isinstance(einsum.arg.op.val, _EagerOnlyOp)
+        ):
+            raise ValueError("Expected an eager-only overwrite assignment")
+
+        arguments = tuple(self._eager_argument(argument) for argument in einsum.arg.args)
+        result = einsum.arg.op.val.evaluate(arguments)
+
+        if result.ndim != len(einsum.idxs):
+            raise ValueError(
+                f"{einsum.arg.op.val} produces {result.ndim} dimensions, "
+                f"but {einsum.tns.name} has {len(einsum.idxs)} indices"
+            )
+        self.bindings[einsum.tns] = result
+
     def _evaluate_body(self, body: Body) -> _Return | _Break | _Continue | None:
         for statement in body.bodies:
             result = self._evaluate_statement(statement)
@@ -104,6 +138,8 @@ class GlamInterpreter:
         match statement:
             case Body():
                 return self._evaluate_body(statement)
+            case Einsum():
+                self._evaluate_eager_einsum(statement)
             case OpaqueFinchLogicPlan():
                 self._evaluate_plan(statement)
             case IfElse(condition, if_bodies, else_bodies):

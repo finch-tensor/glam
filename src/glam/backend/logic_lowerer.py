@@ -9,7 +9,6 @@ from finch.algebra import (
     ftype,
     fixpoint_type,
     init_value,
-    promote_type,
     return_type,
 )
 from finch.finch_logic import (
@@ -25,10 +24,9 @@ from finch.finch_logic import (
     Table,
 )
 from finch.finch_logic.nodes import LogicExpression
-from finch.symbolic.dataflow import BasicBlock
-
 from ..analyze.cfg_builder import glam_build_cfg
 from ..analyze.liveness_analysis import LivenessAnalysis
+from ..op import _EagerOnlyOp, _GlamOp
 from ..nodes import (
     Access,
     Alias as GlamAlias,
@@ -54,6 +52,13 @@ class FinchLogicLowerer:
 
     def __init__(self):
         self.element_types: dict[Alias, FType] = {}
+
+    @staticmethod
+    def _is_eager_only_statement(statement: Einsum) -> bool:
+        return (
+            isinstance(statement.arg, Call)
+            and isinstance(statement.arg.op.val, _EagerOnlyOp)
+        )
 
     def _compile_expression(self, expression: Expression) -> LogicExpression:
         match expression:
@@ -87,14 +92,8 @@ class FinchLogicLowerer:
                 return self.element_types[Alias(tns.name)]
             case Call(GlamLiteral(op), args):
                 arg_types = tuple(self._expression_type(arg) for arg in args)
-                if op == "full":
-                    return arg_types[1]
-                if op == "arange":
-                    return arg_types[0]
-                if op == "equal":
-                    return ftype(False)
-                if op == "where":
-                    return promote_type(arg_types[1], arg_types[2])
+                if isinstance(op, _GlamOp):
+                    return op.element_type(arg_types)
                 return return_type(op.ftype, *arg_types)
             case _:
                 raise NotImplementedError(
@@ -130,20 +129,19 @@ class FinchLogicLowerer:
             Reorder(rhs, output_fields),
         )
 
-    def _compile_block(self, block: BasicBlock, live_out: dict[GlamAlias, bool]) -> Plan:
-        """Compile an Einsum block and produce the aliases live at its exit."""
-        statements = []
-        for statement in block.statements:
-            if not isinstance(statement, Einsum):
-                raise ValueError("FinchLogicLowerer only compiles Einsum blocks")
-            statements.append(self._compile_einsum(statement))
+    def _compile_statements(
+        self, statements: tuple[Einsum, ...], live_out: set[GlamAlias]
+    ) -> Plan:
+        """Compile adjacent ordinary Einsums and produce their live aliases."""
+        queries = []
+        for statement in statements:
+            queries.append(self._compile_einsum(statement))
         outputs = tuple(
             Alias(alias.name)
-            for alias, is_live in sorted(live_out.items(), key=lambda item: item[0].name)
-            if is_live
+            for alias in sorted(live_out, key=lambda alias: alias.name)
         )
-        statements.append(Produces(outputs))
-        return Plan(tuple(statements))
+        queries.append(Produces(outputs))
+        return Plan(tuple(queries))
 
     def __call__(self, program: Function, args: tuple[Any, ...] = ()) -> Function:
         if len(args) != len(program.args):
@@ -168,11 +166,24 @@ class FinchLogicLowerer:
                 isinstance(statement, Einsum) for statement in block.statements
             ):
                 continue
-            plan = self._compile_block(block, liveness.input_states[block.id])
-            plans_by_first_statement[id(block.statements[0])] = OpaqueFinchLogicPlan(
-                plan
+            statements = tuple(block.statements)
+            eager_statements = tuple(
+                statement
+                for statement in statements
+                if self._is_eager_only_statement(statement)
             )
-            lowered_statements.update(id(statement) for statement in block.statements)
+            if eager_statements:
+                for statement in eager_statements:
+                    self.element_types[Alias(statement.tns.name)] = self._expression_type(
+                        statement.arg
+                    )
+                continue
+
+            plan = self._compile_statements(
+                statements, set(liveness.input_states[block.id])
+            )
+            plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(plan)
+            lowered_statements.update(id(statement) for statement in statements)
 
         def lower_body(body: Body) -> Body:
             lowered_body: list[Node] = []
@@ -201,6 +212,8 @@ class FinchLogicLowerer:
                 case Return() | Break() | Continue() | OpaqueFinchLogicPlan():
                     return node
                 case Einsum():
+                    if self._is_eager_only_statement(node):
+                        return node
                     raise RuntimeError("Einsum was not assigned to a CFG basic block")
                 case _:
                     raise NotImplementedError(
