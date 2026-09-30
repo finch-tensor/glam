@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from finch.algebra import (
     FType,
     Tensor,
@@ -25,24 +27,33 @@ from finch.finch_logic import (
 from finch.finch_logic.nodes import LogicExpression
 from finch.symbolic.dataflow import BasicBlock
 
+from ..analyze.cfg_builder import glam_build_cfg
+from ..analyze.liveness_analysis import LivenessAnalysis
 from ..nodes import (
     Access,
     Alias as GlamAlias,
+    Body,
+    Break,
     Call,
+    Continue,
     Einsum,
     Expression,
+    ForLoop,
+    Function,
+    IfElse,
     Literal as GlamLiteral,
+    Node,
+    OpaqueFinchLogicPlan,
+    Return,
+    While,
 )
 
 
-class FinchLogicCompiler:
-    """Lower the Einsums in a GLAM basic block to one Finch Logic plan."""
+class FinchLogicLowerer:
+    """Lower a GLAM function's Einsum blocks to Finch Logic plans."""
 
-    def __init__(self, bindings: dict[GlamAlias, Tensor] | None = None):
-        self.element_types = {
-            Alias(alias.name): tensor.element_type
-            for alias, tensor in (bindings or {}).items()
-        }
+    def __init__(self):
+        self.element_types: dict[Alias, FType] = {}
 
     def _compile_expression(self, expression: Expression) -> LogicExpression:
         match expression:
@@ -119,12 +130,12 @@ class FinchLogicCompiler:
             Reorder(rhs, output_fields),
         )
 
-    def compile(self, block: BasicBlock, live_out: dict[GlamAlias, bool]) -> Plan:
+    def _compile_block(self, block: BasicBlock, live_out: dict[GlamAlias, bool]) -> Plan:
         """Compile an Einsum block and produce the aliases live at its exit."""
         statements = []
         for statement in block.statements:
             if not isinstance(statement, Einsum):
-                raise ValueError("FinchLogicCompiler only accepts basic blocks of Einsums")
+                raise ValueError("FinchLogicLowerer only compiles Einsum blocks")
             statements.append(self._compile_einsum(statement))
         outputs = tuple(
             Alias(alias.name)
@@ -134,5 +145,66 @@ class FinchLogicCompiler:
         statements.append(Produces(outputs))
         return Plan(tuple(statements))
 
-    def __call__(self, block: BasicBlock, live_out: dict[GlamAlias, bool]) -> Plan:
-        return self.compile(block, live_out)
+    def __call__(self, program: Function, args: tuple[Any, ...] = ()) -> Function:
+        if len(args) != len(program.args):
+            raise TypeError(
+                f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
+            )
+        if any(not isinstance(arg, Tensor) for arg in args):
+            raise TypeError("FinchLogicLowerer arguments must be Finch tensors")
+
+        bindings = dict(zip(program.args, args, strict=True))
+        self.element_types = {
+            Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
+        }
+        cfg = glam_build_cfg(program)
+        liveness = LivenessAnalysis(cfg)
+        liveness.analyze()
+        plans_by_first_statement: dict[int, OpaqueFinchLogicPlan] = {}
+        lowered_statements: set[int] = set()
+
+        for block in cfg.blocks.values():
+            if not block.statements or not all(
+                isinstance(statement, Einsum) for statement in block.statements
+            ):
+                continue
+            plan = self._compile_block(block, liveness.input_states[block.id])
+            plans_by_first_statement[id(block.statements[0])] = OpaqueFinchLogicPlan(
+                plan
+            )
+            lowered_statements.update(id(statement) for statement in block.statements)
+
+        def lower_body(body: Body) -> Body:
+            lowered_body: list[Node] = []
+            for statement in body.bodies:
+                replacement = plans_by_first_statement.get(id(statement))
+                if replacement is not None:
+                    lowered_body.append(replacement)
+                elif id(statement) not in lowered_statements:
+                    lowered_body.append(lower_node(statement))
+            return Body(tuple(lowered_body))
+
+        def lower_node(node: Node) -> Node:
+            match node:
+                case Body():
+                    return lower_body(node)
+                case While(cond, bodies):
+                    return While(cond, lower_body(Body(bodies)).bodies)
+                case ForLoop(index, iterable, bodies):
+                    return ForLoop(index, iterable, lower_body(Body(bodies)).bodies)
+                case IfElse(cond, if_bodies, else_bodies):
+                    return IfElse(
+                        cond,
+                        lower_body(Body(if_bodies)).bodies,
+                        lower_body(Body(else_bodies)).bodies,
+                    )
+                case Return() | Break() | Continue() | OpaqueFinchLogicPlan():
+                    return node
+                case Einsum():
+                    raise RuntimeError("Einsum was not assigned to a CFG basic block")
+                case _:
+                    raise NotImplementedError(
+                        f"Cannot lower {type(node).__name__} to Finch Logic"
+                    )
+
+        return Function(program.name, program.args, lower_body(program.body))

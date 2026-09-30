@@ -3,15 +3,13 @@ import finch
 from finch.algebra import ffuncs
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Aggregate, Field, Plan, Produces, Query, Reorder
-from finch.symbolic.dataflow import BasicBlock
 
-from glam.backend.logic_compiler import FinchLogicCompiler
+from glam.backend.logic_lowerer import FinchLogicLowerer
 from glam.frontend.ir.parser import GlamParser
-from glam.nodes import Alias as GlamAlias
-from glam.nodes import Einsum
+from glam.nodes import OpaqueFinchLogicPlan, Return
 
 
-def test_compiler_lowers_basic_block_einsums_to_one_logic_plan():
+def test_lowerer_compiles_einsum_blocks_to_one_logic_plan():
     function = GlamParser().parse_glam(
         """
         function f(A, G)
@@ -21,18 +19,17 @@ def test_compiler_lowers_basic_block_einsums_to_one_logic_plan():
         end
         """
     )
-    block = BasicBlock("body")
-    for statement in function.body.bodies:
-        if isinstance(statement, Einsum):
-            block.add_statement(statement)
-
-    compiler = FinchLogicCompiler(
-        {
-            GlamAlias("A"): finch.asarray(np.array([1], dtype=np.int32)),
-            GlamAlias("G"): finch.asarray(np.array([[1]], dtype=np.int32)),
-        }
+    lowered = FinchLogicLowerer()(
+        function,
+        (
+            finch.asarray(np.array([1], dtype=np.int32)),
+            finch.asarray(np.array([[1]], dtype=np.int32)),
+        ),
     )
-    plan = compiler(block, {GlamAlias("D"): True})
+    lowered_plan, return_ = lowered.body.bodies
+    assert isinstance(lowered_plan, OpaqueFinchLogicPlan)
+    assert isinstance(return_, Return)
+    plan = lowered_plan.plan
 
     assert isinstance(plan, Plan)
     assert len(plan.bodies) == 3
@@ -47,3 +44,21 @@ def test_compiler_lowers_basic_block_einsums_to_one_logic_plan():
     assert reduction.rhs.arg.init.val == np.iinfo(np.int32).max
     assert reduction.rhs.arg.idxs == (Field("i"),)
     assert reduction.rhs.idxs == (Field("j"),)
+
+
+def test_lowerer_replaces_scalar_einsum_blocks():
+    program = GlamParser().parse_glam(
+        """
+        function f(A, B)
+            C[] = A[]
+            D[] = C[] + B[]
+            return D
+        end
+        """
+    )
+
+    lowered = FinchLogicLowerer()(program, (finch.Scalar(1), finch.Scalar(2)))
+
+    plan, return_ = lowered.body.bodies
+    assert isinstance(plan, OpaqueFinchLogicPlan)
+    assert isinstance(return_, Return)

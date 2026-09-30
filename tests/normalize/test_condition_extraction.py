@@ -1,6 +1,6 @@
 from glam.frontend.ir.parser import GlamParser
 from glam.nodes import Access, Break, Continue, Einsum, IfElse, While
-from glam.optimize.condition_extraction import ConditionExtraction
+from glam.normalize.condition_extraction import ConditionExtraction
 
 
 def test_condition_extraction_materializes_if_and_while_conditions():

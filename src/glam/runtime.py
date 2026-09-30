@@ -13,5 +13,5 @@ class GlamExecutor:
         self.program = self.condition_extracted
 
     def __call__(self, *args):
-        self.program = FinchLogicLowering()(self.condition_extracted, args)
+        self.program = FinchLogicLowerer()(self.condition_extracted, args)
         return GlamInterpreter(self.program, *args)()
