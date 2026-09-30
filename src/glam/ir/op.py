@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Callable
 
 import finch
+import numpy as np
 from finch.algebra import AbstractFill, DynamicFill, StaticFill, apply_fill, ftype
 
 from . import nodes as glm
@@ -56,7 +57,9 @@ class _ArangeOp(EagerOnlyOp):
         return arg_types[0]
 
     def fill_value(self, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
-        return StaticFill(0)
+        # arange is dense and therefore has no meaningful sparse background.
+        # Use the max integer sentinel
+        return StaticFill(np.iinfo(np.int64).max)
 
 # TODO: deprecated remove
 class _FillTensorOp(EagerOnlyOp):
