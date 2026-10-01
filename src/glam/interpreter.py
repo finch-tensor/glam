@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import finch
-from finch.algebra import DynamicFill, StaticFill, Tensor
+from finch.algebra import Tensor
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Produces
 
@@ -93,28 +93,26 @@ class GlamInterpreter:
         logic_bindings = {
             LogicAlias(alias.name): value for alias, value in self.bindings.items()
         }
-        results = self.scheduler(opaque_plan.plan, logic_bindings)
         produced = self._produces(opaque_plan.plan)
         output_fills = dict(get_metadata(opaque_plan, FILL, ()))
-        results = tuple(
-            self._apply_output_fill(value, output_fills.get(alias.name))
-            for alias, value in zip(produced, results, strict=True)
+        shapes = opaque_plan.plan.infer_shape(
+            {alias: value.shape for alias, value in logic_bindings.items()}
         )
+        for alias in produced:
+            if alias in logic_bindings or alias.name not in output_fills:
+                continue
+            # Give Finch Logic a destination tensor for each newly defined
+            # output. This makes the analyzed fill an input to scheduling,
+            # rather than repairing the scheduler's result afterwards.
+            fill = output_fills[alias.name]
+            logic_bindings[alias] = finch.full(
+                shapes.get(alias, ()), fill.value
+            ).with_fill(fill)
+
+        results = self.scheduler(opaque_plan.plan, logic_bindings)
         self.bindings.update(
             (Alias(alias.name), value) for alias, value in zip(produced, results, strict=True)
         )
-
-    @staticmethod
-    def _apply_output_fill(value: Tensor, output_fill):
-        if output_fill is None or value.ftype.fill_value == output_fill:
-            return value
-        if isinstance(output_fill, StaticFill):
-            return value.with_fill(output_fill)
-        if isinstance(output_fill, DynamicFill) and value.shape == ():
-            # TODO: Generalize this handoff to preserve the storage format of
-            # non-scalar JuliaOwnedTensor outputs while changing their fill.
-            return finch.Scalar(value.item())
-        return value
 
     def _eager_argument(self, expression) -> Any:
         match expression:
