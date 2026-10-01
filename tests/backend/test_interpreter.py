@@ -56,7 +56,7 @@ def test_interpreter_evaluates_lowered_control_flow():
     assert result.item() is False
 
 
-def test_interpreter_rehomes_dynamic_scalar_plan_output():
+def test_interpreter_binds_dynamic_scalar_plan_output_before_scheduling():
     t = Alias("t")
     plan = OpaqueFinchLogicPlan(
         Plan((Produces((LogicAlias(t.name),)),)),
@@ -64,9 +64,14 @@ def test_interpreter_rehomes_dynamic_scalar_plan_output():
     )
     function = Function(Literal("f"), (), Body((plan, Return((t,)))))
 
-    result = GlamInterpreter(
-        function, scheduler=lambda _, __: (finch.ConstantScalar(0),)
-    )()
+    received = {}
+
+    def scheduler(_, bindings):
+        received.update(bindings)
+        return (bindings[LogicAlias(t.name)],)
+
+    result = GlamInterpreter(function, scheduler=scheduler)()
 
     assert result.item() == 0
+    assert is_dynamic(received[LogicAlias(t.name)].ftype.fill_value)
     assert is_dynamic(result.ftype.fill_value)
