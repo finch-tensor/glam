@@ -1,18 +1,23 @@
 from collections.abc import Iterator
 
 import finch
+from finch import ffuncs
 from finch.algebra import DynamicFill, is_dynamic
+from finch.autoschedule import INTERPRET_NOTATION
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Plan, Produces
 
 from glam.interpreter import GlamInterpreter
 from glam.ir.metadata import FILL
+from glam.ir.op import full
 from glam.ir.nodes import (
     Access,
     Alias,
     Body,
     Break,
     Continue,
+    Call,
+    Einsum,
     ForLoop,
     Function,
     IfElse,
@@ -66,7 +71,9 @@ def test_interpreter_binds_dynamic_scalar_plan_output_before_scheduling():
 
     received = {}
 
-    def scheduler(_, bindings):
+    def scheduler(plan, bindings):
+        if not bindings:
+            return INTERPRET_NOTATION(plan)
         received.update(bindings)
         return (bindings[LogicAlias(t.name)],)
 
@@ -75,3 +82,33 @@ def test_interpreter_binds_dynamic_scalar_plan_output_before_scheduling():
     assert result.item() == 0
     assert is_dynamic(received[LogicAlias(t.name)].ftype.fill_value)
     assert is_dynamic(result.ftype.fill_value)
+
+
+def test_interpreter_uses_its_scheduler_for_eager_operations():
+    values = Alias("values")
+    function = Function(
+        Literal("f"),
+        (),
+        Body(
+            (
+                Einsum(
+                    Literal(ffuncs.overwrite),
+                    values,
+                    (Index("i"),),
+                    Call(Literal(full), (Literal(3), Literal(2.0))),
+                ),
+                Return((values,)),
+            )
+        ),
+    )
+    calls = []
+
+    def scheduler(plan, bindings=None):
+        calls.append(bindings)
+        assert bindings == {}
+        return INTERPRET_NOTATION(plan)
+
+    result = GlamInterpreter(function, scheduler=scheduler)()
+
+    assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
+    assert calls == [{}]

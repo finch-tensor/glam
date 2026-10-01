@@ -8,6 +8,7 @@ from typing import Any
 
 import finch
 from finch.algebra import Tensor
+from finch.autoschedule import with_default_scheduler
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Produces
 
@@ -136,10 +137,6 @@ class GlamInterpreter:
         arguments = tuple(self._eager_argument(argument) for argument in einsum.arg.args)
         result = einsum.arg.op.val.evaluate(arguments)
 
-        static_fill = get_metadata(einsum, FILL)
-        if static_fill is not None:
-            result = result.with_fill(static_fill)
-
         if result.ndim != len(einsum.idxs):
             raise ValueError(
                 f"{einsum.arg.op.val} produces {result.ndim} dimensions, "
@@ -201,7 +198,15 @@ class GlamInterpreter:
         elif self.function.args and not self.bindings:
             raise TypeError(f"{self.function.name.val} requires arguments")
 
-        result = self._evaluate_body(self.function.body)
+        # Eager Finch operations such as ``full`` and ``arange`` call
+        # ``finch.compute`` without an explicit scheduler.  Make the
+        # interpreter's scheduler the thread-local Finch default for the whole
+        # evaluation so those paths use the same backend as opaque logic plans.
+        def eager_scheduler(plan):
+            return self.scheduler(plan, {})
+
+        with with_default_scheduler(eager_scheduler):
+            result = self._evaluate_body(self.function.body)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{self.function.name.val} completed without returning")
         return result.values[0] if len(result.values) == 1 else result.values

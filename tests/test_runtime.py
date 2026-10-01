@@ -1,5 +1,5 @@
 import finch
-from finch.algebra import StaticFill
+from finch.algebra import StaticFill, is_dynamic
 from finch.finch_logic import Plan, Produces
 
 import glam.runtime as runtime
@@ -77,7 +77,9 @@ def test_executor_evaluates_eager_only_operations():
 
     n = finch.Scalar(3)
     assert finch.to_numpy(arange_executor(n)).tolist() == [0, 1, 2]
-    assert finch.to_numpy(full_executor(n)).tolist() == [2.0, 2.0, 2.0]
-    assert full_executor(n).ftype.fill_value == StaticFill(2.0)
+    full_result = full_executor(n)
+    assert finch.to_numpy(full_result).tolist() == [2.0, 2.0, 2.0]
+    assert is_dynamic(full_result.ftype.fill_value)
+    assert full_result.ftype.fill_value.value == 2.0
     eager = full_executor.program.body.bodies[0]
     assert get_metadata(eager, FILL) == StaticFill(2.0)
