@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from unittest.mock import Mock
 
 import finch
 from finch import ffuncs
@@ -8,6 +9,7 @@ from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Plan, Produces
 
 from glam.interpreter import GlamInterpreter
+from glam.backend.scheduler import GlamScheduler
 from glam.ir.metadata import FILL
 from glam.ir.op import full
 from glam.ir.nodes import (
@@ -112,3 +114,35 @@ def test_interpreter_uses_its_scheduler_for_eager_operations():
 
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
     assert calls == [{}]
+
+
+def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan():
+    value = Alias("value")
+    plan = OpaqueFinchLogicPlan(
+        Plan((Produces((LogicAlias(value.name),)),))
+    )
+    function = Function(
+        Literal("f"),
+        (value,),
+        Body((plan, plan, Return((value,)))),
+    )
+    kernel = Mock(return_value=(finch.Scalar(3),))
+
+    class Scheduler(GlamScheduler):
+        def __init__(self):
+            self.calls = 0
+
+        def run_with_kernel(self, received_plan, bindings):
+            self.calls += 1
+            assert received_plan is plan.plan
+            assert tuple(bindings) == (LogicAlias(value.name),)
+            assert bindings[LogicAlias(value.name)].item() == 1
+            return (finch.Scalar(2),), kernel, tuple(bindings.values()), len(bindings)
+
+    scheduler = Scheduler()
+    result = GlamInterpreter(function, finch.Scalar(1), scheduler=scheduler)()
+
+    assert result.item() == 3
+    assert scheduler.calls == 1
+    kernel.assert_called_once()
+    assert kernel.call_args.args[0].item() == 2

@@ -9,6 +9,7 @@ from typing import Any
 import finch
 from finch.algebra import Tensor
 from finch.autoschedule import with_default_scheduler
+from finch.compile_jl.compiler import FinchJLKernel
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Produces
 
@@ -29,7 +30,7 @@ from .ir.nodes import (
     Return,
     While,
 )
-from .backend.scheduler import COMPILE_GLAM
+from .backend.scheduler import COMPILE_GLAM, GlamScheduler
 from .ir.metadata import FILL, get_metadata
 from .ir.op import EagerOnlyOp
 
@@ -59,6 +60,9 @@ class GlamInterpreter:
         self.function = function
         self.scheduler = scheduler
         self.bindings: dict[Alias, Tensor] = {}
+        self.finch_jl_kernel_cache: dict[int, FinchJLKernel] = {}
+        self._finch_jl_kernel_arguments: dict[int, list[Tensor]] = {}
+        self._finch_jl_public_argument_counts: dict[int, int] = {}
         if args:
             self._bind_arguments(args)
 
@@ -71,6 +75,11 @@ class GlamInterpreter:
         if any(not isinstance(value, Tensor) for value in args):
             raise TypeError("GlamInterpreter arguments must be Finch tensors")
         self.bindings = dict(zip(self.function.args, args, strict=True))
+        # A FinchJLKernel is specialized to the ftypes used when it was
+        # scheduled. Rebinding may replace them with incompatible tensors.
+        self.finch_jl_kernel_cache.clear()
+        self._finch_jl_kernel_arguments.clear()
+        self._finch_jl_public_argument_counts.clear()
 
     def _scalar(self, expression: Access) -> Any:
         if not isinstance(expression, Access) or expression.idxs:
@@ -110,7 +119,25 @@ class GlamInterpreter:
                 shapes.get(alias, ()), fill.value
             ).with_fill(fill)
 
-        results = self.scheduler(opaque_plan.plan, logic_bindings)
+        plan_id = id(opaque_plan.plan)
+        kernel = self.finch_jl_kernel_cache.get(plan_id)
+        if kernel is not None:
+            kernel_arguments = self._finch_jl_kernel_arguments[plan_id]
+            public_argument_count = self._finch_jl_public_argument_counts[plan_id]
+            kernel_arguments[:public_argument_count] = logic_bindings.values()
+            results = kernel(*kernel_arguments)
+        elif isinstance(self.scheduler, GlamScheduler):
+            (
+                results,
+                kernel,
+                kernel_arguments,
+                public_argument_count,
+            ) = self.scheduler.run_with_kernel(opaque_plan.plan, logic_bindings)
+            self.finch_jl_kernel_cache[plan_id] = kernel
+            self._finch_jl_kernel_arguments[plan_id] = list(kernel_arguments)
+            self._finch_jl_public_argument_counts[plan_id] = public_argument_count
+        else:
+            results = self.scheduler(opaque_plan.plan, logic_bindings)
         self.bindings.update(
             (Alias(alias.name), value) for alias, value in zip(produced, results, strict=True)
         )
