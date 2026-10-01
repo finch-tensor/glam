@@ -116,7 +116,7 @@ def test_interpreter_uses_its_scheduler_for_eager_operations():
     assert calls == [{}]
 
 
-def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan():
+def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan(monkeypatch):
     value = Alias("value")
     plan = OpaqueFinchLogicPlan(
         Plan((Produces((LogicAlias(value.name),)),))
@@ -127,6 +127,23 @@ def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan():
         Body((plan, plan, Return((value,)))),
     )
     kernel = Mock(return_value=(finch.Scalar(3),))
+    produces_calls = 0
+    infer_shape_calls = 0
+    original_produces = GlamInterpreter._produces
+    original_infer_shape = Plan.infer_shape
+
+    def produces(received_plan):
+        nonlocal produces_calls
+        produces_calls += 1
+        return original_produces(received_plan)
+
+    def infer_shape(self, bindings):
+        nonlocal infer_shape_calls
+        infer_shape_calls += 1
+        return original_infer_shape(self, bindings)
+
+    monkeypatch.setattr(GlamInterpreter, "_produces", staticmethod(produces))
+    monkeypatch.setattr(Plan, "infer_shape", infer_shape)
 
     class Scheduler(GlamScheduler):
         def __init__(self):
@@ -146,3 +163,5 @@ def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan():
     assert scheduler.calls == 1
     kernel.assert_called_once()
     assert kernel.call_args.args[0].item() == 2
+    assert produces_calls == 1
+    assert infer_shape_calls == 1

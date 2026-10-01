@@ -48,6 +48,15 @@ class _Continue:
     pass
 
 
+@dataclass
+class _CachedFinchJLInvocation:
+    """Binding layout needed to invoke a cached Finch Julia kernel."""
+
+    arguments: list[Tensor]
+    public_aliases: tuple[Alias, ...]
+    produced: tuple[Alias, ...]
+
+
 class GlamInterpreter:
     """Evaluate lowered GLAM control flow and opaque Finch Logic plans."""
 
@@ -61,8 +70,7 @@ class GlamInterpreter:
         self.scheduler = scheduler
         self.bindings: dict[Alias, Tensor] = {}
         self.finch_jl_kernel_cache: dict[int, FinchJLKernel] = {}
-        self._finch_jl_kernel_arguments: dict[int, list[Tensor]] = {}
-        self._finch_jl_public_argument_counts: dict[int, int] = {}
+        self._finch_jl_invocation_cache: dict[int, _CachedFinchJLInvocation] = {}
         if args:
             self._bind_arguments(args)
 
@@ -78,8 +86,7 @@ class GlamInterpreter:
         # A FinchJLKernel is specialized to the ftypes used when it was
         # scheduled. Rebinding may replace them with incompatible tensors.
         self.finch_jl_kernel_cache.clear()
-        self._finch_jl_kernel_arguments.clear()
-        self._finch_jl_public_argument_counts.clear()
+        self._finch_jl_invocation_cache.clear()
 
     def _scalar(self, expression: Access) -> Any:
         if not isinstance(expression, Access) or expression.idxs:
@@ -100,6 +107,24 @@ class GlamInterpreter:
         return produces[0].args
 
     def _evaluate_plan(self, opaque_plan: OpaqueFinchLogicPlan) -> None:
+        plan_id = id(opaque_plan.plan)
+        kernel = self.finch_jl_kernel_cache.get(plan_id)
+        invocation = self._finch_jl_invocation_cache.get(plan_id)
+        if kernel is not None and invocation is not None:
+            # A plan can be reached from different control-flow paths. Recompile
+            # if that changes the bindings that determined its kernel signature.
+            if tuple(self.bindings) == invocation.public_aliases:
+                invocation.arguments[: len(invocation.public_aliases)] = (
+                    self.bindings[alias] for alias in invocation.public_aliases
+                )
+                results = kernel(*invocation.arguments)
+                self.bindings.update(
+                    zip(invocation.produced, results, strict=True)
+                )
+                return
+            self.finch_jl_kernel_cache.pop(plan_id)
+            self._finch_jl_invocation_cache.pop(plan_id)
+
         logic_bindings = {
             LogicAlias(alias.name): value for alias, value in self.bindings.items()
         }
@@ -119,14 +144,7 @@ class GlamInterpreter:
                 shapes.get(alias, ()), fill.value
             ).with_fill(fill)
 
-        plan_id = id(opaque_plan.plan)
-        kernel = self.finch_jl_kernel_cache.get(plan_id)
-        if kernel is not None:
-            kernel_arguments = self._finch_jl_kernel_arguments[plan_id]
-            public_argument_count = self._finch_jl_public_argument_counts[plan_id]
-            kernel_arguments[:public_argument_count] = logic_bindings.values()
-            results = kernel(*kernel_arguments)
-        elif isinstance(self.scheduler, GlamScheduler):
+        if isinstance(self.scheduler, GlamScheduler):
             (
                 results,
                 kernel,
@@ -134,8 +152,12 @@ class GlamInterpreter:
                 public_argument_count,
             ) = self.scheduler.run_with_kernel(opaque_plan.plan, logic_bindings)
             self.finch_jl_kernel_cache[plan_id] = kernel
-            self._finch_jl_kernel_arguments[plan_id] = list(kernel_arguments)
-            self._finch_jl_public_argument_counts[plan_id] = public_argument_count
+            public_aliases = tuple(Alias(alias.name) for alias in logic_bindings)
+            self._finch_jl_invocation_cache[plan_id] = _CachedFinchJLInvocation(
+                list(kernel_arguments),
+                public_aliases[:public_argument_count],
+                tuple(Alias(alias.name) for alias in produced),
+            )
         else:
             results = self.scheduler(opaque_plan.plan, logic_bindings)
         self.bindings.update(
