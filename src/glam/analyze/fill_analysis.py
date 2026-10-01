@@ -38,12 +38,14 @@ class FillAnalysis(DataFlowAnalysis):
 
     @staticmethod
     def _join_fill(left: FillState | None, right: FillState | None) -> FillState:
-        if left is not None and right is not None and left == right:
+        if left is None:
+            assert right is not None
+            return right
+        if right is None:
             return left
-        fill = left if left is not None else right
-        if fill is None:
-            raise ValueError("cannot join two absent fill states")
-        return DynamicFill(fill.value, fill.ftype)
+        if left == right:
+            return left
+        return DynamicFill(left.value, left.ftype)
 
     def _expression_fill(self, expression: Expression, state: dict[Alias, FillState]) -> FillState:
         match expression:
