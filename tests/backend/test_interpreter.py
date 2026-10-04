@@ -58,7 +58,7 @@ def test_interpreter_evaluates_lowered_control_flow():
         ),
     )
 
-    result = GlamInterpreter(function, finch.Scalar(2), scheduler=scheduler)()
+    result = GlamInterpreter(scheduler=scheduler)(function, finch.Scalar(2))
 
     assert result.item() is False
 
@@ -79,7 +79,7 @@ def test_interpreter_binds_dynamic_scalar_plan_output_before_scheduling():
         received.update(bindings)
         return (bindings[LogicAlias(t.name)],)
 
-    result = GlamInterpreter(function, scheduler=scheduler)()
+    result = GlamInterpreter(scheduler=scheduler)(function)
 
     assert result.item() == 0
     assert is_dynamic(received[LogicAlias(t.name)].ftype.fill_value)
@@ -110,7 +110,7 @@ def test_interpreter_uses_its_scheduler_for_eager_operations():
         assert bindings == {}
         return INTERPRET_NOTATION(plan)
 
-    result = GlamInterpreter(function, scheduler=scheduler)()
+    result = GlamInterpreter(scheduler=scheduler)(function)
 
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
     assert calls == [{}]
@@ -157,7 +157,7 @@ def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan(monkeypatch
             return (finch.Scalar(2),), kernel, tuple(bindings.values()), len(bindings)
 
     scheduler = Scheduler()
-    result = GlamInterpreter(function, finch.Scalar(1), scheduler=scheduler)()
+    result = GlamInterpreter(scheduler=scheduler)(function, finch.Scalar(1))
 
     assert result.item() == 3
     assert scheduler.calls == 1

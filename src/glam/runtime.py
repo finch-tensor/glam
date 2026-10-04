@@ -14,7 +14,8 @@ class GlamExecutor:
         self.eager_ops_hoisted = EagerOpHoisting()(self.source_program)
         self.eager_args_hoisted = EagerArgHoisting()(self.eager_ops_hoisted)
         self.program = self.eager_args_hoisted
+        self.interpreter = GlamInterpreter()
 
     def __call__(self, *args):
         self.program = FinchLogicLowerer()(self.eager_args_hoisted, args)
-        return GlamInterpreter(self.program, *args)()
+        return self.interpreter(self.program, *args)

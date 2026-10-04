@@ -9,6 +9,16 @@ from glam.ir.metadata import FILL, get_metadata
 
 
 def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
+    expected = object()
+    received = {}
+
+    class Interpreter:
+        def __call__(self, program, *args):
+            received["program"] = program
+            received["args"] = args
+            return expected
+
+    monkeypatch.setattr(runtime, "GlamInterpreter", Interpreter)
     executor = GlamExecutor(
         """
         function bellman_ford_standard(G, n, max_iter, source)
@@ -24,18 +34,6 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
         """
     )
 
-    expected = object()
-    received = {}
-
-    class Interpreter:
-        def __init__(self, program, *args):
-            received["program"] = program
-            received["args"] = args
-
-        def __call__(self):
-            return expected
-
-    monkeypatch.setattr(runtime, "GlamInterpreter", Interpreter)
     arguments = tuple(finch.Scalar(value) for value in range(4))
 
     assert executor(*arguments) is expected
