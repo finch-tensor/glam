@@ -1,11 +1,10 @@
 import finch
-from finch.algebra import StaticFill, is_dynamic
+from finch.algebra import is_dynamic
 from finch.finch_logic import Plan, Produces
 
 import glam.runtime as runtime
 from glam.ir.nodes import Access, Einsum, OpaqueFinchLogicPlan, Return, While
 from glam.runtime import GlamExecutor
-from glam.ir.metadata import FILL, get_metadata
 
 
 def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
@@ -13,9 +12,10 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     received = {}
 
     class Interpreter:
-        def __call__(self, program, *args):
+        def __call__(self, program, *args, plan_argument_fills):
             received["program"] = program
             received["args"] = args
+            received["plan_argument_fills"] = plan_argument_fills
             return expected
 
     monkeypatch.setattr(runtime, "GlamInterpreter", Interpreter)
@@ -79,5 +79,19 @@ def test_executor_evaluates_eager_only_operations():
     assert finch.to_numpy(full_result).tolist() == [2.0, 2.0, 2.0]
     assert is_dynamic(full_result.ftype.fill_value)
     assert full_result.ftype.fill_value.value == 2.0
-    eager = full_executor.program.body.bodies[0]
-    assert get_metadata(eager, FILL) == StaticFill(2.0)
+
+
+def test_executor_reuses_lowered_plans_across_calls():
+    executor = GlamExecutor(
+        """
+        function f(A, B)
+            C[] = A[] + B[]
+            return C
+        end
+        """
+    )
+
+    assert executor(finch.Scalar(1), finch.Scalar(2)).item() == 3
+    first_plan = executor.program.body.bodies[0]
+    assert executor(finch.Scalar(3), finch.Scalar(4)).item() == 7
+    assert executor.program.body.bodies[0] is first_plan
