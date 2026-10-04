@@ -8,16 +8,34 @@ runtime-dependent operation or a control-flow join proves otherwise.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 from typing import Any
 
-from finch.algebra import DynamicFill, StaticFill, Tensor, apply_fill, ffuncs, init_value
-from finch.symbolic import PostWalk, Rewrite
+from finch.algebra import (
+    DynamicFill,
+    StaticFill,
+    Tensor,
+    apply_fill,
+    as_fill,
+    ffuncs,
+    init_value,
+)
+from finch.finch_logic import Alias as LogicAlias
+from finch.finch_logic import Plan, Produces, Query, Table
+from finch.finch_logic.nodes import merge_fill_value, reduce_fill_value
+from finch.symbolic import PostOrderDFS
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ..ir.nodes import Access, Alias, Call, Einsum, Expression, Literal, Node
+from ..ir.nodes import (
+    Access,
+    Alias,
+    Call,
+    Einsum,
+    Expression,
+    Literal,
+    Node,
+    OpaqueFinchLogicPlan,
+)
 from ..ir.op import infer_fill
-from ..ir.metadata import FILL
 
 FillState = StaticFill | DynamicFill
 
@@ -38,12 +56,14 @@ class FillAnalysis(DataFlowAnalysis):
 
     @staticmethod
     def _join_fill(left: FillState | None, right: FillState | None) -> FillState:
-        if left is not None and right is not None and left == right:
+        if left is None:
+            assert right is not None
+            return right
+        if right is None:
             return left
-        fill = left if left is not None else right
-        if fill is None:
-            raise ValueError("cannot join two absent fill states")
-        return DynamicFill(fill.value, fill.ftype)
+        if left == right:
+            return left
+        return DynamicFill(left.value, left.ftype)
 
     def _expression_fill(self, expression: Expression, state: dict[Alias, FillState]) -> FillState:
         match expression:
@@ -73,15 +93,62 @@ class FillAnalysis(DataFlowAnalysis):
             return StaticFill(statement.op.val(init.value, fill.value))
         return apply_fill(statement.op.val, init, fill)
 
-    def transfer(self, stmts: list[Node], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
-        # ENTRY has no predecessors. Its empty state represents the function
-        # argument environment, not an environment with no known aliases.
-        current = self.initial_state.copy() if not state else state.copy()
-        for statement in stmts:
-            if isinstance(statement, Einsum):
+    @staticmethod
+    def _plan_fills(plan: Plan, state: dict[Alias, FillState]) -> dict[Alias, FillState]:
+        """Return the fills of the aliases a Finch Logic plan produces."""
+        # Plan.infer_fill_value treats aliases as single-assignment, but GLAM
+        # plans reassign loop-carried aliases, so evaluate queries in order.
+        fills = {LogicAlias(alias.name): fill for alias, fill in state.items()}
+        produced: tuple[LogicAlias, ...] = ()
+        for body in plan.bodies:
+            match body:
+                case Query(Table(alias, _), rhs):
+                    fills[alias] = as_fill(
+                        rhs.valmap(merge_fill_value, reduce_fill_value, fills)
+                    )
+                case Produces(args):
+                    produced = args
+        return {Alias(alias.name): fills[alias] for alias in produced}
+
+    @staticmethod
+    def _plan_arguments(plan: Plan) -> tuple[Alias, ...]:
+        """Return the aliases a Finch Logic plan reads before defining them."""
+        defined: set[LogicAlias] = set()
+        arguments: dict[LogicAlias, None] = {}
+        for body in plan.bodies:
+            match body:
+                case Query(Table(alias, _), rhs):
+                    for node in PostOrderDFS(rhs):
+                        if isinstance(node, Table) and node.tns not in defined:
+                            arguments.setdefault(node.tns)
+                    defined.add(alias)
+                case Produces(args):
+                    for alias in args:
+                        if alias not in defined:
+                            arguments.setdefault(alias)
+        return tuple(Alias(alias.name) for alias in arguments)
+
+    def _transfer_statement(
+        self, statement: Node, current: dict[Alias, FillState]
+    ) -> None:
+        match statement:
+            case Einsum():
                 fill = self._einsum_fill(statement, current)
                 current[statement.tns] = fill
                 self.statement_fills[id(statement)] = fill
+            case OpaqueFinchLogicPlan(plan):
+                current.update(self._plan_fills(plan, current))
+
+    def _block_start(self, block) -> dict[Alias, FillState]:
+        # ENTRY has no predecessors. Its empty state represents the function
+        # argument environment, not an environment with no known aliases.
+        state = self.input_states[block.id]
+        return self.initial_state.copy() if not state else state.copy()
+
+    def transfer(self, stmts: list[Node], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
+        current = self.initial_state.copy() if not state else state.copy()
+        for statement in stmts:
+            self._transfer_statement(statement, current)
         return current
 
     def join(
@@ -109,50 +176,22 @@ class FillAnalysis(DataFlowAnalysis):
     def fill_after(self, statement: Einsum) -> FillState:
         return self.statement_fills[id(statement)]
 
-    def fills_after_block(self, block) -> dict[Alias, FillState]:
-        state = self.initial_state.copy() if not self.input_states[block.id] else self.input_states[block.id].copy()
-        for statement in block.statements:
-            if isinstance(statement, Einsum):
-                state[statement.tns] = self._einsum_fill(statement, state)
-        return state
+    def plan_argument_fills(self) -> dict[int, dict[Alias, FillState]]:
+        """Return, for each Finch Logic plan, the fills of its arguments.
 
-    def required_fills_after_block(self, block) -> dict[Alias, FillState]:
-        """Return the finalized fill state required by all outgoing CFG edges.
-
-        A block-local definition can be static on its first execution but still
-        need a dynamic representation at a loop header because its back-edge
-        changes the fill. Annotations must use this edge state, not the local
-        transfer result.
+        The fills are the analysis state where the plan starts executing, so
+        loop-carried arguments reflect the join over every incoming CFG edge.
+        Results are keyed by ``id(opaque_plan.plan)``.
         """
-        if not block.successors:
-            return self.output_states[block.id]
-        states = [self.input_states[successor.id] for successor in block.successors]
-        required = states[0].copy()
-        for state in states[1:]:
-            required = self.join(required, state)
-        return required
-
-
-class FillMetadataAnnotation:
-    """Attach final, edge-aware fill facts to IR definitions with a rewrite."""
-
-    def __init__(self, cfg, analysis: FillAnalysis):
-        self.analysis = analysis
-        self.blocks_by_statement = {
-            id(statement): block
-            for block in cfg.blocks.values()
-            for statement in block.statements
-        }
-
-    def __call__(self, function):
-        def annotate(node):
-            if not isinstance(node, Einsum):
-                return None
-            block = self.blocks_by_statement[id(node)]
-            fill = self.analysis.required_fills_after_block(block).get(node.tns)
-            if fill is None:
-                return None
-            metadata = tuple(item for item in node.metadata if item[0] != FILL)
-            return replace(node, metadata=(*metadata, (FILL, fill)))
-
-        return Rewrite(PostWalk(annotate))(function)
+        fills: dict[int, dict[Alias, FillState]] = {}
+        for block in self.cfg.blocks.values():
+            current = self._block_start(block)
+            for statement in block.statements:
+                if isinstance(statement, OpaqueFinchLogicPlan):
+                    fills[id(statement.plan)] = {
+                        alias: current[alias]
+                        for alias in self._plan_arguments(statement.plan)
+                        if alias in current
+                    }
+                self._transfer_statement(statement, current)
+        return fills

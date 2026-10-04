@@ -24,10 +24,9 @@ from finch.finch_logic import (
     Table,
 )
 from finch.finch_logic.nodes import LogicExpression
-from ..analyze.cfg_builder import glam_build_cfg
-from ..analyze.fill_analysis import FillAnalysis, FillMetadataAnnotation
+from finch.symbolic.dataflow import ControlFlowGraph
+
 from ..analyze.liveness_analysis import LivenessAnalysis
-from ..ir.metadata import FILL, get_metadata
 from ..ir.op import EagerOnlyOp, GlamOp
 from ..ir.nodes import (
     Access,
@@ -145,7 +144,9 @@ class FinchLogicLowerer:
         queries.append(Produces(outputs))
         return Plan(tuple(queries))
 
-    def __call__(self, program: Function, args: tuple[Any, ...] = ()) -> Function:
+    def __call__(
+        self, program: Function, cfg: ControlFlowGraph, args: tuple[Any, ...] = ()
+    ) -> Function:
         if len(args) != len(program.args):
             raise TypeError(
                 f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
@@ -157,12 +158,6 @@ class FinchLogicLowerer:
         self.element_types = {
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
-        analysis_cfg = glam_build_cfg(program)
-        fills = FillAnalysis(analysis_cfg, bindings)
-        fills.analyze()
-        program = FillMetadataAnnotation(analysis_cfg, fills)(program)
-
-        cfg = glam_build_cfg(program)
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
         plans_by_first_statement: dict[int, OpaqueFinchLogicPlan] = {}
@@ -189,19 +184,7 @@ class FinchLogicLowerer:
             plan = self._compile_statements(
                 statements, set(liveness.input_states[block.id])
             )
-            fills_by_alias = {
-                statement.tns.name: get_metadata(statement, FILL)
-                for statement in statements
-            }
-            output_fills = tuple(
-                (alias.name, fills_by_alias[alias.name])
-                for alias in plan.bodies[-1].args
-                if alias.name in fills_by_alias
-            )
-            metadata = ((FILL, output_fills),) if output_fills else ()
-            plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(
-                plan, metadata=metadata
-            )
+            plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(plan)
             lowered_statements.update(id(statement) for statement in statements)
 
         def lower_body(body: Body) -> Body:

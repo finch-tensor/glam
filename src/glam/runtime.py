@@ -1,5 +1,8 @@
+from .analyze.cfg_builder import glam_build_cfg
+from .analyze.fill_analysis import FillAnalysis
 from .frontend.lark.parser import GlamParser
-from .interpreter import GlamInterpreter
+from .interpreter import GlamInterpreter, PlanArgumentFills
+from .ir.nodes import Function
 from .backend.logic_lowerer import FinchLogicLowerer
 from .normalize.eager_arg_hoisting import EagerArgHoisting
 from .normalize.eager_op_hoisting import EagerOpHoisting
@@ -14,7 +17,31 @@ class GlamExecutor:
         self.eager_ops_hoisted = EagerOpHoisting()(self.source_program)
         self.eager_args_hoisted = EagerArgHoisting()(self.eager_ops_hoisted)
         self.program = self.eager_args_hoisted
+        self.cfg = glam_build_cfg(self.eager_args_hoisted)
+        self.interpreter = GlamInterpreter()
+        # Lowered program and plan argument fills, keyed by argument ftypes.
+        # Both are determined by the ftypes alone, and reusing the same plan
+        # objects lets the interpreter reuse its compiled kernels.
+        self.lowered_cache: dict[tuple, tuple[Function, PlanArgumentFills]] = {}
 
     def __call__(self, *args):
-        self.program = FinchLogicLowerer()(self.eager_args_hoisted, args)
-        return GlamInterpreter(self.program, *args)()
+        key = tuple(arg.ftype for arg in args)
+        cached = self.lowered_cache.get(key)
+        if cached is not None:
+            self.program, self.plan_argument_fills = cached
+            return self.interpreter(
+                self.program, *args, plan_argument_fills=self.plan_argument_fills
+            )
+
+        self.program = FinchLogicLowerer()(self.eager_args_hoisted, self.cfg, args)
+        fills = FillAnalysis(
+            glam_build_cfg(self.program),
+            dict(zip(self.program.args, args, strict=True)),
+        )
+        fills.analyze()
+        # Fills expected for each plan's arguments, keyed by id(plan).
+        self.plan_argument_fills = fills.plan_argument_fills()
+        self.lowered_cache[key] = (self.program, self.plan_argument_fills)
+        return self.interpreter(
+            self.program, *args, plan_argument_fills=self.plan_argument_fills
+        )

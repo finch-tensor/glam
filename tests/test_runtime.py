@@ -1,14 +1,24 @@
 import finch
-from finch.algebra import StaticFill
+from finch.algebra import is_dynamic
 from finch.finch_logic import Plan, Produces
 
 import glam.runtime as runtime
 from glam.ir.nodes import Access, Einsum, OpaqueFinchLogicPlan, Return, While
 from glam.runtime import GlamExecutor
-from glam.ir.metadata import FILL, get_metadata
 
 
 def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
+    expected = object()
+    received = {}
+
+    class Interpreter:
+        def __call__(self, program, *args, plan_argument_fills):
+            received["program"] = program
+            received["args"] = args
+            received["plan_argument_fills"] = plan_argument_fills
+            return expected
+
+    monkeypatch.setattr(runtime, "GlamInterpreter", Interpreter)
     executor = GlamExecutor(
         """
         function bellman_ford_standard(G, n, max_iter, source)
@@ -24,18 +34,6 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
         """
     )
 
-    expected = object()
-    received = {}
-
-    class Interpreter:
-        def __init__(self, program, *args):
-            received["program"] = program
-            received["args"] = args
-
-        def __call__(self):
-            return expected
-
-    monkeypatch.setattr(runtime, "GlamInterpreter", Interpreter)
     arguments = tuple(finch.Scalar(value) for value in range(4))
 
     assert executor(*arguments) is expected
@@ -77,7 +75,23 @@ def test_executor_evaluates_eager_only_operations():
 
     n = finch.Scalar(3)
     assert finch.to_numpy(arange_executor(n)).tolist() == [0, 1, 2]
-    assert finch.to_numpy(full_executor(n)).tolist() == [2.0, 2.0, 2.0]
-    assert full_executor(n).ftype.fill_value == StaticFill(2.0)
-    eager = full_executor.program.body.bodies[0]
-    assert get_metadata(eager, FILL) == StaticFill(2.0)
+    full_result = full_executor(n)
+    assert finch.to_numpy(full_result).tolist() == [2.0, 2.0, 2.0]
+    assert is_dynamic(full_result.ftype.fill_value)
+    assert full_result.ftype.fill_value.value == 2.0
+
+
+def test_executor_reuses_lowered_plans_across_calls():
+    executor = GlamExecutor(
+        """
+        function f(A, B)
+            C[] = A[] + B[]
+            return C
+        end
+        """
+    )
+
+    assert executor(finch.Scalar(1), finch.Scalar(2)).item() == 3
+    first_plan = executor.program.body.bodies[0]
+    assert executor(finch.Scalar(3), finch.Scalar(4)).item() == 7
+    assert executor.program.body.bodies[0] is first_plan

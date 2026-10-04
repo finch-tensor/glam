@@ -7,20 +7,18 @@ if !haskey(ENV, "JULIA_PYTHONCALL_EXE")
 end
 using PythonCall
 
-function bellman_ford(G, n, src=1)
+function bellman_ford(G, n, max_iters, src=1)
     D_prev = Tensor(Dense(Element(Inf)), n)
     @finch D_prev[src] = 0.0
     D = Tensor(Dense(Element(Inf)), n)
-    any_changed = Scalar(false)
 
     iters = 0
-    for _ in 1:n
+    for _ in 1:max_iters
         iters += 1
 
         # `D` is the buffer from two iterations ago, so first retain the
         # distances from the previous iteration before relaxing all edges.
         @finch begin
-            any_changed .= false
             for i = _
                 D[i] <<min>>= D_prev[i]
             end
@@ -28,22 +26,18 @@ function bellman_ford(G, n, src=1)
                 for i = _
                     let d = D_prev[j] + G[i, j]
                         D[i] <<min>>= d
-                        any_changed[] |= d < D_prev[i]
                     end
                 end
             end
         end
 
-        if !any_changed[]
-            break
-        end
         D_prev, D = D, D_prev
     end
 
     return D_prev, iters
 end
 
-function bellman_ford_activeset(G, n, src=1)
+function bellman_ford_activeset(G, n, max_iters, src=1)
     D_prev = Tensor(Dense(Element(Inf)), n)
     @finch D_prev[src] = 0.0
     D = Tensor(Dense(Element(Inf)), n)
@@ -54,7 +48,7 @@ function bellman_ford_activeset(G, n, src=1)
     any_active = Scalar(false)
 
     iters = 0
-    for t in 1:n
+    for t in 1:max_iters
         iters += 1
         @finch for i = _
             if active_prev[i]
@@ -141,11 +135,12 @@ println("Constructing SparseList tensor G...")
 G = Tensor(Dense(SparseList(Element(Inf))), transpose(G_dense))
 
 source = 1
+max_iters = 39
 
 # Warmup & Verification
 println("Running warmup & correctness check...")
-D_act, iters_act = bellman_ford_activeset(G, n, source)
-D_std, iters_std = bellman_ford(G, n, source)
+D_act, iters_act = bellman_ford_activeset(G, n, max_iters, source)
+D_std, iters_std = bellman_ford(G, n, max_iters, source)
 # SciPy's sparse reference represents absent edges as implicit zeros. Convert
 # the Finch graph's Inf-filled non-edges back to that representation.
 scipy_adjacency = copy(G_dense)
@@ -171,11 +166,11 @@ times_act = Float64[]
 times_std = Float64[]
 for _ in 1:5
     t0 = time_ns()
-    bellman_ford_activeset(G, n, source)
+    bellman_ford_activeset(G, n, max_iters, source)
     push!(times_act, (time_ns() - t0) / 1e6)
 
     t0 = time_ns()
-    bellman_ford(G, n, source)
+    bellman_ford(G, n, max_iters, source)
     push!(times_std, (time_ns() - t0) / 1e6)
 end
 

@@ -2,10 +2,9 @@ import finch
 from finch.algebra import StaticFill, is_dynamic
 
 from glam.analyze.cfg_builder import glam_build_cfg
-from glam.analyze.fill_analysis import FillAnalysis, FillMetadataAnnotation
+from glam.analyze.fill_analysis import FillAnalysis
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.metadata import FILL, get_metadata
-from glam.ir.nodes import Einsum, Literal, While
+from glam.ir.nodes import Alias, Einsum, Literal, While
 from glam.backend.logic_lowerer import FinchLogicLowerer
 from glam.ir.nodes import OpaqueFinchLogicPlan
 
@@ -116,7 +115,7 @@ def test_metadata_is_available_on_every_ir_node():
     assert literal.metadata == (("test.key", "value"),)
 
 
-def test_annotation_uses_the_final_loop_header_fill_state():
+def test_plan_argument_fills_use_the_state_where_each_plan_starts():
     function = GlamParser().parse_glam(
         """
         function f(limit)
@@ -128,30 +127,22 @@ def test_annotation_uses_the_final_loop_header_fill_state():
         end
         """
     )
-    cfg = glam_build_cfg(function)
-    analysis = FillAnalysis(cfg, {function.args[0]: finch.ConstantScalar(2)})
+    limit = finch.ConstantScalar(2)
+    lowered = FinchLogicLowerer()(function, glam_build_cfg(function), (limit,))
+    analysis = FillAnalysis(glam_build_cfg(lowered), {lowered.args[0]: limit})
     analysis.analyze()
-    annotated = FillMetadataAnnotation(cfg, analysis)(function)
+    plan_fills = analysis.plan_argument_fills()
 
-    initialization = annotated.body.bodies[0]
-    assert isinstance(initialization, Einsum)
-    assert is_dynamic(get_metadata(initialization, FILL))
-
-
-def test_lowered_plan_carries_dynamic_loop_state_metadata():
-    function = GlamParser().parse_glam(
-        """
-        function f(limit)
-            t[] = 0
-            while t[] < limit[]
-                t[] = t[] + 1
-            end
-            return t
-        end
-        """
-    )
-    lowered = FinchLogicLowerer()(function, (finch.ConstantScalar(2),))
     initialization = lowered.body.bodies[0]
+    loop = lowered.body.bodies[1]
     assert isinstance(initialization, OpaqueFinchLogicPlan)
-    output_fills = dict(get_metadata(initialization, FILL))
-    assert is_dynamic(output_fills["t"])
+    assert isinstance(loop, While)
+    update = loop.bodies[0]
+    assert isinstance(update, OpaqueFinchLogicPlan)
+
+    t = Alias("t")
+    initialization_fills = plan_fills[id(initialization.plan)]
+    assert t not in initialization_fills
+    assert initialization_fills[lowered.args[0]] == StaticFill(2)
+    # At the loop body, t joins its initial value with the back-edge update.
+    assert is_dynamic(plan_fills[id(update.plan)][t])
