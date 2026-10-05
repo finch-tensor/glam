@@ -25,8 +25,8 @@ from finch.finch_logic import (
 )
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
 
-from ..analyze.core.cfg_builder import glam_build_cfg
-from ..analyze.core.liveness_analysis import LivenessAnalysis
+from ..passes.cfg_builder import glam_build_cfg
+from ..passes.core_analyze.liveness_analysis import LivenessAnalysis
 from .glam_op import EagerOnlyOp, GlamOp
 from . import logic_nodes as lgc
 from .glam_nodes import (

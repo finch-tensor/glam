@@ -1,15 +1,15 @@
 import finch
 from finch.algebra import StaticFill, is_dynamic
 
-from glam.analyze.logic.cfg_builder import logic_build_cfg
-from glam.analyze.logic.fill_analysis import FillAnalysis
+from glam.passes.cfg_builder import logic_build_cfg
+from glam.passes.logic_analyze.fill_analysis import FillAnalysis
 from glam.ir.logic_lowerer import FinchLogicLowerer
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import logic_nodes as lgc
 from glam.ir.glam_nodes import Literal
-from glam.normalize.core.eager_arg_hoisting import EagerArgHoisting
-from glam.normalize.core.eager_op_hoisting import EagerOpHoisting
-from glam.passes import PassContext
+from glam.passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
+from glam.passes.core_normalize.eager_op_hoisting import EagerOpHoisting
+from glam.passes.passes import PassContext
 
 
 def _analyze(source: str, *args):

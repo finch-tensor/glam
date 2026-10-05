@@ -1,6 +1,6 @@
 import pytest
 
-from glam.passes import Pass, PassContext, run_pipeline
+from glam.passes.passes import Pass, PassContext, run_pipeline
 
 
 class Append(Pass[tuple]):

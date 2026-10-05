@@ -1,22 +1,21 @@
-from .analyze.logic.fill_analysis import FillAnalysisPass
+from .passes.logic_analyze.fill_analysis import FillAnalysisPass
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter, PlanArgumentFills
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
 from .ir.logic_lowerer import FinchLogicLowerer
-from .normalize.core.eager_arg_hoisting import EagerArgHoisting
-from .normalize.core.eager_op_hoisting import EagerOpHoisting
-from .passes import Pass, PassContext, run_pipeline
+from .passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
+from .passes.core_normalize.eager_op_hoisting import EagerOpHoisting
+from .passes.passes import Pass, PassContext, run_pipeline
 
-# Runs once per program, when the executor is created.
+
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerOpHoisting(),
     EagerArgHoisting(),
 )
 
-# Run on each call whose argument types have not been seen before; the Glam IR
-# is lowered to the Logic IR between the two.
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = ()
+
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (FillAnalysisPass(),)
 
 
