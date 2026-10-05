@@ -11,12 +11,13 @@ from finch.compile_jl.interop import jl_tensor_to_python
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
 from .backend.scheduler import COMPILE_EAGER
-from .compile.jl_lowerer import PlanKernels
+from .compile.jl_lowerer import CompiledPlan, PlanKernels
 from .ir.logic_nodes import (
     Alias,
     Break,
     Continue,
     EagerQuery,
+    Field,
     Function,
     IfElse,
     Literal,
@@ -48,24 +49,16 @@ class GlamInterpreter:
         # Eager operations need a scheduler when they call finch.compute
         set_default_scheduler(COMPILE_EAGER)
 
-        # Plans evaluated in the current run, keyed by ``id(plan)``.
-        self.evaluated_plans: set[int] = set()
-
     @staticmethod
     def _value(expression: Table | Literal, bindings: dict[Alias, Tensor]) -> Any:
-        """Value of a literal, a scalar table, or a tensor table."""
+        """Value of a literal or a scalar table."""
         match expression:
             case Literal(value):
                 return value
             case Table(Alias() as alias, idxs):
-                if alias not in bindings:
-                    raise NameError(f"Unbound tensor {alias.name}")
-                tensor = bindings[alias]
-                if idxs:
-                    return tensor
-                if tensor.shape != ():
-                    raise ValueError(f"{alias.name} is not a scalar")
-                return tensor.item()
+                if idxs or alias not in bindings:
+                    raise ValueError(f"{alias.name} must be a bound scalar table")
+                return bindings[alias].item()
             case _:
                 raise ValueError(
                     f"Expected a literal or table, got {type(expression).__name__}"
@@ -96,32 +89,52 @@ class GlamInterpreter:
             tensor = jl_tensor_to_python(tensor.raw_julia_obj)
         return tensor.with_fill(fill)
 
+    @staticmethod
+    def _materialize_unallocated_tensors(
+        compiled: CompiledPlan, bound: dict[Alias, Tensor]
+    ) -> dict[Alias, JuliaOwnedTensor]:
+        """Lease Julia storage for the kernel arguments missing from ``bound``.
+
+        These are aliases the plan defines before reading them, so the kernel
+        overwrites their storage. Their shapes come from the ``bound`` tensors.
+        """
+        shapes: dict[Field | None, int] = {}
+        for alias, tensor in bound.items():
+            for idx, dim in zip(compiled.shape_vars[alias], tensor.shape, strict=True):
+                if idx is not None:
+                    shapes[idx] = int(dim)
+        runtime = compiled.kernel.runtime
+        tensors = {}
+        for position, (alias, ftype) in enumerate(compiled.arguments.items()):
+            if alias in bound:
+                continue
+            shape = tuple(shapes.get(idx, 1) for idx in compiled.shape_vars[alias])
+            pin_fill = position in compiled.kernel.dynamic_args
+            lease = runtime.free_pool.acquire(ftype, shape, pin_fill)
+            tensors[alias] = JuliaOwnedTensor(
+                ftype, lease.key.shape, runtime.release, lease.raw, pin_fill, lease
+            )
+        return tensors
+
     def _evaluate_plan(
         self,
         plan: Plan,
         bindings: dict[Alias, Tensor],
         plan_kernels: PlanKernels,
     ) -> None:
-        plan_id = id(plan)
-        try:
-            compiled = plan_kernels[plan_id]
-        except KeyError as error:
-            raise ValueError("Plan was not compiled to a kernel") from error
-        for alias, ftype in compiled.arguments.items():
-            try:
-                tensor = bindings[alias]
-            except KeyError as error:
-                raise NameError(f"Unbound plan argument {alias.name}") from error
-            bindings[alias] = self._with_fill(tensor, ftype.fill_value)
-        arguments = tuple(bindings[alias] for alias in compiled.arguments)
-        if plan_id in self.evaluated_plans:
-            # The Julia runtime leases the defined tensors' storage, with the
-            # shapes of the destinations the kernel was first called with.
-            destinations: tuple[Tensor | None, ...] = (None,) * len(compiled.defined)
-        else:
-            destinations = compiled.destinations(arguments)
-            self.evaluated_plans.add(plan_id)
-        results = compiled.kernel(*arguments, *destinations)
+        compiled = plan_kernels[id(plan)]
+
+        # TODO: fill analysis currently does not reconcile
+        # mismatches in fill as the program progresses so we have to do this
+        # here. But we should eventually try to get rid of having to do this.
+        bound = {
+            alias: self._with_fill(bindings[alias], ftype.fill_value)
+            for alias, ftype in compiled.arguments.items()
+            if alias in bindings
+        }
+        bindings.update(bound)
+        bound |= self._materialize_unallocated_tensors(compiled, bound)
+        results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
         bindings.update(zip(compiled.produced, results, strict=True))
 
     def _evaluate(
@@ -202,7 +215,6 @@ class GlamInterpreter:
         *args: Any,
         plan_kernels: PlanKernels,
     ):
-        self.evaluated_plans = set()
         bindings = dict(zip(function.args, args, strict=True))
         result = self._evaluate(function, bindings, plan_kernels)
         if not isinstance(result, _Return):
