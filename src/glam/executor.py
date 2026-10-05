@@ -1,12 +1,11 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .compile.jl_lowerer import FinchJLKernelPass
+from .compile.jl_lowerer import JLLowerer, PlanKernels
 from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from .frontend.lark.parser import GlamParser
-from .backend.scheduler import PlanKernels
 from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
-from .compile.logic_lowerer import FinchLogicLowerer
+from .compile.logic_lowerer import LogicLowerer
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.passes import Pass, PassContext, run_pipeline
@@ -22,13 +21,9 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LivenessAnalysisPass(),
 )
 
-# Fill analysis runs again after scheduling, because the scheduled plans
-# replace the plans its results are keyed by.
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
     FillAnalysisPass(),
     CrowsNestSchedulerPass(),
-    FillAnalysisPass(),
-    FinchJLKernelPass(),
 )
 
 
@@ -49,9 +44,14 @@ class GlamExecutor:
     def _compile(self, args: tuple) -> tuple[lgc.Function, PlanKernels]:
         self.context.set_runtime_args(args)
         core_program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
-        program = FinchLogicLowerer()(core_program, self.context)
+        program = LogicLowerer()(
+            core_program, args, self.context.get_result(LivenessAnalysisPass)
+        )
         program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
-        return program, self.context.get_result(FinchJLKernelPass)
+        plan_kernels = JLLowerer()(
+            program, self.context.get_result(CrowsNestSchedulerPass)
+        )
+        return program, plan_kernels
 
     def __call__(self, *args):
         key = tuple(arg.ftype for arg in args)

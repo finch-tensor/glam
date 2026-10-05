@@ -4,7 +4,7 @@ from finch.algebra import ffuncs
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Aggregate, Field, Plan, Produces, Query, Reorder
 
-from glam.compile.logic_lowerer import FinchLogicLowerer
+from glam.compile.logic_lowerer import LogicLowerer
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir import logic_nodes as lgc
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
@@ -14,7 +14,7 @@ from glam.passes.passes import PassContext
 def _lower(program, args):
     context = PassContext(args)
     program = LivenessAnalysisPass().run(program, context)
-    return FinchLogicLowerer()(program, context)
+    return LogicLowerer()(program, args, context.get_result(LivenessAnalysisPass))
 
 
 def test_lowerer_compiles_einsum_blocks_to_one_logic_plan():

@@ -2,11 +2,8 @@ import finch
 import numpy as np
 from finch.algebra import DynamicFill, ffuncs, is_dynamic
 
-from glam.backend.scheduler import (
-    COMPILE_GLAM_PLAN,
-    CROWS_NEST_SCHEDULER,
-    CROWS_NEST_STATS,
-)
+from glam.backend.scheduler import CROWS_NEST_SCHEDULER, CROWS_NEST_STATS
+from glam.compile.jl_lowerer import JLLowerer
 from glam.ir.logic_nodes import (
     Alias,
     Field,
@@ -38,11 +35,7 @@ def test_plan_compiler_compiles_scheduled_plans_for_dynamic_fills():
     _, ftypes, _, scheduled = CROWS_NEST_SCHEDULER(
         plan, {A: argument.ftype}, {}, CROWS_NEST_STATS
     )
-    compiled = COMPILE_GLAM_PLAN(
-        scheduled,
-        {A: argument.ftype},
-        {alias: ftype for alias, ftype in ftypes.items() if alias != A},
-    )
+    compiled = JLLowerer().compile_plan(scheduled, ftypes)
 
     # A fill computed from a dynamic fill is dynamic.
     assert is_dynamic(compiled.defined[B].fill_value)

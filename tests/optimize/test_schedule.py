@@ -4,7 +4,7 @@ from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import logic_nodes as lgc
-from glam.compile.logic_lowerer import FinchLogicLowerer
+from glam.compile.logic_lowerer import LogicLowerer
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.logic_analyze.fill_analysis import FillAnalysisPass
 from glam.passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
@@ -16,7 +16,7 @@ def _schedule(source: str, *args):
     context = PassContext()
     context.set_runtime_args(args)
     function = LivenessAnalysisPass().run(GlamParser().parse_glam(source), context)
-    lowered = FinchLogicLowerer()(function, context)
+    lowered = LogicLowerer()(function, args, context.get_result(LivenessAnalysisPass))
     scheduled = run_pipeline(
         (FillAnalysisPass(), CrowsNestSchedulerPass()), lowered, context
     )
