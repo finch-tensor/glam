@@ -26,7 +26,6 @@ from .ir.logic_nodes import (
     Table,
     While,
 )
-from .ir.glam_op import EagerGlamOp
 
 
 @dataclass
@@ -53,18 +52,24 @@ class GlamInterpreter:
         self.evaluated_plans: set[int] = set()
 
     @staticmethod
-    def _scalar(expression: Table | Literal, bindings: dict[Alias, Tensor]) -> Any:
-        if isinstance(expression, Literal):
-            return expression.val
-        if not isinstance(expression, Table) or expression.idxs:
-            raise NotImplementedError("Control-flow conditions must be scalar tables")
-        try:
-            value = bindings[expression.tns]
-        except KeyError as error:
-            raise NameError(f"Unbound scalar {expression.tns.name}") from error
-        if value.shape != ():
-            raise ValueError(f"{expression.tns.name} is not a scalar")
-        return value.item()
+    def _value(expression: Table | Literal, bindings: dict[Alias, Tensor]) -> Any:
+        """Value of a literal, a scalar table, or a tensor table."""
+        match expression:
+            case Literal(value):
+                return value
+            case Table(Alias() as alias, idxs):
+                if alias not in bindings:
+                    raise NameError(f"Unbound tensor {alias.name}")
+                tensor = bindings[alias]
+                if idxs:
+                    return tensor
+                if tensor.shape != ():
+                    raise ValueError(f"{alias.name} is not a scalar")
+                return tensor.item()
+            case _:
+                raise ValueError(
+                    f"Expected a literal or table, got {type(expression).__name__}"
+                )
 
     @staticmethod
     def _with_fill(tensor: Tensor, fill: AbstractFill) -> Tensor:
@@ -119,40 +124,6 @@ class GlamInterpreter:
         results = compiled.kernel(*arguments, *destinations)
         bindings.update(zip(compiled.produced, results, strict=True))
 
-    def _eager_argument(self, expression, bindings: dict[Alias, Tensor]) -> Any:
-        match expression:
-            case Literal(value):
-                return value
-            case Table(Alias(), ()):
-                return self._scalar(expression, bindings)
-            case Table(Alias() as tensor, _):
-                return bindings[tensor]
-            case _:
-                raise ValueError(
-                    "Eager-operation arguments must be literals or tables"
-                )
-
-    def _evaluate_eager_query(
-        self, query: EagerQuery, bindings: dict[Alias, Tensor]
-    ) -> None:
-        match query:
-            case EagerQuery(
-                Table(Alias() as alias, idxs), Literal(EagerGlamOp() as op), args
-            ):
-                pass
-            case _:
-                raise ValueError("Expected an eager-only query outside a plan")
-
-        arguments = tuple(self._eager_argument(argument, bindings) for argument in args)
-        result = op.evaluate(arguments)
-
-        if result.ndim != len(idxs):
-            raise ValueError(
-                f"{op} produces {result.ndim} dimensions, "
-                f"but {alias.name} has {len(idxs)} indices"
-            )
-        bindings[alias] = result
-
     def _evaluate(
         self,
         node: LogicNode,
@@ -173,13 +144,13 @@ class GlamInterpreter:
                     if result is not None:
                         return result
             case IfElse(condition, if_bodies, else_bodies):
-                branch = if_bodies if self._scalar(condition, bindings) else else_bodies
+                branch = if_bodies if self._value(condition, bindings) else else_bodies
                 for statement in branch:
                     result = self._evaluate(statement, bindings, plan_kernels)
                     if result is not None:
                         return result
             case While(condition, bodies):
-                while self._scalar(condition, bindings):
+                while self._value(condition, bindings):
                     result = None
                     for statement in bodies:
                         result = self._evaluate(statement, bindings, plan_kernels)
@@ -189,8 +160,9 @@ class GlamInterpreter:
                         return result
                     if isinstance(result, _Break):
                         break
-            case EagerQuery():
-                self._evaluate_eager_query(node, bindings)
+            case EagerQuery(Table(alias, _), Literal(op), args):
+                arguments = tuple(self._value(argument, bindings) for argument in args)
+                bindings[alias] = op.evaluate(arguments)
             case Plan():
                 self._evaluate_plan(node, bindings, plan_kernels)
             case Return(args):
