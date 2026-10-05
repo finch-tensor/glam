@@ -1,12 +1,12 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .passes.logic_compile.finch_jl_kernels import FinchJLKernelPass
+from .compile.jl_lowerer import FinchJLKernelPass
 from .passes.logic_optimize.schedule import FinchLogicSchedulePass
 from .frontend.lark.parser import GlamParser
 from .backend.scheduler import PlanKernels
 from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
-from .ir.logic_lowerer import FinchLogicLowerer
+from .compile.logic_lowerer import FinchLogicLowerer
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.passes import Pass, PassContext, run_pipeline

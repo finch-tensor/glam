@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from ...backend.scheduler import COMPILE_GLAM_PLAN, PlanFTypes, PlanKernels
-from ...ir.logic_nodes import Function, Plan, plan_arguments
-from ..cfg_builder import logic_build_cfg
-from ..logic_analyze.fill_analysis import FillAnalysisPass
-from ..logic_optimize.schedule import FinchLogicSchedulePass
-from ..passes import Pass, PassContext
+from ..backend.scheduler import COMPILE_GLAM_PLAN, PlanFTypes, PlanKernels
+from ..ir.logic_nodes import Function, Plan, plan_arguments
+from ..passes.cfg_builder import logic_build_cfg
+from ..passes.logic_analyze.fill_analysis import FillAnalysisPass
+from ..passes.logic_optimize.schedule import FinchLogicSchedulePass
+from ..passes.passes import Pass, PassContext
 
 
 class FinchJLKernelPass(Pass[Function]):

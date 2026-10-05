@@ -4,7 +4,7 @@ from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import logic_nodes as lgc
-from glam.ir.logic_lowerer import FinchLogicLowerer
+from glam.compile.logic_lowerer import FinchLogicLowerer
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.logic_analyze.fill_analysis import FillAnalysisPass
 from glam.passes.logic_optimize.schedule import FinchLogicSchedulePass

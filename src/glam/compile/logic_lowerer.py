@@ -26,9 +26,9 @@ from finch.finch_logic.nodes import LogicExpression, LogicStatement
 from ..passes.cfg_builder import glam_build_cfg
 from ..passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from ..passes.passes import PassContext
-from .glam_op import EagerOnlyOp, GlamOp
-from . import logic_nodes as lgc
-from .glam_nodes import (
+from ..ir.glam_op import EagerOnlyOp, GlamOp
+from ..ir import logic_nodes as lgc
+from ..ir.glam_nodes import (
     Access,
     Alias as GlamAlias,
     Body,
