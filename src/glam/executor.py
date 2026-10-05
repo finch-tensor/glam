@@ -8,14 +8,14 @@ from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
 from .ir.logic_lowerer import FinchLogicLowerer
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
-from .passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
+from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_normalize.eager_op_hoisting import EagerOpHoisting
 from .passes.passes import Pass, PassContext, run_pipeline
 
 
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerOpHoisting(),
-    EagerArgHoisting(),
+    EagerExprHoisting(),
 )
 
 # Liveness analysis runs last, because the lowerer looks up its results by

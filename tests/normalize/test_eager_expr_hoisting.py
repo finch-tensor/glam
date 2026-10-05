@@ -1,10 +1,10 @@
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.glam_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
-from glam.passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
+from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.passes import PassContext
 
 
-def test_eager_arg_hoisting_materializes_if_and_while_conditions():
+def test_eager_expr_hoisting_materializes_if_and_while_conditions():
     function = GlamParser().parse_glam(
         """
         function f(A, N)
@@ -20,7 +20,7 @@ def test_eager_arg_hoisting_materializes_if_and_while_conditions():
         """
     )
 
-    extracted = EagerArgHoisting().run(function, PassContext())
+    extracted = EagerExprHoisting().run(function, PassContext())
 
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
@@ -41,7 +41,7 @@ def test_eager_arg_hoisting_materializes_if_and_while_conditions():
     assert isinstance(if_else.else_bodies[0], Break)
 
 
-def test_eager_arg_hoisting_refreshes_while_condition_on_back_edges():
+def test_eager_expr_hoisting_refreshes_while_condition_on_back_edges():
     function = GlamParser().parse_glam(
         """
         function f(A, N)
@@ -53,7 +53,7 @@ def test_eager_arg_hoisting_refreshes_while_condition_on_back_edges():
         """
     )
 
-    extracted = EagerArgHoisting().run(function, PassContext())
+    extracted = EagerExprHoisting().run(function, PassContext())
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
     assert isinstance(while_loop, While)
@@ -61,7 +61,7 @@ def test_eager_arg_hoisting_refreshes_while_condition_on_back_edges():
     assert while_loop.bodies[-1].tns == initial_condition.tns
 
 
-def test_eager_arg_hoisting_materializes_expression_arguments_to_eager_ops():
+def test_eager_expr_hoisting_materializes_expression_arguments_to_eager_ops():
     function = GlamParser().parse_glam(
         """
         function f(n, step)
@@ -71,7 +71,7 @@ def test_eager_arg_hoisting_materializes_expression_arguments_to_eager_ops():
         """
     )
 
-    hoisted = EagerArgHoisting().run(function, PassContext())
+    hoisted = EagerExprHoisting().run(function, PassContext())
     eager_arg, arange, _ = hoisted.body.bodies
 
     assert isinstance(eager_arg, Einsum)
