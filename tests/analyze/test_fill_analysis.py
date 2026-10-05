@@ -9,7 +9,6 @@ from glam.ir import logic_nodes as lgc
 from glam.ir.glam_nodes import Literal
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
-from glam.passes.core_normalize.eager_op_hoisting import EagerOpHoisting
 from glam.passes.passes import PassContext, run_pipeline
 
 
@@ -17,7 +16,7 @@ def _analyze(source: str, *args):
     """Lower ``source`` to the Logic IR as the runtime does, then analyze it."""
     context = PassContext(args)
     function = run_pipeline(
-        (EagerOpHoisting(), EagerExprHoisting(), LivenessAnalysisPass()),
+        (EagerExprHoisting(), LivenessAnalysisPass()),
         GlamParser().parse_glam(source),
         context,
     )

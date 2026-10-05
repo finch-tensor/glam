@@ -23,48 +23,59 @@ from ...ir.glam_nodes import (
 from ...ir.glam_op import EagerOnlyOp
 from ..passes import Pass, PassContext
 
+EAGER_ALIAS_PREFIX = "eager"
+
 
 class EagerExprHoisting(Pass[Function]):
-    """Materialize eager control-flow and eager-operation arguments."""
+    """The pass extracts eager expressions and assigns them to a new alias.
+       There exists two kinds of eager expressions
+       
+       1. Conditions for control flow nodes
+       2. Eager Operation Calls
+    """
 
     @staticmethod
     def _evaluate_condition(alias: Alias, condition: Expression) -> Einsum:
         return Einsum(Literal(ffuncs.overwrite), alias, (), condition)
 
-    def _hoist_eager_arguments(
-        self, expression: Expression
+    @staticmethod
+    def _is_eager_call(expression: Expression) -> bool:
+        return isinstance(expression, Call) and isinstance(
+            expression.op.val, EagerOnlyOp
+        )
+
+    @staticmethod
+    def _materialize(
+        expression: Expression, indices: tuple[Expression, ...]
+    ) -> tuple[Access, Einsum]:
+        alias = Alias(gensym(EAGER_ALIAS_PREFIX))
+        assignment = Einsum(Literal(ffuncs.overwrite), alias, indices, expression)
+        return Access(alias, indices), assignment
+
+    def _hoist_eager_calls(
+        self, expression: Expression, indices: tuple[Expression, ...]
     ) -> tuple[Expression, tuple[Einsum, ...]]:
-        # Only calls can contain eager-only ops.
         if not isinstance(expression, Call):
             return expression, ()
 
-        # Rewrite nested calls first, collecting their hoisted assignments so
-        # inner temporaries are defined before the outer ones that use them.
         args: list[Expression] = []
         assignments: list[Einsum] = []
         for argument in expression.args:
-            rewritten, hoisted = self._hoist_eager_arguments(argument)
-            args.append(rewritten)
+            # Rewrite the argument first so its temporaries are defined before
+            # the ones that use them.
+            argument, hoisted = self._hoist_eager_calls(argument, indices)
             assignments.extend(hoisted)
-
-        # Non-eager ops accept arbitrary expressions; just rebuild the call.
-        if not isinstance(expression.op.val, EagerOnlyOp):
-            return Call(expression.op, tuple(args)), tuple(assignments)
-
-        # Eager-only ops need materialized arguments: bind each compound
-        # argument to a fresh alias and pass an access to it instead.
-        eager_args: list[Expression] = []
-        for argument in args:
-            # Literals and accesses are already materialized.
-            if isinstance(argument, Literal | Access):
-                eager_args.append(argument)
-                continue
-            alias = Alias(gensym("eager_arg"))
-            assignments.append(
-                Einsum(Literal(ffuncs.overwrite), alias, (), argument)
-            )
-            eager_args.append(Access(alias, ()))
-        return Call(expression.op, tuple(eager_args)), tuple(assignments)
+            if self._is_eager_call(argument):
+                # Nested eager calls get their own statement, computed with
+                # the consuming statement's indices.
+                argument, assignment = self._materialize(argument, indices)
+                assignments.append(assignment)
+            elif self._is_eager_call(expression) and isinstance(argument, Call):
+                # Eager-only ops need materialized arguments.
+                argument, assignment = self._materialize(argument, ())
+                assignments.append(assignment)
+            args.append(argument)
+        return Call(expression.op, tuple(args)), tuple(assignments)
 
     def _rewrite(
         self,
@@ -77,7 +88,7 @@ class EagerExprHoisting(Pass[Function]):
             match statement:
                 case IfElse(condition, if_bodies, else_bodies):
                     alias = Alias(gensym("condition"))
-                    condition, eager_args = self._hoist_eager_arguments(condition)
+                    condition, eager_args = self._hoist_eager_calls(condition, ())
                     if_bodies, if_falls_through = self._rewrite(
                         if_bodies, loop_condition
                     )
@@ -95,7 +106,7 @@ class EagerExprHoisting(Pass[Function]):
 
                 case While(condition, loop_bodies):
                     alias = Alias(gensym("condition"))
-                    condition, eager_args = self._hoist_eager_arguments(condition)
+                    condition, eager_args = self._hoist_eager_calls(condition, ())
                     loop_bodies, loop_falls_through = self._rewrite(
                         loop_bodies, (alias, condition, eager_args)
                     )
@@ -110,9 +121,14 @@ class EagerExprHoisting(Pass[Function]):
                     statements.append(While(Access(alias, ()), loop_bodies))
 
                 case ForLoop(index, iterable, loop_bodies):
-                    iterable, eager_args = self._hoist_eager_arguments(iterable)
-                    loop_bodies, _ = self._rewrite(loop_bodies)
+                    iterable, eager_args = self._hoist_eager_calls(iterable, ())
                     statements.extend(eager_args)
+                    # The iterable is evaluated through finch-logic, which
+                    # cannot run an eager call inline.
+                    if self._is_eager_call(iterable):
+                        iterable, assignment = self._materialize(iterable, ())
+                        statements.append(assignment)
+                    loop_bodies, _ = self._rewrite(loop_bodies)
                     statements.append(ForLoop(index, iterable, loop_bodies))
 
                 case Continue():
@@ -131,13 +147,15 @@ class EagerExprHoisting(Pass[Function]):
                     falls_through = False
 
                 case Einsum(op, tensor, indices, expression):
-                    expression, eager_args = self._hoist_eager_arguments(expression)
+                    expression, eager_args = self._hoist_eager_calls(
+                        expression, indices
+                    )
                     statements.extend(eager_args)
                     statements.append(Einsum(op, tensor, indices, expression))
 
                 case _:
                     raise NotImplementedError(
-                        f"Cannot hoist eager arguments from {type(statement).__name__}"
+                        f"Cannot hoist eager expressions from {type(statement).__name__}"
                     )
         return tuple(statements), falls_through
 
