@@ -6,7 +6,7 @@ from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
 from ...ir.glam_op import EagerOnlyOp
-from ...passes import Pass, PassContext
+from ..passes import Pass, PassContext
 from ...ir.glam_nodes import (
     Access,
     Alias,

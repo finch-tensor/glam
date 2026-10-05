@@ -21,7 +21,7 @@ from ...ir.glam_nodes import (
     While,
 )
 from ...ir.glam_op import EagerOnlyOp
-from ...passes import Pass, PassContext
+from ..passes import Pass, PassContext
 
 
 class EagerArgHoisting(Pass[Function]):

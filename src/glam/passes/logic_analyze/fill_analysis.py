@@ -28,8 +28,8 @@ from ...ir.logic_nodes import (
     Table,
 )
 
-from ...passes import Pass, PassContext
-from .cfg_builder import logic_build_cfg
+from ..passes import Pass, PassContext
+from ..cfg_builder import logic_build_cfg
 
 FillState = StaticFill | DynamicFill
 
