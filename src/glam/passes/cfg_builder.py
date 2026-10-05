@@ -17,7 +17,6 @@ from ..ir.glam_nodes import (
     Call,
     Continue,
     Einsum,
-    ForLoop,
     Function,
     IfElse,
     Node,
@@ -200,8 +199,6 @@ class GlamCFGBuilder(CFGBuilder):
                 )
             case While(cond, bodies):
                 self._build_loop(cond, bodies, return_block)
-            case ForLoop(_, iterable, bodies):
-                self._build_loop(iterable, bodies, return_block)
             case _:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
@@ -241,8 +238,6 @@ class LogicCFGBuilder(CFGBuilder):
                 )
             case lgc.While(cond, bodies):
                 self._build_loop(cond, bodies, return_block)
-            case lgc.ForLoop(_, iterable, bodies):
-                self._build_loop(iterable, bodies, return_block)
             case _:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 

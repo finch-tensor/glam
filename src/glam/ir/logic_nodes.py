@@ -35,7 +35,6 @@ __all__ = [
     "ControlFlow",
     "EagerQuery",
     "Field",
-    "ForLoop",
     "Function",
     "IfElse",
     "Literal",
@@ -141,26 +140,6 @@ class While(ControlFlow):
 
 
 @dataclass(eq=True, frozen=True)
-class ForLoop(ControlFlow):
-    index: Field
-    iterable: LogicExpression
-    bodies: tuple[LogicNode, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) < 3:
-            raise ValueError("ForLoop expects at least 3 children (index + iterable + body)")
-        index = cast(Field, children[0])
-        iterable = cast(LogicExpression, children[1])
-        bodies = cast(tuple[LogicNode, ...], children[2:])
-        return cls(index, iterable, bodies)
-
-    @property
-    def children(self):
-        return [self.index, self.iterable, *self.bodies]
-
-
-@dataclass(eq=True, frozen=True)
 class IfElse(ControlFlow):
     cond: LogicExpression
     if_bodies: tuple[LogicNode, ...]
@@ -235,11 +214,6 @@ class LogicIRPrinterContext(LogicPrinterContext):
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")
-                self._bodies(bodies)
-                self.exec(f"{feed}end")
-                return None
-            case ForLoop(index, iterable, bodies):
-                self.exec(f"{feed}for {self(index)} in {self(iterable)}")
                 self._bodies(bodies)
                 self.exec(f"{feed}end")
                 return None

@@ -17,7 +17,6 @@ from .ir.logic_nodes import (
     Break,
     Continue,
     EagerQuery,
-    ForLoop,
     Function,
     IfElse,
     Literal,
@@ -179,17 +178,6 @@ class GlamInterpreter:
                         return result
             case While(condition, bodies):
                 while self._scalar(condition, bindings):
-                    result = None
-                    for statement in bodies:
-                        result = self._evaluate(statement, bindings, plan_kernels)
-                        if result is not None:
-                            break
-                    if isinstance(result, _Return):
-                        return result
-                    if isinstance(result, _Break):
-                        break
-            case ForLoop(_, iterable, bodies):
-                for _ in range(int(self._scalar(iterable, bindings))):
                     result = None
                     for statement in bodies:
                         result = self._evaluate(statement, bindings, plan_kernels)

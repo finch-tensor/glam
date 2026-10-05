@@ -16,7 +16,6 @@ from glam.ir.logic_nodes import (
     Continue,
     EagerQuery,
     Field,
-    ForLoop,
     Function,
     IfElse,
     Literal,
@@ -62,7 +61,6 @@ def test_interpreter_evaluates_lowered_control_flow():
         (
             plan,
             While(Table(condition, ()), (plan, Continue())),
-            ForLoop(Field("i"), Table(Alias("n"), ()), (Break(),)),
             IfElse(
                 Table(condition, ()),
                 (Break(),),
