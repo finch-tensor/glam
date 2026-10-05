@@ -154,52 +154,54 @@ class GlamInterpreter:
 
     def _evaluate(
         self,
-        bodies: tuple[LogicNode, ...],
+        node: LogicNode | tuple[LogicNode, ...],
         bindings: dict[Alias, Tensor],
         plan_kernels: PlanKernels,
     ) -> _Return | _Break | _Continue | None:
-        for statement in bodies:
-            match statement:
-                case EagerQuery():
-                    self._evaluate_eager_query(statement, bindings)
-                case Plan():
-                    self._evaluate_plan(statement, bindings, plan_kernels)
-                case IfElse(condition, if_bodies, else_bodies):
-                    branch = (
-                        if_bodies if self._scalar(condition, bindings) else else_bodies
-                    )
-                    result = self._evaluate(branch, bindings, plan_kernels)
+        match node:
+            case tuple():
+                for statement in node:
+                    result = self._evaluate(statement, bindings, plan_kernels)
                     if result is not None:
                         return result
-                case While(condition, loop_bodies):
-                    while self._scalar(condition, bindings):
-                        result = self._evaluate(loop_bodies, bindings, plan_kernels)
-                        if isinstance(result, _Return):
-                            return result
-                        if isinstance(result, _Break):
-                            break
-                case ForLoop(_, iterable, loop_bodies):
-                    for _ in range(int(self._scalar(iterable, bindings))):
-                        result = self._evaluate(loop_bodies, bindings, plan_kernels)
-                        if isinstance(result, _Return):
-                            return result
-                        if isinstance(result, _Break):
-                            break
-                case Return(args):
-                    try:
-                        return _Return(tuple(bindings[alias] for alias in args))
-                    except KeyError as error:
-                        raise NameError(
-                            f"Unbound return value {error.args[0].name}"
-                        ) from error
-                case Break():
-                    return _Break()
-                case Continue():
-                    return _Continue()
-                case _:
-                    raise NotImplementedError(
-                        f"GlamInterpreter cannot evaluate {type(statement).__name__}"
-                    )
+            case Function(_, _, bodies):
+                return self._evaluate(bodies, bindings, plan_kernels)
+            case EagerQuery():
+                self._evaluate_eager_query(node, bindings)
+            case Plan():
+                self._evaluate_plan(node, bindings, plan_kernels)
+            case IfElse(condition, if_bodies, else_bodies):
+                branch = if_bodies if self._scalar(condition, bindings) else else_bodies
+                return self._evaluate(branch, bindings, plan_kernels)
+            case While(condition, bodies):
+                while self._scalar(condition, bindings):
+                    result = self._evaluate(bodies, bindings, plan_kernels)
+                    if isinstance(result, _Return):
+                        return result
+                    if isinstance(result, _Break):
+                        break
+            case ForLoop(_, iterable, bodies):
+                for _ in range(int(self._scalar(iterable, bindings))):
+                    result = self._evaluate(bodies, bindings, plan_kernels)
+                    if isinstance(result, _Return):
+                        return result
+                    if isinstance(result, _Break):
+                        break
+            case Return(args):
+                try:
+                    return _Return(tuple(bindings[alias] for alias in args))
+                except KeyError as error:
+                    raise NameError(
+                        f"Unbound return value {error.args[0].name}"
+                    ) from error
+            case Break():
+                return _Break()
+            case Continue():
+                return _Continue()
+            case _:
+                raise NotImplementedError(
+                    f"GlamInterpreter cannot evaluate {type(node).__name__}"
+                )
         return None
 
     @staticmethod
@@ -226,7 +228,7 @@ class GlamInterpreter:
     ):
         self.evaluated_plans = set()
         bindings = dict(zip(function.args, args, strict=True))
-        result = self._evaluate(function.bodies, bindings, plan_kernels)
+        result = self._evaluate(function, bindings, plan_kernels)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")
         return result.values[0] if len(result.values) == 1 else result.values
