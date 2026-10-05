@@ -23,12 +23,13 @@ from finch.finch_logic import (
     Reorder,
     Table,
 )
-from finch.finch_logic.nodes import LogicExpression
-from finch.symbolic.dataflow import ControlFlowGraph
+from finch.finch_logic.nodes import LogicExpression, LogicStatement
 
-from ..analyze.liveness_analysis import LivenessAnalysis
-from ..ir.op import EagerOnlyOp, GlamOp
-from ..ir.nodes import (
+from ..passes.cfg_builder import glam_build_cfg
+from ..passes.core_analyze.liveness_analysis import LivenessAnalysis
+from .glam_op import EagerOnlyOp, GlamOp
+from . import logic_nodes as lgc
+from .glam_nodes import (
     Access,
     Alias as GlamAlias,
     Body,
@@ -42,14 +43,18 @@ from ..ir.nodes import (
     IfElse,
     Literal as GlamLiteral,
     Node,
-    OpaqueFinchLogicPlan,
     Return,
     While,
 )
 
 
 class FinchLogicLowerer:
-    """Lower a GLAM function's Einsum blocks to Finch Logic plans."""
+    """Lower a Glam IR function to the Logic IR.
+
+    Each basic block of ordinary Einsums becomes one Finch Logic ``Plan``.
+    Eager-only Einsums become standalone ``Query`` statements, and Glam control
+    flow becomes the equivalent Logic IR control flow.
+    """
 
     def __init__(self):
         self.element_types: dict[Alias, FType] = {}
@@ -144,9 +149,19 @@ class FinchLogicLowerer:
         queries.append(Produces(outputs))
         return Plan(tuple(queries))
 
+    def _compile_eager_einsum(self, einsum: Einsum) -> Query:
+        """Lower an eager-only Einsum to a standalone Query for the interpreter."""
+        if einsum.op.val is not ffuncs.overwrite:
+            raise ValueError("Eager-only operations must be overwrite assignments")
+        self.element_types[Alias(einsum.tns.name)] = self._expression_type(einsum.arg)
+        return Query(
+            Table(Alias(einsum.tns.name), tuple(Field(idx.name) for idx in einsum.idxs)),
+            self._compile_expression(einsum.arg),
+        )
+
     def __call__(
-        self, program: Function, cfg: ControlFlowGraph, args: tuple[Any, ...] = ()
-    ) -> Function:
+        self, program: Function, args: tuple[Any, ...] = ()
+    ) -> lgc.Function:
         if len(args) != len(program.args):
             raise TypeError(
                 f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
@@ -158,68 +173,80 @@ class FinchLogicLowerer:
         self.element_types = {
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
+        cfg = glam_build_cfg(program)
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
-        plans_by_first_statement: dict[int, OpaqueFinchLogicPlan] = {}
+        lowered_by_first_statement: dict[int, LogicStatement] = {}
         lowered_statements: set[int] = set()
 
+        # Blocks are visited in CFG order so element types are known before
+        # the blocks that read them are compiled.
         for block in cfg.blocks.values():
             if not block.statements or not all(
                 isinstance(statement, Einsum) for statement in block.statements
             ):
                 continue
             statements = tuple(block.statements)
-            eager_statements = tuple(
-                statement
-                for statement in statements
-                if self._is_eager_only_statement(statement)
-            )
-            if eager_statements:
-                for statement in eager_statements:
-                    self.element_types[Alias(statement.tns.name)] = self._expression_type(
-                        statement.arg
-                    )
-                continue
-
-            plan = self._compile_statements(
-                statements, set(liveness.input_states[block.id])
-            )
-            plans_by_first_statement[id(statements[0])] = OpaqueFinchLogicPlan(plan)
+            if any(self._is_eager_only_statement(statement) for statement in statements):
+                # The CFG builder gives each eager-only Einsum its own block.
+                (statement,) = statements
+                lowered: LogicStatement = self._compile_eager_einsum(statement)
+            else:
+                lowered = self._compile_statements(
+                    statements, set(liveness.input_states[block.id])
+                )
+            lowered_by_first_statement[id(statements[0])] = lowered
             lowered_statements.update(id(statement) for statement in statements)
 
-        def lower_body(body: Body) -> Body:
-            lowered_body: list[Node] = []
-            for statement in body.bodies:
-                replacement = plans_by_first_statement.get(id(statement))
+        def lower_bodies(bodies: tuple[Node, ...]) -> tuple[lgc.LogicNode, ...]:
+            lowered_body: list[lgc.LogicNode] = []
+            for statement in bodies:
+                replacement = lowered_by_first_statement.get(id(statement))
                 if replacement is not None:
                     lowered_body.append(replacement)
                 elif id(statement) not in lowered_statements:
-                    lowered_body.append(lower_node(statement))
-            return Body(tuple(lowered_body))
+                    lowered_body.extend(lower_node(statement))
+            return tuple(lowered_body)
 
-        def lower_node(node: Node) -> Node:
+        def lower_node(node: Node) -> tuple[lgc.LogicNode, ...]:
             match node:
-                case Body():
-                    return lower_body(node)
+                case Body(bodies):
+                    return lower_bodies(bodies)
                 case While(cond, bodies):
-                    return While(cond, lower_body(Body(bodies)).bodies)
-                case ForLoop(index, iterable, bodies):
-                    return ForLoop(index, iterable, lower_body(Body(bodies)).bodies)
-                case IfElse(cond, if_bodies, else_bodies):
-                    return IfElse(
-                        cond,
-                        lower_body(Body(if_bodies)).bodies,
-                        lower_body(Body(else_bodies)).bodies,
+                    return (
+                        lgc.While(self._compile_expression(cond), lower_bodies(bodies)),
                     )
-                case Return() | Break() | Continue() | OpaqueFinchLogicPlan():
-                    return node
+                case ForLoop(index, iterable, bodies):
+                    return (
+                        lgc.ForLoop(
+                            Field(index.name),
+                            self._compile_expression(iterable),
+                            lower_bodies(bodies),
+                        ),
+                    )
+                case IfElse(cond, if_bodies, else_bodies):
+                    return (
+                        lgc.IfElse(
+                            self._compile_expression(cond),
+                            lower_bodies(if_bodies),
+                            lower_bodies(else_bodies),
+                        ),
+                    )
+                case Return(args):
+                    return (lgc.Return(tuple(Alias(arg.name) for arg in args)),)
+                case Break():
+                    return (lgc.Break(),)
+                case Continue():
+                    return (lgc.Continue(),)
                 case Einsum():
-                    if self._is_eager_only_statement(node):
-                        return node
                     raise RuntimeError("Einsum was not assigned to a CFG basic block")
                 case _:
                     raise NotImplementedError(
                         f"Cannot lower {type(node).__name__} to Finch Logic"
                     )
 
-        return Function(program.name, program.args, lower_body(program.body))
+        return lgc.Function(
+            Literal(program.name.val),
+            tuple(Alias(arg.name) for arg in program.args),
+            lower_bodies(program.body.bodies),
+        )

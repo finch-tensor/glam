@@ -1,23 +1,32 @@
 import finch
 from finch.algebra import StaticFill, is_dynamic
 
-from glam.analyze.cfg_builder import glam_build_cfg
-from glam.analyze.fill_analysis import FillAnalysis
+from glam.passes.cfg_builder import logic_build_cfg
+from glam.passes.logic_analyze.fill_analysis import FillAnalysis
+from glam.ir.logic_lowerer import FinchLogicLowerer
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.nodes import Alias, Einsum, Literal, While
-from glam.backend.logic_lowerer import FinchLogicLowerer
-from glam.ir.nodes import OpaqueFinchLogicPlan
+from glam.ir import logic_nodes as lgc
+from glam.ir.glam_nodes import Literal
+from glam.passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
+from glam.passes.core_normalize.eager_op_hoisting import EagerOpHoisting
+from glam.passes.passes import PassContext
 
 
 def _analyze(source: str, *args):
-    function = GlamParser().parse_glam(source)
-    cfg = glam_build_cfg(function)
-    analysis = FillAnalysis(cfg, dict(zip(function.args, args, strict=True)))
+    """Lower ``source`` to the Logic IR as the runtime does, then analyze it."""
+    function = EagerArgHoisting().run(
+        EagerOpHoisting().run(GlamParser().parse_glam(source), PassContext()),
+        PassContext(),
+    )
+    lowered = FinchLogicLowerer()(function, args)
+    analysis = FillAnalysis(
+        logic_build_cfg(lowered), dict(zip(lowered.args, args, strict=True))
+    )
     analysis.analyze()
-    return function, analysis
+    return lowered, analysis
 
 
-def test_literal_derived_eager_and_expression_fills_are_static():
+def test_literal_derived_eager_fills_are_static():
     function, analysis = _analyze(
         """
         function f(n)
@@ -28,10 +37,16 @@ def test_literal_derived_eager_and_expression_fills_are_static():
         """,
         finch.Scalar(4),
     )
-    values, result, _ = function.body.bodies
+    values, result, _ = function.bodies
+    assert isinstance(values, lgc.Query)
+    assert isinstance(result, lgc.Plan)
 
-    assert analysis.fill_after(values) == StaticFill(2.0)
-    assert analysis.fill_after(result) == StaticFill(5.0)
+    assert analysis.fill_after(values, lgc.Alias("values")) == StaticFill(2.0)
+    # Finch Logic makes computed plan fills dynamic, so a kernel is not
+    # specialized on (and recompiled for) every distinct fill value.
+    result_fill = analysis.fill_after(result, lgc.Alias("result"))
+    assert is_dynamic(result_fill)
+    assert result_fill.value == 5.0
 
 
 def test_join_preserves_only_equal_static_fills():
@@ -49,9 +64,9 @@ def test_join_preserves_only_equal_static_fills():
         """,
         finch.Scalar(True),
     )
-    result = function.body.bodies[1]
-    assert isinstance(result, Einsum)
-    assert analysis.fill_after(result) == StaticFill(2.0)
+    result = function.bodies[-2]
+    assert isinstance(result, lgc.Plan)
+    assert analysis.fill_after(result, lgc.Alias("result")) == StaticFill(2.0)
 
     function, analysis = _analyze(
         """
@@ -67,9 +82,9 @@ def test_join_preserves_only_equal_static_fills():
         """,
         finch.Scalar(True),
     )
-    result = function.body.bodies[1]
-    assert isinstance(result, Einsum)
-    assert is_dynamic(analysis.fill_after(result))
+    result = function.bodies[-2]
+    assert isinstance(result, lgc.Plan)
+    assert is_dynamic(analysis.fill_after(result, lgc.Alias("result")))
 
 
 def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
@@ -85,11 +100,10 @@ def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
         """,
         finch.Scalar(True),
     )
-    loop = function.body.bodies[1]
-    assert isinstance(loop, While)
+    loop = next(body for body in function.bodies if isinstance(body, lgc.While))
     update = loop.bodies[0]
-    assert isinstance(update, Einsum)
-    assert is_dynamic(analysis.fill_after(update))
+    assert isinstance(update, lgc.Plan)
+    assert is_dynamic(analysis.fill_after(update, lgc.Alias("value")))
 
 
 def test_dynamic_argument_degrades_the_bellman_ford_source_update():
@@ -104,19 +118,25 @@ def test_dynamic_argument_degrades_the_bellman_ford_source_update():
         finch.Scalar(4),
         finch.Scalar(0),
     )
-    initial, update, _ = function.body.bodies
+    initial, _, update, _ = function.bodies
+    assert isinstance(initial, lgc.Query)
+    assert isinstance(update, lgc.Plan)
 
-    assert analysis.fill_after(initial) == StaticFill(float("inf"))
-    assert is_dynamic(analysis.fill_after(update))
+    distance = lgc.Alias("distance")
+    assert analysis.fill_after(initial, distance) == StaticFill(float("inf"))
+    assert is_dynamic(analysis.fill_after(update, distance))
 
 
 def test_metadata_is_available_on_every_ir_node():
     literal = Literal(0, metadata=(("test.key", "value"),))
     assert literal.metadata == (("test.key", "value"),)
+    assert literal.get_metadata("test.key") == "value"
+    assert literal.get_metadata("missing", 0) == 0
 
 
 def test_plan_argument_fills_use_the_state_where_each_plan_starts():
-    function = GlamParser().parse_glam(
+    limit = finch.ConstantScalar(2)
+    lowered, analysis = _analyze(
         """
         function f(limit)
             t[] = 0
@@ -125,24 +145,21 @@ def test_plan_argument_fills_use_the_state_where_each_plan_starts():
             end
             return t
         end
-        """
+        """,
+        limit,
     )
-    limit = finch.ConstantScalar(2)
-    lowered = FinchLogicLowerer()(function, glam_build_cfg(function), (limit,))
-    analysis = FillAnalysis(glam_build_cfg(lowered), {lowered.args[0]: limit})
-    analysis.analyze()
     plan_fills = analysis.plan_argument_fills()
 
-    initialization = lowered.body.bodies[0]
-    loop = lowered.body.bodies[1]
-    assert isinstance(initialization, OpaqueFinchLogicPlan)
-    assert isinstance(loop, While)
+    initialization = lowered.bodies[0]
+    loop = lowered.bodies[1]
+    assert isinstance(initialization, lgc.Plan)
+    assert isinstance(loop, lgc.While)
     update = loop.bodies[0]
-    assert isinstance(update, OpaqueFinchLogicPlan)
+    assert isinstance(update, lgc.Plan)
 
-    t = Alias("t")
-    initialization_fills = plan_fills[id(initialization.plan)]
+    t = lgc.Alias("t")
+    initialization_fills = plan_fills[id(initialization)]
     assert t not in initialization_fills
     assert initialization_fills[lowered.args[0]] == StaticFill(2)
     # At the loop body, t joins its initial value with the back-edge update.
-    assert is_dynamic(plan_fills[id(update.plan)][t])
+    assert is_dynamic(plan_fills[id(update)][t])

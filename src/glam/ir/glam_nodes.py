@@ -1,7 +1,8 @@
+"""GLAM's Core IR: Einsums along with structured control flow."""
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Self, cast
-from finch.finch_logic import Plan as FinchLogicPlan
 from finch.symbolic.term import Term, TermTree
 
 
@@ -22,6 +23,9 @@ class Node(Term):
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         return cls(*children)
+
+    def get_metadata(self, key: str, default: Any = None) -> Any:
+        return dict(self.metadata).get(key, default)
 
     def __str__(self):
         ctx = GlamPrinterContext()
@@ -98,11 +102,6 @@ class Alias(Node):
 
     def get_idxs(self) -> set["Index"]:
         return set()
-
-
-@dataclass(eq=True, frozen=True)
-class OpaqueFinchLogicPlan(Node):
-    plan: FinchLogicPlan
 
 
 @dataclass(eq=True, frozen=True)

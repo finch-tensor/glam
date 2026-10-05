@@ -3,7 +3,7 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.nodes import (
+from ...ir.glam_nodes import (
     Access,
     Alias,
     Body,
@@ -17,14 +17,14 @@ from ..ir.nodes import (
     IfElse,
     Literal,
     Node,
-    OpaqueFinchLogicPlan,
     Return,
     While,
 )
-from ..ir.op import EagerOnlyOp
+from ...ir.glam_op import EagerOnlyOp
+from ..passes import Pass, PassContext
 
 
-class EagerArgHoisting:
+class EagerArgHoisting(Pass[Function]):
     """Materialize eager control-flow and eager-operation arguments."""
 
     @staticmethod
@@ -133,14 +133,11 @@ class EagerArgHoisting:
                 expression, eager_args = self._hoist_eager_arguments(expression)
                 return (*eager_args, Einsum(op, tensor, indices, expression)), True
 
-            case OpaqueFinchLogicPlan():
-                return (statement,), True
-
             case _:
                 raise NotImplementedError(
                     f"Cannot hoist eager arguments from {type(statement).__name__}"
                 )
 
-    def __call__(self, function: Function) -> Function:
+    def run(self, function: Function, context: PassContext) -> Function:
         body, _ = self._rewrite_body(function.body)
         return Function(function.name, function.args, body)

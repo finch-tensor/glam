@@ -3,8 +3,8 @@ from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.nodes import Break, Call, Continue, Einsum, ForLoop, Function, IfElse, Return, While
-from glam.ir.op import arange, full
+from glam.ir.glam_nodes import Break, Call, Continue, Einsum, ForLoop, Function, IfElse, Return, While
+from glam.ir.glam_op import arange, full
 
 
 def test_parser_builds_control_flow_nodes():

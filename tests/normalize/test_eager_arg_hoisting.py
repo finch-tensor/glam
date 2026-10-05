@@ -1,6 +1,7 @@
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.nodes import Access, Break, Call, Continue, Einsum, IfElse, While
-from glam.normalize.eager_arg_hoisting import EagerArgHoisting
+from glam.ir.glam_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
+from glam.passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
+from glam.passes.passes import PassContext
 
 
 def test_eager_arg_hoisting_materializes_if_and_while_conditions():
@@ -19,7 +20,7 @@ def test_eager_arg_hoisting_materializes_if_and_while_conditions():
         """
     )
 
-    extracted = EagerArgHoisting()(function)
+    extracted = EagerArgHoisting().run(function, PassContext())
 
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
@@ -52,7 +53,7 @@ def test_eager_arg_hoisting_refreshes_while_condition_on_back_edges():
         """
     )
 
-    extracted = EagerArgHoisting()(function)
+    extracted = EagerArgHoisting().run(function, PassContext())
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
     assert isinstance(while_loop, While)
@@ -70,7 +71,7 @@ def test_eager_arg_hoisting_materializes_expression_arguments_to_eager_ops():
         """
     )
 
-    hoisted = EagerArgHoisting()(function)
+    hoisted = EagerArgHoisting().run(function, PassContext())
     eager_arg, arange, _ = hoisted.body.bodies
 
     assert isinstance(eager_arg, Einsum)

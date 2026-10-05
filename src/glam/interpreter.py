@@ -1,4 +1,4 @@
-"""Interpreter for lowered GLAM programs."""
+"""Interpreter for Logic IR programs."""
 
 from __future__ import annotations
 
@@ -11,29 +11,26 @@ from finch.autoschedule import with_default_scheduler
 from finch.compile_jl.compiler import FinchJLKernel
 from finch.compile_jl.interop import jl_tensor_to_python
 from finch.compile_jl.runtime import JuliaOwnedTensor
-from finch.finch_logic import Alias as LogicAlias
-from finch.finch_logic import Produces
 
-from .ir.nodes import (
-    Access,
+from .backend.scheduler import COMPILE_GLAM
+from .ir.logic_nodes import (
     Alias,
-    Body,
     Break,
     Continue,
-    Call,
-    Einsum,
     ForLoop,
     Function,
     IfElse,
     Literal,
-    Node,
-    OpaqueFinchLogicPlan,
+    LogicNode,
+    MapJoin,
+    Plan,
+    Produces,
+    Query,
     Return,
+    Table,
     While,
 )
-from .backend.scheduler import COMPILE_GLAM
-from .ir.metadata import FILL, get_metadata
-from .ir.op import EagerOnlyOp
+from .ir.glam_op import EagerOnlyOp
 
 
 @dataclass
@@ -49,8 +46,10 @@ class _Continue:
     pass
 
 
-# Fills expected for each plan's arguments, keyed by ``id(opaque_plan.plan)``.
+# Fills expected for each plan's arguments, keyed by ``id(plan)``.
 PlanArgumentFills = dict[int, dict[Alias, AbstractFill]]
+# Fills to give the outputs a plan defines, keyed by ``id(plan)``.
+PlanOutputFills = dict[int, dict[Alias, AbstractFill]]
 
 
 @dataclass
@@ -66,7 +65,7 @@ class _CachedFinchJLKernel:
 
 
 class GlamInterpreter:
-    """Evaluate lowered GLAM control flow and opaque Finch Logic plans."""
+    """Evaluate Logic IR control flow, eager queries, and Finch Logic plans."""
 
     def __init__(self):
         self.scheduler = COMPILE_GLAM
@@ -85,9 +84,9 @@ class GlamInterpreter:
         return dict(zip(function.args, args, strict=True))
 
     @staticmethod
-    def _scalar(expression: Access, bindings: dict[Alias, Tensor]) -> Any:
-        if not isinstance(expression, Access) or expression.idxs:
-            raise NotImplementedError("Control-flow conditions must be scalar accesses")
+    def _scalar(expression: Table, bindings: dict[Alias, Tensor]) -> Any:
+        if not isinstance(expression, Table) or expression.idxs:
+            raise NotImplementedError("Control-flow conditions must be scalar tables")
         try:
             value = bindings[expression.tns]
         except KeyError as error:
@@ -97,37 +96,37 @@ class GlamInterpreter:
         return value.item()
 
     @staticmethod
-    def _produces(plan) -> tuple[LogicAlias, ...]:
+    def _produces(plan: Plan) -> tuple[Alias, ...]:
         produces = [statement for statement in plan.bodies if isinstance(statement, Produces)]
         if len(produces) != 1:
-            raise ValueError("Opaque Finch Logic plans must contain exactly one Produces")
+            raise ValueError("Finch Logic plans must contain exactly one Produces")
         return produces[0].args
 
     @staticmethod
     def _output_destinations(
-        opaque_plan: OpaqueFinchLogicPlan,
+        plan: Plan,
         produced: tuple[Alias, ...],
         bindings: dict[Alias, Tensor],
+        output_fills: dict[Alias, AbstractFill],
     ) -> dict[Alias, Tensor]:
         """Allocate destination tensors for plan outputs that are not yet bound."""
-        output_fills = dict(get_metadata(opaque_plan, FILL, ()))
         unbound = [
             alias
             for alias in produced
-            if alias not in bindings and alias.name in output_fills
+            if alias not in bindings and alias in output_fills
         ]
         if not unbound:
             return {}
-        shapes = opaque_plan.plan.infer_shape(
-            {LogicAlias(alias.name): value.shape for alias, value in bindings.items()}
+        shapes = plan.infer_shape(
+            {alias: value.shape for alias, value in bindings.items()}
         )
         # Give Finch Logic a destination tensor for each newly defined
         # output. This makes the analyzed fill an input to scheduling,
         # rather than repairing the scheduler's result afterwards.
         return {
             alias: finch.full(
-                shapes.get(LogicAlias(alias.name), ()), output_fills[alias.name].value
-            ).with_fill(output_fills[alias.name])
+                shapes.get(alias, ()), output_fills[alias].value
+            ).with_fill(output_fills[alias])
             for alias in unbound
         }
 
@@ -149,13 +148,15 @@ class GlamInterpreter:
 
     def _evaluate_plan(
         self,
-        opaque_plan: OpaqueFinchLogicPlan,
+        plan: Plan,
         bindings: dict[Alias, Tensor],
         plan_argument_fills: PlanArgumentFills,
+        plan_output_fills: PlanOutputFills,
     ) -> None:
-        plan_id = id(opaque_plan.plan)
+        plan_id = id(plan)
         for alias, fill in plan_argument_fills.get(plan_id, {}).items():
             bindings[alias] = self._with_expected_fill(bindings[alias], fill)
+        output_fills = plan_output_fills.get(plan_id, {})
         cached = self.finch_jl_kernel_cache.get(plan_id)
         if cached is not None:
             arguments = bindings
@@ -163,7 +164,7 @@ class GlamInterpreter:
                 # The first evaluation of a plan in a call has not yet bound
                 # the outputs it defines.
                 arguments = bindings | self._output_destinations(
-                    opaque_plan, cached.produced_aliases, bindings
+                    plan, cached.produced_aliases, bindings, output_fills
                 )
             results = cached.kernel(
                 *(arguments[alias] for alias in cached.arg_aliases),
@@ -172,15 +173,12 @@ class GlamInterpreter:
             bindings.update(zip(cached.produced_aliases, results, strict=True))
             return
 
-        produced = tuple(
-            Alias(alias.name) for alias in self._produces(opaque_plan.plan)
-        )
+        produced = self._produces(plan)
         arguments = bindings | self._output_destinations(
-            opaque_plan, produced, bindings
+            plan, produced, bindings, output_fills
         )
         results, kernel, kernel_arguments, _ = self.scheduler.run_with_kernel(
-            opaque_plan.plan,
-            {LogicAlias(alias.name): value for alias, value in arguments.items()},
+            plan, dict(arguments)
         )
         self.finch_jl_kernel_cache[plan_id] = _CachedFinchJLKernel(
             kernel,
@@ -194,77 +192,78 @@ class GlamInterpreter:
         match expression:
             case Literal(value):
                 return value
-            case Access(tensor, ()):
-                return self._scalar(Access(tensor, ()), bindings)
-            case Access(tensor, _):
+            case Table(Alias(), ()):
+                return self._scalar(expression, bindings)
+            case Table(Alias() as tensor, _):
                 return bindings[tensor]
             case _:
                 raise ValueError(
-                    "Eager-operation arguments must be literals or tensor accesses"
+                    "Eager-operation arguments must be literals or tables"
                 )
 
-    def _evaluate_eager_einsum(
-        self, einsum: Einsum, bindings: dict[Alias, Tensor]
+    def _evaluate_eager_query(
+        self, query: Query, bindings: dict[Alias, Tensor]
     ) -> None:
-        if einsum.op.val is not finch.ffuncs.overwrite or not (
-            isinstance(einsum.arg, Call) and isinstance(einsum.arg.op.val, EagerOnlyOp)
-        ):
-            raise ValueError("Expected an eager-only overwrite assignment")
+        match query:
+            case Query(
+                Table(Alias() as alias, idxs),
+                MapJoin(Literal(EagerOnlyOp() as op), args),
+            ):
+                pass
+            case _:
+                raise ValueError("Expected an eager-only query outside a plan")
 
-        arguments = tuple(
-            self._eager_argument(argument, bindings) for argument in einsum.arg.args
-        )
-        result = einsum.arg.op.val.evaluate(arguments)
+        arguments = tuple(self._eager_argument(argument, bindings) for argument in args)
+        result = op.evaluate(arguments)
 
-        if result.ndim != len(einsum.idxs):
+        if result.ndim != len(idxs):
             raise ValueError(
-                f"{einsum.arg.op.val} produces {result.ndim} dimensions, "
-                f"but {einsum.tns.name} has {len(einsum.idxs)} indices"
+                f"{op} produces {result.ndim} dimensions, "
+                f"but {alias.name} has {len(idxs)} indices"
             )
-        bindings[einsum.tns] = result
+        bindings[alias] = result
 
-    def _evaluate_body(
+    def _evaluate_bodies(
         self,
-        body: Body,
+        bodies: tuple[LogicNode, ...],
         bindings: dict[Alias, Tensor],
         plan_argument_fills: PlanArgumentFills,
+        plan_output_fills: PlanOutputFills,
     ) -> _Return | _Break | _Continue | None:
-        for statement in body.bodies:
-            result = self._evaluate_statement(statement, bindings, plan_argument_fills)
+        for statement in bodies:
+            result = self._evaluate_statement(
+                statement, bindings, plan_argument_fills, plan_output_fills
+            )
             if result is not None:
                 return result
         return None
 
     def _evaluate_statement(
         self,
-        statement: Node,
+        statement: LogicNode,
         bindings: dict[Alias, Tensor],
         plan_argument_fills: PlanArgumentFills,
+        plan_output_fills: PlanOutputFills,
     ) -> _Return | _Break | _Continue | None:
+        fills = (plan_argument_fills, plan_output_fills)
         match statement:
-            case Body():
-                return self._evaluate_body(statement, bindings, plan_argument_fills)
-            case Einsum():
-                self._evaluate_eager_einsum(statement, bindings)
-            case OpaqueFinchLogicPlan():
-                self._evaluate_plan(statement, bindings, plan_argument_fills)
+            case Query():
+                self._evaluate_eager_query(statement, bindings)
+            case Plan():
+                self._evaluate_plan(statement, bindings, *fills)
             case IfElse(condition, if_bodies, else_bodies):
                 branch = if_bodies if self._scalar(condition, bindings) else else_bodies
-                return self._evaluate_body(Body(branch), bindings, plan_argument_fills)
+                return self._evaluate_bodies(branch, bindings, *fills)
             case While(condition, bodies):
                 while self._scalar(condition, bindings):
-                    result = self._evaluate_body(
-                        Body(bodies), bindings, plan_argument_fills
-                    )
+                    result = self._evaluate_bodies(bodies, bindings, *fills)
                     if isinstance(result, _Return):
                         return result
                     if isinstance(result, _Break):
                         break
             case ForLoop(_, iterable, bodies):
                 for _ in range(int(self._scalar(iterable, bindings))):
-                    result = self._evaluate_body(
-                        Body(bodies), bindings, plan_argument_fills
-                    )
+                    result = self._evaluate_bodies(bodies, bindings, *fills)
                     if isinstance(result, _Return):
                         return result
                     if isinstance(result, _Break):
@@ -289,25 +288,32 @@ class GlamInterpreter:
         function: Function,
         *args: Any,
         plan_argument_fills: PlanArgumentFills | None = None,
+        plan_output_fills: PlanOutputFills | None = None,
     ):
         """Run ``function`` with ``args`` bound to its parameters.
 
         ``plan_argument_fills`` gives the fills the fill analysis expects for
         each plan's arguments; tensors are given those fills before the plan runs.
+        ``plan_output_fills`` gives the fills of outputs a plan defines; those
+        outputs are allocated with that fill before the plan is scheduled.
         """
         if plan_argument_fills is None:
             plan_argument_fills = {}
+        if plan_output_fills is None:
+            plan_output_fills = {}
         bindings = self._bind_arguments(function, args)
 
         # Eager Finch operations such as ``full`` and ``arange`` call
         # ``finch.compute`` without an explicit scheduler.  Make the
         # GLAM scheduler the thread-local Finch default for the whole
-        # evaluation so those paths use the same backend as opaque logic plans.
+        # evaluation so those paths use the same backend as Finch Logic plans.
         def eager_scheduler(plan):
             return self.scheduler(plan, {})
 
         with with_default_scheduler(eager_scheduler):
-            result = self._evaluate_body(function.body, bindings, plan_argument_fills)
+            result = self._evaluate_bodies(
+                function.bodies, bindings, plan_argument_fills, plan_output_fills
+            )
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")
         return result.values[0] if len(result.values) == 1 else result.values
@@ -317,5 +323,11 @@ class GlamInterpreter:
         function: Function,
         *args: Any,
         plan_argument_fills: PlanArgumentFills | None = None,
+        plan_output_fills: PlanOutputFills | None = None,
     ):
-        return self.run(function, *args, plan_argument_fills=plan_argument_fills)
+        return self.run(
+            function,
+            *args,
+            plan_argument_fills=plan_argument_fills,
+            plan_output_fills=plan_output_fills,
+        )

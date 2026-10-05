@@ -1,6 +1,6 @@
-"""Whole-program tensor-fill analysis for GLAM.
+"""Whole-program tensor-fill analysis for the Logic IR.
 
-The analysis is intentionally about tensor fills, rather than GLAM literals.
+The analysis is intentionally about tensor fills, rather than literals.
 Literals are raw IR values; a literal-derived tensor fill is static until a
 runtime-dependent operation or a control-flow join proves otherwise.
 """
@@ -8,51 +8,44 @@ runtime-dependent operation or a control-flow join proves otherwise.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
 
-from finch.algebra import (
-    DynamicFill,
-    StaticFill,
-    Tensor,
-    apply_fill,
-    as_fill,
-    ffuncs,
-    init_value,
-)
-from finch.finch_logic import Alias as LogicAlias
-from finch.finch_logic import Plan, Produces, Query, Table
+from finch.algebra import DynamicFill, StaticFill, Tensor, as_fill
 from finch.finch_logic.nodes import merge_fill_value, reduce_fill_value
 from finch.symbolic import PostOrderDFS
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ..ir.nodes import (
-    Access,
+from ...ir.glam_op import EagerOnlyOp, infer_fill
+from ...ir.logic_nodes import (
     Alias,
-    Call,
-    Einsum,
-    Expression,
+    Function,
     Literal,
-    Node,
-    OpaqueFinchLogicPlan,
+    LogicExpression,
+    LogicNode,
+    MapJoin,
+    Plan,
+    Produces,
+    Query,
+    Table,
 )
-from ..ir.op import infer_fill
+
+from ..passes import Pass, PassContext
+from ..cfg_builder import logic_build_cfg
 
 FillState = StaticFill | DynamicFill
 
 
 class FillAnalysis(DataFlowAnalysis):
-    """Forward must-analysis of the fill carried by each GLAM alias."""
+    """Forward must-analysis of the fill carried by each Logic IR alias."""
 
     def __init__(self, cfg, bindings: Mapping[Alias, Tensor]):
         super().__init__(cfg)
         self.initial_state: dict[Alias, FillState] = {
             alias: tensor.ftype.fill_value for alias, tensor in bindings.items()
         }
-        self.statement_fills: dict[int, FillState] = {}
-
-    @staticmethod
-    def _dynamic(fill: FillState) -> DynamicFill:
-        return DynamicFill(fill.value, fill.ftype)
+        # Fill states immediately before and after each Plan or eager Query,
+        # keyed by ``id(statement)``.
+        self.fills_before: dict[int, dict[Alias, FillState]] = {}
+        self.fills_after: dict[int, dict[Alias, FillState]] = {}
 
     @staticmethod
     def _join_fill(left: FillState | None, right: FillState | None) -> FillState:
@@ -65,41 +58,30 @@ class FillAnalysis(DataFlowAnalysis):
             return left
         return DynamicFill(left.value, left.ftype)
 
-    def _expression_fill(self, expression: Expression, state: dict[Alias, FillState]) -> FillState:
+    def _eager_fill(
+        self, expression: LogicExpression, state: dict[Alias, FillState]
+    ) -> FillState:
         match expression:
             case Literal(value):
                 return StaticFill(value)
-            case Access(alias, _):
+            case Table(Alias() as alias, _):
                 try:
                     return state[alias]
                 except KeyError as error:
                     raise NameError(f"No fill state for {alias.name}") from error
-            case Call(Literal(op), args):
-                fills = tuple(self._expression_fill(arg, state) for arg in args)
+            case MapJoin(Literal(op), args):
+                fills = tuple(self._eager_fill(arg, state) for arg in args)
                 return infer_fill(op, fills)
             case _:
                 raise NotImplementedError(f"Cannot infer fill for {type(expression).__name__}")
-
-    def _einsum_fill(self, statement: Einsum, state: dict[Alias, FillState]) -> FillState:
-        fill = self._expression_fill(statement.arg, state)
-        output_fields = set(statement.idxs)
-        reduction = statement.arg.get_idxs() - output_fields
-        if not reduction:
-            return fill
-        if statement.op.val is ffuncs.overwrite:
-            raise ValueError("overwrite Einsums cannot reduce over indices")
-        init = StaticFill(init_value(statement.op.val.ftype, fill.ftype))
-        if isinstance(fill, StaticFill):
-            return StaticFill(statement.op.val(init.value, fill.value))
-        return apply_fill(statement.op.val, init, fill)
 
     @staticmethod
     def _plan_fills(plan: Plan, state: dict[Alias, FillState]) -> dict[Alias, FillState]:
         """Return the fills of the aliases a Finch Logic plan produces."""
         # Plan.infer_fill_value treats aliases as single-assignment, but GLAM
         # plans reassign loop-carried aliases, so evaluate queries in order.
-        fills = {LogicAlias(alias.name): fill for alias, fill in state.items()}
-        produced: tuple[LogicAlias, ...] = ()
+        fills = dict(state)
+        produced: tuple[Alias, ...] = ()
         for body in plan.bodies:
             match body:
                 case Query(Table(alias, _), rhs):
@@ -108,13 +90,13 @@ class FillAnalysis(DataFlowAnalysis):
                     )
                 case Produces(args):
                     produced = args
-        return {Alias(alias.name): fills[alias] for alias in produced}
+        return {alias: fills[alias] for alias in produced}
 
     @staticmethod
-    def _plan_arguments(plan: Plan) -> tuple[Alias, ...]:
+    def plan_arguments(plan: Plan) -> tuple[Alias, ...]:
         """Return the aliases a Finch Logic plan reads before defining them."""
-        defined: set[LogicAlias] = set()
-        arguments: dict[LogicAlias, None] = {}
+        defined: set[Alias] = set()
+        arguments: dict[Alias, None] = {}
         for body in plan.bodies:
             match body:
                 case Query(Table(alias, _), rhs):
@@ -126,18 +108,14 @@ class FillAnalysis(DataFlowAnalysis):
                     for alias in args:
                         if alias not in defined:
                             arguments.setdefault(alias)
-        return tuple(Alias(alias.name) for alias in arguments)
+        return tuple(arguments)
 
-    def _transfer_statement(
-        self, statement: Node, current: dict[Alias, FillState]
-    ) -> None:
+    def _transfer_statement(self, statement: LogicNode, current: dict[Alias, FillState]) -> None:
         match statement:
-            case Einsum():
-                fill = self._einsum_fill(statement, current)
-                current[statement.tns] = fill
-                self.statement_fills[id(statement)] = fill
-            case OpaqueFinchLogicPlan(plan):
-                current.update(self._plan_fills(plan, current))
+            case Plan():
+                current.update(self._plan_fills(statement, current))
+            case Query(Table(alias, _), MapJoin(Literal(EagerOnlyOp()))):
+                current[alias] = self._eager_fill(statement.rhs, current)
 
     def _block_start(self, block) -> dict[Alias, FillState]:
         # ENTRY has no predecessors. Its empty state represents the function
@@ -145,7 +123,7 @@ class FillAnalysis(DataFlowAnalysis):
         state = self.input_states[block.id]
         return self.initial_state.copy() if not state else state.copy()
 
-    def transfer(self, stmts: list[Node], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
+    def transfer(self, stmts: list[LogicNode], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
         current = self.initial_state.copy() if not state else state.copy()
         for statement in stmts:
             self._transfer_statement(statement, current)
@@ -162,36 +140,62 @@ class FillAnalysis(DataFlowAnalysis):
     def direction(self) -> str:
         return "forward"
 
-    def stmt_str(self, stmt: Node, state: dict[Alias, FillState]) -> str:
+    def stmt_str(self, stmt: LogicNode, state: dict[Alias, FillState]) -> str:
         return f"Fill state: {state} | Stmt: {stmt}"
 
     def analyze(self) -> None:
         super().analyze()
-        # Recompute from stabilized block-entry states so annotations do not
-        # depend on the last work-list iteration that happened to visit a block.
-        self.statement_fills.clear()
+        # Record per-statement states from the stabilized block-entry states,
+        # so they do not depend on the last work-list iteration over a block.
+        self.fills_before.clear()
+        self.fills_after.clear()
         for block in self.cfg.blocks.values():
-            self.transfer(block.statements, self.input_states[block.id])
+            current = self._block_start(block)
+            for statement in block.statements:
+                if not isinstance(statement, Plan | Query):
+                    continue
+                self.fills_before[id(statement)] = dict(current)
+                self._transfer_statement(statement, current)
+                self.fills_after[id(statement)] = dict(current)
 
-    def fill_after(self, statement: Einsum) -> FillState:
-        return self.statement_fills[id(statement)]
+    def fill_after(self, statement: Plan | Query, alias: Alias) -> FillState:
+        """Return the fill of ``alias`` once ``statement`` has executed."""
+        return self.fills_after[id(statement)][alias]
 
     def plan_argument_fills(self) -> dict[int, dict[Alias, FillState]]:
         """Return, for each Finch Logic plan, the fills of its arguments.
 
         The fills are the analysis state where the plan starts executing, so
         loop-carried arguments reflect the join over every incoming CFG edge.
-        Results are keyed by ``id(opaque_plan.plan)``.
+        Results are keyed by ``id(plan)``.
         """
         fills: dict[int, dict[Alias, FillState]] = {}
         for block in self.cfg.blocks.values():
-            current = self._block_start(block)
             for statement in block.statements:
-                if isinstance(statement, OpaqueFinchLogicPlan):
-                    fills[id(statement.plan)] = {
-                        alias: current[alias]
-                        for alias in self._plan_arguments(statement.plan)
-                        if alias in current
+                if isinstance(statement, Plan):
+                    before = self.fills_before[id(statement)]
+                    fills[id(statement)] = {
+                        alias: before[alias]
+                        for alias in self.plan_arguments(statement)
+                        if alias in before
                     }
-                self._transfer_statement(statement, current)
         return fills
+
+
+class FillAnalysisPass(Pass[Function]):
+    """Pass that computes the fills of each plan's arguments.
+
+    The result is ``FillAnalysis.plan_argument_fills()`` for the runtime
+    arguments in the context.
+    """
+
+    def run(self, program: Function, context: PassContext) -> Function:
+        if context.args is None:
+            raise ValueError("FillAnalysisPass needs runtime arguments")
+        analysis = FillAnalysis(
+            logic_build_cfg(program),
+            dict(zip(program.args, context.args, strict=True)),
+        )
+        analysis.analyze()
+        context.set_result(self, analysis.plan_argument_fills())
+        return program

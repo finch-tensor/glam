@@ -5,8 +5,9 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.op import EagerOnlyOp
-from ..ir.nodes import (
+from ...ir.glam_op import EagerOnlyOp
+from ..passes import Pass, PassContext
+from ...ir.glam_nodes import (
     Access,
     Alias,
     Body,
@@ -20,13 +21,12 @@ from ..ir.nodes import (
     IfElse,
     Literal,
     Node,
-    OpaqueFinchLogicPlan,
     Return,
     While,
 )
 
 
-class EagerOpHoisting:
+class EagerOpHoisting(Pass[Function]):
     """Materialize nested eager calls before the statement that consumes them.
 
     Lowering of eager-only operations to finch-logic is complicated. For example
@@ -106,7 +106,7 @@ class EagerOpHoisting:
                 body = self._rewrite_body(Body(bodies))
                 return (*hoisted, ForLoop(index, rewritten, body.bodies))
 
-            case Return() | Break() | Continue() | OpaqueFinchLogicPlan():
+            case Return() | Break() | Continue():
                 return (statement,)
 
             case _:
@@ -114,5 +114,5 @@ class EagerOpHoisting:
                     f"Cannot hoist eager operations from {type(statement).__name__}"
                 )
 
-    def __call__(self, function: Function) -> Function:
+    def run(self, function: Function, context: PassContext) -> Function:
         return Function(function.name, function.args, self._rewrite_body(function.body))

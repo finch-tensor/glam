@@ -8,8 +8,8 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.op import _ResolvableOp
-from ..ir.nodes import (
+from ...ir.glam_op import _ResolvableOp
+from ...ir.glam_nodes import (
     Access,
     Alias,
     Body,
@@ -23,7 +23,6 @@ from ..ir.nodes import (
     IfElse,
     Literal,
     Node,
-    OpaqueFinchLogicPlan,
     Return,
     While,
 )
@@ -88,7 +87,7 @@ class OpResolution:
                     *assignments,
                     ForLoop(index, resolved, self._resolve_body(Body(bodies)).bodies),
                 )
-            case Return() | Break() | Continue() | OpaqueFinchLogicPlan():
+            case Return() | Break() | Continue():
                 return (statement,)
             case _:
                 raise NotImplementedError(

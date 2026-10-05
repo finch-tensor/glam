@@ -5,7 +5,7 @@ import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
 
 import finch as ft
-from glam.runtime import GlamExecutor
+from glam.executor import GlamExecutor
 
 
 BELLMAN_FORD_STANDARD_GLAM = """
