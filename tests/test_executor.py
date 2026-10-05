@@ -1,4 +1,5 @@
 import finch
+import numpy as np
 from finch.algebra import is_dynamic
 from finch.finch_logic import Plan, Produces
 
@@ -12,10 +13,10 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     received = {}
 
     class Interpreter:
-        def __call__(self, program, *args, plan_argument_fills):
+        def __call__(self, program, *args, plan_kernels):
             received["program"] = program
             received["args"] = args
-            received["plan_argument_fills"] = plan_argument_fills
+            received["plan_kernels"] = plan_kernels
             return expected
 
     monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
@@ -34,7 +35,12 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
         """
     )
 
-    arguments = tuple(finch.Scalar(value) for value in range(4))
+    # Plans are scheduled and compiled before they are interpreted, so G must
+    # be a matrix.
+    arguments = (
+        finch.asarray(np.zeros((3, 3))),
+        *(finch.Scalar(value) for value in range(1, 4)),
+    )
 
     assert executor(*arguments) is expected
     assert received["args"] == arguments
@@ -51,6 +57,8 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     assert isinstance(loop.cond, Table)
     assert isinstance(loop.bodies[0], Plan)
     assert isinstance(loop.bodies[0].bodies[-1], Produces)
+    # Each scheduled plan is compiled to a kernel before it is interpreted.
+    assert set(received["plan_kernels"]) == {id(initialization), id(loop.bodies[0])}
     assert isinstance(return_, Return)
 
 
@@ -94,3 +102,28 @@ def test_executor_reuses_lowered_plans_across_calls():
     first_plan = executor.program.bodies[0]
     assert executor(finch.Scalar(3), finch.Scalar(4)).item() == 7
     assert executor.program.bodies[0] is first_plan
+
+
+def test_executor_runs_bellman_ford_with_compiled_plans():
+    executor = GlamExecutor(
+        """
+        function bellman_ford_standard(G, n, max_iter, source)
+            D[i] = full(n[], Inf)
+            D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+            t[] = 0
+            while t[] < max_iter[]
+                D[j] min= D[i] + G[i, j]
+                t[] = t[] + 1
+            end
+            return D
+        end
+        """
+    )
+    inf = np.inf
+    G = finch.asarray(np.array([[0.0, 1.0, 4.0], [inf, 0.0, 2.0], [inf, inf, 0.0]]))
+
+    for source, expected in ((0, [0.0, 1.0, 3.0]), (1, [inf, 0.0, 2.0])):
+        result = executor(
+            G, finch.Scalar(3), finch.ConstantScalar(3), finch.ConstantScalar(source)
+        )
+        assert finch.to_numpy(result).tolist() == expected
