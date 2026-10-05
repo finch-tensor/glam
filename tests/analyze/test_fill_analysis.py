@@ -7,18 +7,21 @@ from glam.ir.logic_lowerer import FinchLogicLowerer
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import logic_nodes as lgc
 from glam.ir.glam_nodes import Literal
+from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
 from glam.passes.core_normalize.eager_op_hoisting import EagerOpHoisting
-from glam.passes.passes import PassContext
+from glam.passes.passes import PassContext, run_pipeline
 
 
 def _analyze(source: str, *args):
     """Lower ``source`` to the Logic IR as the runtime does, then analyze it."""
-    function = EagerArgHoisting().run(
-        EagerOpHoisting().run(GlamParser().parse_glam(source), PassContext()),
-        PassContext(),
+    context = PassContext(args)
+    function = run_pipeline(
+        (EagerOpHoisting(), EagerArgHoisting(), LivenessAnalysisPass()),
+        GlamParser().parse_glam(source),
+        context,
     )
-    lowered = FinchLogicLowerer()(function, args)
+    lowered = FinchLogicLowerer()(function, context)
     analysis = FillAnalysis(
         logic_build_cfg(lowered), dict(zip(lowered.args, args, strict=True))
     )

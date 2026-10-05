@@ -1,14 +1,8 @@
 """Build control-flow graphs for the Glam and Logic IRs.
 
-Both IRs share the same structured control flow, so ``CFGBuilder`` builds the
+Both IRs share the same structured control flow, so CFGBuilder builds the
 graph for loops, branches, and terminators, and each IR's builder decides how
-its own statements are placed into basic blocks. Loop and branch predicates,
-terminators, and control-flow joins form their own CFG boundaries.
-
-In the Glam IR, contiguous ordinary Einsums with no control-flow boundary
-share a basic block. Each eager-only Einsum occupies its own basic block, with
-separate predecessor and successor blocks, so it can be interpreted without
-splitting Finch Logic plans.
+its own statements are placed into basic blocks.
 """
 
 from __future__ import annotations

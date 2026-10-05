@@ -5,6 +5,7 @@ from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import logic_nodes as lgc
 from glam.ir.logic_lowerer import FinchLogicLowerer
+from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.logic_analyze.fill_analysis import FillAnalysisPass
 from glam.passes.logic_optimize.schedule import FinchLogicSchedulePass
 from glam.passes.passes import PassContext, run_pipeline
@@ -14,7 +15,8 @@ def _schedule(source: str, *args):
     """Lower ``source`` and schedule its plans as the runtime pipeline does."""
     context = PassContext()
     context.set_runtime_args(args)
-    lowered = FinchLogicLowerer()(GlamParser().parse_glam(source), args)
+    function = LivenessAnalysisPass().run(GlamParser().parse_glam(source), context)
+    lowered = FinchLogicLowerer()(function, context)
     scheduled = run_pipeline(
         (FillAnalysisPass(), FinchLogicSchedulePass()), lowered, context
     )

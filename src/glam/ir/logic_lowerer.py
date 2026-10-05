@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 from finch.algebra import (
     FType,
     Tensor,
@@ -26,7 +24,8 @@ from finch.finch_logic import (
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
 
 from ..passes.cfg_builder import glam_build_cfg
-from ..passes.core_analyze.liveness_analysis import LivenessAnalysis
+from ..passes.core_analyze.liveness_analysis import LivenessAnalysisPass
+from ..passes.passes import PassContext
 from .glam_op import EagerOnlyOp, GlamOp
 from . import logic_nodes as lgc
 from .glam_nodes import (
@@ -159,9 +158,12 @@ class FinchLogicLowerer:
             self._compile_expression(einsum.arg),
         )
 
-    def __call__(
-        self, program: Function, args: tuple[Any, ...] = ()
-    ) -> lgc.Function:
+    def __call__(self, program: Function, context: PassContext) -> lgc.Function:
+        """Lower ``program`` using the runtime arguments in ``context``.
+
+        ``LivenessAnalysisPass`` must already have run on ``program``.
+        """
+        args = context.args or ()
         if len(args) != len(program.args):
             raise TypeError(
                 f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
@@ -174,8 +176,9 @@ class FinchLogicLowerer:
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
         cfg = glam_build_cfg(program)
-        liveness = LivenessAnalysis(cfg)
-        liveness.analyze()
+        live_out: dict[int, frozenset[GlamAlias]] = context.get_result(
+            LivenessAnalysisPass
+        )
         lowered_by_first_statement: dict[int, LogicStatement] = {}
         lowered_statements: set[int] = set()
 
@@ -193,7 +196,7 @@ class FinchLogicLowerer:
                 lowered: LogicStatement = self._compile_eager_einsum(statement)
             else:
                 lowered = self._compile_statements(
-                    statements, set(liveness.input_states[block.id])
+                    statements, set(live_out[id(statements[0])])
                 )
             lowered_by_first_statement[id(statements[0])] = lowered
             lowered_statements.update(id(statement) for statement in statements)
