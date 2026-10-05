@@ -3,7 +3,7 @@ from finch.algebra import StaticFill, is_dynamic
 
 from glam.passes.cfg_builder import logic_build_cfg
 from glam.passes.logic_analyze.fill_analysis import FillAnalysis
-from glam.compile.logic_lowerer import FinchLogicLowerer
+from glam.compile.logic_lowerer import LogicLowerer
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import logic_nodes as lgc
 from glam.ir.glam_nodes import Literal
@@ -20,7 +20,7 @@ def _analyze(source: str, *args):
         GlamParser().parse_glam(source),
         context,
     )
-    lowered = FinchLogicLowerer()(function, context)
+    lowered = LogicLowerer()(function, args, context.get_result(LivenessAnalysisPass))
     analysis = FillAnalysis(
         logic_build_cfg(lowered), dict(zip(lowered.args, args, strict=True))
     )

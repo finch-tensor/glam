@@ -24,8 +24,6 @@ from finch.finch_logic import (
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
 
 from ..passes.cfg_builder import glam_build_cfg
-from ..passes.core_analyze.liveness_analysis import LivenessAnalysisPass
-from ..passes.passes import PassContext
 from ..ir.glam_op import EagerGlamOp
 from ..ir import logic_nodes as lgc
 from ..ir.glam_nodes import (
@@ -47,13 +45,8 @@ from ..ir.glam_nodes import (
 )
 
 
-class FinchLogicLowerer:
-    """Lower a Glam IR function to the Logic IR.
-
-    Each basic block of ordinary Einsums becomes one Finch Logic ``Plan``.
-    Eager-only Einsums become ``EagerQuery`` statements, and Glam control
-    flow becomes the equivalent Logic IR control flow.
-    """
+class LogicLowerer:
+    """Lower a Glam IR function to the Logic IR."""
 
     def __init__(self):
         self.element_types: dict[Alias, FType] = {}
@@ -87,8 +80,6 @@ class FinchLogicLowerer:
             raise ValueError("overwrite Einsums cannot reduce over indices")
         return init_value(op.ftype, element_type)
 
-    # TODO: We should support all array API operators here, right now
-    # we support just those needed for active sets
     def _expression_type(self, expression: Expression) -> FType:
         match expression:
             case GlamLiteral(value):
@@ -162,27 +153,31 @@ class FinchLogicLowerer:
             call.args,
         )
 
-    def __call__(self, program: Function, context: PassContext) -> lgc.Function:
-        """Lower ``program`` using the runtime arguments in ``context``.
+    def __call__(
+        self,
+        program: Function,
+        args: tuple[Tensor, ...],
+        live_out: dict[int, frozenset[GlamAlias]],
+    ) -> lgc.Function:
+        """Lower to the Logic IR.
 
-        ``LivenessAnalysisPass`` must already have run on ``program``.
+        program: program to lower
+        args: runtime input tensors 
+        live_out: result of LivenessAnalysisPass, mapping the id of each basic block's first
+                  statement to the aliases live at the end of that block
         """
-        args = context.args or ()
         if len(args) != len(program.args):
             raise TypeError(
                 f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
             )
         if any(not isinstance(arg, Tensor) for arg in args):
-            raise TypeError("FinchLogicLowerer arguments must be Finch tensors")
+            raise TypeError("LogicLowerer arguments must be Finch tensors")
 
         bindings = dict(zip(program.args, args, strict=True))
         self.element_types = {
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
         cfg = glam_build_cfg(program)
-        live_out: dict[int, frozenset[GlamAlias]] = context.get_result(
-            LivenessAnalysisPass
-        )
         lowered_by_first_statement: dict[int, LogicStatement] = {}
         lowered_statements: set[int] = set()
 
