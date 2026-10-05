@@ -1,6 +1,6 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
 from .compile.jl_lowerer import FinchJLKernelPass
-from .passes.logic_optimize.schedule import FinchLogicSchedulePass
+from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from .frontend.lark.parser import GlamParser
 from .backend.scheduler import PlanKernels
 from .interpreter import GlamInterpreter
@@ -26,7 +26,7 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 # replace the plans its results are keyed by.
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
     FillAnalysisPass(),
-    FinchLogicSchedulePass(),
+    CrowsNestSchedulerPass(),
     FillAnalysisPass(),
     FinchJLKernelPass(),
 )

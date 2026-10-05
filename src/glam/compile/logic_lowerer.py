@@ -153,9 +153,13 @@ class FinchLogicLowerer:
         if einsum.op.val is not ffuncs.overwrite:
             raise ValueError("Eager-only operations must be overwrite assignments")
         self.element_types[Alias(einsum.tns.name)] = self._expression_type(einsum.arg)
+        call = self._compile_expression(einsum.arg)
+        if not isinstance(call, MapJoin):
+            raise ValueError("Eager-only operations must call an eager operation")
         return lgc.EagerQuery(
             Table(Alias(einsum.tns.name), tuple(Field(idx.name) for idx in einsum.idxs)),
-            self._compile_expression(einsum.arg),
+            call.op,
+            call.args,
         )
 
     def __call__(self, program: Function, context: PassContext) -> lgc.Function:

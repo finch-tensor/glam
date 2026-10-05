@@ -20,7 +20,6 @@ from glam.ir.logic_nodes import (
     Function,
     IfElse,
     Literal,
-    MapJoin,
     Plan,
     Produces,
     Query,
@@ -86,8 +85,7 @@ def test_interpreter_evaluates_eager_operations_to_python_tensors():
         (),
         (
             EagerQuery(
-                Table(values, (Field("i"),)),
-                MapJoin(Literal(full), (Literal(3), Literal(2.0))),
+                Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
             ),
             Return((values,)),
         ),

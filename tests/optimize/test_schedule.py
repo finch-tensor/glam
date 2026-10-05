@@ -7,7 +7,7 @@ from glam.ir import logic_nodes as lgc
 from glam.compile.logic_lowerer import FinchLogicLowerer
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.logic_analyze.fill_analysis import FillAnalysisPass
-from glam.passes.logic_optimize.schedule import FinchLogicSchedulePass
+from glam.passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from glam.passes.passes import PassContext, run_pipeline
 
 
@@ -18,9 +18,9 @@ def _schedule(source: str, *args):
     function = LivenessAnalysisPass().run(GlamParser().parse_glam(source), context)
     lowered = FinchLogicLowerer()(function, context)
     scheduled = run_pipeline(
-        (FillAnalysisPass(), FinchLogicSchedulePass()), lowered, context
+        (FillAnalysisPass(), CrowsNestSchedulerPass()), lowered, context
     )
-    return scheduled, context.get_result(FinchLogicSchedulePass)
+    return scheduled, context.get_result(CrowsNestSchedulerPass)
 
 
 def test_schedule_pass_replaces_plans_with_optimized_plans():

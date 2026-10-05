@@ -28,9 +28,7 @@ from ...ir.logic_nodes import (
     EagerQuery,
     Function,
     Literal,
-    LogicExpression,
     LogicNode,
-    MapJoin,
     Plan,
     Produces,
     Query,
@@ -76,21 +74,7 @@ class FillAnalysis(DataFlowAnalysis):
             {alias: tensor.ftype.fill_value for alias, tensor in bindings.items()},
         )
         # Fills for logic plan arguments
-        self.plan_argument_fills: dict[int, dict[Alias, FillState]] = {}
-
-    def _infer_eager_fill(
-        self, expression: LogicExpression, state: dict[Alias, FillState]
-    ) -> FillState:
-        match expression:
-            case Literal(value):
-                return StaticFill(value)
-            case Table(Alias() as alias, _):
-                return state.get(alias, UnknownFill())
-            case MapJoin(Literal(op), args):
-                fills = tuple(self._infer_eager_fill(arg, state) for arg in args)
-                return infer_eager_fill(op, fills)
-            case _:
-                raise NotImplementedError(f"Cannot infer fill for {type(expression).__name__}")
+        self.logic_plan_arg_fill_dict: dict[int, dict[Alias, FillState]] = {}
 
     def transfer(self, stmts: list[LogicNode], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
         current = self.initial_state.copy() if not state else state.copy()
@@ -100,7 +84,7 @@ class FillAnalysis(DataFlowAnalysis):
                     # Glam doesn't reuse the finch-tensor Plan.infer_fills()
                     # because it doesn't support a binding with a prior
                     # fill being computed to have a new fill inside the plan.
-                    self.plan_argument_fills[id(statement)] = {
+                    self.logic_plan_arg_fill_dict[id(statement)] = {
                         alias: current[alias]
                         for alias in plan_arguments(statement)
                         if alias in current
@@ -117,10 +101,16 @@ class FillAnalysis(DataFlowAnalysis):
                                     current[alias] = self._join_fill(
                                         current.get(alias, UnknownFill()), fills[alias]
                                     )
-                case EagerQuery(Table(alias, _), rhs):
+                case EagerQuery(Table(alias, _), Literal(op), args):
+                    arg_fills = tuple(
+                        StaticFill(arg.val)
+                        if isinstance(arg, Literal)
+                        else current.get(arg.tns, UnknownFill())
+                        for arg in args
+                    )
                     current[alias] = self._join_fill(
                         current.get(alias, UnknownFill()),
-                        self._infer_eager_fill(rhs, current),
+                        infer_eager_fill(op, arg_fills),
                     )
         return current
 
@@ -151,7 +141,7 @@ class FillAnalysis(DataFlowAnalysis):
     def analyze(self) -> None:
         super().analyze()
 
-        self.plan_argument_fills.clear()
+        self.logic_plan_arg_fill_dict.clear()
         for block in self.cfg.blocks.values():
             self.transfer(block.statements, self.input_states[block.id])
 
@@ -167,5 +157,5 @@ class FillAnalysisPass(Pass[Function]):
             dict(zip(program.args, context.args, strict=True)),
         )
         analysis.analyze()
-        context.set_result(self, analysis.plan_argument_fills)
+        context.set_result(self, analysis.logic_plan_arg_fill_dict)
         return program

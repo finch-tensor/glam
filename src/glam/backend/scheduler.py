@@ -31,35 +31,6 @@ PlanFTypes = dict[int, dict[Alias, TensorFType]]
 PlanKernels = dict[int, "CompiledPlan"]
 
 
-class GlamPlanScheduler:
-    """Run the Finch Logic scheduling stages on a plan without executing it.
-
-    These are the stages of ``COMPILE_GLAM``, but the plan is not passed
-    through a ``LogicExecutor`` and the final stage is a ``MockLogicLoader``
-    rather than the Finch Julia compiler, so scheduling needs only the ftypes
-    of the plan's arguments and returns the optimized plan.
-    """
-
-    def __init__(self):
-        self.loader = DefaultLogicFactorizer(
-            LogicSimplify(
-                DefaultLoopOrderer(DefaultLogicFormatter(MockLogicLoader()))
-            )
-        )
-        self.stats_factory = FDStatsFactory()
-
-    def __call__(
-        self, plan: Plan, bindings: dict[Alias, TensorFType]
-    ) -> tuple[Plan, dict[Alias, TensorFType]]:
-        """Return the optimized ``plan`` and the ftypes of every alias in it."""
-        # The default factorizer, loop orderer, and formatter do not consult
-        # tensor statistics, so no statistics are needed for the arguments.
-        _, ftypes, _, optimized = self.loader(
-            plan, dict(bindings), {}, self.stats_factory
-        )
-        return optimized, ftypes
-
-
 @dataclass
 class CompiledPlan:
     """A plan compiled to a Finch Julia kernel.
@@ -95,7 +66,7 @@ class CompiledPlan:
 
 
 class GlamPlanCompiler:
-    """Compile a plan optimized by ``GlamPlanScheduler`` to a Finch Julia kernel.
+    """Compile a plan optimized by ``CROWS_NEST_SCHEDULER`` to a Finch Julia kernel.
 
     The plan is already scheduled, so it is lowered directly to Finch Julia
     without being scheduled again.
@@ -151,7 +122,14 @@ COMPILE_GLAM = LogicNormalizer(
         cache=True,
     )
 )
-# The scheduling stages of COMPILE_GLAM, used to optimize plans when lowering.
-SCHEDULE_GLAM = GlamPlanScheduler()
-# Compiles the plans SCHEDULE_GLAM optimized.
+
+# TODO: We currently use the dense default formatter temporarilyso that we get
+# dense outputs instead of SparseHash scratch tensors. Revert to smart formatter
+# eventually.
+CROWS_NEST_SCHEDULER = DefaultLogicFactorizer(
+    LogicSimplify(DefaultLoopOrderer(DefaultLogicFormatter(MockLogicLoader())))
+)
+CROWS_NEST_STATS = FDStatsFactory()
+
+# Compiles the plans CROWS_NEST_SCHEDULER optimized.
 COMPILE_GLAM_PLAN = GlamPlanCompiler(_RUNTIME)

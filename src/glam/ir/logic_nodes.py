@@ -80,11 +80,16 @@ class EagerQuery(LogicTree):
     """Evaluate an eager-only operation outside a plan."""
 
     lhs: Table
-    rhs: MapJoin
+    op: Literal
+    args: tuple[Literal | Table, ...]
 
     @property
     def children(self):
-        return [self.lhs, self.rhs]
+        return [self.lhs, self.op, *self.args]
+
+    @classmethod
+    def from_children(cls, lhs, op, *args):
+        return cls(lhs, op, args)
 
     def __str__(self):
         ctx = LogicIRPrinterContext()
@@ -220,9 +225,10 @@ class LogicIRPrinterContext(LogicPrinterContext):
     def __call__(self, prgm: LogicNode):
         feed = self.feed
         match prgm:
-            case EagerQuery(Table(tns, idxs), rhs):
+            case EagerQuery(Table(tns, idxs), op, args):
                 idxs_e = ", ".join(self(idx) for idx in idxs)
-                self.exec(f"{feed}{self(tns)}[{idxs_e}] = eager {self(rhs)}")
+                args_e = ", ".join(self(arg) for arg in args)
+                self.exec(f"{feed}{self(tns)}[{idxs_e}] = eager {self(op)}({args_e})")
                 return None
             case Return(args):
                 self.exec(f"{feed}return {', '.join(self(arg) for arg in args)}")

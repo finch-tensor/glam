@@ -4,7 +4,7 @@ from finch.algebra import is_dynamic
 from finch.finch_logic import Plan, Produces
 
 import glam.executor as executor_module
-from glam.ir.logic_nodes import EagerQuery, MapJoin, Return, Table, While
+from glam.ir.logic_nodes import EagerQuery, Return, Table, While
 from glam.executor import GlamExecutor
 
 
@@ -49,7 +49,6 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
         executor.program.bodies
     )
     assert isinstance(full_initialization, EagerQuery)
-    assert isinstance(full_initialization.rhs, MapJoin)
     assert isinstance(source_shape_initialization, EagerQuery)
     assert isinstance(initialization, Plan)
     assert isinstance(initialization.bodies[-1], Produces)

@@ -53,7 +53,7 @@ def test_literal_derived_eager_fills_are_static():
     assert isinstance(values, lgc.EagerQuery)
     assert isinstance(result, lgc.Plan)
 
-    plan_fills = analysis.plan_argument_fills[id(result)]
+    plan_fills = analysis.logic_plan_arg_fill_dict[id(result)]
     assert plan_fills[lgc.Alias("values")] == StaticFill(2.0)
     # Finch Logic makes computed plan fills dynamic, so a kernel is not
     # specialized on (and recompiled for) every distinct fill value.
@@ -80,7 +80,7 @@ def test_join_preserves_only_equal_static_fills():
     result = function.bodies[-2]
     assert isinstance(result, lgc.Plan)
     value = lgc.Alias("value")
-    assert analysis.plan_argument_fills[id(result)][value] == StaticFill(2.0)
+    assert analysis.logic_plan_arg_fill_dict[id(result)][value] == StaticFill(2.0)
 
     function, analysis = _analyze(
         """
@@ -98,7 +98,7 @@ def test_join_preserves_only_equal_static_fills():
     )
     result = function.bodies[-2]
     assert isinstance(result, lgc.Plan)
-    assert is_dynamic(analysis.plan_argument_fills[id(result)][value])
+    assert is_dynamic(analysis.logic_plan_arg_fill_dict[id(result)][value])
 
 
 def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
@@ -118,7 +118,7 @@ def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
     update = loop.bodies[0]
     assert isinstance(update, lgc.Plan)
     # The update reads the join of the initial fill and the back-edge fill.
-    assert is_dynamic(analysis.plan_argument_fills[id(update)][lgc.Alias("value")])
+    assert is_dynamic(analysis.logic_plan_arg_fill_dict[id(update)][lgc.Alias("value")])
 
 
 def test_dynamic_argument_degrades_the_bellman_ford_source_update():
@@ -138,7 +138,9 @@ def test_dynamic_argument_degrades_the_bellman_ford_source_update():
     assert isinstance(update, lgc.Plan)
 
     distance = lgc.Alias("distance")
-    assert analysis.plan_argument_fills[id(update)][distance] == StaticFill(float("inf"))
+    assert analysis.logic_plan_arg_fill_dict[id(update)][distance] == StaticFill(
+        float("inf")
+    )
     assert is_dynamic(_block_output(analysis, update)[distance])
 
 
@@ -149,7 +151,7 @@ def test_metadata_is_available_on_every_ir_node():
     assert literal.get_metadata("missing", 0) == 0
 
 
-def test_plan_argument_fills_use_the_state_where_each_plan_starts():
+def test_logic_plan_arg_fill_dict_use_the_state_where_each_plan_starts():
     limit = finch.ConstantScalar(2)
     lowered, analysis = _analyze(
         """
@@ -163,7 +165,7 @@ def test_plan_argument_fills_use_the_state_where_each_plan_starts():
         """,
         limit,
     )
-    plan_fills = analysis.plan_argument_fills
+    plan_fills = analysis.logic_plan_arg_fill_dict
 
     initialization = lowered.bodies[0]
     loop = lowered.bodies[1]

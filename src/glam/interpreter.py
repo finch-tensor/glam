@@ -21,7 +21,6 @@ from .ir.logic_nodes import (
     IfElse,
     Literal,
     LogicNode,
-    MapJoin,
     Plan,
     Return,
     Table,
@@ -146,8 +145,7 @@ class GlamInterpreter:
     ) -> None:
         match query:
             case EagerQuery(
-                Table(Alias() as alias, idxs),
-                MapJoin(Literal(EagerGlamOp() as op), args),
+                Table(Alias() as alias, idxs), Literal(EagerGlamOp() as op), args
             ):
                 pass
             case _:

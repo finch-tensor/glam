@@ -2,7 +2,7 @@ import numpy as np
 import finch
 from finch.algebra import ffuncs
 from finch.finch_logic import Alias as LogicAlias
-from finch.finch_logic import Aggregate, Field, MapJoin, Plan, Produces, Query, Reorder
+from finch.finch_logic import Aggregate, Field, Plan, Produces, Query, Reorder
 
 from glam.compile.logic_lowerer import FinchLogicLowerer
 from glam.frontend.lark.parser import GlamParser, glam_operations
@@ -88,8 +88,7 @@ def test_lowerer_leaves_eager_only_einsums_for_the_interpreter():
 
     eager, plan, return_ = lowered.bodies
     assert isinstance(eager, lgc.EagerQuery)
-    assert isinstance(eager.rhs, MapJoin)
-    assert eager.rhs.op.val is glam_operations["arange"]
+    assert eager.op.val is glam_operations["arange"]
     assert isinstance(plan, Plan)
     assert isinstance(return_, lgc.Return)
 
