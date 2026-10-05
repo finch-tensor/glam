@@ -53,7 +53,9 @@ class GlamInterpreter:
         self.evaluated_plans: set[int] = set()
 
     @staticmethod
-    def _scalar(expression: Table, bindings: dict[Alias, Tensor]) -> Any:
+    def _scalar(expression: Table | Literal, bindings: dict[Alias, Tensor]) -> Any:
+        if isinstance(expression, Literal):
+            return expression.val
         if not isinstance(expression, Table) or expression.idxs:
             raise NotImplementedError("Control-flow conditions must be scalar tables")
         try:

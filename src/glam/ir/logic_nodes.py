@@ -123,14 +123,14 @@ class Return(ControlFlow):
 
 @dataclass(eq=True, frozen=True)
 class While(ControlFlow):
-    cond: LogicExpression
+    cond: Table | Literal
     bodies: tuple[LogicNode, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         if len(children) < 2:
             raise ValueError("While expects at least 2 children (condition + body)")
-        cond = cast(LogicExpression, children[0])
+        cond = cast(Table | Literal, children[0])
         bodies = cast(tuple[LogicNode, ...], children[1:])
         return cls(cond, bodies)
 
@@ -141,7 +141,7 @@ class While(ControlFlow):
 
 @dataclass(eq=True, frozen=True)
 class IfElse(ControlFlow):
-    cond: LogicExpression
+    cond: Table | Literal
     if_bodies: tuple[LogicNode, ...]
     else_bodies: tuple[LogicNode, ...]
 
@@ -149,7 +149,7 @@ class IfElse(ControlFlow):
     def from_children(cls, *children: Term) -> Self:
         if len(children) != 3:
             raise ValueError("IfElse expects 3 children (condition + if body + else body)")
-        cond = cast(LogicExpression, children[0])
+        cond = cast(Table | Literal, children[0])
         if_bodies = cast(tuple[LogicNode, ...], children[1])
         else_bodies = cast(tuple[LogicNode, ...], children[2])
         return cls(cond, if_bodies, else_bodies)

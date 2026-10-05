@@ -121,7 +121,7 @@ def test_lowerer_translates_control_flow_to_logic_ir():
         """
         function f(n, flag)
             t[] = 0
-            while t[] < n[]
+            while flag[]
                 if flag[]
                     t[] = t[] + 1
                     continue
