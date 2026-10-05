@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import AbstractFill, DynamicFill, Tensor, is_dynamic
-from finch.autoschedule import with_default_scheduler
+from finch.autoschedule import set_default_scheduler
 from finch.compile_jl.interop import jl_tensor_to_python
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
@@ -47,21 +47,11 @@ class GlamInterpreter:
     """Evaluate Logic IR control flow, eager queries, and Finch Logic plans."""
 
     def __init__(self):
-        self.scheduler = COMPILE_EAGER
+        # Eager operations need a scheduler when they call finch.compute
+        set_default_scheduler(COMPILE_EAGER)
+
         # Plans evaluated in the current run, keyed by ``id(plan)``.
         self.evaluated_plans: set[int] = set()
-
-    def _bind_arguments(
-        self, function: Function, args: tuple[Any, ...]
-    ) -> dict[Alias, Tensor]:
-        if len(args) != len(function.args):
-            raise TypeError(
-                f"{function.name.val} expects {len(function.args)} arguments, "
-                f"got {len(args)}"
-            )
-        if any(not isinstance(value, Tensor) for value in args):
-            raise TypeError("GlamInterpreter arguments must be Finch tensors")
-        return dict(zip(function.args, args, strict=True))
 
     @staticmethod
     def _scalar(expression: Table, bindings: dict[Alias, Tensor]) -> Any:
@@ -162,105 +152,81 @@ class GlamInterpreter:
             )
         bindings[alias] = result
 
-    def _evaluate_bodies(
+    def _evaluate(
         self,
         bodies: tuple[LogicNode, ...],
         bindings: dict[Alias, Tensor],
         plan_kernels: PlanKernels,
     ) -> _Return | _Break | _Continue | None:
         for statement in bodies:
-            result = self._evaluate_statement(
-                statement, bindings, plan_kernels
-            )
-            if result is not None:
-                return result
+            match statement:
+                case EagerQuery():
+                    self._evaluate_eager_query(statement, bindings)
+                case Plan():
+                    self._evaluate_plan(statement, bindings, plan_kernels)
+                case IfElse(condition, if_bodies, else_bodies):
+                    branch = (
+                        if_bodies if self._scalar(condition, bindings) else else_bodies
+                    )
+                    result = self._evaluate(branch, bindings, plan_kernels)
+                    if result is not None:
+                        return result
+                case While(condition, loop_bodies):
+                    while self._scalar(condition, bindings):
+                        result = self._evaluate(loop_bodies, bindings, plan_kernels)
+                        if isinstance(result, _Return):
+                            return result
+                        if isinstance(result, _Break):
+                            break
+                case ForLoop(_, iterable, loop_bodies):
+                    for _ in range(int(self._scalar(iterable, bindings))):
+                        result = self._evaluate(loop_bodies, bindings, plan_kernels)
+                        if isinstance(result, _Return):
+                            return result
+                        if isinstance(result, _Break):
+                            break
+                case Return(args):
+                    try:
+                        return _Return(tuple(bindings[alias] for alias in args))
+                    except KeyError as error:
+                        raise NameError(
+                            f"Unbound return value {error.args[0].name}"
+                        ) from error
+                case Break():
+                    return _Break()
+                case Continue():
+                    return _Continue()
+                case _:
+                    raise NotImplementedError(
+                        f"GlamInterpreter cannot evaluate {type(statement).__name__}"
+                    )
         return None
 
-    def _evaluate_statement(
-        self,
-        statement: LogicNode,
-        bindings: dict[Alias, Tensor],
-        plan_kernels: PlanKernels,
-    ) -> _Return | _Break | _Continue | None:
-
-        match statement:
-            case EagerQuery():
-                self._evaluate_eager_query(statement, bindings)
-            case Plan():
-                self._evaluate_plan(statement, bindings, plan_kernels)
-            case IfElse(condition, if_bodies, else_bodies):
-                branch = if_bodies if self._scalar(condition, bindings) else else_bodies
-                return self._evaluate_bodies(branch, bindings, plan_kernels)
-            case While(condition, bodies):
-                while self._scalar(condition, bindings):
-                    result = self._evaluate_bodies(bodies, bindings, plan_kernels)
-                    if isinstance(result, _Return):
-                        return result
-                    if isinstance(result, _Break):
-                        break
-            case ForLoop(_, iterable, bodies):
-                for _ in range(int(self._scalar(iterable, bindings))):
-                    result = self._evaluate_bodies(bodies, bindings, plan_kernels)
-                    if isinstance(result, _Return):
-                        return result
-                    if isinstance(result, _Break):
-                        break
-            case Return(args):
-                try:
-                    return _Return(tuple(bindings[alias] for alias in args))
-                except KeyError as error:
-                    raise NameError(f"Unbound return value {error.args[0].name}") from error
-            case Break():
-                return _Break()
-            case Continue():
-                return _Continue()
-            case _:
-                raise NotImplementedError(
-                    f"GlamInterpreter cannot evaluate {type(statement).__name__}"
-                )
-        return None
-
-    def run(
-        self,
+    @staticmethod
+    def validate_inputs(
         function: Function,
         *args: Any,
-        plan_kernels: PlanKernels | None = None,
-    ):
-        """Run ``function`` with ``args`` bound to its parameters.
-
-        ``plan_kernels`` gives the kernel each plan is compiled to; a plan's
-        arguments are given the fills its kernel was compiled for.
-        """
+        plan_kernels: PlanKernels,
+    ) -> None:
         if plan_kernels is None:
-            plan_kernels = {}
-        self.evaluated_plans = set()
-        bindings = self._bind_arguments(function, args)
-
-        # Eager Finch operations such as ``full`` and ``arange`` call
-        # ``finch.compute`` without an explicit scheduler.  Make the
-        # GLAM scheduler the thread-local Finch default for the whole
-        # evaluation so those paths use the same Julia runtime as plans.
-        def eager_scheduler(plan):
-            return self.scheduler(plan, {})
-
-        with with_default_scheduler(eager_scheduler):
-            result = self._evaluate_bodies(
-                function.bodies,
-                bindings,
-                plan_kernels,
+            raise ValueError("GlamInterpreter requires plan_kernels")
+        if len(args) != len(function.args):
+            raise TypeError(
+                f"{function.name.val} expects {len(function.args)} arguments, "
+                f"got {len(args)}"
             )
-        if not isinstance(result, _Return):
-            raise RuntimeError(f"{function.name.val} completed without returning")
-        return result.values[0] if len(result.values) == 1 else result.values
+        if any(not isinstance(value, Tensor) for value in args):
+            raise TypeError("GlamInterpreter arguments must be Finch tensors")
 
     def __call__(
         self,
         function: Function,
         *args: Any,
-        plan_kernels: PlanKernels | None = None,
+        plan_kernels: PlanKernels,
     ):
-        return self.run(
-            function,
-            *args,
-            plan_kernels=plan_kernels,
-        )
+        self.evaluated_plans = set()
+        bindings = dict(zip(function.args, args, strict=True))
+        result = self._evaluate(function.bodies, bindings, plan_kernels)
+        if not isinstance(result, _Return):
+            raise RuntimeError(f"{function.name.val} completed without returning")
+        return result.values[0] if len(result.values) == 1 else result.values

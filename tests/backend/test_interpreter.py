@@ -91,7 +91,7 @@ def test_interpreter_evaluates_eager_operations_to_python_tensors():
         ),
     )
 
-    result = GlamInterpreter()(function)
+    result = GlamInterpreter()(function, plan_kernels={})
 
     # Python owns the storage, so plans can give the result the fill they
     # were compiled for.
@@ -158,4 +158,11 @@ def test_interpreter_rejects_plans_without_kernels():
     function = Function(Literal("f"), (), (plan, Return(())))
 
     with pytest.raises(ValueError, match="not compiled"):
-        GlamInterpreter()(function)
+        GlamInterpreter()(function, plan_kernels={})
+
+
+def test_interpreter_requires_plan_kernels():
+    function = Function(Literal("f"), (), (Return(()),))
+
+    with pytest.raises(ValueError, match="requires plan_kernels"):
+        GlamInterpreter.validate_inputs(function, plan_kernels=None)

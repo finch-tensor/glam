@@ -68,6 +68,11 @@ class GlamExecutor:
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)
         if key not in self.compiled_cache:
-            self.compiled_cache[key] = self._compile(args)
+            program, plan_kernels = self._compile(args)
+            # Validate that the interpreter can run the compiled code
+            self.interpreter.validate_inputs(
+                program, *args, plan_kernels=plan_kernels
+            )
+            self.compiled_cache[key] = (program, plan_kernels)
         self.program, plan_kernels = self.compiled_cache[key]
         return self.interpreter(self.program, *args, plan_kernels=plan_kernels)
