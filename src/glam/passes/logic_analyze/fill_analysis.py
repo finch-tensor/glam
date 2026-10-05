@@ -97,6 +97,9 @@ class FillAnalysis(DataFlowAnalysis):
         for statement in stmts:
             match statement:
                 case Plan(bodies):
+                    # Glam doesn't reuse the finch-tensor Plan.infer_fills()
+                    # because it doesn't support a binding with a prior
+                    # fill being computed to have a new fill inside the plan.
                     self.plan_argument_fills[id(statement)] = {
                         alias: current[alias]
                         for alias in plan_arguments(statement)
@@ -110,24 +113,33 @@ class FillAnalysis(DataFlowAnalysis):
                                     rhs.valmap(merge_fill_value, reduce_fill_value, fills)
                                 )
                             case Produces(args):
-                                current.update({alias: fills[alias] for alias in args})
+                                for alias in args:
+                                    current[alias] = self._join_fill(
+                                        current.get(alias, UnknownFill()), fills[alias]
+                                    )
                 case EagerQuery(Table(alias, _), rhs):
-                    current[alias] = self._infer_eager_fill(rhs, current)
+                    current[alias] = self._join_fill(
+                        current.get(alias, UnknownFill()),
+                        self._infer_eager_fill(rhs, current),
+                    )
         return current
+
+    @staticmethod
+    def _join_fill(left: FillState, right: FillState) -> FillState:
+        if isinstance(left, UnknownFill):
+            return right
+        if isinstance(right, UnknownFill) or left == right:
+            return left
+        return DynamicFill(left.value, left.ftype)
 
     def join(
         self, state_1: dict[Alias, FillState], state_2: dict[Alias, FillState]
     ) -> dict[Alias, FillState]:
         joined: dict[Alias, FillState] = defaultdict(UnknownFill)
         for alias in state_1.keys() | state_2.keys():
-            left = state_1.get(alias, UnknownFill())
-            right = state_2.get(alias, UnknownFill())
-            if isinstance(left, UnknownFill):
-                joined[alias] = right
-            elif isinstance(right, UnknownFill) or left == right:
-                joined[alias] = left
-            else:
-                joined[alias] = DynamicFill(left.value, left.ftype)
+            joined[alias] = self._join_fill(
+                state_1.get(alias, UnknownFill()), state_2.get(alias, UnknownFill())
+            )
         return joined
 
     def direction(self) -> str:
