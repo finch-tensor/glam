@@ -154,46 +154,60 @@ class GlamInterpreter:
 
     def _evaluate(
         self,
-        node: LogicNode | tuple[LogicNode, ...],
+        node: LogicNode,
         bindings: dict[Alias, Tensor],
         plan_kernels: PlanKernels,
     ) -> _Return | _Break | _Continue | None:
+        """Evaluate the program, there are three signals returned during the
+        evaluation: Return, Break and Continue.
+
+        A signal stops evaluation of the statements after it, and is passed up
+        through the ast until a node acts on it. Control flows act on break and
+        continue while all nodes react to Return by returning the result back.
+        """
         match node:
-            case tuple():
-                for statement in node:
+            case Function(_, _, bodies):
+                for statement in bodies:
                     result = self._evaluate(statement, bindings, plan_kernels)
                     if result is not None:
                         return result
-            case Function(_, _, bodies):
-                return self._evaluate(bodies, bindings, plan_kernels)
-            case EagerQuery():
-                self._evaluate_eager_query(node, bindings)
-            case Plan():
-                self._evaluate_plan(node, bindings, plan_kernels)
             case IfElse(condition, if_bodies, else_bodies):
                 branch = if_bodies if self._scalar(condition, bindings) else else_bodies
-                return self._evaluate(branch, bindings, plan_kernels)
+                for statement in branch:
+                    result = self._evaluate(statement, bindings, plan_kernels)
+                    if result is not None:
+                        return result
             case While(condition, bodies):
                 while self._scalar(condition, bindings):
-                    result = self._evaluate(bodies, bindings, plan_kernels)
+                    result = None
+                    for statement in bodies:
+                        result = self._evaluate(statement, bindings, plan_kernels)
+                        if result is not None:
+                            break
                     if isinstance(result, _Return):
                         return result
                     if isinstance(result, _Break):
                         break
             case ForLoop(_, iterable, bodies):
                 for _ in range(int(self._scalar(iterable, bindings))):
-                    result = self._evaluate(bodies, bindings, plan_kernels)
+                    result = None
+                    for statement in bodies:
+                        result = self._evaluate(statement, bindings, plan_kernels)
+                        if result is not None:
+                            break
                     if isinstance(result, _Return):
                         return result
                     if isinstance(result, _Break):
                         break
+            case EagerQuery():
+                self._evaluate_eager_query(node, bindings)
+            case Plan():
+                self._evaluate_plan(node, bindings, plan_kernels)
             case Return(args):
-                try:
-                    return _Return(tuple(bindings[alias] for alias in args))
-                except KeyError as error:
-                    raise NameError(
-                        f"Unbound return value {error.args[0].name}"
-                    ) from error
+                for alias in args:
+                    if alias not in bindings:
+                        raise NameError(f"Unbound return value {alias.name}")
+                return _Return(tuple(bindings[alias] for alias in args))
             case Break():
                 return _Break()
             case Continue():
