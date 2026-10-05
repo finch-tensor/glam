@@ -24,7 +24,7 @@ from ..ir.glam_nodes import (
     Return,
     While,
 )
-from ..ir.glam_op import EagerOnlyOp
+from ..ir.glam_op import EagerGlamOp
 
 # A node of either IR; the shared builder only inspects control-flow structure.
 IRNode = Node | lgc.LogicNode
@@ -170,7 +170,7 @@ class GlamCFGBuilder(CFGBuilder):
     def _is_eager_only_einsum(statement: Einsum) -> bool:
         return (
             isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, EagerOnlyOp)
+            and isinstance(statement.arg.op.val, EagerGlamOp)
         )
 
     def _build(

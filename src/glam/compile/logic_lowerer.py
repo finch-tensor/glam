@@ -26,7 +26,7 @@ from finch.finch_logic.nodes import LogicExpression, LogicStatement
 from ..passes.cfg_builder import glam_build_cfg
 from ..passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from ..passes.passes import PassContext
-from ..ir.glam_op import EagerOnlyOp, GlamOp
+from ..ir.glam_op import EagerGlamOp
 from ..ir import logic_nodes as lgc
 from ..ir.glam_nodes import (
     Access,
@@ -62,7 +62,7 @@ class FinchLogicLowerer:
     def _is_eager_only_statement(statement: Einsum) -> bool:
         return (
             isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, EagerOnlyOp)
+            and isinstance(statement.arg.op.val, EagerGlamOp)
         )
 
     def _compile_expression(self, expression: Expression) -> LogicExpression:
@@ -97,7 +97,7 @@ class FinchLogicLowerer:
                 return self.element_types[Alias(tns.name)]
             case Call(GlamLiteral(op), args):
                 arg_types = tuple(self._expression_type(arg) for arg in args)
-                if isinstance(op, GlamOp):
+                if isinstance(op, EagerGlamOp):
                     return op.element_type(arg_types)
                 return return_type(op.ftype, *arg_types)
             case _:

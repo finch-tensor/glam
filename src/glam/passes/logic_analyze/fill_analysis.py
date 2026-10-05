@@ -22,7 +22,7 @@ from finch.algebra import AbstractFill, DynamicFill, StaticFill, Tensor, as_fill
 from finch.finch_logic.nodes import merge_fill_value, reduce_fill_value
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ...ir.glam_op import infer_fill
+from ...ir.glam_op import infer_eager_fill
 from ...ir.logic_nodes import (
     Alias,
     EagerQuery,
@@ -88,7 +88,7 @@ class FillAnalysis(DataFlowAnalysis):
                 return state.get(alias, UnknownFill())
             case MapJoin(Literal(op), args):
                 fills = tuple(self._infer_eager_fill(arg, state) for arg in args)
-                return infer_fill(op, fills)
+                return infer_eager_fill(op, fills)
             case _:
                 raise NotImplementedError(f"Cannot infer fill for {type(expression).__name__}")
 

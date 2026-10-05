@@ -20,7 +20,7 @@ from ...ir.glam_nodes import (
     Return,
     While,
 )
-from ...ir.glam_op import EagerOnlyOp
+from ...ir.glam_op import EagerGlamOp
 from ..passes import Pass, PassContext
 
 EAGER_ALIAS_PREFIX = "eager"
@@ -41,7 +41,7 @@ class EagerExprHoisting(Pass[Function]):
     @staticmethod
     def _is_eager_call(expression: Expression) -> bool:
         return isinstance(expression, Call) and isinstance(
-            expression.op.val, EagerOnlyOp
+            expression.op.val, EagerGlamOp
         )
 
     @staticmethod

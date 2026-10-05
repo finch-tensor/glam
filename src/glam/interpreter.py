@@ -27,7 +27,7 @@ from .ir.logic_nodes import (
     Table,
     While,
 )
-from .ir.glam_op import EagerOnlyOp
+from .ir.glam_op import EagerGlamOp
 
 
 @dataclass
@@ -147,7 +147,7 @@ class GlamInterpreter:
         match query:
             case EagerQuery(
                 Table(Alias() as alias, idxs),
-                MapJoin(Literal(EagerOnlyOp() as op), args),
+                MapJoin(Literal(EagerGlamOp() as op), args),
             ):
                 pass
             case _:

@@ -8,7 +8,7 @@ from finch.codegen import NumpyBufferFType
 from finch.tensor import BufferizedNDArrayFType
 
 from ...backend.scheduler import SCHEDULE_GLAM, PlanFTypes
-from ...ir.glam_op import infer_fill
+from ...ir.glam_op import infer_eager_fill
 from ...ir.logic_nodes import (
     Alias,
     EagerQuery,
@@ -145,7 +145,7 @@ class _PlanScheduler:
                 types, fills = zip(
                     *(self._eager_type_and_fill(arg) for arg in args), strict=True
                 )
-                return op.element_type(types), infer_fill(op, fills)
+                return op.element_type(types), infer_eager_fill(op, fills)
             case _:
                 raise NotImplementedError(
                     f"Cannot infer the ftype of {type(expression).__name__}"
