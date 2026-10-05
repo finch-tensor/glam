@@ -2,12 +2,55 @@
 
 from __future__ import annotations
 
-from finch.algebra.tensor import TensorFType
-from finch.finch_logic import Alias, Produces
+from dataclasses import dataclass
 
-from ..backend.scheduler import COMPILE_JL, CompiledPlan, PlanFTypes, PlanKernels
+import numpy as np
+from finch.algebra import Tensor, is_dynamic
+from finch.algebra.tensor import TensorFType
+from finch.compile_jl.compiler import FinchJLKernel
+from finch.finch_logic import Alias, Field, Produces
+
+from ..backend.scheduler import COMPILE_JL, PlanFTypes
 from ..ir.logic_nodes import Function, Plan, plan_arguments
 from ..passes.cfg_builder import logic_build_cfg
+
+
+# The kernel each plan is compiled to, keyed by ``id(plan)``.
+PlanKernels = dict[int, "CompiledPlan"]
+
+
+@dataclass
+class CompiledPlan:
+    """A plan compiled to a Finch Julia kernel.
+
+    The kernel takes tensors of the ftypes of ``arguments``, the aliases the
+    plan reads before defining them, then one tensor for each
+    alias in ``defined``, and returns the tensors of ``produced``. It
+    overwrites the defined tensors before reading them, so once it has been
+    called with ``destinations``, later calls may pass ``None`` in their place.
+    """
+
+    kernel: FinchJLKernel
+    arguments: dict[Alias, TensorFType]
+    produced: tuple[Alias, ...]
+    defined: dict[Alias, TensorFType]
+    shape_vars: dict[Alias, tuple[Field | None, ...]]
+
+    def destinations(self, arguments: tuple[Tensor, ...]) -> tuple[Tensor, ...]:
+        """Allocate tensors for the defined aliases, shaped by ``arguments``."""
+        shapes = dict[Field | None, np.intp]()
+        for alias, tensor in zip(self.arguments, arguments, strict=True):
+            for idx, dim in zip(self.shape_vars[alias], tensor.shape, strict=True):
+                if idx is not None:
+                    shapes[idx] = dim
+        destinations = []
+        for alias, ftype in self.defined.items():
+            shape = tuple(shapes.get(idx, 1) for idx in self.shape_vars[alias])
+            if is_dynamic(ftype.fill_value):
+                destinations.append(ftype.construct(shape, fill_value=ftype.fill_value))
+            else:
+                destinations.append(ftype.construct(shape))
+        return tuple(destinations)
 
 
 class JLLowerer:

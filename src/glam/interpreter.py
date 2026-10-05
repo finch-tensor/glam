@@ -10,7 +10,8 @@ from finch.autoschedule import with_default_scheduler
 from finch.compile_jl.interop import jl_tensor_to_python
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
-from .backend.scheduler import COMPILE_GLAM, PlanKernels
+from .backend.scheduler import COMPILE_EAGER
+from .compile.jl_lowerer import PlanKernels
 from .ir.logic_nodes import (
     Alias,
     Break,
@@ -46,7 +47,7 @@ class GlamInterpreter:
     """Evaluate Logic IR control flow, eager queries, and Finch Logic plans."""
 
     def __init__(self):
-        self.scheduler = COMPILE_GLAM
+        self.scheduler = COMPILE_EAGER
         # Plans evaluated in the current run, keyed by ``id(plan)``.
         self.evaluated_plans: set[int] = set()
 

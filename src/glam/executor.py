@@ -1,8 +1,7 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .compile.jl_lowerer import JLLowerer
+from .compile.jl_lowerer import JLLowerer, PlanKernels
 from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from .frontend.lark.parser import GlamParser
-from .backend.scheduler import PlanKernels
 from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
