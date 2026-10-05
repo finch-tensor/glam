@@ -87,7 +87,7 @@ def test_lowerer_leaves_eager_only_einsums_for_the_interpreter():
     )
 
     eager, plan, return_ = lowered.bodies
-    assert isinstance(eager, Query)
+    assert isinstance(eager, lgc.EagerQuery)
     assert isinstance(eager.rhs, MapJoin)
     assert eager.rhs.op.val is glam_operations["arange"]
     assert isinstance(plan, Plan)

@@ -33,6 +33,7 @@ __all__ = [
     "Break",
     "Continue",
     "ControlFlow",
+    "EagerQuery",
     "Field",
     "ForLoop",
     "Function",
@@ -72,6 +73,23 @@ def plan_arguments(plan: Plan) -> tuple[Alias, ...]:
                     if alias not in defined:
                         arguments.setdefault(alias)
     return tuple(arguments)
+
+
+@dataclass(eq=True, frozen=True)
+class EagerQuery(LogicTree):
+    """Evaluate an eager-only operation outside a plan."""
+
+    lhs: Table
+    rhs: MapJoin
+
+    @property
+    def children(self):
+        return [self.lhs, self.rhs]
+
+    def __str__(self):
+        ctx = LogicIRPrinterContext()
+        res = ctx(self)
+        return res if res is not None else ctx.emit()
 
 
 @dataclass(eq=True, frozen=True)
@@ -202,6 +220,10 @@ class LogicIRPrinterContext(LogicPrinterContext):
     def __call__(self, prgm: LogicNode):
         feed = self.feed
         match prgm:
+            case EagerQuery(Table(tns, idxs), rhs):
+                idxs_e = ", ".join(self(idx) for idx in idxs)
+                self.exec(f"{feed}{self(tns)}[{idxs_e}] = eager {self(rhs)}")
+                return None
             case Return(args):
                 self.exec(f"{feed}return {', '.join(self(arg) for arg in args)}")
                 return None

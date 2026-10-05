@@ -11,6 +11,7 @@ from ...backend.scheduler import SCHEDULE_GLAM, PlanFTypes
 from ...ir.glam_op import infer_fill
 from ...ir.logic_nodes import (
     Alias,
+    EagerQuery,
     Field,
     ForLoop,
     Function,
@@ -73,7 +74,7 @@ class _PlanScheduler:
         match node:
             case Plan():
                 return self._schedule_plan(node)
-            case Query(Table(Alias() as alias, idxs), rhs):
+            case EagerQuery(Table(Alias() as alias, idxs), rhs):
                 self.tensor_ftypes[alias] = self._eager_ftype(rhs, len(idxs))
                 return node
             case While(cond, bodies):

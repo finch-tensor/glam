@@ -227,7 +227,7 @@ class LogicCFGBuilder(CFGBuilder):
         match node:
             case lgc.Plan():
                 self._emit(node)
-            case lgc.Query():
+            case lgc.EagerQuery():
                 self._emit_isolated(node)
             case lgc.Return():
                 self._build_jump(node, return_block, "return")

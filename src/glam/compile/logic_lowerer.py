@@ -51,7 +51,7 @@ class FinchLogicLowerer:
     """Lower a Glam IR function to the Logic IR.
 
     Each basic block of ordinary Einsums becomes one Finch Logic ``Plan``.
-    Eager-only Einsums become standalone ``Query`` statements, and Glam control
+    Eager-only Einsums become ``EagerQuery`` statements, and Glam control
     flow becomes the equivalent Logic IR control flow.
     """
 
@@ -148,12 +148,12 @@ class FinchLogicLowerer:
         queries.append(Produces(outputs))
         return Plan(tuple(queries))
 
-    def _compile_eager_einsum(self, einsum: Einsum) -> Query:
-        """Lower an eager-only Einsum to a standalone Query for the interpreter."""
+    def _compile_eager_einsum(self, einsum: Einsum) -> lgc.EagerQuery:
+        """Lower an eager-only Einsum to an EagerQuery for the interpreter."""
         if einsum.op.val is not ffuncs.overwrite:
             raise ValueError("Eager-only operations must be overwrite assignments")
         self.element_types[Alias(einsum.tns.name)] = self._expression_type(einsum.arg)
-        return Query(
+        return lgc.EagerQuery(
             Table(Alias(einsum.tns.name), tuple(Field(idx.name) for idx in einsum.idxs)),
             self._compile_expression(einsum.arg),
         )

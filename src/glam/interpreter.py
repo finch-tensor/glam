@@ -15,6 +15,7 @@ from .ir.logic_nodes import (
     Alias,
     Break,
     Continue,
+    EagerQuery,
     ForLoop,
     Function,
     IfElse,
@@ -22,7 +23,6 @@ from .ir.logic_nodes import (
     LogicNode,
     MapJoin,
     Plan,
-    Query,
     Return,
     Table,
     While,
@@ -142,10 +142,10 @@ class GlamInterpreter:
                 )
 
     def _evaluate_eager_query(
-        self, query: Query, bindings: dict[Alias, Tensor]
+        self, query: EagerQuery, bindings: dict[Alias, Tensor]
     ) -> None:
         match query:
-            case Query(
+            case EagerQuery(
                 Table(Alias() as alias, idxs),
                 MapJoin(Literal(EagerOnlyOp() as op), args),
             ):
@@ -185,7 +185,7 @@ class GlamInterpreter:
     ) -> _Return | _Break | _Continue | None:
 
         match statement:
-            case Query():
+            case EagerQuery():
                 self._evaluate_eager_query(statement, bindings)
             case Plan():
                 self._evaluate_plan(statement, bindings, plan_kernels)
