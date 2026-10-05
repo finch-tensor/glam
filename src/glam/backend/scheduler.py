@@ -1,9 +1,12 @@
-"""Finch Logic scheduler used by the GLAM backend."""
+"""Finch Logic scheduling and compilation used by the GLAM backend."""
 
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass
 
+import numpy as np
+from finch.algebra import Tensor, is_dynamic
+from finch.algebra.tensor import TensorFType
 from finch.autoschedule.compiler import LogicCompiler
 from finch.autoschedule.executor import LogicExecutor
 from finch.autoschedule.factorizer.optimize import DefaultLogicFactorizer
@@ -13,73 +16,142 @@ from finch.autoschedule.normalize import LogicNormalizer
 from finch.autoschedule.tensor_stats.fd_stats import FDStatsFactory
 from finch.compile_jl import DefaultFinchJLRuntime, FinchJLCompiler
 from finch.compile_jl.compiler import FinchJLKernel
-from finch.finch_logic import LogicSimplify
+from finch.finch_logic import (
+    Alias,
+    Field,
+    LogicSimplify,
+    MockLogicLoader,
+    Plan,
+    Produces,
+)
+
+# The ftypes the scheduler gave the aliases of each plan, keyed by ``id(plan)``.
+PlanFTypes = dict[int, dict[Alias, TensorFType]]
+# The kernel each plan is compiled to, keyed by ``id(plan)``.
+PlanKernels = dict[int, "CompiledPlan"]
 
 
-class _KernelCapturingLogicExecutor(LogicExecutor):
-    """Remember the Finch Julia kernel loaded for the most recent plan."""
+class GlamPlanScheduler:
+    """Run the Finch Logic scheduling stages on a plan without executing it.
 
-    def __init__(self, *args: Any, **kwargs: Any):
-        super().__init__(*args, **kwargs)
-        self.last_kernel: FinchJLKernel | None = None
-
-    def _load_cached(self, *args: Any, **kwargs: Any):
-        entry = super()._load_cached(*args, **kwargs)
-        self.last_kernel = entry[0].main
-        return entry
-
-
-# TODO: Update finch-tensor to support returning the kernel
-class _KernelCapturingRuntime(DefaultFinchJLRuntime):
-    """Remember the complete argument tuple used for a compiled kernel call."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.last_arguments: tuple[Any, ...] | None = None
-
-    def kernel_call(self, func_name, kernel, args):
-        self.last_arguments = tuple(args)
-        return super().kernel_call(func_name, kernel, args)
-
-
-class GlamScheduler(LogicNormalizer):
-    """GLAM's Finch Logic scheduler, with access to its compiled Julia kernel."""
+    These are the stages of ``COMPILE_GLAM``, but the plan is not passed
+    through a ``LogicExecutor`` and the final stage is a ``MockLogicLoader``
+    rather than the Finch Julia compiler, so scheduling needs only the ftypes
+    of the plan's arguments and returns the optimized plan.
+    """
 
     def __init__(self):
-        self.runtime = _KernelCapturingRuntime()
-        self.executor = _KernelCapturingLogicExecutor(
-            DefaultLogicFactorizer(
-                LogicSimplify(
-                    DefaultLoopOrderer(
-                        DefaultLogicFormatter(
-                            LogicCompiler(FinchJLCompiler(self.runtime))
-                        )
-                    )
-                )
-            ),
-            stats_factory=FDStatsFactory(),
-            cache=True,
+        self.loader = DefaultLogicFactorizer(
+            LogicSimplify(
+                DefaultLoopOrderer(DefaultLogicFormatter(MockLogicLoader()))
+            )
         )
-        super().__init__(self.executor)
+        self.stats_factory = FDStatsFactory()
 
-    def run_with_kernel(self, plan, bindings):
-        """Schedule ``plan`` and return its results, kernel, and arguments."""
-        self.executor.last_kernel = None
-        self.runtime.last_arguments = None
-        public_argument_count = len(bindings)
-        results = self(plan, bindings)
-        if self.executor.last_kernel is None or self.runtime.last_arguments is None:
-            raise RuntimeError("GLAM scheduler did not load a FinchJLKernel")
-        return (
-            results,
-            self.executor.last_kernel,
-            self.runtime.last_arguments,
-            public_argument_count,
+    def __call__(
+        self, plan: Plan, bindings: dict[Alias, TensorFType]
+    ) -> tuple[Plan, dict[Alias, TensorFType]]:
+        """Return the optimized ``plan`` and the ftypes of every alias in it."""
+        # The default factorizer, loop orderer, and formatter do not consult
+        # tensor statistics, so no statistics are needed for the arguments.
+        _, ftypes, _, optimized = self.loader(
+            plan, dict(bindings), {}, self.stats_factory
+        )
+        return optimized, ftypes
+
+
+@dataclass
+class CompiledPlan:
+    """A plan compiled to a Finch Julia kernel.
+
+    The kernel takes tensors of the ftypes of ``arguments``, the aliases the
+    plan reads before defining them, then one tensor for each
+    alias in ``defined``, and returns the tensors of ``produced``. It
+    overwrites the defined tensors before reading them, so once it has been
+    called with ``destinations``, later calls may pass ``None`` in their place.
+    """
+
+    kernel: FinchJLKernel
+    arguments: dict[Alias, TensorFType]
+    produced: tuple[Alias, ...]
+    defined: dict[Alias, TensorFType]
+    shape_vars: dict[Alias, tuple[Field | None, ...]]
+
+    def destinations(self, arguments: tuple[Tensor, ...]) -> tuple[Tensor, ...]:
+        """Allocate tensors for the defined aliases, shaped by ``arguments``."""
+        shapes = dict[Field | None, np.intp]()
+        for alias, tensor in zip(self.arguments, arguments, strict=True):
+            for idx, dim in zip(self.shape_vars[alias], tensor.shape, strict=True):
+                if idx is not None:
+                    shapes[idx] = dim
+        destinations = []
+        for alias, ftype in self.defined.items():
+            shape = tuple(shapes.get(idx, 1) for idx in self.shape_vars[alias])
+            if is_dynamic(ftype.fill_value):
+                destinations.append(ftype.construct(shape, fill_value=ftype.fill_value))
+            else:
+                destinations.append(ftype.construct(shape))
+        return tuple(destinations)
+
+
+class GlamPlanCompiler:
+    """Compile a plan optimized by ``GlamPlanScheduler`` to a Finch Julia kernel.
+
+    The plan is already scheduled, so it is lowered directly to Finch Julia
+    without being scheduled again.
+    """
+
+    def __init__(self, runtime: DefaultFinchJLRuntime):
+        self.compiler = LogicCompiler(FinchJLCompiler(runtime))
+        self.stats_factory = FDStatsFactory()
+
+    def __call__(
+        self,
+        plan: Plan,
+        arguments: dict[Alias, TensorFType],
+        defined: dict[Alias, TensorFType],
+    ) -> CompiledPlan:
+        """Compile ``plan`` for the ftypes of the aliases it reads before
+        defining them, and the scheduled ftypes of the aliases it defines."""
+        # The scheduled fills of the defined aliases are those known when
+        # lowering. Infer them from the argument fills instead.
+        fills = plan.infer_fill_value(
+            {alias: ftype.fill_value for alias, ftype in arguments.items()}
+        )
+        defined = {
+            alias: ftype.with_fill(fills[alias]) for alias, ftype in defined.items()
+        }
+        lib, _, shape_vars, _ = self.compiler(
+            plan, arguments | defined, {}, self.stats_factory
+        )
+        (produces,) = (body for body in plan.bodies if isinstance(body, Produces))
+        return CompiledPlan(
+            lib.main, arguments, produces.args, defined, shape_vars
         )
 
+
+# Kernels compiled for plans and for eager operations share one runtime, so
+# the Julia storage of their results can be passed between them.
+_RUNTIME = DefaultFinchJLRuntime()
 
 # TODO: Use the dense default formatter temporarily so reductions materialize
 # dense outputs instead of SparseHash scratch tensors. Revert to FDFormatter
 # after the sparse-output path avoids the extra materialization copy.
-# The Julia scheduler used to compile opaque Finch Logic plans in GLAM programs.
-COMPILE_GLAM = GlamScheduler()
+# The Julia scheduler used for the Finch Logic that eager operations compute.
+COMPILE_GLAM = LogicNormalizer(
+    LogicExecutor(
+        DefaultLogicFactorizer(
+            LogicSimplify(
+                DefaultLoopOrderer(
+                    DefaultLogicFormatter(LogicCompiler(FinchJLCompiler(_RUNTIME)))
+                )
+            )
+        ),
+        stats_factory=FDStatsFactory(),
+        cache=True,
+    )
+)
+# The scheduling stages of COMPILE_GLAM, used to optimize plans when lowering.
+SCHEDULE_GLAM = GlamPlanScheduler()
+# Compiles the plans SCHEDULE_GLAM optimized.
+COMPILE_GLAM_PLAN = GlamPlanCompiler(_RUNTIME)

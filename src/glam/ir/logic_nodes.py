@@ -24,6 +24,7 @@ from finch.finch_logic import (
     Value,
 )
 from finch.finch_logic.nodes import LogicPrinterContext
+from finch.symbolic import PostOrderDFS
 from finch.symbolic.term import Term
 
 __all__ = [
@@ -42,6 +43,7 @@ __all__ = [
     "LogicStatement",
     "LogicTree",
     "MapJoin",
+    "plan_arguments",
     "Plan",
     "Produces",
     "Query",
@@ -52,6 +54,24 @@ __all__ = [
     "Value",
     "While",
 ]
+
+
+def plan_arguments(plan: Plan) -> tuple[Alias, ...]:
+    """Return the aliases a Finch Logic plan reads before defining them."""
+    defined: set[Alias] = set()
+    arguments: dict[Alias, None] = {}
+    for body in plan.bodies:
+        match body:
+            case Query(Table(alias, _), rhs):
+                for node in PostOrderDFS(rhs):
+                    if isinstance(node, Table) and node.tns not in defined:
+                        arguments.setdefault(node.tns)
+                defined.add(alias)
+            case Produces(args):
+                for alias in args:
+                    if alias not in defined:
+                        arguments.setdefault(alias)
+    return tuple(arguments)
 
 
 @dataclass(eq=True, frozen=True)

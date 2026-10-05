@@ -49,12 +49,20 @@ class EagerOnlyOp(GlamOp):
         pass
 
 
+# Eager results are built with NumPy rather than Finch's eager interface, which
+# computes through the Julia runtime. Plans are compiled for the fills their
+# arguments are expected to have, and the interpreter can only give a tensor
+# that fill if Python owns its storage.
+
+
 class _ArangeOp(EagerOnlyOp):
     def evaluate(self, args: tuple[Any, ...]):
-        return finch.arange(*args)
+        return finch.asarray(np.arange(*args, dtype=np.int64)).with_fill(
+            self.fill_value(())
+        )
 
     def element_type(self, arg_types: tuple[Any, ...]):
-        return arg_types[0]
+        return ftype(np.int64)
 
     def fill_value(self, arg_fills: tuple[AbstractFill, ...]) -> AbstractFill:
         # arange is dense and therefore has no meaningful sparse background.
@@ -78,7 +86,10 @@ class _FillTensorOp(EagerOnlyOp):
 
 class _FullOp(EagerOnlyOp):
     def evaluate(self, args: tuple[Any, ...]):
-        return finch.full(*args)
+        shape, fill_value = args
+        # Like finch.full, the fill is the dynamic fill value.
+        result = finch.asarray(np.full(shape, fill_value))
+        return result.with_fill(DynamicFill(fill_value, ftype(fill_value)))
 
     def element_type(self, arg_types: tuple[Any, ...]):
         return arg_types[1]

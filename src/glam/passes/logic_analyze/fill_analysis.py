@@ -11,7 +11,6 @@ from collections.abc import Mapping
 
 from finch.algebra import DynamicFill, StaticFill, Tensor, as_fill
 from finch.finch_logic.nodes import merge_fill_value, reduce_fill_value
-from finch.symbolic import PostOrderDFS
 from finch.symbolic.dataflow import DataFlowAnalysis
 
 from ...ir.glam_op import EagerOnlyOp, infer_fill
@@ -26,6 +25,7 @@ from ...ir.logic_nodes import (
     Produces,
     Query,
     Table,
+    plan_arguments,
 )
 
 from ..passes import Pass, PassContext
@@ -91,24 +91,6 @@ class FillAnalysis(DataFlowAnalysis):
                 case Produces(args):
                     produced = args
         return {alias: fills[alias] for alias in produced}
-
-    @staticmethod
-    def plan_arguments(plan: Plan) -> tuple[Alias, ...]:
-        """Return the aliases a Finch Logic plan reads before defining them."""
-        defined: set[Alias] = set()
-        arguments: dict[Alias, None] = {}
-        for body in plan.bodies:
-            match body:
-                case Query(Table(alias, _), rhs):
-                    for node in PostOrderDFS(rhs):
-                        if isinstance(node, Table) and node.tns not in defined:
-                            arguments.setdefault(node.tns)
-                    defined.add(alias)
-                case Produces(args):
-                    for alias in args:
-                        if alias not in defined:
-                            arguments.setdefault(alias)
-        return tuple(arguments)
 
     def _transfer_statement(self, statement: LogicNode, current: dict[Alias, FillState]) -> None:
         match statement:
@@ -176,7 +158,7 @@ class FillAnalysis(DataFlowAnalysis):
                     before = self.fills_before[id(statement)]
                     fills[id(statement)] = {
                         alias: before[alias]
-                        for alias in self.plan_arguments(statement)
+                        for alias in plan_arguments(statement)
                         if alias in before
                     }
         return fills

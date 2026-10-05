@@ -1,6 +1,9 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
+from .passes.logic_compile.finch_jl_kernels import FinchJLKernelPass
+from .passes.logic_optimize.schedule import FinchLogicSchedulePass
 from .frontend.lark.parser import GlamParser
-from .interpreter import GlamInterpreter, PlanArgumentFills
+from .backend.scheduler import PlanKernels
+from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
 from .ir.logic_lowerer import FinchLogicLowerer
@@ -16,7 +19,14 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = ()
 
-LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (FillAnalysisPass(),)
+# Fill analysis runs again after scheduling, because the scheduled plans
+# replace the plans its results are keyed by.
+LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
+    FillAnalysisPass(),
+    FinchLogicSchedulePass(),
+    FillAnalysisPass(),
+    FinchJLKernelPass(),
+)
 
 
 class GlamExecutor:
@@ -29,23 +39,20 @@ class GlamExecutor:
             CORE_STATIC_PIPELINE, self.source_program, self.context
         )
         self.interpreter = GlamInterpreter()
-        # Logic IR programs and their plan argument fills, keyed by argument
-        # ftypes. Both are determined by the ftypes alone, and reusing the same
-        # plan objects lets the interpreter reuse its compiled kernels.
-        self.compiled_cache: dict[tuple, tuple[lgc.Function, PlanArgumentFills]] = {}
+        # Logic IR programs and their plan kernels, keyed by argument ftypes.
+        # Both are determined by the ftypes alone.
+        self.compiled_cache: dict[tuple, tuple[lgc.Function, PlanKernels]] = {}
 
-    def _compile(self, args: tuple) -> tuple[lgc.Function, PlanArgumentFills]:
+    def _compile(self, args: tuple) -> tuple[lgc.Function, PlanKernels]:
         self.context.set_runtime_args(args)
         core_program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
         program = FinchLogicLowerer()(core_program, args)
         program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
-        return program, self.context.get_result(FillAnalysisPass)
+        return program, self.context.get_result(FinchJLKernelPass)
 
     def __call__(self, *args):
         key = tuple(arg.ftype for arg in args)
         if key not in self.compiled_cache:
             self.compiled_cache[key] = self._compile(args)
-        self.program, plan_argument_fills = self.compiled_cache[key]
-        return self.interpreter(
-            self.program, *args, plan_argument_fills=plan_argument_fills
-        )
+        self.program, plan_kernels = self.compiled_cache[key]
+        return self.interpreter(self.program, *args, plan_kernels=plan_kernels)
