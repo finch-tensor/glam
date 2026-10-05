@@ -5,8 +5,8 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.op import EagerOnlyOp
-from ..ir.nodes import (
+from ..ir.glam_op import EagerOnlyOp
+from ..ir.glam_nodes import (
     Access,
     Alias,
     Body,
@@ -20,7 +20,6 @@ from ..ir.nodes import (
     IfElse,
     Literal,
     Node,
-    OpaqueFinchLogicPlan,
     Return,
     While,
 )
@@ -106,7 +105,7 @@ class EagerOpHoisting:
                 body = self._rewrite_body(Body(bodies))
                 return (*hoisted, ForLoop(index, rewritten, body.bodies))
 
-            case Return() | Break() | Continue() | OpaqueFinchLogicPlan():
+            case Return() | Break() | Continue():
                 return (statement,)
 
             case _:

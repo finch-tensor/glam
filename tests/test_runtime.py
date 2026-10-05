@@ -3,7 +3,7 @@ from finch.algebra import is_dynamic
 from finch.finch_logic import Plan, Produces
 
 import glam.runtime as runtime
-from glam.ir.nodes import Access, Einsum, OpaqueFinchLogicPlan, Return, While
+from glam.ir.logic_nodes import MapJoin, Query, Return, Table, While
 from glam.runtime import GlamExecutor
 
 
@@ -40,18 +40,17 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     assert received["args"] == arguments
 
     full_initialization, source_shape_initialization, initialization, loop, return_ = (
-        executor.program.body.bodies
+        executor.program.bodies
     )
-    assert isinstance(full_initialization, Einsum)
-    assert isinstance(source_shape_initialization, Einsum)
-    assert isinstance(initialization, OpaqueFinchLogicPlan)
-    assert isinstance(initialization.plan, Plan)
-    assert isinstance(initialization.plan.bodies[-1], Produces)
+    assert isinstance(full_initialization, Query)
+    assert isinstance(full_initialization.rhs, MapJoin)
+    assert isinstance(source_shape_initialization, Query)
+    assert isinstance(initialization, Plan)
+    assert isinstance(initialization.bodies[-1], Produces)
     assert isinstance(loop, While)
-    assert isinstance(loop.cond, Access)
-    assert isinstance(loop.bodies[0], OpaqueFinchLogicPlan)
-    assert isinstance(loop.bodies[0].plan, Plan)
-    assert isinstance(loop.bodies[0].plan.bodies[-1], Produces)
+    assert isinstance(loop.cond, Table)
+    assert isinstance(loop.bodies[0], Plan)
+    assert isinstance(loop.bodies[0].bodies[-1], Produces)
     assert isinstance(return_, Return)
 
 
@@ -92,6 +91,6 @@ def test_executor_reuses_lowered_plans_across_calls():
     )
 
     assert executor(finch.Scalar(1), finch.Scalar(2)).item() == 3
-    first_plan = executor.program.body.bodies[0]
+    first_plan = executor.program.bodies[0]
     assert executor(finch.Scalar(3), finch.Scalar(4)).item() == 7
-    assert executor.program.body.bodies[0] is first_plan
+    assert executor.program.bodies[0] is first_plan

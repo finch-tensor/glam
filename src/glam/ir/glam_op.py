@@ -7,7 +7,7 @@ import finch
 import numpy as np
 from finch.algebra import AbstractFill, DynamicFill, StaticFill, apply_fill, ftype
 
-from . import nodes as glm
+from . import glam_nodes as glm
 
 
 class GlamOp(ABC):

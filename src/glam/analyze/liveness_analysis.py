@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ..ir.nodes import Access, Alias, Call, Einsum, Expression, Node, Return
+from ..ir.glam_nodes import Access, Alias, Call, Einsum, Expression, Node, Return
 
 
 def get_variables_in_expr(expression: Expression) -> set[Alias]:

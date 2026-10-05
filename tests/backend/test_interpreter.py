@@ -2,31 +2,27 @@ from collections.abc import Iterator
 from unittest.mock import Mock
 
 import finch
-from finch import ffuncs
 from finch.algebra import DynamicFill, is_dynamic
 from finch.autoschedule import INTERPRET_NOTATION
-from finch.finch_logic import Alias as LogicAlias
-from finch.finch_logic import Plan, Produces
 
 import glam.interpreter as interpreter
 from glam.interpreter import GlamInterpreter
-from glam.ir.metadata import FILL
-from glam.ir.op import full
-from glam.ir.nodes import (
-    Access,
+from glam.ir.glam_op import full
+from glam.ir.logic_nodes import (
     Alias,
-    Body,
     Break,
     Continue,
-    Call,
-    Einsum,
+    Field,
     ForLoop,
     Function,
     IfElse,
-    Index,
     Literal,
-    OpaqueFinchLogicPlan,
+    MapJoin,
+    Plan,
+    Produces,
+    Query,
     Return,
+    Table,
     While,
 )
 
@@ -49,7 +45,7 @@ class FakeScheduler:
 
 def test_interpreter_evaluates_lowered_control_flow(monkeypatch):
     condition = Alias("condition")
-    plan = OpaqueFinchLogicPlan(Plan((Produces((LogicAlias(condition.name),)),)))
+    plan = Plan((Produces((condition,)),))
     results: Iterator[tuple[finch.Tensor, ...]] = iter(
         ((finch.Scalar(True),), (finch.Scalar(False),))
     )
@@ -61,17 +57,15 @@ def test_interpreter_evaluates_lowered_control_flow(monkeypatch):
     function = Function(
         Literal("f"),
         (Alias("n"),),
-        Body(
-            (
-                plan,
-                While(Access(condition, ()), (plan, Continue())),
-                ForLoop(Index("i"), Access(Alias("n"), ()), (Break(),)),
-                IfElse(
-                    Access(condition, ()),
-                    (Break(),),
-                    (Return((condition,)),),
-                ),
-            )
+        (
+            plan,
+            While(Table(condition, ()), (plan, Continue())),
+            ForLoop(Field("i"), Table(Alias("n"), ()), (Break(),)),
+            IfElse(
+                Table(condition, ()),
+                (Break(),),
+                (Return((condition,)),),
+            ),
         ),
     )
 
@@ -82,23 +76,22 @@ def test_interpreter_evaluates_lowered_control_flow(monkeypatch):
 
 def test_interpreter_binds_dynamic_scalar_plan_output_before_scheduling(monkeypatch):
     t = Alias("t")
-    plan = OpaqueFinchLogicPlan(
-        Plan((Produces((LogicAlias(t.name),)),)),
-        metadata=((FILL, ((t.name, DynamicFill(0)),)),),
-    )
-    function = Function(Literal("f"), (), Body((plan, Return((t,)))))
+    plan = Plan((Produces((t,)),))
+    function = Function(Literal("f"), (), (plan, Return((t,))))
 
     received = {}
 
     def run(_, bindings):
         received.update(bindings)
-        return (bindings[LogicAlias(t.name)],)
+        return (bindings[t],)
 
     monkeypatch.setattr(interpreter, "COMPILE_GLAM", FakeScheduler(run))
-    result = GlamInterpreter()(function)
+    result = GlamInterpreter()(
+        function, plan_output_fills={id(plan): {t: DynamicFill(0)}}
+    )
 
     assert result.item() == 0
-    assert is_dynamic(received[LogicAlias(t.name)].ftype.fill_value)
+    assert is_dynamic(received[t].ftype.fill_value)
     assert is_dynamic(result.ftype.fill_value)
 
 
@@ -107,16 +100,12 @@ def test_interpreter_uses_glam_scheduler_for_eager_operations(monkeypatch):
     function = Function(
         Literal("f"),
         (),
-        Body(
-            (
-                Einsum(
-                    Literal(ffuncs.overwrite),
-                    values,
-                    (Index("i"),),
-                    Call(Literal(full), (Literal(3), Literal(2.0))),
-                ),
-                Return((values,)),
-            )
+        (
+            Query(
+                Table(values, (Field("i"),)),
+                MapJoin(Literal(full), (Literal(3), Literal(2.0))),
+            ),
+            Return((values,)),
         ),
     )
     calls = []
@@ -135,14 +124,8 @@ def test_interpreter_uses_glam_scheduler_for_eager_operations(monkeypatch):
 
 def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan(monkeypatch):
     value = Alias("value")
-    plan = OpaqueFinchLogicPlan(
-        Plan((Produces((LogicAlias(value.name),)),))
-    )
-    function = Function(
-        Literal("f"),
-        (value,),
-        Body((plan, plan, Return((value,)))),
-    )
+    plan = Plan((Produces((value,)),))
+    function = Function(Literal("f"), (value,), (plan, plan, Return((value,))))
     kernel = Mock(return_value=(finch.Scalar(3),))
     produces_calls = 0
     infer_shape_calls = 0
@@ -168,9 +151,9 @@ def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan(monkeypatch
 
         def run_with_kernel(self, received_plan, bindings):
             self.calls += 1
-            assert received_plan is plan.plan
-            assert tuple(bindings) == (LogicAlias(value.name),)
-            assert bindings[LogicAlias(value.name)].item() == 1
+            assert received_plan is plan
+            assert tuple(bindings) == (value,)
+            assert bindings[value].item() == 1
             return (finch.Scalar(2),), kernel, tuple(bindings.values()), len(bindings)
 
     scheduler = Scheduler()
@@ -187,13 +170,13 @@ def test_interpreter_reuses_cached_finch_jl_kernel_for_repeated_plan(monkeypatch
 
 def test_interpreter_makes_arguments_dynamic_when_analysis_expects_it(monkeypatch):
     t = Alias("t")
-    plan = OpaqueFinchLogicPlan(Plan((Produces((LogicAlias(t.name),)),)))
-    function = Function(Literal("f"), (t,), Body((plan, Return((t,)))))
+    plan = Plan((Produces((t,)),))
+    function = Function(Literal("f"), (t,), (plan, Return((t,))))
     received = {}
 
     def run(_, bindings):
         received.update(bindings)
-        return (bindings[LogicAlias(t.name)],)
+        return (bindings[t],)
 
     monkeypatch.setattr(interpreter, "COMPILE_GLAM", FakeScheduler(run))
     argument = finch.ConstantScalar(0)
@@ -201,8 +184,8 @@ def test_interpreter_makes_arguments_dynamic_when_analysis_expects_it(monkeypatc
     result = GlamInterpreter()(
         function,
         argument,
-        plan_argument_fills={id(plan.plan): {t: DynamicFill(0)}},
+        plan_argument_fills={id(plan): {t: DynamicFill(0)}},
     )
 
-    assert is_dynamic(received[LogicAlias(t.name)].ftype.fill_value)
+    assert is_dynamic(received[t].ftype.fill_value)
     assert result.item() == 0

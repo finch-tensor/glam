@@ -3,7 +3,7 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.nodes import (
+from ..ir.glam_nodes import (
     Access,
     Alias,
     Body,
@@ -17,11 +17,10 @@ from ..ir.nodes import (
     IfElse,
     Literal,
     Node,
-    OpaqueFinchLogicPlan,
     Return,
     While,
 )
-from ..ir.op import EagerOnlyOp
+from ..ir.glam_op import EagerOnlyOp
 
 
 class EagerArgHoisting:
@@ -132,9 +131,6 @@ class EagerArgHoisting:
             case Einsum(op, tensor, indices, expression):
                 expression, eager_args = self._hoist_eager_arguments(expression)
                 return (*eager_args, Einsum(op, tensor, indices, expression)), True
-
-            case OpaqueFinchLogicPlan():
-                return (statement,), True
 
             case _:
                 raise NotImplementedError(

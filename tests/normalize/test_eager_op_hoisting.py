@@ -1,7 +1,7 @@
 from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.nodes import Access, Call, Einsum, While
+from glam.ir.glam_nodes import Access, Call, Einsum, While
 from glam.normalize.eager_op_hoisting import EagerOpHoisting
 
 
