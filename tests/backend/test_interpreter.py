@@ -14,12 +14,12 @@ from glam.ir.logic_nodes import (
     Alias,
     Break,
     Continue,
+    EagerQuery,
     Field,
     ForLoop,
     Function,
     IfElse,
     Literal,
-    MapJoin,
     Plan,
     Produces,
     Query,
@@ -84,9 +84,8 @@ def test_interpreter_evaluates_eager_operations_to_python_tensors():
         Literal("f"),
         (),
         (
-            Query(
-                Table(values, (Field("i"),)),
-                MapJoin(Literal(full), (Literal(3), Literal(2.0))),
+            EagerQuery(
+                Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
             ),
             Return((values,)),
         ),

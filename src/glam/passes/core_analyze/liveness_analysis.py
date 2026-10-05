@@ -2,7 +2,18 @@ from __future__ import annotations
 
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ...ir.glam_nodes import Access, Alias, Call, Einsum, Expression, Node, Return
+from ...ir.glam_nodes import (
+    Access,
+    Alias,
+    Call,
+    Einsum,
+    Expression,
+    Function,
+    Node,
+    Return,
+)
+from ..cfg_builder import glam_build_cfg
+from ..passes import Pass, PassContext
 
 
 def get_variables_in_expr(expression: Expression) -> set[Alias]:
@@ -66,3 +77,25 @@ class LivenessAnalysis(DataFlowAnalysis):
 
     def direction(self) -> str:
         return "backward"
+
+
+class LivenessAnalysisPass(Pass[Function]):
+    """Pass that computes the aliases live on exit from each basic block."""
+
+    def run(self, program: Function, context: PassContext) -> Function:
+        cfg = glam_build_cfg(program)
+        analysis = LivenessAnalysis(cfg)
+        analysis.analyze()
+
+        # In a backward analysis the input state holds at the end of the block.
+        context.set_result(
+            self,
+            {
+                # The first statement is a reliable identifier for a block since
+                # blocks get recreated but their contents are unchanged. 
+                id(block.statements[0]): frozenset(analysis.input_states[block.id])
+                for block in cfg.blocks.values()
+                if block.statements
+            },
+        )
+        return program

@@ -2,7 +2,11 @@ import finch
 import numpy as np
 from finch.algebra import DynamicFill, ffuncs, is_dynamic
 
-from glam.backend.scheduler import COMPILE_GLAM_PLAN, SCHEDULE_GLAM
+from glam.backend.scheduler import (
+    COMPILE_GLAM_PLAN,
+    CROWS_NEST_SCHEDULER,
+    CROWS_NEST_STATS,
+)
 from glam.ir.logic_nodes import (
     Alias,
     Field,
@@ -31,7 +35,9 @@ def test_plan_compiler_compiles_scheduled_plans_for_dynamic_fills():
         )
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
-    scheduled, ftypes = SCHEDULE_GLAM(plan, {A: argument.ftype})
+    _, ftypes, _, scheduled = CROWS_NEST_SCHEDULER(
+        plan, {A: argument.ftype}, {}, CROWS_NEST_STATS
+    )
     compiled = COMPILE_GLAM_PLAN(
         scheduled,
         {A: argument.ftype},

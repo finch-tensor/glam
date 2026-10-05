@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 from finch.algebra import (
     FType,
     Tensor,
@@ -26,10 +24,11 @@ from finch.finch_logic import (
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
 
 from ..passes.cfg_builder import glam_build_cfg
-from ..passes.core_analyze.liveness_analysis import LivenessAnalysis
-from .glam_op import EagerOnlyOp, GlamOp
-from . import logic_nodes as lgc
-from .glam_nodes import (
+from ..passes.core_analyze.liveness_analysis import LivenessAnalysisPass
+from ..passes.passes import PassContext
+from ..ir.glam_op import EagerGlamOp
+from ..ir import logic_nodes as lgc
+from ..ir.glam_nodes import (
     Access,
     Alias as GlamAlias,
     Body,
@@ -52,7 +51,7 @@ class FinchLogicLowerer:
     """Lower a Glam IR function to the Logic IR.
 
     Each basic block of ordinary Einsums becomes one Finch Logic ``Plan``.
-    Eager-only Einsums become standalone ``Query`` statements, and Glam control
+    Eager-only Einsums become ``EagerQuery`` statements, and Glam control
     flow becomes the equivalent Logic IR control flow.
     """
 
@@ -63,7 +62,7 @@ class FinchLogicLowerer:
     def _is_eager_only_statement(statement: Einsum) -> bool:
         return (
             isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, EagerOnlyOp)
+            and isinstance(statement.arg.op.val, EagerGlamOp)
         )
 
     def _compile_expression(self, expression: Expression) -> LogicExpression:
@@ -98,7 +97,7 @@ class FinchLogicLowerer:
                 return self.element_types[Alias(tns.name)]
             case Call(GlamLiteral(op), args):
                 arg_types = tuple(self._expression_type(arg) for arg in args)
-                if isinstance(op, GlamOp):
+                if isinstance(op, EagerGlamOp):
                     return op.element_type(arg_types)
                 return return_type(op.ftype, *arg_types)
             case _:
@@ -149,19 +148,26 @@ class FinchLogicLowerer:
         queries.append(Produces(outputs))
         return Plan(tuple(queries))
 
-    def _compile_eager_einsum(self, einsum: Einsum) -> Query:
-        """Lower an eager-only Einsum to a standalone Query for the interpreter."""
+    def _compile_eager_einsum(self, einsum: Einsum) -> lgc.EagerQuery:
+        """Lower an eager-only Einsum to an EagerQuery for the interpreter."""
         if einsum.op.val is not ffuncs.overwrite:
             raise ValueError("Eager-only operations must be overwrite assignments")
         self.element_types[Alias(einsum.tns.name)] = self._expression_type(einsum.arg)
-        return Query(
+        call = self._compile_expression(einsum.arg)
+        if not isinstance(call, MapJoin):
+            raise ValueError("Eager-only operations must call an eager operation")
+        return lgc.EagerQuery(
             Table(Alias(einsum.tns.name), tuple(Field(idx.name) for idx in einsum.idxs)),
-            self._compile_expression(einsum.arg),
+            call.op,
+            call.args,
         )
 
-    def __call__(
-        self, program: Function, args: tuple[Any, ...] = ()
-    ) -> lgc.Function:
+    def __call__(self, program: Function, context: PassContext) -> lgc.Function:
+        """Lower ``program`` using the runtime arguments in ``context``.
+
+        ``LivenessAnalysisPass`` must already have run on ``program``.
+        """
+        args = context.args or ()
         if len(args) != len(program.args):
             raise TypeError(
                 f"{program.name.val} expects {len(program.args)} arguments, got {len(args)}"
@@ -174,8 +180,9 @@ class FinchLogicLowerer:
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
         cfg = glam_build_cfg(program)
-        liveness = LivenessAnalysis(cfg)
-        liveness.analyze()
+        live_out: dict[int, frozenset[GlamAlias]] = context.get_result(
+            LivenessAnalysisPass
+        )
         lowered_by_first_statement: dict[int, LogicStatement] = {}
         lowered_statements: set[int] = set()
 
@@ -193,7 +200,7 @@ class FinchLogicLowerer:
                 lowered: LogicStatement = self._compile_eager_einsum(statement)
             else:
                 lowered = self._compile_statements(
-                    statements, set(liveness.input_states[block.id])
+                    statements, set(live_out[id(statements[0])])
                 )
             lowered_by_first_statement[id(statements[0])] = lowered
             lowered_statements.update(id(statement) for statement in statements)

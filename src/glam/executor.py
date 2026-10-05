@@ -1,29 +1,32 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .passes.logic_compile.finch_jl_kernels import FinchJLKernelPass
-from .passes.logic_optimize.schedule import FinchLogicSchedulePass
+from .compile.jl_lowerer import FinchJLKernelPass
+from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from .frontend.lark.parser import GlamParser
 from .backend.scheduler import PlanKernels
 from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
-from .ir.logic_lowerer import FinchLogicLowerer
-from .passes.core_normalize.eager_arg_hoisting import EagerArgHoisting
-from .passes.core_normalize.eager_op_hoisting import EagerOpHoisting
+from .compile.logic_lowerer import FinchLogicLowerer
+from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
+from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.passes import Pass, PassContext, run_pipeline
 
 
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    EagerOpHoisting(),
-    EagerArgHoisting(),
+    EagerExprHoisting(),
 )
 
-CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = ()
+# Liveness analysis runs last, because the lowerer looks up its results by
+# the statements of the program it lowers.
+CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    LivenessAnalysisPass(),
+)
 
 # Fill analysis runs again after scheduling, because the scheduled plans
 # replace the plans its results are keyed by.
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
     FillAnalysisPass(),
-    FinchLogicSchedulePass(),
+    CrowsNestSchedulerPass(),
     FillAnalysisPass(),
     FinchJLKernelPass(),
 )
@@ -46,7 +49,7 @@ class GlamExecutor:
     def _compile(self, args: tuple) -> tuple[lgc.Function, PlanKernels]:
         self.context.set_runtime_args(args)
         core_program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
-        program = FinchLogicLowerer()(core_program, args)
+        program = FinchLogicLowerer()(core_program, self.context)
         program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
         return program, self.context.get_result(FinchJLKernelPass)
 

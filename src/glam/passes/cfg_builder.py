@@ -1,14 +1,8 @@
 """Build control-flow graphs for the Glam and Logic IRs.
 
-Both IRs share the same structured control flow, so ``CFGBuilder`` builds the
+Both IRs share the same structured control flow, so CFGBuilder builds the
 graph for loops, branches, and terminators, and each IR's builder decides how
-its own statements are placed into basic blocks. Loop and branch predicates,
-terminators, and control-flow joins form their own CFG boundaries.
-
-In the Glam IR, contiguous ordinary Einsums with no control-flow boundary
-share a basic block. Each eager-only Einsum occupies its own basic block, with
-separate predecessor and successor blocks, so it can be interpreted without
-splitting Finch Logic plans.
+its own statements are placed into basic blocks.
 """
 
 from __future__ import annotations
@@ -30,7 +24,7 @@ from ..ir.glam_nodes import (
     Return,
     While,
 )
-from ..ir.glam_op import EagerOnlyOp
+from ..ir.glam_op import EagerGlamOp
 
 # A node of either IR; the shared builder only inspects control-flow structure.
 IRNode = Node | lgc.LogicNode
@@ -176,7 +170,7 @@ class GlamCFGBuilder(CFGBuilder):
     def _is_eager_only_einsum(statement: Einsum) -> bool:
         return (
             isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, EagerOnlyOp)
+            and isinstance(statement.arg.op.val, EagerGlamOp)
         )
 
     def _build(
@@ -221,11 +215,7 @@ def glam_build_cfg(function: Function) -> ControlFlowGraph:
 
 
 class LogicCFGBuilder(CFGBuilder):
-    """Build a control-flow graph from a Logic IR function.
-
-    Each eager ``Query`` occupies its own basic block, as eager-only Einsums do
-    in the Glam IR. Finch Logic ``Plan``s are emitted into the current block.
-    """
+    """Build a control-flow graph from a Logic IR function."""
 
     def _build(
         self,
@@ -237,7 +227,7 @@ class LogicCFGBuilder(CFGBuilder):
         match node:
             case lgc.Plan():
                 self._emit(node)
-            case lgc.Query():
+            case lgc.EagerQuery():
                 self._emit_isolated(node)
             case lgc.Return():
                 self._build_jump(node, return_block, "return")
