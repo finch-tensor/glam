@@ -2,7 +2,7 @@
 
 from .scheduler import (
     COMPILE_GLAM,
-    COMPILE_GLAM_PLAN,
+    COMPILE_JL,
     CROWS_NEST_SCHEDULER,
     CROWS_NEST_STATS,
     CompiledPlan,
@@ -12,7 +12,7 @@ from .scheduler import (
 
 __all__ = [
     "COMPILE_GLAM",
-    "COMPILE_GLAM_PLAN",
+    "COMPILE_JL",
     "CROWS_NEST_SCHEDULER",
     "CROWS_NEST_STATS",
     "CompiledPlan",

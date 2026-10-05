@@ -21,8 +21,6 @@ from finch.finch_logic import (
     Field,
     LogicSimplify,
     MockLogicLoader,
-    Plan,
-    Produces,
 )
 
 # The ftypes the scheduler gave the aliases of each plan, keyed by ``id(plan)``.
@@ -65,45 +63,9 @@ class CompiledPlan:
         return tuple(destinations)
 
 
-class GlamPlanCompiler:
-    """Compile a plan optimized by ``CROWS_NEST_SCHEDULER`` to a Finch Julia kernel.
-
-    The plan is already scheduled, so it is lowered directly to Finch Julia
-    without being scheduled again.
-    """
-
-    def __init__(self, runtime: DefaultFinchJLRuntime):
-        self.compiler = LogicCompiler(FinchJLCompiler(runtime))
-        self.stats_factory = FDStatsFactory()
-
-    def __call__(
-        self,
-        plan: Plan,
-        arguments: dict[Alias, TensorFType],
-        defined: dict[Alias, TensorFType],
-    ) -> CompiledPlan:
-        """Compile ``plan`` for the ftypes of the aliases it reads before
-        defining them, and the scheduled ftypes of the aliases it defines."""
-        # The scheduled fills of the defined aliases are those known when
-        # lowering. Infer them from the argument fills instead.
-        fills = plan.infer_fill_value(
-            {alias: ftype.fill_value for alias, ftype in arguments.items()}
-        )
-        defined = {
-            alias: ftype.with_fill(fills[alias]) for alias, ftype in defined.items()
-        }
-        lib, _, shape_vars, _ = self.compiler(
-            plan, arguments | defined, {}, self.stats_factory
-        )
-        (produces,) = (body for body in plan.bodies if isinstance(body, Produces))
-        return CompiledPlan(
-            lib.main, arguments, produces.args, defined, shape_vars
-        )
-
-
 # Kernels compiled for plans and for eager operations share one runtime, so
 # the Julia storage of their results can be passed between them.
-_RUNTIME = DefaultFinchJLRuntime()
+JL_RUNTIME = DefaultFinchJLRuntime()
 
 # TODO: Use the dense default formatter temporarily so reductions materialize
 # dense outputs instead of SparseHash scratch tensors. Revert to FDFormatter
@@ -114,7 +76,7 @@ COMPILE_GLAM = LogicNormalizer(
         DefaultLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(LogicCompiler(FinchJLCompiler(_RUNTIME)))
+                    DefaultLogicFormatter(LogicCompiler(FinchJLCompiler(JL_RUNTIME)))
                 )
             )
         ),
@@ -131,5 +93,6 @@ CROWS_NEST_SCHEDULER = DefaultLogicFactorizer(
 )
 CROWS_NEST_STATS = FDStatsFactory()
 
-# Compiles the plans CROWS_NEST_SCHEDULER optimized.
-COMPILE_GLAM_PLAN = GlamPlanCompiler(_RUNTIME)
+# Compiles the plans CROWS_NEST_SCHEDULER optimized. They are already
+# scheduled, so they are lowered directly to Finch Julia.
+COMPILE_JL = LogicCompiler(FinchJLCompiler(JL_RUNTIME))

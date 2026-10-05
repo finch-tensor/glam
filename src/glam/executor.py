@@ -1,5 +1,5 @@
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .compile.jl_lowerer import FinchJLKernelPass
+from .compile.jl_lowerer import JLLowerer
 from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from .frontend.lark.parser import GlamParser
 from .backend.scheduler import PlanKernels
@@ -22,13 +22,9 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LivenessAnalysisPass(),
 )
 
-# Fill analysis runs again after scheduling, because the scheduled plans
-# replace the plans its results are keyed by.
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
     FillAnalysisPass(),
     CrowsNestSchedulerPass(),
-    FillAnalysisPass(),
-    FinchJLKernelPass(),
 )
 
 
@@ -53,7 +49,10 @@ class GlamExecutor:
             core_program, args, self.context.get_result(LivenessAnalysisPass)
         )
         program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
-        return program, self.context.get_result(FinchJLKernelPass)
+        plan_kernels = JLLowerer()(
+            program, self.context.get_result(CrowsNestSchedulerPass)
+        )
+        return program, plan_kernels
 
     def __call__(self, *args):
         key = tuple(arg.ftype for arg in args)

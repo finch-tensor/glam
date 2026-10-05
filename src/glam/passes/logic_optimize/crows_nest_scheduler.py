@@ -84,8 +84,10 @@ class CrowsNestScheduler:
                 )
             arguments[alias] = arguments[alias].with_fill(fill)
             
-        # The default factorizer, loop orderer, and formatter do not consult
-        # tensor statistics, so no statistics are needed for the arguments.
+        # The Crows nest scheduler affects inputs and outputs as follows
+        # 1. can reduce the number of input arguments from dead code elimination
+        # 2. keeps number of output arguments the same but the arguments
+        #    themselves can change due to copy propagation.
         _, ftypes, _, optimized = CROWS_NEST_SCHEDULER(
             plan, arguments, {}, CROWS_NEST_STATS
         )
