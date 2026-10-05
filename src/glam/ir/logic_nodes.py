@@ -35,7 +35,6 @@ __all__ = [
     "ControlFlow",
     "EagerQuery",
     "Field",
-    "ForLoop",
     "Function",
     "IfElse",
     "Literal",
@@ -124,14 +123,14 @@ class Return(ControlFlow):
 
 @dataclass(eq=True, frozen=True)
 class While(ControlFlow):
-    cond: LogicExpression
+    cond: Table | Literal
     bodies: tuple[LogicNode, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         if len(children) < 2:
             raise ValueError("While expects at least 2 children (condition + body)")
-        cond = cast(LogicExpression, children[0])
+        cond = cast(Table | Literal, children[0])
         bodies = cast(tuple[LogicNode, ...], children[1:])
         return cls(cond, bodies)
 
@@ -141,28 +140,8 @@ class While(ControlFlow):
 
 
 @dataclass(eq=True, frozen=True)
-class ForLoop(ControlFlow):
-    index: Field
-    iterable: LogicExpression
-    bodies: tuple[LogicNode, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) < 3:
-            raise ValueError("ForLoop expects at least 3 children (index + iterable + body)")
-        index = cast(Field, children[0])
-        iterable = cast(LogicExpression, children[1])
-        bodies = cast(tuple[LogicNode, ...], children[2:])
-        return cls(index, iterable, bodies)
-
-    @property
-    def children(self):
-        return [self.index, self.iterable, *self.bodies]
-
-
-@dataclass(eq=True, frozen=True)
 class IfElse(ControlFlow):
-    cond: LogicExpression
+    cond: Table | Literal
     if_bodies: tuple[LogicNode, ...]
     else_bodies: tuple[LogicNode, ...]
 
@@ -170,7 +149,7 @@ class IfElse(ControlFlow):
     def from_children(cls, *children: Term) -> Self:
         if len(children) != 3:
             raise ValueError("IfElse expects 3 children (condition + if body + else body)")
-        cond = cast(LogicExpression, children[0])
+        cond = cast(Table | Literal, children[0])
         if_bodies = cast(tuple[LogicNode, ...], children[1])
         else_bodies = cast(tuple[LogicNode, ...], children[2])
         return cls(cond, if_bodies, else_bodies)
@@ -235,11 +214,6 @@ class LogicIRPrinterContext(LogicPrinterContext):
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")
-                self._bodies(bodies)
-                self.exec(f"{feed}end")
-                return None
-            case ForLoop(index, iterable, bodies):
-                self.exec(f"{feed}for {self(index)} in {self(iterable)}")
                 self._bodies(bodies)
                 self.exec(f"{feed}end")
                 return None

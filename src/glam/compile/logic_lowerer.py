@@ -35,7 +35,6 @@ from ..ir.glam_nodes import (
     Continue,
     Einsum,
     Expression,
-    ForLoop,
     Function,
     IfElse,
     Literal as GlamLiteral,
@@ -217,14 +216,6 @@ class LogicLowerer:
                 case While(cond, bodies):
                     return (
                         lgc.While(self._compile_expression(cond), lower_bodies(bodies)),
-                    )
-                case ForLoop(index, iterable, bodies):
-                    return (
-                        lgc.ForLoop(
-                            Field(index.name),
-                            self._compile_expression(iterable),
-                            lower_bodies(bodies),
-                        ),
                     )
                 case IfElse(cond, if_bodies, else_bodies):
                     return (

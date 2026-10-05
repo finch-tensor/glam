@@ -23,7 +23,6 @@ from ...ir.logic_nodes import (
     Alias,
     EagerQuery,
     Field,
-    ForLoop,
     Function,
     IfElse,
     Literal,
@@ -61,8 +60,6 @@ class CrowsNestScheduler:
                 return Function(name, args, tuple(map(self.rewrite, bodies)))
             case While(cond, bodies):
                 return While(cond, tuple(map(self.rewrite, bodies)))
-            case ForLoop(index, iterable, bodies):
-                return ForLoop(index, iterable, tuple(map(self.rewrite, bodies)))
             case IfElse(cond, if_bodies, else_bodies):
                 return IfElse(
                     cond,

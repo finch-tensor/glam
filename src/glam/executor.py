@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
 from .compile.jl_lowerer import JLLowerer, PlanKernels
 from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
@@ -27,6 +29,17 @@ LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
 )
 
 
+@dataclass(eq=True, frozen=True)
+class RuntimeCacheKey:
+    """Key for compiled programs, determined by the runtime arguments."""
+
+    arg_ftypes: tuple
+
+    @classmethod
+    def from_args(cls, args: tuple) -> "RuntimeCacheKey":
+        return cls(arg_ftypes=tuple(arg.ftype for arg in args))
+
+
 class GlamExecutor:
     """Runtime entry point for a GLAM program."""
 
@@ -37,9 +50,8 @@ class GlamExecutor:
             CORE_STATIC_PIPELINE, self.source_program, self.context
         )
         self.interpreter = GlamInterpreter()
-        # Logic IR programs and their plan kernels, keyed by argument ftypes.
-        # Both are determined by the ftypes alone.
-        self.compiled_cache: dict[tuple, tuple[lgc.Function, PlanKernels]] = {}
+
+        self.compiled_cache: dict[RuntimeCacheKey, tuple[lgc.Function, PlanKernels]] = {}
 
     def _compile(self, args: tuple) -> tuple[lgc.Function, PlanKernels]:
         self.context.set_runtime_args(args)
@@ -54,8 +66,13 @@ class GlamExecutor:
         return program, plan_kernels
 
     def __call__(self, *args):
-        key = tuple(arg.ftype for arg in args)
+        key = RuntimeCacheKey.from_args(args)
         if key not in self.compiled_cache:
-            self.compiled_cache[key] = self._compile(args)
+            program, plan_kernels = self._compile(args)
+            # Validate that the interpreter can run the compiled code
+            self.interpreter.validate_inputs(
+                program, *args, plan_kernels=plan_kernels
+            )
+            self.compiled_cache[key] = (program, plan_kernels)
         self.program, plan_kernels = self.compiled_cache[key]
         return self.interpreter(self.program, *args, plan_kernels=plan_kernels)

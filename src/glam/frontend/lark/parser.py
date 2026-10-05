@@ -41,9 +41,8 @@ lark_parser = Lark(
     func_args: (TNS ",")* TNS?
     program: statement*
     block: statement*
-    ?statement: while | for_loop | if_else | break | continue | return | einsum
+    ?statement: while | if_else | break | continue | return | einsum
     while: WHILE expr block END
-    for_loop: FOR IDX IN expr block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
     continue: CONTINUE
@@ -104,8 +103,6 @@ lark_parser = Lark(
     infinity_literal: INF | NEG_INF
 
     WHILE: "while"
-    FOR: "for"
-    IN: "in"
     IF: "if"
     ELSE: "else"
     BREAK: "break"
@@ -292,22 +289,6 @@ class GlamParser:
             ):
                 cond = self._parse_einsum_expr(cond_tree)
                 return glm.While(bodies=self._parse_loop_block(loop_body), cond=cond)
-
-            case Tree(
-                "for_loop",
-                [
-                    Token("FOR", _),
-                    index,
-                    Token("IN", _),
-                    iterable_tree,
-                    Tree("block", loop_body),
-                    Token("END", _),
-                ],
-            ):
-                iterable = self._parse_einsum_expr(iterable_tree)
-                return glm.ForLoop(
-                    glm.Index(index.value), iterable, self._parse_loop_block(loop_body)
-                )
 
             case Tree(
                 "if_else",

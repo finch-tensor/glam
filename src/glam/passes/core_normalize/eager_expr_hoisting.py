@@ -12,7 +12,6 @@ from ...ir.glam_nodes import (
     Continue,
     Einsum,
     Expression,
-    ForLoop,
     Function,
     IfElse,
     Literal,
@@ -120,21 +119,10 @@ class EagerExprHoisting(Pass[Function]):
                     statements.append(self._evaluate_condition(alias, condition))
                     statements.append(While(Access(alias, ()), loop_bodies))
 
-                case ForLoop(index, iterable, loop_bodies):
-                    iterable, eager_args = self._hoist_eager_calls(iterable, ())
-                    statements.extend(eager_args)
-                    # The iterable is evaluated through finch-logic, which
-                    # cannot run an eager call inline.
-                    if self._is_eager_call(iterable):
-                        iterable, assignment = self._materialize(iterable, ())
-                        statements.append(assignment)
-                    loop_bodies, _ = self._rewrite(loop_bodies)
-                    statements.append(ForLoop(index, iterable, loop_bodies))
-
                 case Continue():
                     # The enclosing while reads a precomputed condition alias,
                     # so recompute it before jumping back to the loop header.
-                    # loop_condition is None inside for loops and outside loops.
+                    # loop_condition is None outside loops.
                     if loop_condition is not None:
                         alias, condition, eager_args = loop_condition
                         statements.extend(eager_args)

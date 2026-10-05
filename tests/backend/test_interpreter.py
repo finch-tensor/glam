@@ -16,7 +16,6 @@ from glam.ir.logic_nodes import (
     Continue,
     EagerQuery,
     Field,
-    ForLoop,
     Function,
     IfElse,
     Literal,
@@ -36,10 +35,22 @@ class FakeCompiledPlan:
     kernel: Callable
     arguments: dict = field(default_factory=dict)
     produced: tuple = ()
-    defined: dict = field(default_factory=dict)
 
-    def destinations(self, arguments):
-        return tuple(finch.Scalar(0) for _ in self.defined)
+
+@pytest.fixture(autouse=True)
+def fake_unallocated_tensors(monkeypatch):
+    """Give unbound kernel arguments Python scalars, as fake plans have no runtime."""
+
+    def materialize(compiled, bound):
+        return {
+            alias: finch.Scalar(0)
+            for alias in compiled.arguments
+            if alias not in bound
+        }
+
+    monkeypatch.setattr(
+        GlamInterpreter, "_materialize_unallocated_tensors", staticmethod(materialize)
+    )
 
 
 def test_interpreter_evaluates_lowered_control_flow():
@@ -52,8 +63,8 @@ def test_interpreter_evaluates_lowered_control_flow():
     )
     compiled = FakeCompiledPlan(
         lambda *_: next(results),
+        arguments={condition: finch.Scalar(True).ftype},
         produced=(condition,),
-        defined={condition: finch.Scalar(True).ftype},
     )
 
     function = Function(
@@ -62,7 +73,6 @@ def test_interpreter_evaluates_lowered_control_flow():
         (
             plan,
             While(Table(condition, ()), (plan, Continue())),
-            ForLoop(Field("i"), Table(Alias("n"), ()), (Break(),)),
             IfElse(
                 Table(condition, ()),
                 (Break(),),
@@ -91,7 +101,7 @@ def test_interpreter_evaluates_eager_operations_to_python_tensors():
         ),
     )
 
-    result = GlamInterpreter()(function)
+    result = GlamInterpreter()(function, plan_kernels={})
 
     # Python owns the storage, so plans can give the result the fill they
     # were compiled for.
@@ -101,30 +111,27 @@ def test_interpreter_evaluates_eager_operations_to_python_tensors():
     assert result.ftype.fill_value.value == 2.0
 
 
-def test_interpreter_passes_destinations_only_on_a_plans_first_evaluation():
+def test_interpreter_leases_unbound_arguments_on_every_evaluation():
     value, temporary = Alias("value"), Alias("temporary")
     plan = Plan((Produces((value,)),))
     function = Function(Literal("f"), (value,), (plan, plan, Return((value,))))
     kernel = Mock(side_effect=[(finch.Scalar(2),), (finch.Scalar(3),)])
     compiled = FakeCompiledPlan(
         kernel,
-        arguments={value: finch.Scalar(1).ftype},
+        arguments={value: finch.Scalar(1).ftype, temporary: finch.Scalar(0).ftype},
         produced=(value,),
-        defined={temporary: finch.Scalar(0).ftype},
     )
-    interpreter = GlamInterpreter()
 
-    for _ in range(2):
-        kernel.reset_mock(side_effect=True)
-        kernel.side_effect = [(finch.Scalar(2),), (finch.Scalar(3),)]
-        result = interpreter(function, finch.Scalar(1), plan_kernels={id(plan): compiled})
+    result = GlamInterpreter()(
+        function, finch.Scalar(1), plan_kernels={id(plan): compiled}
+    )
 
-        assert result.item() == 3
-        first, second = kernel.call_args_list
-        assert first.args[0].item() == 1
-        assert first.args[1] is not None
-        assert second.args[0].item() == 2
-        assert second.args[1] is None
+    assert result.item() == 3
+    first, second = kernel.call_args_list
+    assert first.args[0].item() == 1
+    assert first.args[1] is not None
+    assert second.args[0].item() == 2
+    assert second.args[1] is not None
 
 
 def test_interpreter_gives_arguments_the_fills_kernels_were_compiled_for():
@@ -153,9 +160,8 @@ def test_interpreter_gives_arguments_the_fills_kernels_were_compiled_for():
     assert finch.to_numpy(u_result).tolist() == [1.0]
 
 
-def test_interpreter_rejects_plans_without_kernels():
-    plan = Plan((Produces(()),))
-    function = Function(Literal("f"), (), (plan, Return(())))
+def test_interpreter_requires_plan_kernels():
+    function = Function(Literal("f"), (), (Return(()),))
 
-    with pytest.raises(ValueError, match="not compiled"):
-        GlamInterpreter()(function)
+    with pytest.raises(ValueError, match="requires plan_kernels"):
+        GlamInterpreter.validate_inputs(function, plan_kernels=None)

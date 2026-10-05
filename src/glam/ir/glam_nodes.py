@@ -192,26 +192,6 @@ class While(Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class ForLoop(Tree):
-    index: Index
-    iterable: Expression
-    bodies: tuple[Node, ...]
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        if len(children) < 3:
-            raise ValueError("ForLoop expects at least 3 children (index + iterable + body)")
-        index = cast(Index, children[0])
-        iterable = cast(Expression, children[1])
-        bodies = cast(tuple[Node, ...], children[2:])
-        return cls(index, iterable, bodies)
-
-    @property
-    def children(self):
-        return [self.index, self.iterable, *self.bodies]
-
-
-@dataclass(eq=True, frozen=True)
 class IfElse(Tree):
     cond: Expression
     if_bodies: tuple[Node, ...]
@@ -348,14 +328,6 @@ class GlamPrinterContext:
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")
-                ctx_2 = self.subblock()
-                for body in bodies:
-                    ctx_2(body)
-                self.exec(ctx_2.emit())
-                self.exec(f"{feed}end")
-                return None
-            case ForLoop(index, iterable, bodies):
-                self.exec(f"{feed}for {self(index)} in {self(iterable)}")
                 ctx_2 = self.subblock()
                 for body in bodies:
                     ctx_2(body)

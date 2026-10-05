@@ -3,7 +3,7 @@ from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.glam_nodes import Break, Call, Continue, Einsum, ForLoop, Function, IfElse, Return, While
+from glam.ir.glam_nodes import Break, Call, Continue, Einsum, Function, IfElse, Return, While
 from glam.ir.glam_op import arange, full
 
 
@@ -12,13 +12,11 @@ def test_parser_builds_control_flow_nodes():
         """
         function relax(A, B, N)
             while A[] < N[]
-                for i in N[]
-                    if B[i] < A[i]
-                        B[i] = A[i]
-                        continue
-                    else
-                        break
-                    end
+                if B[i] < A[i]
+                    B[i] = A[i]
+                    continue
+                else
+                    break
                 end
             end
             return B
@@ -31,11 +29,7 @@ def test_parser_builds_control_flow_nodes():
     assert isinstance(while_loop, While)
     assert isinstance(return_, Return)
 
-    for_loop = while_loop.bodies[0]
-    assert isinstance(for_loop, ForLoop)
-    assert for_loop.index.name == "i"
-
-    if_else = for_loop.bodies[0]
+    if_else = while_loop.bodies[0]
     assert isinstance(if_else, IfElse)
     einsum, continue_ = if_else.if_bodies
     assert isinstance(einsum, Einsum)

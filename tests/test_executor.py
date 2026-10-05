@@ -6,13 +6,14 @@ from finch.finch_logic import Plan, Produces
 import glam.executor as executor_module
 from glam.ir.logic_nodes import EagerQuery, Return, Table, While
 from glam.executor import GlamExecutor
+from glam.interpreter import GlamInterpreter
 
 
 def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     expected = object()
     received = {}
 
-    class Interpreter:
+    class Interpreter(GlamInterpreter):
         def __call__(self, program, *args, plan_kernels):
             received["program"] = program
             received["args"] = args

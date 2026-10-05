@@ -121,7 +121,7 @@ def test_lowerer_translates_control_flow_to_logic_ir():
         """
         function f(n, flag)
             t[] = 0
-            for i in n[]
+            while flag[]
                 if flag[]
                     t[] = t[] + 1
                     continue
@@ -140,9 +140,7 @@ def test_lowerer_translates_control_flow_to_logic_ir():
     assert lowered.args == (LogicAlias("n"), LogicAlias("flag"))
     init, loop, return_ = lowered.bodies
     assert isinstance(init, Plan)
-    assert isinstance(loop, lgc.ForLoop)
-    assert loop.index == Field("i")
-    assert loop.iterable == lgc.Table(LogicAlias("n"), ())
+    assert isinstance(loop, lgc.While)
     *_, branch = loop.bodies
     assert isinstance(branch, lgc.IfElse)
     assert isinstance(branch.if_bodies[0], Plan)

@@ -8,13 +8,11 @@ def test_cfg_builder_models_control_flow():
         """
         function relax(A, B, N)
             while A[] < N[]
-                for i in N[]
-                    if B[i] < A[i]
-                        B[i] = A[i]
-                        continue
-                    else
-                        break
-                    end
+                if B[i] < A[i]
+                    B[i] = A[i]
+                    continue
+                else
+                    break
                 end
             end
             return B
