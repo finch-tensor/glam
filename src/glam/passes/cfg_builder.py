@@ -215,11 +215,7 @@ def glam_build_cfg(function: Function) -> ControlFlowGraph:
 
 
 class LogicCFGBuilder(CFGBuilder):
-    """Build a control-flow graph from a Logic IR function.
-
-    Each eager ``Query`` occupies its own basic block, as eager-only Einsums do
-    in the Glam IR. Finch Logic ``Plan``s are emitted into the current block.
-    """
+    """Build a control-flow graph from a Logic IR function."""
 
     def _build(
         self,

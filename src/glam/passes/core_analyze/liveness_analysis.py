@@ -80,20 +80,19 @@ class LivenessAnalysis(DataFlowAnalysis):
 
 
 class LivenessAnalysisPass(Pass[Function]):
-    """Pass that computes the aliases live on exit from each basic block.
-
-    The result maps ``id(block.statements[0])`` to the live aliases, for each
-    non-empty block of the Glam IR CFG.
-    """
+    """Pass that computes the aliases live on exit from each basic block."""
 
     def run(self, program: Function, context: PassContext) -> Function:
         cfg = glam_build_cfg(program)
         analysis = LivenessAnalysis(cfg)
         analysis.analyze()
+
         # In a backward analysis the input state holds at the end of the block.
         context.set_result(
             self,
             {
+                # The first statement is a reliable identifier for a block since
+                # blocks get recreated but their contents are unchanged. 
                 id(block.statements[0]): frozenset(analysis.input_states[block.id])
                 for block in cfg.blocks.values()
                 if block.statements
