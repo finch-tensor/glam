@@ -1,6 +1,6 @@
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.glam_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
-from glam.normalize.eager_arg_hoisting import EagerArgHoisting
+from glam.normalize.core.eager_arg_hoisting import EagerArgHoisting
 
 
 def test_eager_arg_hoisting_materializes_if_and_while_conditions():

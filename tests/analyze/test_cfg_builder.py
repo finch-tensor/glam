@@ -1,4 +1,4 @@
-from glam.analyze.cfg_builder import glam_build_cfg
+from glam.analyze.core.cfg_builder import glam_build_cfg
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir.glam_nodes import Break, Call, Continue, Einsum, Return
 

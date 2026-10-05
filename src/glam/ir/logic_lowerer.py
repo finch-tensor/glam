@@ -26,10 +26,10 @@ from finch.finch_logic import (
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
 from finch.symbolic.dataflow import ControlFlowGraph
 
-from ..analyze.liveness_analysis import LivenessAnalysis
-from ..ir.glam_op import EagerOnlyOp, GlamOp
-from ..ir import logic_nodes as lgc
-from ..ir.glam_nodes import (
+from ..analyze.core.liveness_analysis import LivenessAnalysis
+from .glam_op import EagerOnlyOp, GlamOp
+from . import logic_nodes as lgc
+from .glam_nodes import (
     Access,
     Alias as GlamAlias,
     Body,

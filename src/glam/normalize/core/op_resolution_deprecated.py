@@ -8,8 +8,8 @@ from __future__ import annotations
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ..ir.glam_op import _ResolvableOp
-from ..ir.glam_nodes import (
+from ...ir.glam_op import _ResolvableOp
+from ...ir.glam_nodes import (
     Access,
     Alias,
     Body,

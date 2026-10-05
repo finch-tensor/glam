@@ -2,7 +2,7 @@ from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir.glam_nodes import Access, Call, Einsum, While
-from glam.normalize.eager_op_hoisting import EagerOpHoisting
+from glam.normalize.core.eager_op_hoisting import EagerOpHoisting
 
 
 def test_hoists_nested_arange_using_the_consuming_einsum_indices():

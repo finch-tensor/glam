@@ -1,12 +1,13 @@
-from .analyze.cfg_builder import glam_build_cfg, logic_build_cfg
-from .analyze.fill_analysis import FillAnalysis
+from .analyze.core.cfg_builder import glam_build_cfg
+from .analyze.logic.cfg_builder import logic_build_cfg
+from .analyze.logic.fill_analysis import FillAnalysis
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter, PlanArgumentFills
 from .ir import logic_nodes as lgc
-from .backend.logic_lowerer import FinchLogicLowerer
-from .normalize.eager_arg_hoisting import EagerArgHoisting
-from .normalize.eager_op_hoisting import EagerOpHoisting
-# from .normalize.op_resolution_deprecated import OpResolution
+from .ir.logic_lowerer import FinchLogicLowerer
+from .normalize.core.eager_arg_hoisting import EagerArgHoisting
+from .normalize.core.eager_op_hoisting import EagerOpHoisting
+# from .normalize.core.op_resolution_deprecated import OpResolution
 
 
 class GlamExecutor:

@@ -4,8 +4,8 @@ from finch.algebra import ffuncs
 from finch.finch_logic import Alias as LogicAlias
 from finch.finch_logic import Aggregate, Field, MapJoin, Plan, Produces, Query, Reorder
 
-from glam.analyze.cfg_builder import glam_build_cfg
-from glam.backend.logic_lowerer import FinchLogicLowerer
+from glam.analyze.core.cfg_builder import glam_build_cfg
+from glam.ir.logic_lowerer import FinchLogicLowerer
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir import logic_nodes as lgc
 

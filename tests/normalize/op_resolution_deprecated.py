@@ -2,7 +2,7 @@ from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir.glam_nodes import Access, Call, Einsum, Literal
-from glam.normalize.op_resolution import OpResolution
+from glam.normalize.core.op_resolution import OpResolution
 from glam.ir.glam_op import fill_tensor
 
 

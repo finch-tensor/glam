@@ -14,8 +14,8 @@ from finch.finch_logic.nodes import merge_fill_value, reduce_fill_value
 from finch.symbolic import PostOrderDFS
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ..ir.glam_op import EagerOnlyOp, infer_fill
-from ..ir.logic_nodes import (
+from ...ir.glam_op import EagerOnlyOp, infer_fill
+from ...ir.logic_nodes import (
     Alias,
     Literal,
     LogicExpression,

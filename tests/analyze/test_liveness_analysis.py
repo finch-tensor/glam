@@ -1,5 +1,5 @@
-from glam.analyze.cfg_builder import glam_build_cfg
-from glam.analyze.liveness_analysis import LivenessAnalysis
+from glam.analyze.core.cfg_builder import glam_build_cfg
+from glam.analyze.core.liveness_analysis import LivenessAnalysis
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.glam_nodes import Alias
 
