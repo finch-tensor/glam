@@ -22,9 +22,37 @@ end
 """
 
 
+BELLMAN_FORD_ACTIVESET_GLAM = """
+function bellman_ford_activeset(G, n, max_iter, source)
+    active_sets_have_values[] = True
+    D[i] = full(n[], Inf)
+    active_D[i] = full(n[], True)
+    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+    t[] = 0
+    while t[] < max_iter[] and active_sets_have_values[]
+        D_old[i] = D[i]
+        D[j] min= where(active_D[i], D[i], Inf) + G[i, j]
+        t[] = t[] + 1
+        active_D[i] = D[i] != D_old[i]
+        active_sets_have_values[] = False
+        active_sets_have_values[] or= active_D[i]
+    end
+    return D
+end
+"""
+
+
 def bellman_ford_standard(G, n, max_iter, source=0):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM)
+    return executor(
+        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
+    )
+
+
+def bellman_ford_activeset(G, n, max_iter, source=0):
+    """Run the parsed GLAM active-set Bellman-Ford program."""
+    executor = GlamExecutor(BELLMAN_FORD_ACTIVESET_GLAM)
     return executor(
         G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
     )
