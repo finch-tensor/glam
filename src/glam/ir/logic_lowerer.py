@@ -24,8 +24,8 @@ from finch.finch_logic import (
     Table,
 )
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
-from finch.symbolic.dataflow import ControlFlowGraph
 
+from ..analyze.core.cfg_builder import glam_build_cfg
 from ..analyze.core.liveness_analysis import LivenessAnalysis
 from .glam_op import EagerOnlyOp, GlamOp
 from . import logic_nodes as lgc
@@ -160,7 +160,7 @@ class FinchLogicLowerer:
         )
 
     def __call__(
-        self, program: Function, cfg: ControlFlowGraph, args: tuple[Any, ...] = ()
+        self, program: Function, args: tuple[Any, ...] = ()
     ) -> lgc.Function:
         if len(args) != len(program.args):
             raise TypeError(
@@ -173,6 +173,7 @@ class FinchLogicLowerer:
         self.element_types = {
             Alias(alias.name): tensor.element_type for alias, tensor in bindings.items()
         }
+        cfg = glam_build_cfg(program)
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
         lowered_by_first_statement: dict[int, LogicStatement] = {}

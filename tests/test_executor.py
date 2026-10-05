@@ -2,9 +2,9 @@ import finch
 from finch.algebra import is_dynamic
 from finch.finch_logic import Plan, Produces
 
-import glam.runtime as runtime
+import glam.executor as executor_module
 from glam.ir.logic_nodes import MapJoin, Query, Return, Table, While
-from glam.runtime import GlamExecutor
+from glam.executor import GlamExecutor
 
 
 def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
@@ -18,7 +18,7 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
             received["plan_argument_fills"] = plan_argument_fills
             return expected
 
-    monkeypatch.setattr(runtime, "GlamInterpreter", Interpreter)
+    monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
     executor = GlamExecutor(
         """
         function bellman_ford_standard(G, n, max_iter, source)

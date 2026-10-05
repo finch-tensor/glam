@@ -21,9 +21,10 @@ from ...ir.glam_nodes import (
     While,
 )
 from ...ir.glam_op import EagerOnlyOp
+from ...passes import Pass, PassContext
 
 
-class EagerArgHoisting:
+class EagerArgHoisting(Pass[Function]):
     """Materialize eager control-flow and eager-operation arguments."""
 
     @staticmethod
@@ -137,6 +138,6 @@ class EagerArgHoisting:
                     f"Cannot hoist eager arguments from {type(statement).__name__}"
                 )
 
-    def __call__(self, function: Function) -> Function:
+    def run(self, function: Function, context: PassContext) -> Function:
         body, _ = self._rewrite_body(function.body)
         return Function(function.name, function.args, body)

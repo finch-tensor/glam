@@ -3,6 +3,7 @@ from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir.glam_nodes import Access, Call, Einsum, While
 from glam.normalize.core.eager_op_hoisting import EagerOpHoisting
+from glam.passes import PassContext
 
 
 def test_hoists_nested_arange_using_the_consuming_einsum_indices():
@@ -15,7 +16,7 @@ def test_hoists_nested_arange_using_the_consuming_einsum_indices():
         """
     )
 
-    normalized = EagerOpHoisting()(function)
+    normalized = EagerOpHoisting().run(function, PassContext())
     eager, initialize, _ = normalized.body.bodies
 
     assert isinstance(eager, Einsum)
@@ -47,7 +48,7 @@ def test_hoists_nested_eager_calls_inside_loop_bodies():
         """
     )
 
-    normalized = EagerOpHoisting()(function)
+    normalized = EagerOpHoisting().run(function, PassContext())
     loop, _ = normalized.body.bodies
 
     assert isinstance(loop, While)

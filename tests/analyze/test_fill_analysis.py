@@ -1,7 +1,6 @@
 import finch
 from finch.algebra import StaticFill, is_dynamic
 
-from glam.analyze.core.cfg_builder import glam_build_cfg
 from glam.analyze.logic.cfg_builder import logic_build_cfg
 from glam.analyze.logic.fill_analysis import FillAnalysis
 from glam.ir.logic_lowerer import FinchLogicLowerer
@@ -10,12 +9,16 @@ from glam.ir import logic_nodes as lgc
 from glam.ir.glam_nodes import Literal
 from glam.normalize.core.eager_arg_hoisting import EagerArgHoisting
 from glam.normalize.core.eager_op_hoisting import EagerOpHoisting
+from glam.passes import PassContext
 
 
 def _analyze(source: str, *args):
     """Lower ``source`` to the Logic IR as the runtime does, then analyze it."""
-    function = EagerArgHoisting()(EagerOpHoisting()(GlamParser().parse_glam(source)))
-    lowered = FinchLogicLowerer()(function, glam_build_cfg(function), args)
+    function = EagerArgHoisting().run(
+        EagerOpHoisting().run(GlamParser().parse_glam(source), PassContext()),
+        PassContext(),
+    )
+    lowered = FinchLogicLowerer()(function, args)
     analysis = FillAnalysis(
         logic_build_cfg(lowered), dict(zip(lowered.args, args, strict=True))
     )

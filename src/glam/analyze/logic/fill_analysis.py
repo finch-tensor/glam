@@ -17,6 +17,7 @@ from finch.symbolic.dataflow import DataFlowAnalysis
 from ...ir.glam_op import EagerOnlyOp, infer_fill
 from ...ir.logic_nodes import (
     Alias,
+    Function,
     Literal,
     LogicExpression,
     LogicNode,
@@ -26,6 +27,9 @@ from ...ir.logic_nodes import (
     Query,
     Table,
 )
+
+from ...passes import Pass, PassContext
+from .cfg_builder import logic_build_cfg
 
 FillState = StaticFill | DynamicFill
 
@@ -176,3 +180,22 @@ class FillAnalysis(DataFlowAnalysis):
                         if alias in before
                     }
         return fills
+
+
+class FillAnalysisPass(Pass[Function]):
+    """Pass that computes the fills of each plan's arguments.
+
+    The result is ``FillAnalysis.plan_argument_fills()`` for the runtime
+    arguments in the context.
+    """
+
+    def run(self, program: Function, context: PassContext) -> Function:
+        if context.args is None:
+            raise ValueError("FillAnalysisPass needs runtime arguments")
+        analysis = FillAnalysis(
+            logic_build_cfg(program),
+            dict(zip(program.args, context.args, strict=True)),
+        )
+        analysis.analyze()
+        context.set_result(self, analysis.plan_argument_fills())
+        return program
