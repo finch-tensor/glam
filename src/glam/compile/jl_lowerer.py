@@ -2,35 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from finch.algebra.tensor import TensorFType
-from finch.compile_jl.compiler import FinchJLKernel
-from finch.finch_logic import Alias, Field, Produces
+from finch.finch_logic import Alias, Produces
 
 from ..backend.scheduler import COMPILE_JL, PlanFTypes
 from ..ir.logic_nodes import Function, Plan
 from ..passes.cfg_builder import logic_build_cfg
-
-
-# The kernel each plan is compiled to, keyed by ``id(plan)``.
-PlanKernels = dict[int, "CompiledPlan"]
-
-
-@dataclass
-class CompiledPlan:
-    """A plan compiled to a Finch Julia kernel.
-
-    The kernel takes one tensor for each alias in ``arguments``, in order, and
-    returns the tensors of ``produced``. The kernel overwrites the aliases the
-    plan defines before reading them, so those may be passed any storage of
-    the right shape.
-    """
-
-    kernel: FinchJLKernel
-    arguments: dict[Alias, TensorFType]
-    produced: tuple[Alias, ...]
-    shape_vars: dict[Alias, tuple[Field | None, ...]]
+from .kernels import CompiledPlan, PlanKernels
 
 
 class JLLowerer:

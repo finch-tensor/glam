@@ -21,6 +21,7 @@ class SemanticError(ValueError):
 finch_call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
+    "min": ffuncs.min,
 }
 
 glam_operations = {

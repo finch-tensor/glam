@@ -1,8 +1,13 @@
 from dataclasses import dataclass
 
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .compile.jl_lowerer import JLLowerer, PlanKernels
+from .compile.jl_lowerer import JLLowerer
+from .compile.kernels import CompiledProgram, EagerPlan
 from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
+from .passes.logic_optimize.inline_single_read_intermediates import (
+    InlineSingleReadIntermediatesPass,
+)
+from .passes.logic_optimize.query_into_conversion import QueryIntoConversionPass
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
@@ -24,6 +29,8 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 )
 
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
+    InlineSingleReadIntermediatesPass(),
+    QueryIntoConversionPass(),
     FillAnalysisPass(),
     CrowsNestSchedulerPass(),
 )
@@ -51,9 +58,9 @@ class GlamExecutor:
         )
         self.interpreter = GlamInterpreter()
 
-        self.compiled_cache: dict[RuntimeCacheKey, tuple[lgc.Function, PlanKernels]] = {}
+        self.compiled_cache: dict[RuntimeCacheKey, CompiledProgram] = {}
 
-    def _compile(self, args: tuple) -> tuple[lgc.Function, PlanKernels]:
+    def _compile(self, args: tuple) -> CompiledProgram:
         self.context.set_runtime_args(args)
         core_program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
         program = LogicLowerer()(
@@ -63,16 +70,21 @@ class GlamExecutor:
         plan_kernels = JLLowerer()(
             program, self.context.get_result(CrowsNestSchedulerPass)
         )
-        return program, plan_kernels
+        eager_fills = self.context.get_result(FillAnalysisPass).eager_fills
+        eager_kernels = {
+            eager_id: EagerPlan(fill) for eager_id, fill in eager_fills.items()
+        }
+        return CompiledProgram(program, plan_kernels, eager_kernels)
 
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)
         if key not in self.compiled_cache:
-            program, plan_kernels = self._compile(args)
+            compiled = self._compile(args)
             # Validate that the interpreter can run the compiled code
             self.interpreter.validate_inputs(
-                program, *args, plan_kernels=plan_kernels
+                compiled.program, *args, plan_kernels=compiled.plan_kernels
             )
-            self.compiled_cache[key] = (program, plan_kernels)
-        self.program, plan_kernels = self.compiled_cache[key]
-        return self.interpreter(self.program, *args, plan_kernels=plan_kernels)
+            self.compiled_cache[key] = compiled
+        compiled = self.compiled_cache[key]
+        self.program = compiled.program
+        return self.interpreter(compiled, *args)

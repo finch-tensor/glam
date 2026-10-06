@@ -3,12 +3,12 @@ from dataclasses import dataclass, field
 from unittest.mock import Mock
 
 import finch
-import numpy as np
 import pytest
-from finch.algebra import DynamicFill, StaticFill, is_dynamic
+from finch.algebra import StaticFill
 from finch.tensor import BufferizedNDArray
 
 from glam.interpreter import GlamInterpreter
+from glam.compile.kernels import CompiledProgram, EagerPlan
 from glam.ir.glam_op import full
 from glam.ir.logic_nodes import (
     Alias,
@@ -82,7 +82,7 @@ def test_interpreter_evaluates_lowered_control_flow():
     )
 
     result = GlamInterpreter()(
-        function, finch.Scalar(2), plan_kernels={id(plan): compiled}
+        CompiledProgram(function, {id(plan): compiled}, {}), finch.Scalar(2)
     )
 
     assert result.item() is False
@@ -90,25 +90,18 @@ def test_interpreter_evaluates_lowered_control_flow():
 
 def test_interpreter_evaluates_eager_operations_to_python_tensors():
     values = Alias("values")
-    function = Function(
-        Literal("f"),
-        (),
-        (
-            EagerQuery(
-                Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
-            ),
-            Return((values,)),
-        ),
+    eager = EagerQuery(
+        Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
+    )
+    function = Function(Literal("f"), (), (eager, Return((values,))))
+
+    result = GlamInterpreter()(
+        CompiledProgram(function, {}, {id(eager): EagerPlan(StaticFill(2.0))})
     )
 
-    result = GlamInterpreter()(function, plan_kernels={})
-
-    # Python owns the storage, so plans can give the result the fill they
-    # were compiled for.
     assert isinstance(result, BufferizedNDArray)
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
-    assert is_dynamic(result.ftype.fill_value)
-    assert result.ftype.fill_value.value == 2.0
+    assert result.ftype.fill_value == StaticFill(2.0)
 
 
 def test_interpreter_leases_unbound_arguments_on_every_evaluation():
@@ -123,7 +116,7 @@ def test_interpreter_leases_unbound_arguments_on_every_evaluation():
     )
 
     result = GlamInterpreter()(
-        function, finch.Scalar(1), plan_kernels={id(plan): compiled}
+        CompiledProgram(function, {id(plan): compiled}, {}), finch.Scalar(1)
     )
 
     assert result.item() == 3
@@ -132,32 +125,6 @@ def test_interpreter_leases_unbound_arguments_on_every_evaluation():
     assert first.args[1] is not None
     assert second.args[0].item() == 2
     assert second.args[1] is not None
-
-
-def test_interpreter_gives_arguments_the_fills_kernels_were_compiled_for():
-    t, u = Alias("t"), Alias("u")
-    plan = Plan((Produces((t, u)),))
-    function = Function(Literal("f"), (t, u), (plan, Return((t, u))))
-    static = finch.ConstantScalar(0)
-    dynamic = finch.asarray(np.array([1.0])).with_fill(DynamicFill(5.0))
-    assert not is_dynamic(static.ftype.fill_value)
-    compiled = FakeCompiledPlan(
-        lambda *args: args,
-        arguments={
-            t: static.ftype.with_fill(DynamicFill(0)),
-            u: dynamic.ftype.with_fill(StaticFill(5.0)),
-        },
-        produced=(t, u),
-    )
-
-    t_result, u_result = GlamInterpreter()(
-        function, static, dynamic, plan_kernels={id(plan): compiled}
-    )
-
-    assert is_dynamic(t_result.ftype.fill_value)
-    assert t_result.item() == 0
-    assert u_result.ftype.fill_value == StaticFill(5.0)
-    assert finch.to_numpy(u_result).tolist() == [1.0]
 
 
 def test_interpreter_requires_plan_kernels():

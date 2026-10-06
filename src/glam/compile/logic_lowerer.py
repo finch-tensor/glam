@@ -18,7 +18,6 @@ from finch.finch_logic import (
     Plan,
     Produces,
     Query,
-    Reorder,
     Table,
 )
 from finch.finch_logic.nodes import LogicExpression, LogicStatement
@@ -119,10 +118,9 @@ class LogicLowerer:
             rhs = arg
 
         self.element_types[Alias(einsum.tns.name)] = element_type
-        return Query(
-            Table(Alias(einsum.tns.name), output_fields),
-            Reorder(rhs, output_fields),
-        )
+        # The table on the left-hand side fixes the order of the result, so
+        # the right-hand side is not reordered.
+        return Query(Table(Alias(einsum.tns.name), output_fields), rhs)
 
     def _compile_statements(
         self, statements: tuple[Einsum, ...], live_out: set[GlamAlias]

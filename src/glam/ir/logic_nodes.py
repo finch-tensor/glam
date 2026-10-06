@@ -18,6 +18,7 @@ from finch.finch_logic import (
     Plan,
     Produces,
     Query,
+    QueryInto,
     Relabel,
     Reorder,
     Table,
@@ -47,6 +48,7 @@ __all__ = [
     "Plan",
     "Produces",
     "Query",
+    "QueryInto",
     "Relabel",
     "Reorder",
     "Return",
@@ -63,6 +65,14 @@ def plan_arguments(plan: Plan) -> tuple[Alias, ...]:
     for body in plan.bodies:
         match body:
             case Query(Table(alias, _), rhs):
+                for node in PostOrderDFS(rhs):
+                    if isinstance(node, Table) and node.tns not in defined:
+                        arguments.setdefault(node.tns)
+                defined.add(alias)
+            case QueryInto(Table(alias, _), _, rhs):
+                # An in-place update reads the alias it updates.
+                if alias not in defined:
+                    arguments.setdefault(alias)
                 for node in PostOrderDFS(rhs):
                     if isinstance(node, Table) and node.tns not in defined:
                         arguments.setdefault(node.tns)
