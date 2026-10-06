@@ -8,7 +8,7 @@ from ...ir.logic_nodes import Function, IfElse, LogicNode, Plan, While
 
 
 def map_plans(node: LogicNode, f: Callable[[Plan], Plan]) -> LogicNode:
-    """Replace each plan in ``node`` with ``f(plan)``."""
+    """Replace each plan in node with f(plan)."""
     match node:
         case Plan():
             return f(node)

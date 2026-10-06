@@ -1,16 +1,14 @@
-"""Inline intermediates that a plan defines and reads exactly once.
-
-This is like Finch's ``propagate_copy_queries``, but for any query, not just
-copies. A plan such as
+"""Inline intermediates that a plan defines and reads exactly once, e.g.
 
     D_mask[j] = Aggregate(min, inf, ..., i)
     D[j] = MapJoin(min, Table(D, j), Table(D_mask, j))
 
-becomes
+becomes D[j] = MapJoin(min, Table(D, j), Aggregate(min, inf, ..., i)).
 
-    D[j] = MapJoin(min, Table(D, j), Aggregate(min, inf, ..., i))
-
-so the intermediary ``D_mask`` is never materialized.
+X[idxs] = rhs is inlined when rhs has exactly the fields idxs,
+X appears only there and in one later read X[idxs], nothing in between
+overwrites what rhs reads, and the fields rhs reduces over don't appear
+in the reader.
 """
 
 from __future__ import annotations
@@ -25,7 +23,7 @@ from .utils import map_plans
 
 
 def _inlinable(plan: Plan) -> dict[Table, LogicExpression]:
-    """Map the table each inlinable definition of ``plan`` defines to the
+    """Map the table each inlinable definition of plan defines to the
     expression it is defined as."""
     bodies = plan.bodies
     readers: dict[Table, tuple[LogicExpression, int]] = {}
@@ -89,7 +87,6 @@ def _inline(plan: Plan) -> Plan | None:
 
 
 def inline_single_read_intermediates(plan: Plan) -> Plan:
-    """Inline, until none remain, the intermediates ``plan`` reads once."""
     return Rewrite(Fixpoint(_inline))(plan)
 
 

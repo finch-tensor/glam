@@ -1,11 +1,11 @@
 """Rewrite queries which fold a reduction into the alias they write as
-in-place ``QueryInto`` updates.
+in-place QueryInto updates.
 
 A query of the form
 
     X[idxs] = MapJoin(op, Table(X, idxs), Aggregate(op, identity, arg, red))
 
-folds ``arg`` into ``X`` with ``op``, so it becomes ``X[idxs] <<op>>= arg``.
+folds arg into X with op, so it becomes X[idxs] <<op>>= arg.
 """
 
 from __future__ import annotations
