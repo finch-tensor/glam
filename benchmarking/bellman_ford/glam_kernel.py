@@ -37,7 +37,7 @@ function bellman_ford_activeset(G, n, max_iter, source)
     while t[] < max_iter[] and active_sets_have_values[]
         D_old[i] = D[i]
         D_mask[j] min= where(active_D[i], D[i], Inf) + G[i, j]
-        D[j] = min(D_mask[j], D[j])
+        D[j] = min(D[j], D_mask[j])
         t[] = t[] + 1
         active_D[i] = D[i] != D_old[i]
         active_sets_have_values[] = False

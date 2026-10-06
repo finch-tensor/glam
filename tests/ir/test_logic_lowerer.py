@@ -2,7 +2,7 @@ import numpy as np
 import finch
 from finch.algebra import ffuncs
 from finch.finch_logic import Alias as LogicAlias
-from finch.finch_logic import Aggregate, Field, Plan, Produces, Query, Reorder
+from finch.finch_logic import Aggregate, Field, Plan, Produces, Query
 
 from glam.compile.logic_lowerer import LogicLowerer
 from glam.frontend.lark.parser import GlamParser, glam_operations
@@ -44,12 +44,11 @@ def test_lowerer_compiles_einsum_blocks_to_one_logic_plan():
 
     reduction = plan.bodies[1]
     assert reduction.lhs.tns.name == "D"
-    assert isinstance(reduction.rhs, Reorder)
-    assert isinstance(reduction.rhs.arg, Aggregate)
-    assert reduction.rhs.arg.op.val is ffuncs.min
-    assert reduction.rhs.arg.init.val == np.iinfo(np.int32).max
-    assert reduction.rhs.arg.idxs == (Field("i"),)
-    assert reduction.rhs.idxs == (Field("j"),)
+    assert reduction.lhs.idxs == (Field("j"),)
+    assert isinstance(reduction.rhs, Aggregate)
+    assert reduction.rhs.op.val is ffuncs.min
+    assert reduction.rhs.init.val == np.iinfo(np.int32).max
+    assert reduction.rhs.idxs == (Field("i"),)
 
 
 def test_lowerer_replaces_scalar_einsum_blocks():
@@ -110,8 +109,7 @@ def test_lowerer_keeps_standalone_scalar_literals_as_logic_literals():
     assert isinstance(plan, Plan)
     first_query = plan.bodies[0]
     assert isinstance(first_query, Query)
-    assert isinstance(first_query.rhs, Reorder)
-    assert first_query.rhs.arg.val == 0
+    assert first_query.rhs.val == 0
     assert isinstance(return_, lgc.Return)
 
 

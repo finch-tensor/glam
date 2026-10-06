@@ -4,6 +4,10 @@ from .passes.logic_analyze.fill_analysis import FillAnalysisPass
 from .compile.jl_lowerer import JLLowerer
 from .compile.kernels import CompiledProgram, EagerPlan
 from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
+from .passes.logic_optimize.inline_single_read_intermediates import (
+    InlineSingleReadIntermediatesPass,
+)
+from .passes.logic_optimize.query_into_conversion import QueryIntoConversionPass
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
@@ -25,6 +29,8 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 )
 
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
+    InlineSingleReadIntermediatesPass(),
+    QueryIntoConversionPass(),
     FillAnalysisPass(),
     CrowsNestSchedulerPass(),
 )

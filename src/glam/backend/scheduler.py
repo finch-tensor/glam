@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from finch.algebra.tensor import TensorFType
-from finch.autoschedule.compiler import LogicCompiler
+from finch.autoschedule.compiler import CompilerFormLowerer, LogicCompiler
 from finch.autoschedule.executor import LogicExecutor
 from finch.autoschedule.factorizer.optimize import DefaultLogicFactorizer
 from finch.autoschedule.formatter import DefaultLogicFormatter
@@ -32,7 +32,9 @@ COMPILE_EAGER = LogicNormalizer(
         DefaultLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(LogicCompiler(FinchJLCompiler(JL_RUNTIME)))
+                    DefaultLogicFormatter(
+                        CompilerFormLowerer(LogicCompiler(FinchJLCompiler(JL_RUNTIME)))
+                    )
                 )
             )
         ),
@@ -50,4 +52,4 @@ CROWS_NEST_SCHEDULER = DefaultLogicFactorizer(
 
 # Compiles the plans CROWS_NEST_SCHEDULER optimized. They are already
 # scheduled, so they are lowered directly to Finch Julia.
-COMPILE_JL = LogicCompiler(FinchJLCompiler(JL_RUNTIME))
+COMPILE_JL = CompilerFormLowerer(LogicCompiler(FinchJLCompiler(JL_RUNTIME)))

@@ -32,6 +32,7 @@ from ...ir.logic_nodes import (
     Plan,
     Produces,
     Query,
+    QueryInto,
     Table,
     plan_arguments,
 )
@@ -95,6 +96,11 @@ class FillAnalysis(DataFlowAnalysis):
                     for body in bodies:
                         match body:
                             case Query(Table(alias, _), rhs):
+                                fills[alias] = as_fill(
+                                    rhs.valmap(merge_fill_value, reduce_fill_value, fills)
+                                )
+                            case QueryInto(Table(alias, _), _, _):
+                                rhs = body.as_query().rhs
                                 fills[alias] = as_fill(
                                     rhs.valmap(merge_fill_value, reduce_fill_value, fills)
                                 )
