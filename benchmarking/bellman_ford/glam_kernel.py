@@ -24,14 +24,16 @@ end
 
 BELLMAN_FORD_ACTIVESET_GLAM = """
 function bellman_ford_activeset(G, n, max_iter, source)
-    active_sets_have_values[] = True
     D[i] = full(n[], Inf)
-    active_D[i] = full(n[], True)
     D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+    active_D[i] = full(n[], False)
+    active_D[i] = where(equal(arange(n[]), source[]), True, active_D[i])
+    active_sets_have_values[] = True
     t[] = 0
     while t[] < max_iter[] and active_sets_have_values[]
         D_old[i] = D[i]
-        D[j] min= where(active_D[i], D[i], Inf) + G[i, j]
+        D_mask[j] min= where(active_D[i], D[i], Inf) + G[i, j]
+        D[j] = min(D_mask[j], D[j])
         t[] = t[] + 1
         active_D[i] = D[i] != D_old[i]
         active_sets_have_values[] = False
