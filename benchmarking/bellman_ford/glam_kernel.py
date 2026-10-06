@@ -5,6 +5,8 @@ import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
 
 import finch as ft
+from finch.compile_jl.interop import tensor_to_jl
+from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 
 
@@ -84,6 +86,10 @@ def load_bcsstk15():
     G.lvl.lvl.lvl._format = G.lvl.lvl.lvl._format.with_fill(
         np.asarray(math.inf, dtype=mat.data.dtype)[()]
     )
+    # Hand the kernels a tensor already in Julia, so no run pays for
+    # translating G. Julia owns this storage outright rather than leasing it
+    # from the runtime's pool, so releasing it is a no-op.
+    G = JuliaOwnedTensor(G.ftype, G.shape, lambda _: None, tensor_to_jl(G), False)
     return G, mat, n
 
 
