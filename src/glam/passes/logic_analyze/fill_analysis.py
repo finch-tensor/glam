@@ -145,6 +145,19 @@ class FillAnalysis(DataFlowAnalysis):
         for block in self.cfg.blocks.values():
             self.transfer(block.statements, self.input_states[block.id])
 
+        # A tensor bound to an alias flows between plans compiled at different
+        # program points, so each plan argument uses the join of the fills its
+        # alias has at every plan that reads it.
+        alias_fills: dict[Alias, FillState] = {}
+        for plan_fills in self.logic_plan_arg_fill_dict.values():
+            for alias, fill in plan_fills.items():
+                alias_fills[alias] = self._join_fill(
+                    alias_fills.get(alias, UnknownFill()), fill
+                )
+        for plan_fills in self.logic_plan_arg_fill_dict.values():
+            for alias in plan_fills:
+                plan_fills[alias] = alias_fills[alias]
+
 
 class FillAnalysisPass(Pass[Function]):
     """Pass that computes the fills of each plan's arguments."""

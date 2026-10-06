@@ -8,7 +8,6 @@ from typing import cast
 import numpy as np
 from finch.algebra import (
     AbstractFill,
-    DynamicFill,
     StaticFill,
     TensorFType,
     TupleFType,
@@ -73,7 +72,7 @@ class CrowsNestScheduler:
         arguments = {alias: self.tensor_ftypes[alias] for alias in plan_arguments(plan)}
         for alias, fill in self.logic_plan_arg_fill_dict.get(id(plan), {}).items():
             known_fill = arguments[alias].fill_value
-            if isinstance(known_fill, (StaticFill, DynamicFill)) and known_fill != fill:
+            if isinstance(fill, StaticFill) and known_fill != fill:
                 warnings.warn(
                     f"{alias.name} has fill {known_fill!r}, but fill analysis "
                     f"expects {fill!r}; scheduling with the expected fill",

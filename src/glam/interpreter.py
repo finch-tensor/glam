@@ -5,9 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from finch.algebra import AbstractFill, DynamicFill, Tensor, is_dynamic
+from finch.algebra import Tensor
 from finch.autoschedule import set_default_scheduler
-from finch.compile_jl.interop import jl_tensor_to_python
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
 from .backend.scheduler import COMPILE_EAGER
@@ -26,6 +25,7 @@ from .ir.logic_nodes import (
     Return,
     Table,
     While,
+    plan_arguments,
 )
 
 
@@ -65,31 +65,6 @@ class GlamInterpreter:
                 )
 
     @staticmethod
-    def _with_fill(tensor: Tensor, fill: AbstractFill) -> Tensor:
-        """Give ``tensor`` the fill a kernel was compiled for.
-
-        A dynamic fill keeps the tensor's fill value. Eager operations return
-        dense tensors, whose fill does not affect their values, so their fill
-        may differ from the one fill analysis expects.
-        """
-        current = tensor.ftype.fill_value
-        if is_dynamic(fill):
-            if is_dynamic(current):
-                return tensor
-            fill = DynamicFill(current.value, current.ftype)
-        elif current == fill:
-            return tensor
-        if isinstance(tensor, JuliaOwnedTensor):
-            if tensor.shape:
-                # Non-scalar translations alias pooled Julia storage that is
-                # released with the handle, so they cannot be rewrapped here.
-                raise NotImplementedError(
-                    "Cannot change the fill of a non-scalar Julia-owned tensor"
-                )
-            tensor = jl_tensor_to_python(tensor.raw_julia_obj)
-        return tensor.with_fill(fill)
-
-    @staticmethod
     def _materialize_unallocated_tensors(
         compiled: CompiledPlan, bound: dict[Alias, Tensor]
     ) -> dict[Alias, JuliaOwnedTensor]:
@@ -124,15 +99,14 @@ class GlamInterpreter:
     ) -> None:
         compiled = plan_kernels[id(plan)]
 
-        # TODO: fill analysis currently does not reconcile
-        # mismatches in fill as the program progresses so we have to do this
-        # here. But we should eventually try to get rid of having to do this.
+        # Aliases the plan defines before reading keep no value from earlier
+        # bindings, so they are leased fresh storage instead.
+        reads = set(plan_arguments(plan))
         bound = {
-            alias: self._with_fill(bindings[alias], ftype.fill_value)
-            for alias, ftype in compiled.arguments.items()
-            if alias in bindings
+            alias: bindings[alias]
+            for alias in compiled.arguments
+            if alias in reads and alias in bindings
         }
-        bindings.update(bound)
         bound |= self._materialize_unallocated_tensors(compiled, bound)
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
         bindings.update(zip(compiled.produced, results, strict=True))

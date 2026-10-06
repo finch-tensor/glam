@@ -121,27 +121,36 @@ def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
     assert is_dynamic(analysis.logic_plan_arg_fill_dict[id(update)][lgc.Alias("value")])
 
 
-def test_dynamic_argument_degrades_the_bellman_ford_source_update():
+def test_plan_arguments_use_the_join_of_fills_across_the_program():
     function, analysis = _analyze(
         """
-        function f(n, source)
+        function f(n, source, cond)
             distance[i] = full(n[], Inf)
             distance[i] = where(equal(arange(n[]), source[]), 0.0, distance[i])
-            return distance
+            if cond[]
+                result[i] = distance[i] + 1.0
+            else
+                result[i] = distance[i] + 2.0
+            end
+            return result
         end
         """,
         finch.Scalar(4),
         finch.Scalar(0),
+        finch.Scalar(True),
     )
-    initial, _, update, _ = function.bodies
+    initial, _, update, branch, _ = function.bodies
     assert isinstance(initial, lgc.EagerQuery)
     assert isinstance(update, lgc.Plan)
+    assert isinstance(branch, lgc.IfElse)
+    (read,) = branch.if_bodies
 
     distance = lgc.Alias("distance")
-    assert analysis.logic_plan_arg_fill_dict[id(update)][distance] == StaticFill(
-        float("inf")
-    )
-    assert is_dynamic(_block_output(analysis, update)[distance])
+    # The update reads distance as StaticFill(inf) but makes it dynamic for
+    # the plan that reads it next, so both plans use the dynamic fill.
+    plan_fills = analysis.logic_plan_arg_fill_dict
+    assert is_dynamic(plan_fills[id(update)][distance])
+    assert plan_fills[id(update)][distance] == plan_fills[id(read)][distance]
 
 
 def test_metadata_is_available_on_every_ir_node():
