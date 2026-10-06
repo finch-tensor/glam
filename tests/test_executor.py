@@ -1,6 +1,6 @@
 import finch
 import numpy as np
-from finch.algebra import is_dynamic
+from finch.algebra import StaticFill
 from finch.finch_logic import Plan, Produces
 
 import glam.executor as executor_module
@@ -14,10 +14,10 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     received = {}
 
     class Interpreter(GlamInterpreter):
-        def __call__(self, program, *args, plan_kernels):
-            received["program"] = program
+        def __call__(self, compiled, *args):
+            received["program"] = compiled.program
             received["args"] = args
-            received["plan_kernels"] = plan_kernels
+            received["plan_kernels"] = compiled.plan_kernels
             return expected
 
     monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
@@ -84,8 +84,7 @@ def test_executor_evaluates_eager_only_operations():
     assert finch.to_numpy(arange_executor(n)).tolist() == [0, 1, 2]
     full_result = full_executor(n)
     assert finch.to_numpy(full_result).tolist() == [2.0, 2.0, 2.0]
-    assert is_dynamic(full_result.ftype.fill_value)
-    assert full_result.ftype.fill_value.value == 2.0
+    assert full_result.ftype.fill_value == StaticFill(2.0)
 
 
 def test_executor_reuses_lowered_plans_across_calls():

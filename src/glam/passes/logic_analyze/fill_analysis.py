@@ -17,12 +17,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from finch.algebra import AbstractFill, DynamicFill, StaticFill, Tensor, as_fill
 from finch.finch_logic.nodes import merge_fill_value, reduce_fill_value
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ...ir.glam_op import infer_eager_fill
 from ...ir.logic_nodes import (
     Alias,
     EagerQuery,
@@ -75,6 +75,8 @@ class FillAnalysis(DataFlowAnalysis):
         )
         # Fills for logic plan arguments
         self.logic_plan_arg_fill_dict: dict[int, dict[Alias, FillState]] = {}
+        # Fills for the results of eager queries
+        self.eager_fill_dict: dict[int, FillState] = {}
 
     def transfer(self, stmts: list[LogicNode], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
         current = self.initial_state.copy() if not state else state.copy()
@@ -110,8 +112,9 @@ class FillAnalysis(DataFlowAnalysis):
                     )
                     current[alias] = self._join_fill(
                         current.get(alias, UnknownFill()),
-                        infer_eager_fill(op, arg_fills),
+                        op.infer_fill_value_from_args(arg_fills),
                     )
+                    self.eager_fill_dict[id(statement)] = current[alias]
         return current
 
     @staticmethod
@@ -142,6 +145,7 @@ class FillAnalysis(DataFlowAnalysis):
         super().analyze()
 
         self.logic_plan_arg_fill_dict.clear()
+        self.eager_fill_dict.clear()
         for block in self.cfg.blocks.values():
             self.transfer(block.statements, self.input_states[block.id])
 
@@ -159,8 +163,17 @@ class FillAnalysis(DataFlowAnalysis):
                 plan_fills[alias] = alias_fills[alias]
 
 
+@dataclass
+class FillAnalysisResult:
+    # Fills of each plan's arguments, keyed by the plan's id.
+    plan_arg_fills: dict[int, dict[Alias, FillState]]
+    # Fill of each eager query's result, keyed by the eager query's id.
+    eager_fills: dict[int, FillState]
+
+
 class FillAnalysisPass(Pass[Function]):
-    """Pass that computes the fills of each plan's arguments."""
+    """Pass that computes the fills of each plan's arguments and of each
+    eager query's result."""
 
     def run(self, program: Function, context: PassContext) -> Function:
         if context.args is None:
@@ -170,5 +183,10 @@ class FillAnalysisPass(Pass[Function]):
             dict(zip(program.args, context.args, strict=True)),
         )
         analysis.analyze()
-        context.set_result(self, analysis.logic_plan_arg_fill_dict)
+        context.set_result(
+            self,
+            FillAnalysisResult(
+                analysis.logic_plan_arg_fill_dict, analysis.eager_fill_dict
+            ),
+        )
         return program

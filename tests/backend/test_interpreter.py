@@ -4,10 +4,11 @@ from unittest.mock import Mock
 
 import finch
 import pytest
-from finch.algebra import is_dynamic
+from finch.algebra import StaticFill
 from finch.tensor import BufferizedNDArray
 
 from glam.interpreter import GlamInterpreter
+from glam.compile.kernels import CompiledProgram, EagerPlan
 from glam.ir.glam_op import full
 from glam.ir.logic_nodes import (
     Alias,
@@ -81,7 +82,7 @@ def test_interpreter_evaluates_lowered_control_flow():
     )
 
     result = GlamInterpreter()(
-        function, finch.Scalar(2), plan_kernels={id(plan): compiled}
+        CompiledProgram(function, {id(plan): compiled}, {}), finch.Scalar(2)
     )
 
     assert result.item() is False
@@ -89,23 +90,18 @@ def test_interpreter_evaluates_lowered_control_flow():
 
 def test_interpreter_evaluates_eager_operations_to_python_tensors():
     values = Alias("values")
-    function = Function(
-        Literal("f"),
-        (),
-        (
-            EagerQuery(
-                Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
-            ),
-            Return((values,)),
-        ),
+    eager = EagerQuery(
+        Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
     )
+    function = Function(Literal("f"), (), (eager, Return((values,))))
 
-    result = GlamInterpreter()(function, plan_kernels={})
+    result = GlamInterpreter()(
+        CompiledProgram(function, {}, {id(eager): EagerPlan(StaticFill(2.0))})
+    )
 
     assert isinstance(result, BufferizedNDArray)
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
-    assert is_dynamic(result.ftype.fill_value)
-    assert result.ftype.fill_value.value == 2.0
+    assert result.ftype.fill_value == StaticFill(2.0)
 
 
 def test_interpreter_leases_unbound_arguments_on_every_evaluation():
@@ -120,7 +116,7 @@ def test_interpreter_leases_unbound_arguments_on_every_evaluation():
     )
 
     result = GlamInterpreter()(
-        function, finch.Scalar(1), plan_kernels={id(plan): compiled}
+        CompiledProgram(function, {id(plan): compiled}, {}), finch.Scalar(1)
     )
 
     assert result.item() == 3

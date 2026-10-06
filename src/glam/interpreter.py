@@ -10,7 +10,7 @@ from finch.autoschedule import set_default_scheduler
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
 from .backend.scheduler import COMPILE_EAGER
-from .compile.jl_lowerer import CompiledPlan, PlanKernels
+from .compile.kernels import CompiledPlan, CompiledProgram, PlanKernels
 from .ir.logic_nodes import (
     Alias,
     Break,
@@ -115,7 +115,7 @@ class GlamInterpreter:
         self,
         node: LogicNode,
         bindings: dict[Alias, Tensor],
-        plan_kernels: PlanKernels,
+        compiled_program: CompiledProgram,
     ) -> _Return | _Break | _Continue | None:
         """Evaluate the program, there are three signals returned during the
         evaluation: Return, Break and Continue.
@@ -127,20 +127,20 @@ class GlamInterpreter:
         match node:
             case Function(_, _, bodies):
                 for statement in bodies:
-                    result = self._evaluate(statement, bindings, plan_kernels)
+                    result = self._evaluate(statement, bindings, compiled_program)
                     if result is not None:
                         return result
             case IfElse(condition, if_bodies, else_bodies):
                 branch = if_bodies if self._value(condition, bindings) else else_bodies
                 for statement in branch:
-                    result = self._evaluate(statement, bindings, plan_kernels)
+                    result = self._evaluate(statement, bindings, compiled_program)
                     if result is not None:
                         return result
             case While(condition, bodies):
                 while self._value(condition, bindings):
                     result = None
                     for statement in bodies:
-                        result = self._evaluate(statement, bindings, plan_kernels)
+                        result = self._evaluate(statement, bindings, compiled_program)
                         if result is not None:
                             break
                     if isinstance(result, _Return):
@@ -149,9 +149,10 @@ class GlamInterpreter:
                         break
             case EagerQuery(Table(alias, _), Literal(op), args):
                 arguments = tuple(self._value(argument, bindings) for argument in args)
-                bindings[alias] = op.evaluate(arguments)
+                eager_plan = compiled_program.eager_kernels[id(node)]
+                bindings[alias] = op.evaluate(arguments, eager_plan.expected_fill)
             case Plan():
-                self._evaluate_plan(node, bindings, plan_kernels)
+                self._evaluate_plan(node, bindings, compiled_program.plan_kernels)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:
@@ -183,14 +184,10 @@ class GlamInterpreter:
         if any(not isinstance(value, Tensor) for value in args):
             raise TypeError("GlamInterpreter arguments must be Finch tensors")
 
-    def __call__(
-        self,
-        function: Function,
-        *args: Any,
-        plan_kernels: PlanKernels,
-    ):
+    def __call__(self, compiled: CompiledProgram, *args: Any):
+        function = compiled.program
         bindings = dict(zip(function.args, args, strict=True))
-        result = self._evaluate(function, bindings, plan_kernels)
+        result = self._evaluate(function, bindings, compiled)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")
         return result.values[0] if len(result.values) == 1 else result.values

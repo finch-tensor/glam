@@ -17,7 +17,6 @@ from finch.codegen import NumpyBufferFType
 from finch.tensor import BufferizedNDArrayFType
 
 from ...backend.scheduler import CROWS_NEST_SCHEDULER, CROWS_NEST_STATS, PlanFTypes
-from ...ir.glam_op import infer_eager_fill
 from ...ir.logic_nodes import (
     Alias,
     EagerQuery,
@@ -128,7 +127,7 @@ class CrowsNestScheduler:
             buffer_type=NumpyBufferFType(op.element_type(tuple(types))),
             ndim=ndim,
             dimension_type=TupleFType.from_tuple((ftype(np.intp),) * ndim),
-            fill_value=infer_eager_fill(op, tuple(fills)),
+            fill_value=op.infer_fill_value_from_args(tuple(fills)),
         )
 
 
@@ -140,7 +139,7 @@ class CrowsNestSchedulerPass(Pass[Function]):
             raise ValueError("CrowsNestSchedulerPass needs runtime arguments")
         scheduler = CrowsNestScheduler(
             dict(zip(program.args, (arg.ftype for arg in context.args), strict=True)),
-            context.get_result(FillAnalysisPass),
+            context.get_result(FillAnalysisPass).plan_arg_fills,
         )
         scheduled = cast(Function, scheduler.rewrite(program))
         context.set_result(self, scheduler.plan_ftypes)
