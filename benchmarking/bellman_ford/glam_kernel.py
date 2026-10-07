@@ -12,7 +12,7 @@ from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 
 
-BELLMAN_FORD_STANDARD_GLAM = """
+BELLMAN_FORD_STANDARD = """
 function bellman_ford_standard(G, n, max_iter, source)
     D[i] = full(n[], Inf)
     D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
@@ -26,9 +26,9 @@ end
 """
 
 
-# BELLMAN_FORD_STANDARD_GLAM as rewritten by the active set pass, so it can run
+# BELLMAN_FORD_STANDARD as rewritten by the active set pass, so it can run
 # through the default pipeline.
-BELLMAN_FORD_ACTIVESET_PASS_GLAM = """
+BELLMAN_FORD_AUTOMATIC_ACTIVESET = """
 function bellman_ford_activeset_pass(G, n, max_iter, source)
     D[i] = full(n[], Inf)
     D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
@@ -47,7 +47,7 @@ end
 """
 
 
-BELLMAN_FORD_ACTIVESET_GLAM = """
+BELLMAN_FORD_MANUAL_ACTIVESET = """
 function bellman_ford_activeset(G, n, max_iter, source)
     D[i] = full(n[], Inf)
     D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
@@ -71,7 +71,7 @@ end
 
 def bellman_ford_standard(G, n, max_iter, source=0):
     """Run the parsed GLAM Bellman-Ford program."""
-    executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM)
+    executor = GlamExecutor(BELLMAN_FORD_STANDARD)
     return executor(
         G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
     )
@@ -79,7 +79,7 @@ def bellman_ford_standard(G, n, max_iter, source=0):
 
 def bellman_ford_standard_opt(G, n, max_iter, source=0):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
-    executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM, optimize=True)
+    executor = GlamExecutor(BELLMAN_FORD_STANDARD, optimize=True)
     return executor(
         G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
     )
@@ -87,7 +87,7 @@ def bellman_ford_standard_opt(G, n, max_iter, source=0):
 
 def bellman_ford_activeset_pass(G, n, max_iter, source=0):
     """Run the GLAM program the active set pass produces for Bellman-Ford."""
-    executor = GlamExecutor(BELLMAN_FORD_ACTIVESET_PASS_GLAM)
+    executor = GlamExecutor(BELLMAN_FORD_AUTOMATIC_ACTIVESET)
     return executor(
         G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
     )
@@ -95,7 +95,7 @@ def bellman_ford_activeset_pass(G, n, max_iter, source=0):
 
 def bellman_ford_activeset(G, n, max_iter, source=0):
     """Run the parsed GLAM active-set Bellman-Ford program."""
-    executor = GlamExecutor(BELLMAN_FORD_ACTIVESET_GLAM)
+    executor = GlamExecutor(BELLMAN_FORD_MANUAL_ACTIVESET)
     return executor(
         G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
     )
@@ -218,18 +218,16 @@ def run_benchmark(kernel_dump_dir=None):
     arr_glam_std, mean_std = benchmark_variant(
         "Standard",
         bellman_ford_standard,
-        BELLMAN_FORD_STANDARD_GLAM,
+        BELLMAN_FORD_STANDARD,
         G,
         n,
         converge_iters,
         source,
     )
-    # The active set pass masks the standard program, which still runs every
-    # iteration since it has no convergence check.
     arr_glam_opt, mean_opt = benchmark_variant(
         "Standard + active set pass",
         bellman_ford_standard_opt,
-        BELLMAN_FORD_STANDARD_GLAM,
+        BELLMAN_FORD_STANDARD,
         G,
         n,
         converge_iters,
@@ -239,21 +237,19 @@ def run_benchmark(kernel_dump_dir=None):
     arr_glam_pass, mean_pass = benchmark_variant(
         "Active set pass output",
         bellman_ford_activeset_pass,
-        BELLMAN_FORD_ACTIVESET_PASS_GLAM,
+        BELLMAN_FORD_AUTOMATIC_ACTIVESET,
         G,
         n,
         converge_iters,
         source,
     )
-    # The active set stops once no distance changes, so it is not told how
-    # many iterations the graph needs to converge.
     arr_glam_active, mean_active = benchmark_variant(
         "Active-set",
         bellman_ford_activeset,
-        BELLMAN_FORD_ACTIVESET_GLAM,
+        BELLMAN_FORD_MANUAL_ACTIVESET,
         G,
         n,
-        n,
+        converge_iters,
         source,
         kernel_dump_dir=kernel_dump_dir,
     )
@@ -278,7 +274,7 @@ def run_benchmark(kernel_dump_dir=None):
         (f"Standard GLAM ({converge_iters} iters):", mean_std),
         (f"Standard + active set pass ({converge_iters} iters):", mean_opt),
         (f"Active set pass output ({converge_iters} iters):", mean_pass),
-        (f"Active-set GLAM (max {n} iters):", mean_active),
+        (f"Active-set GLAM ({converge_iters} iters):", mean_active),
     ):
         print(f"  {label:<38} {mean:8.2f} ms")
     print("=" * 70)
