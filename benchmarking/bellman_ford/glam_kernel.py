@@ -26,6 +26,27 @@ end
 """
 
 
+# BELLMAN_FORD_STANDARD_GLAM as rewritten by the active set pass, so it can run
+# through the default pipeline.
+BELLMAN_FORD_ACTIVESET_PASS_GLAM = """
+function bellman_ford_activeset_pass(G, n, max_iter, source)
+    D[i] = full(n[], Inf)
+    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+    t[] = 0
+    D_prev[i] = full(n[], Inf)
+    while t[] < max_iter[]
+        active[i] = where(D_prev[i] != D[i], 0.0, Inf)
+        D_prev[i] = D[i]
+        active_result[j] min= active[i] + G[i, j]
+        D_new[j] min= where(active_result[j] != Inf, 0.0, Inf) + D[i] + G[i, j]
+        D[j] = where(active_result[j] != Inf, D_new[j], D[j])
+        t[] = t[] + 1
+    end
+    return D
+end
+"""
+
+
 BELLMAN_FORD_ACTIVESET_GLAM = """
 function bellman_ford_activeset(G, n, max_iter, source)
     D[i] = full(n[], Inf)
@@ -51,6 +72,22 @@ end
 def bellman_ford_standard(G, n, max_iter, source=0):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM)
+    return executor(
+        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
+    )
+
+
+def bellman_ford_standard_opt(G, n, max_iter, source=0):
+    """Run the parsed GLAM Bellman-Ford program with the active set pass."""
+    executor = GlamExecutor(BELLMAN_FORD_STANDARD_GLAM, optimize=True)
+    return executor(
+        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
+    )
+
+
+def bellman_ford_activeset_pass(G, n, max_iter, source=0):
+    """Run the GLAM program the active set pass produces for Bellman-Ford."""
+    executor = GlamExecutor(BELLMAN_FORD_ACTIVESET_PASS_GLAM)
     return executor(
         G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
     )
@@ -117,7 +154,15 @@ def dump_kernels(executor, out_dir):
 
 
 def benchmark_variant(
-    name, kernel, program, G, n, max_iter, source, kernel_dump_dir=None
+    name,
+    kernel,
+    program,
+    G,
+    n,
+    max_iter,
+    source,
+    kernel_dump_dir=None,
+    optimize=False,
 ):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
@@ -132,7 +177,7 @@ def benchmark_variant(
 
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
-    executor = GlamExecutor(program)
+    executor = GlamExecutor(program, optimize=optimize)
     args = (G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source))
     executor(*args)
     if kernel_dump_dir is not None:
@@ -179,6 +224,27 @@ def run_benchmark(kernel_dump_dir=None):
         converge_iters,
         source,
     )
+    # The active set pass masks the standard program, which still runs every
+    # iteration since it has no convergence check.
+    arr_glam_opt, mean_opt = benchmark_variant(
+        "Standard + active set pass",
+        bellman_ford_standard_opt,
+        BELLMAN_FORD_STANDARD_GLAM,
+        G,
+        n,
+        converge_iters,
+        source,
+        optimize=True,
+    )
+    arr_glam_pass, mean_pass = benchmark_variant(
+        "Active set pass output",
+        bellman_ford_activeset_pass,
+        BELLMAN_FORD_ACTIVESET_PASS_GLAM,
+        G,
+        n,
+        converge_iters,
+        source,
+    )
     # The active set stops once no distance changes, so it is not told how
     # many iterations the graph needs to converge.
     arr_glam_active, mean_active = benchmark_variant(
@@ -196,8 +262,12 @@ def run_benchmark(kernel_dump_dir=None):
     print("Verification")
     print("=" * 70)
     standard_vs_scipy = np.allclose(arr_glam_std, scipy_dists, equal_nan=True)
+    opt_vs_scipy = np.allclose(arr_glam_opt, scipy_dists, equal_nan=True)
+    pass_vs_scipy = np.allclose(arr_glam_pass, scipy_dists, equal_nan=True)
     active_vs_scipy = np.allclose(arr_glam_active, scipy_dists, equal_nan=True)
     print(f"  Standard GLAM matches SciPy:   {standard_vs_scipy}")
+    print(f"  Standard + pass matches SciPy: {opt_vs_scipy}")
+    print(f"  Pass output matches SciPy:     {pass_vs_scipy}")
     print(f"  Active-set GLAM matches SciPy: {active_vs_scipy}")
 
     print("\n" + "=" * 70)
@@ -206,6 +276,8 @@ def run_benchmark(kernel_dump_dir=None):
     for label, mean in (
         ("SciPy sparse BF:", scipy_time),
         (f"Standard GLAM ({converge_iters} iters):", mean_std),
+        (f"Standard + active set pass ({converge_iters} iters):", mean_opt),
+        (f"Active set pass output ({converge_iters} iters):", mean_pass),
         (f"Active-set GLAM (max {n} iters):", mean_active),
     ):
         print(f"  {label:<38} {mean:8.2f} ms")
