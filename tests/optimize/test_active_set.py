@@ -9,7 +9,7 @@ from glam.executor import GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.glam_nodes import Access, Alias, Call, Einsum, Index, Literal, While
 from glam.ir.glam_op import full
-from glam.passes.core_analyze.loop_info import LoopAnalysisPass
+from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.core_optimize.active_set import (
     _DYNAMIC,

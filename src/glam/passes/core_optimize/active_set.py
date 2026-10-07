@@ -39,7 +39,7 @@ from ...ir.glam_nodes import (
 )
 from ...ir.glam_op import EagerGlamOp, arange, full
 from ..core_analyze.liveness_analysis import get_definitions_in_stmt
-from ..core_analyze.loop_info import LoopInfo, LoopAnalysisPass
+from ..core_analyze.loop_analysis import LoopInfo, LoopAnalysisPass
 from ..logic_analyze.fill_analysis import UnknownFill
 from ..passes import Pass, PassContext
 

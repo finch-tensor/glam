@@ -14,7 +14,7 @@ from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
 from .compile.logic_lowerer import LogicLowerer
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
-from .passes.core_analyze.loop_info import LoopAnalysisPass
+from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.passes import Pass, PassContext, run_pipeline
@@ -27,17 +27,14 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
 # Liveness runs after every rewrite, because its results are looked up by the
 # statements of the program being lowered.
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    LoopAnalysisPass(),
     LivenessAnalysisPass(),
 )
 
-# The active set rewrite needs the loop nest of the program it rewrites, and
-# the analyses run again on the statements it adds.
+# The active set rewrite needs the loops of the program it rewrites.
 CORE_RUNTIME_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
     ActiveSetPass(),
-    LoopAnalysisPass(),
-    LivenessAnalysisPass(),
+    *CORE_RUNTIME_PIPELINE,
 )
 
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
