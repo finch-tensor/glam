@@ -15,7 +15,6 @@ from .ir import logic_nodes as lgc
 from .compile.logic_lowerer import LogicLowerer
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_info import LoopAnalysisPass
-from .passes.core_analyze.loop_invariance import LoopInvarianceAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.passes import Pass, PassContext, run_pipeline
@@ -25,12 +24,10 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
 )
 
-# Loop invariance labels the statements LoopAnalysisPass saw, so it runs right
-# after it. Liveness runs after every rewrite, because its results are looked
-# up by the statements of the program being lowered.
+# Liveness runs after every rewrite, because its results are looked up by the
+# statements of the program being lowered.
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
-    LoopInvarianceAnalysisPass(),
     LivenessAnalysisPass(),
 )
 
@@ -39,7 +36,8 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 CORE_RUNTIME_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
     ActiveSetPass(),
-    *CORE_RUNTIME_PIPELINE,
+    LoopAnalysisPass(),
+    LivenessAnalysisPass(),
 )
 
 LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
