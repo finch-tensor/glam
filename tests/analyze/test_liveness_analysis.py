@@ -1,4 +1,4 @@
-from glam.passes.cfg_builder import glam_build_cfg
+from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_analyze.liveness_analysis import (
     LivenessAnalysis,
     LivenessAnalysisPass,
@@ -19,7 +19,7 @@ def test_liveness_tracks_einsum_uses_and_definitions():
         """
     )
 
-    cfg = glam_build_cfg(function)
+    cfg = CoreCFGBuilder.build(function)
     analysis = LivenessAnalysis(cfg)
     analysis.analyze()
 

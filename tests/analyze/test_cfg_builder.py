@@ -1,4 +1,4 @@
-from glam.passes.cfg_builder import glam_build_cfg, is_kernel_block
+from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.frontend.lark.parser import GlamParser, glam_operations
 from glam.ir.core_nodes import (
     Body,
@@ -7,9 +7,7 @@ from glam.ir.core_nodes import (
     Continue,
     Einsum,
     Function,
-    IfElse,
     Return,
-    While,
 )
 
 
@@ -30,7 +28,7 @@ def test_cfg_builder_models_control_flow():
         """
     )
 
-    cfg = glam_build_cfg(function)
+    cfg = CoreCFGBuilder.build(function)
 
     assert len(cfg.entry_block.successors) == 1
     assert cfg.exit_block.predecessors
@@ -77,7 +75,7 @@ def test_cfg_builder_isolates_eager_only_einsums():
         """
     )
 
-    cfg = glam_build_cfg(function)
+    cfg = CoreCFGBuilder.build(function)
     eager_block = next(
         block
         for block in cfg.blocks.values()
@@ -101,11 +99,11 @@ def test_cfg_builder_isolates_eager_only_einsums():
 
 
 def _kernel_blocks(function):
-    """The statements of each kernel block of function, in program order."""
+    """The statements of each kernel block of function, in reverse postorder."""
     return [
         block.statements
-        for block in glam_build_cfg(function).program_order()
-        if is_kernel_block(block)
+        for block in CoreCFGBuilder.build(function).reverse_postorder()
+        if CoreCFGBuilder.is_kernel_block(block)
     ]
 
 
@@ -185,7 +183,7 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
         """
     )
 
-    cfg = glam_build_cfg(function)
-    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild(While, IfElse)))
+    cfg = CoreCFGBuilder.build(function)
+    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()))
 
     assert rebuilt == function

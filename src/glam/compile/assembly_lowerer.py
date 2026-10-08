@@ -1,9 +1,9 @@
 """Lower a Glam IR program to Glam Assembly, given the kernel of each of its
 kernel blocks.
 
-The program is lowered through its CFG: the lowerer walks the loops and
-branches recorded in the CFG, lowering each basic block to Glam Assembly as it
-reaches it, and builds the structured Glam Assembly program.
+The program is lowered through its CFG: each basic block is lowered to Glam
+Assembly, and the structured Glam Assembly program is rebuilt from the loops
+and branches recorded in the CFG.
 """
 
 from __future__ import annotations
@@ -15,13 +15,7 @@ from ..ir import assembly_nodes as asm
 from ..ir import core_nodes as glm
 from ..ir.core_nodes import Access, Call, Einsum, Expression, Literal
 from ..ir.glam_op import is_eager_einsum
-from ..passes.cfg_builder import (
-    BranchRegion,
-    LoopRegion,
-    StructuredCFG,
-    glam_build_cfg,
-    is_kernel_block,
-)
+from ..passes.cfg_builder import CoreCFGBuilder
 
 
 class AssemblyLowerer:
@@ -70,45 +64,11 @@ class AssemblyLowerer:
                 )
 
     def _lower_block(self, block: BasicBlock) -> list[asm.AssemblyNode]:
-        if is_kernel_block(block):
+        if CoreCFGBuilder.is_kernel_block(block):
             return [self.kernels[block.id]]
         return [
             self._lower_statement(block, statement) for statement in block.statements
         ]
-
-    def _rebuild_bodies(
-        self, cfg: StructuredCFG, start: BasicBlock, stop: BasicBlock
-    ) -> tuple[asm.AssemblyNode, ...]:
-        """Lower the blocks from start up to stop, following the loops and
-        branches each condition block heads."""
-        bodies: list[asm.AssemblyNode] = []
-        block = start
-        while block is not stop:
-            match cfg.regions.get(block.id):
-                case LoopRegion(body, exit):
-                    (cond,) = block.statements
-                    loop_bodies = self._rebuild_bodies(cfg, cfg.blocks[body], block)
-                    bodies.append(asm.While(self._lower_scalar(cond), loop_bodies))
-                    block = cfg.blocks[exit]
-                case BranchRegion(if_entry, else_entry, join):
-                    (cond,) = block.statements
-                    join_block = cfg.blocks[join]
-                    if_bodies = self._rebuild_bodies(
-                        cfg, cfg.blocks[if_entry], join_block
-                    )
-                    else_bodies = self._rebuild_bodies(
-                        cfg, cfg.blocks[else_entry], join_block
-                    )
-                    bodies.append(
-                        asm.IfElse(self._lower_scalar(cond), if_bodies, else_bodies)
-                    )
-                    block = join_block
-                case None:
-                    bodies.extend(self._lower_block(block))
-                    if block.id in cfg.jumps or not block.successors:
-                        break
-                    (block,) = block.successors
-        return tuple(bodies)
 
     def __call__(
         self,
@@ -126,6 +86,18 @@ class AssemblyLowerer:
         """
         self.kernels = kernels
         self.eager_fills = eager_fills
-        cfg = glam_build_cfg(program)
-        bodies = self._rebuild_bodies(cfg, cfg.entry_block, cfg.exit_block)
+        cfg = CoreCFGBuilder.build(program)
+        # Condition blocks are left as they are, and their condition lowered
+        # when the loop or branch is rebuilt.
+        lowered = cfg.map_blocks(
+            lambda block: block.statements
+            if block.id in cfg.regions
+            else self._lower_block(block)
+        )
+        bodies = lowered.rebuild(
+            lambda cond, bodies: asm.While(self._lower_scalar(cond), bodies),
+            lambda cond, if_bodies, else_bodies: asm.IfElse(
+                self._lower_scalar(cond), if_bodies, else_bodies
+            ),
+        )
         return asm.Function(program.name, program.args, bodies)

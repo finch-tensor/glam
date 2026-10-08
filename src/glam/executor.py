@@ -25,6 +25,7 @@ from .passes.passes import Pass, PassContext, run_pipeline
 
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
+    LivenessAnalysisPass(),
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
     LivenessAnalysisPass(),
@@ -36,6 +37,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
     ActiveSetPass(),
+    LivenessAnalysisPass(),
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
     LivenessAnalysisPass(),

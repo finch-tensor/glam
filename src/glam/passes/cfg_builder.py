@@ -1,17 +1,14 @@
-"""Build control-flow graphs for the Glam IR.
-
-CFGBuilder builds the graph for loops, branches, and terminators, and
-GlamCFGBuilder decides how statements are placed into basic blocks.
-"""
+"""Build control-flow graphs for the Glam IR."""
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
 from ..ir.core_nodes import (
+    Alias,
     Body,
     Break,
     Continue,
@@ -19,6 +16,7 @@ from ..ir.core_nodes import (
     Function,
     IfElse,
     InplaceEinsum,
+    Literal,
     Node,
     Return,
     While,
@@ -48,17 +46,91 @@ class BranchRegion:
 
 
 class StructuredCFG(ControlFlowGraph):
-    """A control-flow graph which records the loop or branch that each
-    condition block heads, so the structured program can be rebuilt from it."""
+    """The control-flow graph of a function, which records the loop or
+    branch that each condition block heads, so the structured program can be
+    rebuilt from it."""
 
     def __init__(self) -> None:
         super().__init__()
+        self.name: Literal = Literal("")
+        self.args: tuple[Alias, ...] = ()
         # The region each condition block heads, keyed by the block's id.
         self.regions: dict[str, LoopRegion | BranchRegion] = {}
+        # The ids of the blocks which end with a break, continue or return.
+        self.jumps: set[str] = set()
+
+    def map_blocks(self, f: Callable[[BasicBlock], list]) -> StructuredCFG:
+        """A CFG with the blocks, edges and regions of this one, whose blocks
+        hold the statements f gives for the blocks of this one."""
+        mapped = StructuredCFG()
+        mapped.block_name = self.block_name
+        mapped.block_counter = self.block_counter
+        mapped.name = self.name
+        mapped.args = self.args
+        mapped.regions = dict(self.regions)
+        mapped.jumps = set(self.jumps)
+        mapped.blocks = {block_id: BasicBlock(block_id) for block_id in self.blocks}
+        for block in self.blocks.values():
+            mapped_block = mapped.blocks[block.id]
+            mapped_block.statements = f(block)
+            for successor in block.successors:
+                mapped_block.add_successor(mapped.blocks[successor.id])
+        mapped.entry_block = mapped.blocks[self.entry_block.id]
+        mapped.exit_block = mapped.blocks[self.exit_block.id]
+        return mapped
+
+    def rebuild(self) -> tuple[Node, ...]:
+        """The statements of the program, with its loops and branches rebuilt
+        as While and IfElse nodes."""
+
+        def region(start: BasicBlock, stop: BasicBlock) -> tuple[Node, ...]:
+            bodies: list[Node] = []
+            block = start
+            while block is not stop:
+                match self.regions.get(block.id):
+                    case LoopRegion(body, exit):
+                        (cond,) = block.statements
+                        loop_bodies = region(self.blocks[body], block)
+                        bodies.append(While(cond, loop_bodies))
+                        block = self.blocks[exit]
+                    case BranchRegion(if_entry, else_entry, join):
+                        (cond,) = block.statements
+                        join_block = self.blocks[join]
+                        if_bodies = region(self.blocks[if_entry], join_block)
+                        else_bodies = region(self.blocks[else_entry], join_block)
+                        bodies.append(IfElse(cond, if_bodies, else_bodies))
+                        block = join_block
+                    case None:
+                        bodies.extend(block.statements)
+                        if block.id in self.jumps or not block.successors:
+                            break
+                        (block,) = block.successors
+            return tuple(bodies)
+
+        return region(self.entry_block, self.exit_block)
+
+    def reverse_postorder(self) -> list[BasicBlock]:
+        """The blocks reachable from the entry in reverse postorder, so that
+        a block comes before the blocks it reaches without a back edge."""
+        visited: set[str] = set()
+        postorder: list[BasicBlock] = []
+
+        def visit(block: BasicBlock) -> None:
+            visited.add(block.id)
+            # Successors are visited last to first, so the body of a loop or
+            # the if branch of a branch, which the builder adds first, comes
+            # before the blocks after it.
+            for successor in reversed(block.successors):
+                if successor.id not in visited:
+                    visit(successor)
+            postorder.append(block)
+
+        visit(self.entry_block)
+        return postorder[::-1]
 
 
-class CFGBuilder(ABC):
-    """Build the control-flow structure of loops, branches, and terminators."""
+class CoreCFGBuilder:
+    """Build a control-flow graph from a Glam IR function."""
 
     def __init__(self) -> None:
         self.cfg = StructuredCFG()
@@ -104,19 +176,10 @@ class CFGBuilder(ABC):
                 return
             self._build(statement, break_block, continue_block, return_block)
 
-    @abstractmethod
-    def _build(
-        self,
-        node: Node,
-        break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
-        return_block: BasicBlock,
-    ) -> None: ...
-
     def _build_jump(self, node: Node, target: BasicBlock | None, name: str) -> None:
         if target is None:
             raise ValueError(f"{name} is only valid inside a loop")
-        self._start_terminator_block()
+        self.cfg.jumps.add(self._start_terminator_block().id)
         self._emit(node)
         self._ensure_current_block().add_successor(target)
         self.current_block = None
@@ -180,23 +243,6 @@ class CFGBuilder(ABC):
             self.current_block.add_successor(header_block)
         self.current_block = after_block
 
-    def _build_function(self, name: str, bodies: tuple[Node, ...]) -> StructuredCFG:
-        self.cfg.block_name = name
-        function_entry = self.cfg.new_block()
-        function_exit = self.cfg.new_block()
-        self.cfg.entry_block.add_successor(function_entry)
-
-        self.current_block = function_entry
-        self._build_block(bodies, None, None, function_exit)
-        if self.current_block is not None:
-            self.current_block.add_successor(function_exit)
-        function_exit.add_successor(self.cfg.exit_block)
-        return self.cfg
-
-
-class GlamCFGBuilder(CFGBuilder):
-    """Build a control-flow graph from a Glam IR function."""
-
     def _build(
         self,
         node: Node,
@@ -226,34 +272,34 @@ class GlamCFGBuilder(CFGBuilder):
             case _:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
-    def build(self, function: Function) -> StructuredCFG:
-        return self._build_function(str(function.name.val), function.body.bodies)
+    @staticmethod
+    def build(function: Function) -> StructuredCFG:
+        """Build a control-flow graph for a Glam IR function."""
+        builder = CoreCFGBuilder()
+        cfg = builder.cfg
+        cfg.name = function.name
+        cfg.args = function.args
+        cfg.block_name = str(function.name.val)
+        function_entry = cfg.new_block()
+        function_exit = cfg.new_block()
+        cfg.entry_block.add_successor(function_entry)
 
+        builder.current_block = function_entry
+        builder._build_block(function.body.bodies, None, None, function_exit)
+        if builder.current_block is not None:
+            builder.current_block.add_successor(function_exit)
+        function_exit.add_successor(cfg.exit_block)
+        return cfg
 
-def glam_build_cfg(function: Function) -> StructuredCFG:
-    """Build a control-flow graph for a Glam IR function."""
-    return GlamCFGBuilder().build(function)
+    @staticmethod
+    def is_kernel_block(block: BasicBlock) -> bool:
+        """Whether block is a run of Einsums which is compiled to one kernel.
 
-
-def is_kernel_statement(node: Node) -> bool:
-    """Whether node is an Einsum which is compiled into a kernel."""
-    return isinstance(node, (Einsum, InplaceEinsum)) and not is_eager_einsum(node)
-
-
-def is_kernel_block(block: BasicBlock) -> bool:
-    """Whether block is a run of Einsums which is compiled to one kernel.
-
-    The builder puts eager Einsums, conditions and terminators in blocks of
-    their own, so the Einsums of a block are either all compiled or none are.
-    """
-    return bool(block.statements) and is_kernel_statement(block.statements[0])
-
-
-def kernel_blocks(function: Function) -> dict[int, tuple[Einsum | InplaceEinsum, ...]]:
-    """The statements of each kernel block of function, keyed by the id of
-    the block's first statement."""
-    return {
-        id(block.statements[0]): tuple(block.statements)
-        for block in glam_build_cfg(function).blocks.values()
-        if is_kernel_block(block)
-    }
+        The builder puts eager Einsums, conditions and terminators in blocks of
+        their own, so the Einsums of a block are either all compiled or none are.
+        """
+        match block.statements:
+            case [Einsum() | InplaceEinsum() as first, *_]:
+                return not is_eager_einsum(first)
+            case _:
+                return False

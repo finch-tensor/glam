@@ -4,7 +4,7 @@ from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import assembly_nodes as asm
 from glam.ir.core_nodes import Alias
-from glam.passes.cfg_builder import glam_build_cfg, is_kernel_block
+from glam.passes.cfg_builder import CoreCFGBuilder
 
 
 def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
@@ -32,7 +32,7 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
     init, loop, eager, _ = program.body.bodies
     (branch,) = loop.bodies
     increment = branch.if_bodies[0]
-    cfg = glam_build_cfg(program)
+    cfg = CoreCFGBuilder.build(program)
     # The id of the block holding each statement.
     block_ids = {
         id(statement): block.id
@@ -44,7 +44,7 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
     kernels = {
         block.id: asm.OpaqueFinchKernel(None, {}, (), (block.statements[0].tns,), {})
         for block in cfg.blocks.values()
-        if is_kernel_block(block)
+        if CoreCFGBuilder.is_kernel_block(block)
     }
 
     function = AssemblyLowerer()(

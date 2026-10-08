@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Any, Generic, TypeVar
 
 from ..ir.core_nodes import Function
-from .cfg_builder import StructuredCFG, glam_build_cfg
+from .cfg_builder import CoreCFGBuilder, StructuredCFG
 
 P = TypeVar("P")
 
@@ -14,14 +14,14 @@ class PassContext:
     def __init__(self, program: Function, args: tuple[Any, ...] | None = None):
         self.args = args
         self._results: dict[type, Any] = {}
-        self._cfg = glam_build_cfg(program)
+        self._cfg = CoreCFGBuilder.build(program)
 
     @property
     def cfg(self) -> StructuredCFG:
         return self._cfg
 
     def rebuild_cfg(self, program: Function) -> None:
-        self._cfg = glam_build_cfg(program)
+        self._cfg = CoreCFGBuilder.build(program)
 
     def set_result(self, pass_: Pass, result: Any) -> None:
         self._results[type(pass_)] = result
