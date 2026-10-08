@@ -1,8 +1,7 @@
-"""Build control-flow graphs for the Glam and Logic IRs.
+"""Build control-flow graphs for the Glam IR.
 
-Both IRs share the same structured control flow, so CFGBuilder builds the
-graph for loops, branches, and terminators, and each IR's builder decides how
-its own statements are placed into basic blocks.
+CFGBuilder builds the graph for loops, branches, and terminators, and
+GlamCFGBuilder decides how statements are placed into basic blocks.
 """
 
 from __future__ import annotations
@@ -10,27 +9,23 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from ..ir import logic_nodes as lgc
 from ..ir.glam_nodes import (
     Body,
     Break,
-    Call,
     Continue,
     Einsum,
     Function,
     IfElse,
+    InplaceEinsum,
     Node,
     Return,
     While,
 )
-from ..ir.glam_op import EagerGlamOp
-
-# A node of either IR; the shared builder only inspects control-flow structure.
-IRNode = Node | lgc.LogicNode
+from ..ir.glam_op import is_eager_einsum
 
 
 class CFGBuilder(ABC):
-    """Build the control-flow structure shared by the Glam and Logic IRs."""
+    """Build the control-flow structure of loops, branches, and terminators."""
 
     def __init__(self) -> None:
         self.cfg = ControlFlowGraph()
@@ -41,10 +36,10 @@ class CFGBuilder(ABC):
             self.current_block = self.cfg.new_block()
         return self.current_block
 
-    def _emit(self, statement: IRNode) -> None:
+    def _emit(self, statement: Node) -> None:
         self._ensure_current_block().add_statement(statement)
 
-    def _emit_isolated(self, statement: IRNode) -> None:
+    def _emit_isolated(self, statement: Node) -> None:
         """Emit ``statement`` in a basic block of its own."""
         current_block = self._ensure_current_block()
         if current_block.statements:
@@ -66,7 +61,7 @@ class CFGBuilder(ABC):
 
     def _build_block(
         self,
-        bodies: tuple[IRNode, ...],
+        bodies: tuple[Node, ...],
         break_block: BasicBlock | None,
         continue_block: BasicBlock | None,
         return_block: BasicBlock,
@@ -79,13 +74,13 @@ class CFGBuilder(ABC):
     @abstractmethod
     def _build(
         self,
-        node: IRNode,
+        node: Node,
         break_block: BasicBlock | None,
         continue_block: BasicBlock | None,
         return_block: BasicBlock,
     ) -> None: ...
 
-    def _build_jump(self, node: IRNode, target: BasicBlock | None, name: str) -> None:
+    def _build_jump(self, node: Node, target: BasicBlock | None, name: str) -> None:
         if target is None:
             raise ValueError(f"{name} is only valid inside a loop")
         self._start_terminator_block()
@@ -95,9 +90,9 @@ class CFGBuilder(ABC):
 
     def _build_if_else(
         self,
-        cond: IRNode,
-        if_bodies: tuple[IRNode, ...],
-        else_bodies: tuple[IRNode, ...],
+        cond: Node,
+        if_bodies: tuple[Node, ...],
+        else_bodies: tuple[Node, ...],
         break_block: BasicBlock | None,
         continue_block: BasicBlock | None,
         return_block: BasicBlock,
@@ -129,7 +124,7 @@ class CFGBuilder(ABC):
         self.current_block = after_block if if_reaches_after or else_reaches_after else None
 
     def _build_loop(
-        self, header: IRNode, bodies: tuple[IRNode, ...], return_block: BasicBlock
+        self, header: Node, bodies: tuple[Node, ...], return_block: BasicBlock
     ) -> None:
         before_block = self._ensure_current_block()
         header_block = self.cfg.new_block()
@@ -148,7 +143,7 @@ class CFGBuilder(ABC):
             self.current_block.add_successor(header_block)
         self.current_block = after_block
 
-    def _build_function(self, name: str, bodies: tuple[IRNode, ...]) -> ControlFlowGraph:
+    def _build_function(self, name: str, bodies: tuple[Node, ...]) -> ControlFlowGraph:
         self.cfg.block_name = name
         function_entry = self.cfg.new_block()
         function_exit = self.cfg.new_block()
@@ -165,13 +160,6 @@ class CFGBuilder(ABC):
 class GlamCFGBuilder(CFGBuilder):
     """Build a control-flow graph from a Glam IR function."""
 
-    @staticmethod
-    def _is_eager_only_einsum(statement: Einsum) -> bool:
-        return (
-            isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, EagerGlamOp)
-        )
-
     def _build(
         self,
         node: Node,
@@ -182,11 +170,10 @@ class GlamCFGBuilder(CFGBuilder):
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, continue_block, return_block)
-            case Einsum() as einsum:
-                if self._is_eager_only_einsum(einsum):
-                    self._emit_isolated(einsum)
-                else:
-                    self._emit(einsum)
+            case Einsum() if is_eager_einsum(node):
+                self._emit_isolated(node)
+            case Einsum() | InplaceEinsum():
+                self._emit(node)
             case Return():
                 self._build_jump(node, return_block, "return")
             case Break():
@@ -209,42 +196,3 @@ class GlamCFGBuilder(CFGBuilder):
 def glam_build_cfg(function: Function) -> ControlFlowGraph:
     """Build a control-flow graph for a Glam IR function."""
     return GlamCFGBuilder().build(function)
-
-
-class LogicCFGBuilder(CFGBuilder):
-    """Build a control-flow graph from a Logic IR function."""
-
-    def _build(
-        self,
-        node: lgc.LogicNode,
-        break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
-        return_block: BasicBlock,
-    ) -> None:
-        match node:
-            case lgc.Plan():
-                self._emit(node)
-            case lgc.EagerQuery():
-                self._emit_isolated(node)
-            case lgc.Return():
-                self._build_jump(node, return_block, "return")
-            case lgc.Break():
-                self._build_jump(node, break_block, "break")
-            case lgc.Continue():
-                self._build_jump(node, continue_block, "continue")
-            case lgc.IfElse(cond, if_bodies, else_bodies):
-                self._build_if_else(
-                    cond, if_bodies, else_bodies, break_block, continue_block, return_block
-                )
-            case lgc.While(cond, bodies):
-                self._build_loop(cond, bodies, return_block)
-            case _:
-                raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
-
-    def build(self, function: lgc.Function) -> ControlFlowGraph:
-        return self._build_function(str(function.name.val), function.bodies)
-
-
-def logic_build_cfg(function: lgc.Function) -> ControlFlowGraph:
-    """Build a control-flow graph for a Logic IR function."""
-    return LogicCFGBuilder().build(function)

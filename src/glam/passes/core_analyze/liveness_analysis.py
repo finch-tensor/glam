@@ -7,11 +7,14 @@ from ...ir.glam_nodes import (
     Alias,
     Call,
     Einsum,
+    EinsumBlock,
     Expression,
     Function,
+    InplaceEinsum,
     Node,
     Return,
 )
+from ...ir.einsum_properties import block_arguments
 from ..cfg_builder import glam_build_cfg
 from ..passes import Pass, PassContext
 
@@ -36,6 +39,10 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
     match statement:
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)
+        case InplaceEinsum(_, tns, _, arg):
+            return {tns} | get_variables_in_expr(arg)
+        case EinsumBlock():
+            return set(block_arguments(statement))
         case Return(args):
             return set(args)
         case Expression():
@@ -47,8 +54,10 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
 def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases defined by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, _):
+        case Einsum(_, tns, _, _) | InplaceEinsum(_, tns, _, _):
             return {tns}
+        case EinsumBlock(bodies, _):
+            return {body.tns for body in bodies}
         case _:
             return set()
 

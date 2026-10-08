@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ...ir.glam_nodes import (
+from ...ir.core_nodes import (
     Access,
     Alias,
     Body,
@@ -36,6 +38,12 @@ class EagerExprHoisting(Pass[Function]):
     @staticmethod
     def _evaluate_condition(alias: Alias, condition: Expression) -> Einsum:
         return Einsum(Literal(ffuncs.overwrite), alias, (), condition)
+
+    @staticmethod
+    def _copies(assignments: tuple[Einsum, ...]) -> tuple[Einsum, ...]:
+        """Distinct copies of assignments, as every statement of a program
+        must be a distinct object."""
+        return tuple(replace(assignment) for assignment in assignments)
 
     @staticmethod
     def _is_eager_call(expression: Expression) -> bool:
@@ -112,7 +120,7 @@ class EagerExprHoisting(Pass[Function]):
                     if loop_falls_through:
                         loop_bodies = (
                             *loop_bodies,
-                            *eager_args,
+                            *self._copies(eager_args),
                             self._evaluate_condition(alias, condition),
                         )
                     statements.extend(eager_args)
@@ -125,7 +133,7 @@ class EagerExprHoisting(Pass[Function]):
                     # loop_condition is None outside loops.
                     if loop_condition is not None:
                         alias, condition, eager_args = loop_condition
-                        statements.extend(eager_args)
+                        statements.extend(self._copies(eager_args))
                         statements.append(self._evaluate_condition(alias, condition))
                     statements.append(statement)
                     falls_through = False

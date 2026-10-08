@@ -7,7 +7,7 @@ from scipy.sparse.csgraph import shortest_path
 
 from glam.executor import GlamExecutor
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.glam_nodes import Access, Alias, Call, Einsum, IfElse, Index, Literal, While
+from glam.ir.core_nodes import Access, Alias, Call, Einsum, IfElse, Index, Literal, While
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
@@ -243,7 +243,7 @@ def test_executor_runs_active_set_bellman_ford():
             G, finch.Scalar(n), finch.ConstantScalar(n), finch.ConstantScalar(source)
         )
         # The rewrite ran, since the lowered program reads the active result.
-        assert "active_result" in str(executor.program)
+        assert "active_result" in str(executor.core_program)
         expected = shortest_path(
             np.where(np.isinf(weights), 0.0, weights), indices=source
         )

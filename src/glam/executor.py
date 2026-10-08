@@ -1,47 +1,51 @@
 from dataclasses import dataclass
 
-from .passes.logic_analyze.fill_analysis import FillAnalysisPass
 from .compile.jl_lowerer import JLLowerer
-from .compile.kernels import CompiledProgram, EagerPlan
-from .passes.logic_optimize.inline_single_read_intermediates import (
-    InlineSingleReadIntermediatesPass,
-)
-from .passes.logic_optimize.query_into_conversion import QueryIntoConversionPass
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
-from .ir import glam_nodes as glm
-from .ir import logic_nodes as lgc
-from .compile.logic_lowerer import LogicLowerer
+from .ir import assembly_nodes as asm
+from .ir import core_nodes as glm
+from .passes.core_analyze.element_type_analysis import ElementTypeAnalysisPass
+from .passes.core_analyze.fill_analysis import FillAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
+from .passes.core_analyze.unique_statement_check import UniqueStatementCheck
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_optimize.active_set import ActiveSetPass
+from .passes.core_optimize.inline_single_read_intermediates import (
+    InlineSingleReadIntermediatesPass,
+)
+from .passes.core_optimize.inplace_einsum_conversion import (
+    InplaceEinsumConversionPass,
+)
 from .passes.passes import Pass, PassContext, run_pipeline
+
 
 
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
+    UniqueStatementCheck(),
+    InlineSingleReadIntermediatesPass(),
+    InplaceEinsumConversionPass(),
+    LivenessAnalysisPass(),
 )
 
-# The active set rewrite needs the loop dependent arguments of the program it
-# rewrites.
+
 CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
     ActiveSetPass(),
-)
-
-# Liveness runs after every rewrite, because its results are looked up by the
-# statements of the program being lowered.
-CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    UniqueStatementCheck(),
+    InlineSingleReadIntermediatesPass(),
+    InplaceEinsumConversionPass(),
     LivenessAnalysisPass(),
 )
 
-LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
-    InlineSingleReadIntermediatesPass(),
-    QueryIntoConversionPass(),
+# Fills depend on the element types of the runtime arguments.
+CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    ElementTypeAnalysisPass(),
     FillAnalysisPass(),
 )
 
@@ -72,35 +76,26 @@ class GlamExecutor:
         )
         self.interpreter = GlamInterpreter()
 
-        self.compiled_cache: dict[RuntimeCacheKey, CompiledProgram] = {}
+        self.compiled_cache: dict[RuntimeCacheKey, asm.Function] = {}
 
-    def _compile(self, args: tuple) -> CompiledProgram:
+    def _compile(self, args: tuple) -> asm.Function:
         self.context.set_runtime_args(args)
-        core_program = run_pipeline(
-            CORE_RUNTIME_PIPELINE, self.core_program, self.context
+        program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
+        fills = self.context.get_result(FillAnalysisPass)
+        return JLLowerer()(
+            program,
+            args,
+            self.context.get_result(LivenessAnalysisPass),
+            fills.block_arg_fills,
+            self.context.get_result(ElementTypeAnalysisPass),
+            fills.eager_fills,
         )
-        program = LogicLowerer()(
-            core_program, args, self.context.get_result(LivenessAnalysisPass)
-        )
-        program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
-        plan_kernels = JLLowerer()(
-            program, args, self.context.get_result(FillAnalysisPass).plan_arg_fills
-        )
-        eager_fills = self.context.get_result(FillAnalysisPass).eager_fills
-        eager_kernels = {
-            eager_id: EagerPlan(fill) for eager_id, fill in eager_fills.items()
-        }
-        return CompiledProgram(program, plan_kernels, eager_kernels)
 
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)
         if key not in self.compiled_cache:
             compiled = self._compile(args)
             # Validate that the interpreter can run the compiled code
-            self.interpreter.validate_inputs(
-                compiled.program, *args, plan_kernels=compiled.plan_kernels
-            )
+            self.interpreter.validate_inputs(compiled, *args)
             self.compiled_cache[key] = compiled
-        compiled = self.compiled_cache[key]
-        self.program = compiled.program
-        return self.interpreter(compiled, *args)
+        return self.interpreter(self.compiled_cache[key], *args)

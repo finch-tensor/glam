@@ -6,27 +6,27 @@ from finch.symbolic import PostOrderDFS
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
-from glam.ir.logic_nodes import (
-    Aggregate,
+from glam.ir.core_nodes import (
+    Access,
     Alias,
-    Field,
+    Call,
+    Einsum,
+    Index,
+    InplaceEinsum,
     Literal,
-    MapJoin,
-    Plan,
-    Produces,
-    Query,
-    QueryInto,
-    Table,
 )
+from glam.ir.einsum_properties import statement_inits
 
 A, D, G, X = Alias("A"), Alias("D"), Alias("G"), Alias("X")
-i, j = Field("i"), Field("j")
+i, j = Index("i"), Index("j")
 VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
 MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
-def _lower(*bodies, arguments):
-    lowered = NotationLowerer()(Plan(bodies), arguments)
+def _lower(*bodies, produces, arguments):
+    types = {alias: ftype.element_type for alias, ftype in arguments.items()}
+    inits = statement_inits(bodies, types)
+    lowered = NotationLowerer()(bodies, produces, arguments, inits)
     (function,) = lowered.module.funcs
     slots = {
         stmt.rhs: stmt.lhs
@@ -52,18 +52,15 @@ def _returned(function, alias_slots):
     return tuple(names[arg.name] for arg in ret.val.args)
 
 
-def test_query_reading_its_alias_writes_a_fresh_tensor():
-    relax = Query(
-        Table(D, (j,)),
-        Aggregate(
-            Literal(ffuncs.min),
-            Literal(np.inf),
-            MapJoin(Literal(ffuncs.add), (Table(D, (i,)), Table(G, (i, j)))),
-            (i,),
-        ),
+def test_einsum_reading_its_alias_writes_a_fresh_tensor():
+    relax = Einsum(
+        Literal(ffuncs.min),
+        D,
+        (j,),
+        Call(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
     )
     lowered, function, alias_slots = _lower(
-        relax, Produces((D,)), arguments={D: VECTOR, G: MATRIX}
+        relax, produces=(D,), arguments={D: VECTOR, G: MATRIX}
     )
 
     (renamed,) = lowered.arguments.keys() - {D, G}
@@ -71,6 +68,9 @@ def test_query_reading_its_alias_writes_a_fresh_tensor():
     assert lowered.produced_ftypes == {D: lowered.arguments[renamed]}
     assert _written(function) == [alias_slots[renamed]]
     assert _returned(function, alias_slots) == (renamed,)
+    # The reduction starts from the identity of min.
+    (declare,) = (n for n in function.body.bodies if isinstance(n, ntn.Declare))
+    assert declare.init.val == np.inf
     # Loops visit G in storage order.
     (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
     assert outer.idx.name.startswith("#i")
@@ -78,9 +78,9 @@ def test_query_reading_its_alias_writes_a_fresh_tensor():
 
 
 def test_in_place_update_of_an_argument_starts_from_a_copy():
-    update = QueryInto(Table(D, (i,)), Literal(ffuncs.add), Table(A, (i,)))
+    update = InplaceEinsum(Literal(ffuncs.add), D, (i,), Access(A, (i,)))
     lowered, function, alias_slots = _lower(
-        update, Produces((D,)), arguments={A: VECTOR, D: VECTOR}
+        update, produces=(D,), arguments={A: VECTOR, D: VECTOR}
     )
 
     (copy,) = lowered.arguments.keys() - {A, D}
@@ -90,29 +90,15 @@ def test_in_place_update_of_an_argument_starts_from_a_copy():
 
 def test_in_place_update_of_a_defined_tensor_is_not_copied():
     lowered, function, alias_slots = _lower(
-        Query(Table(X, (i,)), Table(A, (i,))),
-        QueryInto(Table(X, (i,)), Literal(ffuncs.add), Table(A, (i,))),
-        Produces((X,)),
+        Einsum(Literal(ffuncs.overwrite), X, (i,), Access(A, (i,))),
+        InplaceEinsum(Literal(ffuncs.add), X, (i,), Access(A, (i,))),
+        produces=(X,),
         arguments={A: VECTOR},
     )
 
     assert lowered.arguments.keys() == {A, X}
     assert _written(function) == [alias_slots[X], alias_slots[X]]
     assert any(isinstance(n, ntn.Thaw) for n in function.body.bodies)
-
-
-def test_nested_aggregates_are_lowered_to_their_own_loop_nests():
-    row_sums = Aggregate(
-        Literal(ffuncs.add), Literal(0.0), Table(G, (i, j)), (j,)
-    )
-    lowered, function, alias_slots = _lower(
-        Query(Table(X, (i,)), MapJoin(Literal(ffuncs.mul), (row_sums, Literal(2.0)))),
-        Produces((X,)),
-        arguments={G: MATRIX},
-    )
-
-    (row_sum,) = lowered.arguments.keys() - {G, X}
-    assert _written(function) == [alias_slots[row_sum], alias_slots[X]]
 
 
 def test_executor_does_not_modify_its_arguments():

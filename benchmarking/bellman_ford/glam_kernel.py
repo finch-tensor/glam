@@ -10,6 +10,7 @@ import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
+from glam.ir.assembly_nodes import kernels
 
 
 BELLMAN_FORD_STANDARD = """
@@ -137,23 +138,22 @@ def load_bcsstk15():
 
 
 def dump_kernels(executor, out_dir):
-    """Write the Finch Julia kernel of every plan the executor compiled."""
+    """Write the Finch Julia kernel of every kernel block the executor compiled."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for c, compiled in enumerate(executor.compiled_cache.values()):
-        # Plan kernels are keyed in program (CFG block) order.
-        for k, plan in enumerate(compiled.plan_kernels.values()):
+        for k, block in enumerate(kernels(compiled)):
             arguments = ", ".join(
-                f"{alias} :: {ftype}" for alias, ftype in plan.arguments.items()
+                f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
             )
-            produced = ", ".join(str(alias) for alias in plan.produced)
+            produced = ", ".join(str(alias) for alias in block.produced)
             header = (
-                f"# compiled program {c}, plan kernel {k}\n"
+                f"# compiled program {c}, block kernel {k}\n"
                 f"# arguments: {arguments}\n"
                 f"# produces: {produced}\n\n"
             )
-            path = out_dir / f"program{c}_plan{k:02d}.jl"
-            path.write_text(header + plan.kernel.jl_code)
+            path = out_dir / f"program{c}_block{k:02d}.jl"
+            path.write_text(header + block.kernel.jl_code)
     print(f"  Dumped Finch Julia kernels to {out_dir}")
 
 

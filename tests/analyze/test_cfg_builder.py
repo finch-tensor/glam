@@ -1,6 +1,6 @@
-from glam.passes.cfg_builder import glam_build_cfg
+from glam.passes.cfg_builder import glam_build_cfg, kernel_blocks
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.glam_nodes import Break, Call, Continue, Einsum, Return
+from glam.ir.core_nodes import Break, Call, Continue, Einsum, Return
 
 
 def test_cfg_builder_models_control_flow():
@@ -88,3 +88,57 @@ def test_cfg_builder_isolates_eager_only_einsums():
         )
         for block in (*eager_block.predecessors, *eager_block.successors)
     )
+
+
+def test_einsums_of_a_basic_block_form_one_kernel_block():
+    function = GlamParser().parse_glam(
+        """
+        function f(A, G)
+            C[i] = A[i]
+            D[j] min= C[i] + G[i, j]
+            return D
+        end
+        """
+    )
+
+    define_c, define_d, _ = function.body.bodies
+    assert kernel_blocks(function) == {id(define_c): (define_c, define_d)}
+
+
+def test_eager_einsums_are_not_in_kernel_blocks():
+    function = GlamParser().parse_glam(
+        """
+        function f(A, n)
+            values[i] = arange(n[])
+            result[i] = values[i] + A[i]
+            return result
+        end
+        """
+    )
+
+    _, result, _ = function.body.bodies
+    assert kernel_blocks(function) == {id(result): (result,)}
+
+
+def test_control_flow_splits_kernel_blocks():
+    function = GlamParser().parse_glam(
+        """
+        function f(n, flag)
+            t[] = 0
+            while flag[]
+                if flag[]
+                    t[] = t[] + 1
+                    continue
+                else
+                    break
+                end
+            end
+            return t
+        end
+        """
+    )
+
+    init, loop, _ = function.body.bodies
+    (branch,) = loop.bodies
+    increment, _ = branch.if_bodies
+    assert kernel_blocks(function) == {id(init): (init,), id(increment): (increment,)}

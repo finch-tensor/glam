@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ...ir.glam_nodes import Alias, Function, Node
+from ...ir.core_nodes import Alias, Function, Node
 from ..passes import Pass, PassContext
 from .liveness_analysis import get_definitions_in_stmt, get_variables_in_stmt
 from .loop_analysis import Loop, LoopAnalysisPass, LoopInfo

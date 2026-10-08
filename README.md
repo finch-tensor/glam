@@ -4,7 +4,8 @@ GLAM is domain-specific language for representing array programs with loops. Apa
 
 ## Normalized GLAM programs
 
-Before lowering to Finch Logic, GLAM normalizes a parsed program under these
+Before grouping Einsums into kernel blocks, which are lowered to Finch
+Notation kernels, GLAM normalizes a parsed program under these
 conditions:
 
 1. `EagerArgHoisting` materializes every `if` and `while` predicate into a

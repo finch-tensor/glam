@@ -4,7 +4,7 @@ from glam.passes.core_analyze.liveness_analysis import (
     LivenessAnalysisPass,
 )
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.glam_nodes import Alias
+from glam.ir.core_nodes import Alias
 from glam.passes.passes import PassContext
 
 

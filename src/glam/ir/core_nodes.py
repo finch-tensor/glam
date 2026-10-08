@@ -28,7 +28,7 @@ class Node(Term):
         return dict(self.metadata).get(key, default)
 
     def __str__(self):
-        ctx = GlamPrinterContext()
+        ctx = CorePrinterContext()
         res = ctx(self)
         return res if res is not None else ctx.emit()
 
@@ -250,6 +250,34 @@ class Einsum(Tree):
 
 
 @dataclass(eq=True, frozen=True)
+class InplaceEinsum(Tree):
+    """Fold an expression into the current values of indexed tensor storage.
+
+    X[idxs] <<op>>= arg is X[idxs] = op(X[idxs], arg reduced with op over the
+    indices of arg that idxs lacks).
+    """
+
+    op: Literal
+    tns: Alias
+    idxs: tuple[Index, ...]
+    arg: Expression
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        if len(children) != 4:
+            raise ValueError(f"InplaceEinsum expects 4 children, got {len(children)}")
+        op = cast(Literal, children[0])
+        tns = cast(Alias, children[1])
+        idxs = cast(tuple[Index, ...], children[2])
+        arg = cast(Expression, children[3])
+        return cls(op, tns, idxs, arg)
+
+    @property
+    def children(self):
+        return [self.op, self.tns, self.idxs, self.arg]
+
+
+@dataclass(eq=True, frozen=True)
 class Function(Tree):
 
     name: Literal
@@ -269,7 +297,7 @@ class Function(Tree):
         return [self.name, *self.args, self.body]
 
 
-class GlamPrinterContext:
+class CorePrinterContext:
     def __init__(self, tab="    ", indent=0):
         self.tab = tab
         self.indent = indent
@@ -315,8 +343,14 @@ class GlamPrinterContext:
                     f"{op_str} {self(arg)}"
                 )
                 return None
+            case InplaceEinsum(op, tns, idxs, arg):
+                self.exec(
+                    f"{self.feed}{self(tns)}["
+                    f"{', '.join(self(idx) for idx in idxs)}] "
+                    f"<<{op.val}>>= {self(arg)}"
+                )
+                return None
             case Body(bodies):
-                self.exec(f"{self.feed}plan:")
                 ctx_2 = self.subblock()
                 for body in bodies:
                     ctx_2(body)

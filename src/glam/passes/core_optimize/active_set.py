@@ -35,7 +35,7 @@ from typing import Any
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ...ir.glam_nodes import (
+from ...ir.core_nodes import (
     Access,
     Alias,
     Body,

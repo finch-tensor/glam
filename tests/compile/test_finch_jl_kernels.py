@@ -4,32 +4,31 @@ from finch.algebra import DynamicFill, ffuncs, is_dynamic
 
 from glam.compile.jl_lowerer import JLLowerer
 from glam.interpreter import GlamInterpreter
-from glam.ir.logic_nodes import (
+from glam.ir.core_nodes import (
+    Access,
     Alias,
-    Field,
+    Call,
+    Einsum,
+    Index,
     Literal,
-    MapJoin,
-    Plan,
-    Produces,
-    Query,
-    Table,
 )
 
 
-def test_plan_compiler_compiles_plans_for_dynamic_fills():
+def test_block_compiler_compiles_blocks_for_dynamic_fills():
     A, B = Alias("A"), Alias("B")
-    i = Field("i")
-    plan = Plan(
-        (
-            Query(
-                Table(B, (i,)),
-                MapJoin(Literal(ffuncs.add), (Table(A, (i,)), Literal(1.0))),
-            ),
-            Produces((B,)),
-        )
+    i = Index("i")
+    block = (
+        Einsum(
+            Literal(ffuncs.overwrite),
+            B,
+            (i,),
+            Call(Literal(ffuncs.add), (Access(A, (i,)), Literal(1.0))),
+        ),
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
-    compiled, _ = JLLowerer().compile_plan(plan, {A: argument.ftype})
+    compiled, _ = JLLowerer().compile_block(
+        block, (B,), {A: argument.ftype}, (None,)
+    )
 
     # A fill computed from a dynamic fill is dynamic.
     assert is_dynamic(compiled.arguments[B].fill_value)

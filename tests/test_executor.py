@@ -1,23 +1,22 @@
 import finch
 import numpy as np
 from finch.algebra import StaticFill
-from finch.finch_logic import Plan, Produces
 
 import glam.executor as executor_module
-from glam.ir.logic_nodes import EagerQuery, Return, Table, While
+from glam.ir import assembly_nodes as asm
+from glam.ir.core_nodes import Access, Einsum, InplaceEinsum, Return, While
 from glam.executor import GlamExecutor
 from glam.interpreter import GlamInterpreter
 
 
-def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
+def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
     expected = object()
     received = {}
 
     class Interpreter(GlamInterpreter):
         def __call__(self, compiled, *args):
-            received["program"] = compiled.program
+            received["program"] = compiled
             received["args"] = args
-            received["plan_kernels"] = compiled.plan_kernels
             return expected
 
     monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
@@ -36,8 +35,7 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
         """
     )
 
-    # Plans are scheduled and compiled before they are interpreted, so G must
-    # be a matrix.
+    # Blocks are compiled before they are interpreted, so G must be a matrix.
     arguments = (
         finch.asarray(np.zeros((3, 3))),
         *(finch.Scalar(value) for value in range(1, 4)),
@@ -46,20 +44,26 @@ def test_executor_lowers_bellman_ford_to_finch_logic_plans(monkeypatch):
     assert executor(*arguments) is expected
     assert received["args"] == arguments
 
-    full_initialization, source_shape_initialization, initialization, loop, return_ = (
-        executor.program.bodies
+    full_initialization, source_shape_initialization, *initialization, loop, return_ = (
+        executor.core_program.body.bodies
     )
-    assert isinstance(full_initialization, EagerQuery)
-    assert isinstance(source_shape_initialization, EagerQuery)
-    assert isinstance(initialization, Plan)
-    assert isinstance(initialization.bodies[-1], Produces)
+    assert isinstance(full_initialization, Einsum)
+    assert isinstance(source_shape_initialization, Einsum)
     assert isinstance(loop, While)
-    assert isinstance(loop.cond, Table)
-    assert isinstance(loop.bodies[0], Plan)
-    assert isinstance(loop.bodies[0].bodies[-1], Produces)
-    # Each scheduled plan is compiled to a kernel before it is interpreted.
-    assert set(received["plan_kernels"]) == {id(initialization), id(loop.bodies[0])}
+    assert isinstance(loop.cond, Access)
     assert isinstance(return_, Return)
+    # The Einsums before the loop and those in it are each compiled to a
+    # kernel before the program is interpreted.
+    full, source_shape, before, assembly_loop, assembly_return = received[
+        "program"
+    ].bodies
+    assert isinstance(full, asm.EagerStatement)
+    assert isinstance(source_shape, asm.EagerStatement)
+    assert isinstance(before, asm.OpaqueFinchKernel)
+    assert assembly_loop.cond == loop.cond.tns
+    (kernel,) = assembly_loop.bodies
+    assert isinstance(kernel, asm.OpaqueFinchKernel)
+    assert assembly_return == asm.Return(return_.args)
 
 
 def test_executor_evaluates_eager_only_operations():
@@ -87,7 +91,7 @@ def test_executor_evaluates_eager_only_operations():
     assert full_result.ftype.fill_value == StaticFill(2.0)
 
 
-def test_executor_reuses_lowered_plans_across_calls():
+def test_executor_reuses_the_program_across_calls():
     executor = GlamExecutor(
         """
         function f(A, B)
@@ -98,12 +102,13 @@ def test_executor_reuses_lowered_plans_across_calls():
     )
 
     assert executor(finch.Scalar(1), finch.Scalar(2)).item() == 3
-    first_plan = executor.program.bodies[0]
+    (compiled,) = executor.compiled_cache.values()
     assert executor(finch.Scalar(3), finch.Scalar(4)).item() == 7
-    assert executor.program.bodies[0] is first_plan
+    # Arguments of the same formats run the program compiled for the first.
+    assert tuple(executor.compiled_cache.values()) == (compiled,)
 
 
-def test_executor_runs_bellman_ford_with_compiled_plans():
+def test_executor_runs_bellman_ford_with_compiled_blocks():
     executor = GlamExecutor(
         """
         function bellman_ford_standard(G, n, max_iter, source)
@@ -126,3 +131,23 @@ def test_executor_runs_bellman_ford_with_compiled_plans():
             G, finch.Scalar(3), finch.ConstantScalar(3), finch.ConstantScalar(source)
         )
         assert finch.to_numpy(result).tolist() == expected
+
+
+def test_executor_folds_reductions_into_in_place_updates():
+    executor = GlamExecutor(
+        """
+        function f(D, G)
+            relaxed[j] min= D[i] + G[i, j]
+            D[j] = min(D[j], relaxed[j])
+            return D
+        end
+        """
+    )
+    inf = np.inf
+    D = finch.asarray(np.array([0.0, inf, inf]))
+    G = finch.asarray(np.array([[0.0, 1.0, 4.0], [inf, 0.0, 2.0], [inf, inf, 0.0]]))
+
+    assert finch.to_numpy(executor(D, G)).tolist() == [0.0, 1.0, 4.0]
+    update, _ = executor.core_program.body.bodies
+    assert isinstance(update, InplaceEinsum)
+    assert finch.to_numpy(D).tolist() == [0.0, inf, inf]

@@ -1,7 +1,8 @@
 from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.glam_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
+from glam.ir.core_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
+from glam.passes.core_analyze.unique_statement_check import UniqueStatementCheck
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.passes import PassContext
 
@@ -160,5 +161,28 @@ def test_eager_expr_hoisting_recomputes_eager_condition_calls_on_continue():
     assert isinstance(loop, While)
     recompute_eager, recompute_condition, continue_ = loop.bodies
     assert recompute_eager.tns == eager.tns
+    assert recompute_eager is not eager
     assert recompute_condition.tns == condition.tns
     assert isinstance(continue_, Continue)
+
+
+def test_eager_expr_hoisting_recomputes_eager_conditions_with_distinct_statements():
+    function = GlamParser().parse_glam(
+        """
+        function f(n)
+            t[] = 0
+            while t[] < full(n[], 3)
+                t[] = t[] + 1
+            end
+            return t
+        end
+        """
+    )
+
+    normalized = EagerExprHoisting().run(function, PassContext())
+    UniqueStatementCheck().run(normalized, PassContext())
+
+    _, eager, _, loop, _ = normalized.body.bodies
+    _, recompute_eager, _ = loop.bodies
+    assert recompute_eager == eager
+    assert recompute_eager is not eager

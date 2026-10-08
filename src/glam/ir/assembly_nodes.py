@@ -1,0 +1,257 @@
+"""Glam Assembly: control flow around compiled Finch kernels and eager
+operations, which the interpreter evaluates.
+"""
+
+from __future__ import annotations
+
+from abc import abstractmethod
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Any, Self, cast
+
+from finch.algebra import AbstractFill, TensorFType
+from finch.compile_jl.compiler import FinchJLKernel
+from finch.symbolic.term import Term, TermTree
+
+from .core_nodes import Alias, Index, Literal
+from .glam_op import EagerGlamOp
+
+Scalar = Literal | Alias
+
+
+@dataclass(frozen=True)
+class AssemblyNode(Term):
+    @classmethod
+    def head(cls):
+        return cls
+
+    @classmethod
+    def make_term(cls, head, *children: Term) -> Self:
+        return head.from_children(*children)
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        return cls(*children)
+
+    def __str__(self):
+        ctx = AssemblyPrinterContext()
+        res = ctx(self)
+        return res if res is not None else ctx.emit()
+
+
+class AssemblyTree(AssemblyNode, TermTree):
+    @property
+    @abstractmethod
+    def children(self) -> list[Term]:  # type: ignore[override]
+        ...
+
+
+@dataclass(frozen=True)
+class OpaqueFinchKernel(AssemblyNode):
+    """A kernel block compiled to a Finch Julia kernel.
+
+    The kernel takes one tensor for each alias in arguments, in order, and
+    returns the tensors of produced. The kernel overwrites the aliases the
+    block defines before reading them, so those may be passed any storage of
+    the right shape; reads holds the others. shape_vars names the dimensions
+    of each argument, so that equal names have equal extents.
+    """
+
+    kernel: FinchJLKernel
+    arguments: dict[Alias, TensorFType]
+    reads: tuple[Alias, ...]
+    produced: tuple[Alias, ...]
+    shape_vars: dict[Alias, tuple[Index | None, ...]]
+
+
+@dataclass(frozen=True)
+class EagerStatement(AssemblyNode):
+    """tns = op(args...), where expected_fill is the fill that fill analysis
+    expects the result to have."""
+
+    tns: Alias
+    op: EagerGlamOp
+    args: tuple[Scalar, ...]
+    expected_fill: AbstractFill
+
+
+@dataclass(frozen=True)
+class While(AssemblyTree):
+    cond: Scalar
+    bodies: tuple[AssemblyNode, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        if len(children) < 1:
+            raise ValueError("While expects a condition")
+        cond = cast(Scalar, children[0])
+        return cls(cond, tuple(cast(AssemblyNode, body) for body in children[1:]))
+
+    @property
+    def children(self):
+        return [self.cond, *self.bodies]
+
+
+@dataclass(frozen=True)
+class IfElse(AssemblyTree):
+    cond: Scalar
+    if_bodies: tuple[AssemblyNode, ...]
+    else_bodies: tuple[AssemblyNode, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        if len(children) != 3:
+            raise ValueError(
+                "IfElse expects 3 children (condition + if body + else body)"
+            )
+        cond = cast(Scalar, children[0])
+        if_bodies = cast(tuple[AssemblyNode, ...], children[1])
+        else_bodies = cast(tuple[AssemblyNode, ...], children[2])
+        return cls(cond, if_bodies, else_bodies)
+
+    @property
+    def children(self):
+        return [self.cond, self.if_bodies, self.else_bodies]
+
+
+@dataclass(frozen=True)
+class Break(AssemblyTree):
+    @property
+    def children(self):
+        return []
+
+
+@dataclass(frozen=True)
+class Continue(AssemblyTree):
+    @property
+    def children(self):
+        return []
+
+
+@dataclass(frozen=True)
+class Return(AssemblyTree):
+    """Return aliases from the current function."""
+
+    args: tuple[Alias, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        return cls(tuple(cast(Alias, arg) for arg in children))
+
+    @property
+    def children(self):
+        return [*self.args]
+
+
+@dataclass(frozen=True)
+class Function(AssemblyTree):
+    name: Literal
+    args: tuple[Alias, ...]
+    bodies: tuple[AssemblyNode, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        """Build a function from its name, arguments, and statements."""
+        if len(children) != 3:
+            raise ValueError("Function expects 3 children (name + args + bodies)")
+        name = cast(Literal, children[0])
+        args = cast(tuple[Alias, ...], children[1])
+        bodies = cast(tuple[AssemblyNode, ...], children[2])
+        return cls(name, args, bodies)
+
+    @property
+    def children(self):
+        return [self.name, self.args, self.bodies]
+
+
+def kernels(node: AssemblyNode) -> Iterator[OpaqueFinchKernel]:
+    """The kernels of node, in program order."""
+    match node:
+        case OpaqueFinchKernel():
+            yield node
+        case Function(_, _, bodies) | While(_, bodies):
+            for body in bodies:
+                yield from kernels(body)
+        case IfElse(_, if_bodies, else_bodies):
+            for body in (*if_bodies, *else_bodies):
+                yield from kernels(body)
+
+
+class AssemblyPrinterContext:
+    def __init__(self, tab="    ", indent=0):
+        self.tab = tab
+        self.indent = indent
+        self.body = []
+
+    def exec(self, thunk: Any):
+        self.body.append(thunk)
+
+    @property
+    def feed(self) -> str:
+        return self.tab * self.indent
+
+    def emit(self):
+        return "\n".join(self.body)
+
+    def block(self):
+        return type(self)(tab=self.tab, indent=self.indent)
+
+    def subblock(self):
+        blk = self.block()
+        blk.indent = self.indent + 1
+        return blk
+
+    def _names(self, aliases) -> str:
+        return ", ".join(self(alias) for alias in aliases)
+
+    def _bodies(self, bodies: tuple[AssemblyNode, ...]) -> None:
+        ctx_2 = self.subblock()
+        for body in bodies:
+            ctx_2(body)
+        self.exec(ctx_2.emit())
+
+    def __call__(self, prgm: AssemblyNode | Scalar):
+        feed = self.feed
+        match prgm:
+            case Literal(value):
+                return str(value).replace("\n", "")
+            case Alias(name):
+                return str(name)
+            case OpaqueFinchKernel(kernel, arguments, _, produced, _):
+                self.exec(
+                    f"{feed}{self._names(produced)} = "
+                    f"{kernel.func_name}({self._names(arguments)})"
+                )
+                return None
+            case EagerStatement(tns, op, args, _):
+                self.exec(f"{feed}{self(tns)} = {op}({self._names(args)})")
+                return None
+            case While(cond, bodies):
+                self.exec(f"{feed}while {self(cond)}")
+                self._bodies(bodies)
+                self.exec(f"{feed}end")
+                return None
+            case IfElse(cond, if_bodies, else_bodies):
+                self.exec(f"{feed}if {self(cond)}")
+                self._bodies(if_bodies)
+                if else_bodies:
+                    self.exec(f"{feed}else")
+                    self._bodies(else_bodies)
+                self.exec(f"{feed}end")
+                return None
+            case Break():
+                self.exec(f"{feed}break")
+                return None
+            case Continue():
+                self.exec(f"{feed}continue")
+                return None
+            case Return(args):
+                self.exec(f"{feed}return {self._names(args)}")
+                return None
+            case Function(name, args, bodies):
+                self.exec(f"{feed}function {self(name)}({self._names(args)})")
+                self._bodies(bodies)
+                self.exec(f"{feed}end")
+                return None
+            case _:
+                raise ValueError(f"Unknown assembly node: {type(prgm)}")

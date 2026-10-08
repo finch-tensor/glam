@@ -1,8 +1,9 @@
-"""Compile the Finch Logic plans of a Logic IR program to Finch Julia kernels."""
+"""Compile the EinsumBlocks of a Glam IR program to Finch Julia kernels."""
 
 from __future__ import annotations
 
 import warnings
+from typing import Any
 
 import numpy as np
 from finch.algebra import (
@@ -18,51 +19,59 @@ from finch.compile_jl import FinchJLCompiler
 from finch.tensor import BufferizedNDArrayFType
 
 from ..backend.runtime import JL_RUNTIME
-from ..ir.logic_nodes import (
+from ..ir.glam_nodes import (
+    Access,
     Alias,
-    EagerQuery,
+    Body,
+    Call,
+    Einsum,
+    EinsumBlock,
+    Expression,
     Function,
     IfElse,
     Literal,
-    LogicNode,
-    Plan,
-    Table,
+    Node,
     While,
-    plan_arguments,
 )
-from .kernels import CompiledPlan, PlanKernels
+from ..ir.einsum_properties import block_arguments
+from .kernels import BlockKernels, CompiledBlock
 from .notation_lowerer import NotationLowerer
 
 
 class JLLowerer:
-    """Lower each plan of a Logic IR function to Finch Notation and compile it
-    to a Finch Julia kernel."""
+    """Lower each EinsumBlock of a Glam IR function to Finch Notation and
+    compile it to a Finch Julia kernel."""
 
     def __init__(self):
         self.compiler = FinchJLCompiler(JL_RUNTIME)
         # The ftype of each alias defined so far. Statements are visited in
-        # program order, so an alias is defined before the plans that read it.
+        # program order, so an alias is defined before the blocks that read it.
         self.tensor_ftypes: dict[Alias, TensorFType] = {}
-        self.plan_arg_fills: dict[int, dict[Alias, AbstractFill]] = {}
-        self.kernels: PlanKernels = {}
+        self.block_arg_fills: dict[int, dict[Alias, AbstractFill]] = {}
+        self.block_inits: dict[int, tuple[Any, ...]] = {}
+        self.kernels: BlockKernels = {}
 
-    def compile_plan(
-        self, plan: Plan, arguments: dict[Alias, TensorFType]
-    ) -> tuple[CompiledPlan, dict[Alias, TensorFType]]:
-        """Compile plan for the ftypes of the aliases it reads before defining.
+    def compile_block(
+        self,
+        block: EinsumBlock,
+        arguments: dict[Alias, TensorFType],
+        inits: tuple[Any, ...],
+    ) -> tuple[CompiledBlock, dict[Alias, TensorFType]]:
+        """Compile block for the ftypes of the aliases it reads before
+        defining, and the inits of its Einsums.
 
-        Returns the compiled plan and the ftypes of the aliases it produces.
+        Returns the compiled block and the ftypes of the aliases it produces.
         """
-        lowered = NotationLowerer()(plan, arguments)
+        lowered = NotationLowerer()(block, arguments, inits)
         lib = self.compiler(lowered.module)
-        compiled = CompiledPlan(
+        compiled = CompiledBlock(
             lib.main, lowered.arguments, lowered.produced, lowered.shape_vars
         )
         return compiled, lowered.produced_ftypes
 
-    def _plan_arguments(self, plan: Plan) -> dict[Alias, TensorFType]:
-        arguments = {alias: self.tensor_ftypes[alias] for alias in plan_arguments(plan)}
-        for alias, fill in self.plan_arg_fills.get(id(plan), {}).items():
+    def _block_arguments(self, block: EinsumBlock) -> dict[Alias, TensorFType]:
+        arguments = {alias: self.tensor_ftypes[alias] for alias in block_arguments(block)}
+        for alias, fill in self.block_arg_fills.get(id(block), {}).items():
             known_fill = arguments[alias].fill_value
             if isinstance(fill, StaticFill) and known_fill != fill:
                 warnings.warn(
@@ -73,11 +82,11 @@ class JLLowerer:
             arguments[alias] = arguments[alias].with_fill(fill)
         return arguments
 
-    def _visit(self, node: LogicNode) -> None:
+    def _visit(self, node: Node) -> None:
         match node:
-            case Plan():
-                compiled, produced_ftypes = self.compile_plan(
-                    node, self._plan_arguments(node)
+            case EinsumBlock():
+                compiled, produced_ftypes = self.compile_block(
+                    node, self._block_arguments(node), self.block_inits[id(node)]
                 )
                 self.kernels[id(node)] = compiled
                 # TODO: we really should be doing dataflow analysis for ftypes,
@@ -85,18 +94,19 @@ class JLLowerer:
                 # ftypes from multiple branches for the same alias are the same
                 # which may not be true.
                 self.tensor_ftypes.update(produced_ftypes)
-            case EagerQuery(Table(Alias() as alias, idxs), Literal(op), args):
+            case Einsum(_, alias, idxs, Call(Literal(op), args)):
+                # Einsums outside blocks are eager.
                 self.tensor_ftypes[alias] = self._eager_ftype(op, args, len(idxs))
-            case Function(_, _, bodies) | While(_, bodies):
+            case Function(_, _, body):
+                self._visit(body)
+            case Body(bodies) | While(_, bodies):
                 for body in bodies:
                     self._visit(body)
             case IfElse(_, if_bodies, else_bodies):
                 for body in (*if_bodies, *else_bodies):
                     self._visit(body)
 
-    def _eager_ftype(
-        self, op, args: tuple[Literal | Table, ...], ndim: int
-    ) -> TensorFType:
+    def _eager_ftype(self, op, args: tuple[Expression, ...], ndim: int) -> TensorFType:
         """The ftype of an eager-only result; eager Finch operations return
         dense BufferizedNDArray tensors."""
         types, fills = [], []
@@ -105,7 +115,7 @@ class JLLowerer:
                 case Literal(value):
                     types.append(ftype(value))
                     fills.append(StaticFill(value))
-                case Table(Alias() as alias, _):
+                case Access(alias, _):
                     types.append(self.tensor_ftypes[alias].element_type)
                     fills.append(self.tensor_ftypes[alias].fill_value)
         return BufferizedNDArrayFType(
@@ -119,21 +129,25 @@ class JLLowerer:
         self,
         program: Function,
         args: tuple[Tensor, ...],
-        plan_arg_fills: dict[int, dict[Alias, AbstractFill]],
-    ) -> PlanKernels:
-        """Compile the plans to FinchJlKernels
+        block_arg_fills: dict[int, dict[Alias, AbstractFill]],
+        block_inits: dict[int, tuple[Any, ...]],
+    ) -> BlockKernels:
+        """Compile the EinsumBlocks to FinchJLKernels
 
-        program: program whose plans to compile
+        program: program whose blocks to compile
         args: runtime input tensors
-        plan_arg_fills: result of FillAnalysisPass, mapping the id of each plan
-                        to the fills of its arguments
+        block_arg_fills: result of FillAnalysisPass, mapping the id of each
+                         block to the fills of its arguments
+        block_inits: result of ElementTypeAnalysisPass, mapping the id of
+                     each block to the inits of its Einsums
 
-        Returns a CompiledPlan for each plan, keyed by id(plan).
+        Returns a CompiledBlock for each block, keyed by id(block).
         """
         self.tensor_ftypes = {
             alias: arg.ftype for alias, arg in zip(program.args, args, strict=True)
         }
-        self.plan_arg_fills = plan_arg_fills
+        self.block_arg_fills = block_arg_fills
+        self.block_inits = block_inits
         self.kernels = {}
         self._visit(program)
         return self.kernels

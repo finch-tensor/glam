@@ -12,7 +12,7 @@ from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 from finch.tensor import BufferizedNDArrayFType
 
-from . import glam_nodes as glm
+from . import core_nodes as glm
 
 
 class EagerGlamOp(ABC):
@@ -108,3 +108,12 @@ class _FullOp(EagerGlamOp):
 
 arange = _ArangeOp()
 full = _FullOp()
+
+
+def is_eager_einsum(node: glm.Node) -> bool:
+    """Whether node is an Einsum that evaluates an eager operation."""
+    return (
+        isinstance(node, glm.Einsum)
+        and isinstance(node.arg, glm.Call)
+        and isinstance(node.arg.op.val, EagerGlamOp)
+    )

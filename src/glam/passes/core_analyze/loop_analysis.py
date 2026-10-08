@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from ...ir.glam_nodes import Function, Node
+from ...ir.core_nodes import Function, Node
 from ..cfg_builder import glam_build_cfg
 from ..passes import Pass, PassContext
 
