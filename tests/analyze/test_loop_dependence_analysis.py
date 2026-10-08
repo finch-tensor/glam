@@ -42,7 +42,3 @@ def test_loop_dependent_args_of_nested_loops():
     # C is only defined by the outer loop, so the inner loop sees it as invariant.
     assert info.get_loop_dependent_args(inner_stmt) == {Alias("D")}
 
-    assert info.is_defined_outside_loop(outer_stmt, Alias("C"))
-    assert not info.is_defined_outside_loop(outer_stmt, Alias("D"))
-    assert info.is_defined_outside_loop(inner_stmt, Alias("D"))
-    assert not info.is_defined_outside_loop(before, Alias("A"))

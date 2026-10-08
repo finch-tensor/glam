@@ -33,14 +33,18 @@ function bellman_ford_activeset_pass(G, n, max_iter, source)
     D[i] = full(n[], Inf)
     D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
     t[] = 0
-    D_prev[i] = full(n[], Inf)
-    while t[] < max_iter[]
-        active[i] = where(D_prev[i] != D[i], 0.0, Inf)
+    if t[] < max_iter[]
         D_prev[i] = D[i]
-        active_result[j] min= active[i] + G[i, j]
-        D_new[j] min= where(active_result[j] != Inf, 0.0, Inf) + D[i] + G[i, j]
-        D[j] = where(active_result[j] != Inf, D_new[j], D[j])
+        D[j] min= D[i] + G[i, j]
         t[] = t[] + 1
+        while t[] < max_iter[]
+            active[i] = where(D_prev[i] != D[i], 0.0, Inf)
+            D_prev[i] = D[i]
+            active_result[j] min= active[i] + G[i, j]
+            D_new[j] min= where(active_result[j] != Inf, 0.0, Inf) + D[i] + G[i, j]
+            D[j] = where(active_result[j] != Inf, D_new[j], D[j])
+            t[] = t[] + 1
+        end
     end
     return D
 end
