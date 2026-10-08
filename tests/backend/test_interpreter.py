@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import finch
 import pytest
 from finch.algebra import StaticFill
-from finch.tensor import BufferizedNDArray
+from finch.compile_jl.runtime import JuliaOwnedTensor
 
 from glam.interpreter import GlamInterpreter
 from glam.compile.kernels import CompiledProgram, EagerPlan
@@ -88,7 +88,7 @@ def test_interpreter_evaluates_lowered_control_flow():
     assert result.item() is False
 
 
-def test_interpreter_evaluates_eager_operations_to_python_tensors():
+def test_interpreter_evaluates_eager_operations_to_julia_tensors():
     values = Alias("values")
     eager = EagerQuery(
         Table(values, (Field("i"),)), Literal(full), (Literal(3), Literal(2.0))
@@ -99,7 +99,7 @@ def test_interpreter_evaluates_eager_operations_to_python_tensors():
         CompiledProgram(function, {}, {id(eager): EagerPlan(StaticFill(2.0))})
     )
 
-    assert isinstance(result, BufferizedNDArray)
+    assert isinstance(result, JuliaOwnedTensor)
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
     assert result.ftype.fill_value == StaticFill(2.0)
 

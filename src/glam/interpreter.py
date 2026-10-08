@@ -6,10 +6,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import Tensor
-from finch.autoschedule import set_default_scheduler
-from finch.compile_jl.runtime import JuliaOwnedTensor
+from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
-from .backend.scheduler import COMPILE_EAGER
+from .backend.runtime import JL_RUNTIME
 from .compile.kernels import CompiledPlan, CompiledProgram, PlanKernels
 from .ir.logic_nodes import (
     Alias,
@@ -45,9 +44,9 @@ class _Continue:
 class GlamInterpreter:
     """Evaluate Logic IR control flow, eager queries, and Finch Logic plans."""
 
-    def __init__(self):
-        # Eager operations need a scheduler when they call finch.compute
-        set_default_scheduler(COMPILE_EAGER)
+    def __init__(self, runtime: DefaultFinchJLRuntime = JL_RUNTIME):
+        # The runtime eager results are released to.
+        self.runtime = runtime
 
     @staticmethod
     def _value(expression: Table | Literal, bindings: dict[Alias, Tensor]) -> Any:
@@ -150,7 +149,9 @@ class GlamInterpreter:
             case EagerQuery(Table(alias, _), Literal(op), args):
                 arguments = tuple(self._value(argument, bindings) for argument in args)
                 eager_plan = compiled_program.eager_kernels[id(node)]
-                bindings[alias] = op.evaluate(arguments, eager_plan.expected_fill)
+                bindings[alias] = op.evaluate(
+                    arguments, eager_plan.expected_fill, self.runtime
+                )
             case Plan():
                 self._evaluate_plan(node, bindings, compiled_program.plan_kernels)
             case Return(args):

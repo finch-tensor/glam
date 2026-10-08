@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from .passes.logic_analyze.fill_analysis import FillAnalysisPass
 from .compile.jl_lowerer import JLLowerer
 from .compile.kernels import CompiledProgram, EagerPlan
-from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
 from .passes.logic_optimize.inline_single_read_intermediates import (
     InlineSingleReadIntermediatesPass,
 )
@@ -44,7 +43,6 @@ LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
     InlineSingleReadIntermediatesPass(),
     QueryIntoConversionPass(),
     FillAnalysisPass(),
-    CrowsNestSchedulerPass(),
 )
 
 
@@ -86,7 +84,7 @@ class GlamExecutor:
         )
         program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
         plan_kernels = JLLowerer()(
-            program, self.context.get_result(CrowsNestSchedulerPass)
+            program, args, self.context.get_result(FillAnalysisPass).plan_arg_fills
         )
         eager_fills = self.context.get_result(FillAnalysisPass).eager_fills
         eager_kernels = {

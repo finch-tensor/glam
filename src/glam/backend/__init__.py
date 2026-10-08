@@ -1,17 +1,5 @@
-"""GLAM backend scheduling."""
+"""GLAM backend runtime."""
 
-from .scheduler import (
-    COMPILE_EAGER,
-    COMPILE_JL,
-    CROWS_NEST_SCHEDULER,
-    CROWS_NEST_STATS,
-    PlanFTypes,
-)
+from .runtime import JL_RUNTIME
 
-__all__ = [
-    "COMPILE_EAGER",
-    "COMPILE_JL",
-    "CROWS_NEST_SCHEDULER",
-    "CROWS_NEST_STATS",
-    "PlanFTypes",
-]
+__all__ = ["JL_RUNTIME"]
