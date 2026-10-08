@@ -1,6 +1,16 @@
-from glam.passes.cfg_builder import glam_build_cfg, kernel_blocks
+from glam.passes.cfg_builder import glam_build_cfg, is_kernel_block
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.core_nodes import Break, Call, Continue, Einsum, Return
+from glam.ir.core_nodes import (
+    Body,
+    Break,
+    Call,
+    Continue,
+    Einsum,
+    Function,
+    IfElse,
+    Return,
+    While,
+)
 
 
 def test_cfg_builder_models_control_flow():
@@ -90,6 +100,15 @@ def test_cfg_builder_isolates_eager_only_einsums():
     )
 
 
+def _kernel_blocks(function):
+    """The statements of each kernel block of function, in program order."""
+    return [
+        block.statements
+        for block in glam_build_cfg(function).program_order()
+        if is_kernel_block(block)
+    ]
+
+
 def test_einsums_of_a_basic_block_form_one_kernel_block():
     function = GlamParser().parse_glam(
         """
@@ -102,7 +121,7 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
     )
 
     define_c, define_d, _ = function.body.bodies
-    assert kernel_blocks(function) == {id(define_c): (define_c, define_d)}
+    assert _kernel_blocks(function) == [[define_c, define_d]]
 
 
 def test_eager_einsums_are_not_in_kernel_blocks():
@@ -117,7 +136,7 @@ def test_eager_einsums_are_not_in_kernel_blocks():
     )
 
     _, result, _ = function.body.bodies
-    assert kernel_blocks(function) == {id(result): (result,)}
+    assert _kernel_blocks(function) == [[result]]
 
 
 def test_control_flow_splits_kernel_blocks():
@@ -141,4 +160,32 @@ def test_control_flow_splits_kernel_blocks():
     init, loop, _ = function.body.bodies
     (branch,) = loop.bodies
     increment, _ = branch.if_bodies
-    assert kernel_blocks(function) == {id(init): (init,), id(increment): (increment,)}
+    assert _kernel_blocks(function) == [[init], [increment]]
+
+
+def test_rebuilding_the_program_from_its_cfg_gives_the_program():
+    function = GlamParser().parse_glam(
+        """
+        function f(n, flag)
+            t[] = 0
+            while flag[]
+                if flag[]
+                    t[] = t[] + 1
+                    continue
+                else
+                    if flag[]
+                        return t
+                    end
+                    break
+                end
+            end
+            values[i] = arange(n[])
+            return t
+        end
+        """
+    )
+
+    cfg = glam_build_cfg(function)
+    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild(While, IfElse)))
+
+    assert rebuilt == function

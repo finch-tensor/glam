@@ -2,20 +2,17 @@ from __future__ import annotations
 
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ...ir.glam_nodes import (
+from ...ir.core_nodes import (
     Access,
     Alias,
     Call,
     Einsum,
-    EinsumBlock,
     Expression,
     Function,
     InplaceEinsum,
     Node,
     Return,
 )
-from ...ir.einsum_properties import block_arguments
-from ..cfg_builder import glam_build_cfg
 from ..passes import Pass, PassContext
 
 
@@ -41,8 +38,6 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return get_variables_in_expr(arg)
         case InplaceEinsum(_, tns, _, arg):
             return {tns} | get_variables_in_expr(arg)
-        case EinsumBlock():
-            return set(block_arguments(statement))
         case Return(args):
             return set(args)
         case Expression():
@@ -56,8 +51,6 @@ def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     match statement:
         case Einsum(_, tns, _, _) | InplaceEinsum(_, tns, _, _):
             return {tns}
-        case EinsumBlock(bodies, _):
-            return {body.tns for body in bodies}
         case _:
             return set()
 
@@ -89,22 +82,19 @@ class LivenessAnalysis(DataFlowAnalysis):
 
 
 class LivenessAnalysisPass(Pass[Function]):
-    """Pass that computes the aliases live on exit from each basic block."""
+    """Pass that computes the aliases live on exit from each basic block, keyed
+    by the block's id."""
 
     def run(self, program: Function, context: PassContext) -> Function:
-        cfg = glam_build_cfg(program)
-        analysis = LivenessAnalysis(cfg)
+        analysis = LivenessAnalysis(context.cfg)
         analysis.analyze()
 
         # In a backward analysis the input state holds at the end of the block.
         context.set_result(
             self,
             {
-                # The first statement is a reliable identifier for a block since
-                # blocks get recreated but their contents are unchanged. 
-                id(block.statements[0]): frozenset(analysis.input_states[block.id])
-                for block in cfg.blocks.values()
-                if block.statements
+                block.id: frozenset(analysis.input_states[block.id])
+                for block in context.cfg.blocks.values()
             },
         )
         return program

@@ -2,7 +2,7 @@ import finch
 import numpy as np
 from finch.algebra import DynamicFill, ffuncs, is_dynamic
 
-from glam.compile.jl_lowerer import JLLowerer
+from glam.compile.notation_lowerer import NotationLowerer
 from glam.interpreter import GlamInterpreter
 from glam.ir.core_nodes import (
     Access,
@@ -26,7 +26,7 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
         ),
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
-    compiled, _ = JLLowerer().compile_block(
+    compiled, _ = NotationLowerer().compile_block(
         block, (B,), {A: argument.ftype}, (None,)
     )
 

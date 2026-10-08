@@ -29,12 +29,13 @@ end
 
 
 def _hoisted(source: str):
-    return EagerExprHoisting().run(GlamParser().parse_glam(source), PassContext())
+    function = GlamParser().parse_glam(source)
+    return EagerExprHoisting().run(function, PassContext(function))
 
 
 def _active_set(source: str):
     function = _hoisted(source)
-    context = PassContext()
+    context = PassContext(function)
     return function, run_pipeline(
         (
             LoopAnalysisPass(),

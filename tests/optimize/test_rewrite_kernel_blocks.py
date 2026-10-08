@@ -1,6 +1,7 @@
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
 from glam.passes.core_optimize.utils import rewrite_kernel_blocks
+from glam.passes.passes import PassContext
 
 
 def test_rewrite_kernel_blocks_splices_the_rewritten_statements():
@@ -23,7 +24,7 @@ def test_rewrite_kernel_blocks_splices_the_rewritten_statements():
         seen.append(live_out)
         return statements[-1:]
 
-    rewritten = rewrite_kernel_blocks(program, keep_last)
+    rewritten = rewrite_kernel_blocks(program, PassContext(program), keep_last)
 
     assert rewritten.body.bodies[0] is second
     assert rewritten.body.bodies[1].bodies == loop.bodies

@@ -157,4 +157,6 @@ class EagerExprHoisting(Pass[Function]):
 
     def run(self, function: Function, context: PassContext) -> Function:
         bodies, _ = self._rewrite(function.body.bodies)
-        return Function(function.name, function.args, Body(bodies))
+        function = Function(function.name, function.args, Body(bodies))
+        context.rebuild_cfg(function)
+        return function

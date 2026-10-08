@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
 from ...ir.core_nodes import Function, Node
-from ..cfg_builder import glam_build_cfg
 from ..passes import Pass, PassContext
 
 
@@ -137,5 +136,5 @@ class LoopAnalysisPass(Pass[Function]):
     """Pass that records the natural loops of a function."""
 
     def run(self, program: Function, context: PassContext) -> Function:
-        context.set_result(self, compute_loop_info(glam_build_cfg(program)))
+        context.set_result(self, compute_loop_info(context.cfg))
         return program

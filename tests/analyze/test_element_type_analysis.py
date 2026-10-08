@@ -17,15 +17,17 @@ def test_reductions_start_from_the_init_of_their_element_type():
         """
     )
     context = PassContext(
+        function,
         (
             finch.asarray(np.array([1], dtype=np.int32)),
             finch.asarray(np.array([[1]], dtype=np.int32)),
-        )
+        ),
     )
     ElementTypeAnalysisPass().run(function, context)
 
-    define_c = function.body.bodies[0]
-    # Only the reduction has an init, which comes from the element type.
+    # Both Einsums are in the block after the entry, and only the reduction
+    # has an init, which comes from the element type.
+    function_entry = context.cfg.entry_block.successors[0]
     assert context.get_result(ElementTypeAnalysisPass) == {
-        id(define_c): (None, np.iinfo(np.int32).max)
+        function_entry.id: (None, np.iinfo(np.int32).max)
     }

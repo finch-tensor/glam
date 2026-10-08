@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from .compile.jl_lowerer import JLLowerer
+from .compile.assembly_lowerer import AssemblyLowerer
+from .compile.notation_lowerer import NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import assembly_nodes as asm
@@ -10,7 +11,6 @@ from .passes.core_analyze.fill_analysis import FillAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from .passes.core_analyze.unique_statement_check import UniqueStatementCheck
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.inline_single_read_intermediates import (
@@ -25,7 +25,6 @@ from .passes.passes import Pass, PassContext, run_pipeline
 
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
-    UniqueStatementCheck(),
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
     LivenessAnalysisPass(),
@@ -37,7 +36,6 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
     ActiveSetPass(),
-    UniqueStatementCheck(),
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
     LivenessAnalysisPass(),
@@ -70,7 +68,7 @@ class GlamExecutor:
             CORE_STATIC_WITH_OPT_PIPELINE if optimize else CORE_STATIC_PIPELINE
         )
         self.source_program = GlamParser().parse_glam(program)
-        self.context = PassContext()
+        self.context = PassContext(self.source_program)
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )
@@ -82,14 +80,14 @@ class GlamExecutor:
         self.context.set_runtime_args(args)
         program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
         fills = self.context.get_result(FillAnalysisPass)
-        return JLLowerer()(
+        kernels = NotationLowerer()(
             program,
             args,
             self.context.get_result(LivenessAnalysisPass),
             fills.block_arg_fills,
             self.context.get_result(ElementTypeAnalysisPass),
-            fills.eager_fills,
         )
+        return AssemblyLowerer()(program, kernels, fills.eager_fills)
 
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)

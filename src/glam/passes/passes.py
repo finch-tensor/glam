@@ -2,16 +2,26 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar
+
+from ..ir.core_nodes import Function
+from .cfg_builder import StructuredCFG, glam_build_cfg
 
 P = TypeVar("P")
 
 
-@dataclass
 class PassContext:
-    args: tuple[Any, ...] | None = None
-    _results: dict[type, Any] = field(default_factory=dict)
+    def __init__(self, program: Function, args: tuple[Any, ...] | None = None):
+        self.args = args
+        self._results: dict[type, Any] = {}
+        self._cfg = glam_build_cfg(program)
+
+    @property
+    def cfg(self) -> StructuredCFG:
+        return self._cfg
+
+    def rebuild_cfg(self, program: Function) -> None:
+        self._cfg = glam_build_cfg(program)
 
     def set_result(self, pass_: Pass, result: Any) -> None:
         self._results[type(pass_)] = result

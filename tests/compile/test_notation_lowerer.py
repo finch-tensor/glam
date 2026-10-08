@@ -4,7 +4,7 @@ from finch import finch_notation as ntn
 from finch.algebra import ffuncs
 from finch.symbolic import PostOrderDFS
 
-from glam.compile.notation_lowerer import NotationLowerer
+from glam.compile.notation_lowerer import BlockNotationLowerer
 from glam.executor import GlamExecutor
 from glam.ir.core_nodes import (
     Access,
@@ -26,7 +26,7 @@ MATRIX = finch.asarray(np.ones((2, 2))).ftype
 def _lower(*bodies, produces, arguments):
     types = {alias: ftype.element_type for alias, ftype in arguments.items()}
     inits = statement_inits(bodies, types)
-    lowered = NotationLowerer()(bodies, produces, arguments, inits)
+    lowered = BlockNotationLowerer()(bodies, produces, arguments, inits)
     (function,) = lowered.module.funcs
     slots = {
         stmt.rhs: stmt.lhs

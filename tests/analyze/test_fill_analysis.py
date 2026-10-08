@@ -3,31 +3,29 @@ from finch.algebra import StaticFill, is_dynamic
 
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
-from glam.passes.cfg_builder import glam_build_cfg
 from glam.passes.core_analyze.element_type_analysis import ElementTypeAnalysisPass
 from glam.passes.core_analyze.fill_analysis import FillAnalysis
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
-from glam.passes.core_analyze.unique_statement_check import UniqueStatementCheck
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.passes import PassContext, run_pipeline
 
 
 def _analyze(source: str, *args):
     """Find the kernel blocks of source as the runtime does, then analyze it.
-    Block results are keyed by the id of the block's first statement."""
-    context = PassContext(args)
+    Block results are keyed by block id."""
+    source_program = GlamParser().parse_glam(source)
+    context = PassContext(source_program, args)
     function = run_pipeline(
         (
             EagerExprHoisting(),
-            UniqueStatementCheck(),
             LivenessAnalysisPass(),
             ElementTypeAnalysisPass(),
         ),
-        GlamParser().parse_glam(source),
+        source_program,
         context,
     )
     analysis = FillAnalysis(
-        glam_build_cfg(function),
+        context.cfg,
         dict(zip(function.args, args, strict=True)),
         context.get_result(LivenessAnalysisPass),
         context.get_result(ElementTypeAnalysisPass),
@@ -36,14 +34,19 @@ def _analyze(source: str, *args):
     return function, analysis
 
 
-def _block_output(analysis: FillAnalysis, statement: glm.Node):
-    """The fill state at the end of the CFG block containing ``statement``."""
+def _block_id(analysis: FillAnalysis, statement: glm.Node) -> str:
+    """The id of the CFG block containing statement."""
     (block,) = (
         block
         for block in analysis.cfg.blocks.values()
         if any(stmt is statement for stmt in block.statements)
     )
-    return analysis.output_states[block.id]
+    return block.id
+
+
+def _block_output(analysis: FillAnalysis, statement: glm.Node):
+    """The fill state at the end of the CFG block containing statement."""
+    return analysis.output_states[_block_id(analysis, statement)]
 
 
 def test_literal_derived_eager_fills_are_static():
@@ -61,7 +64,7 @@ def test_literal_derived_eager_fills_are_static():
     assert isinstance(values, glm.Einsum)
     assert isinstance(result, glm.Einsum)
 
-    block_fills = analysis.block_arg_fill_dict[id(result)]
+    block_fills = analysis.block_arg_fill_dict[_block_id(analysis, result)]
     assert block_fills[glm.Alias("values")] == StaticFill(2.0)
     # Computed block fills are dynamic, so a kernel is not
     # specialized on (and recompiled for) every distinct fill value.
@@ -88,7 +91,8 @@ def test_join_preserves_only_equal_static_fills():
     result = function.body.bodies[-2]
     assert isinstance(result, glm.Einsum)
     value = glm.Alias("value")
-    assert analysis.block_arg_fill_dict[id(result)][value] == StaticFill(2.0)
+    result_fills = analysis.block_arg_fill_dict[_block_id(analysis, result)]
+    assert result_fills[value] == StaticFill(2.0)
 
     function, analysis = _analyze(
         """
@@ -106,7 +110,7 @@ def test_join_preserves_only_equal_static_fills():
     )
     result = function.body.bodies[-2]
     assert isinstance(result, glm.Einsum)
-    assert is_dynamic(analysis.block_arg_fill_dict[id(result)][value])
+    assert is_dynamic(analysis.block_arg_fill_dict[_block_id(analysis, result)][value])
 
 
 def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
@@ -126,7 +130,8 @@ def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
     update = loop.bodies[0]
     assert isinstance(update, glm.Einsum)
     # The update reads the join of the initial fill and the back-edge fill.
-    assert is_dynamic(analysis.block_arg_fill_dict[id(update)][glm.Alias("value")])
+    update_fills = analysis.block_arg_fill_dict[_block_id(analysis, update)]
+    assert is_dynamic(update_fills[glm.Alias("value")])
 
 
 def test_block_arguments_use_the_join_of_fills_across_the_program():
@@ -157,8 +162,9 @@ def test_block_arguments_use_the_join_of_fills_across_the_program():
     # The update reads distance as StaticFill(inf) but makes it dynamic for
     # the block that reads it next, so both blocks use the dynamic fill.
     block_fills = analysis.block_arg_fill_dict
-    assert is_dynamic(block_fills[id(update)][distance])
-    assert block_fills[id(update)][distance] == block_fills[id(read)][distance]
+    assert is_dynamic(block_fills[_block_id(analysis, update)][distance])
+    read_fills = block_fills[_block_id(analysis, read)]
+    assert block_fills[_block_id(analysis, update)][distance] == read_fills[distance]
 
 
 def test_metadata_is_available_on_every_ir_node():
@@ -191,8 +197,8 @@ def test_block_arg_fill_dict_uses_the_state_where_each_block_starts():
     assert isinstance(update, glm.Einsum)
 
     t = glm.Alias("t")
-    initialization_fills = block_fills[id(initialization)]
+    initialization_fills = block_fills[_block_id(analysis, initialization)]
     assert t not in initialization_fills
     assert initialization_fills[function.args[0]] == StaticFill(2)
     # At the loop body, t joins its initial value with the back-edge update.
-    assert is_dynamic(block_fills[id(update)][t])
+    assert is_dynamic(block_fills[_block_id(analysis, update)][t])

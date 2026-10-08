@@ -1,6 +1,18 @@
 import pytest
 
+from glam.frontend.lark.parser import GlamParser
 from glam.passes.passes import Pass, PassContext, run_pipeline
+
+
+def _context():
+    function = GlamParser().parse_glam(
+        """
+        function f(a)
+            return a
+        end
+        """
+    )
+    return PassContext(function)
 
 
 class Append(Pass[tuple]):
@@ -18,7 +30,7 @@ class Length(Pass[tuple]):
 
 
 def test_pipeline_feeds_each_pass_the_previous_output():
-    context = PassContext()
+    context = _context()
     program = run_pipeline((Append("a"), Append("b"), Length()), (), context)
 
     assert program == ("a", "b")
@@ -27,11 +39,11 @@ def test_pipeline_feeds_each_pass_the_previous_output():
 
 def test_analysis_result_is_unavailable_before_it_runs():
     with pytest.raises(LookupError, match="has not run"):
-        PassContext().get_result(Length)
+        _context().get_result(Length)
 
 
 def test_runtime_args_keep_earlier_results():
-    context = PassContext()
+    context = _context()
     Length().run((), context)
     context.set_runtime_args((1, 2))
 

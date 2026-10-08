@@ -7,9 +7,11 @@ GlamCFGBuilder decides how statements are placed into basic blocks.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from ..ir.glam_nodes import (
+from ..ir.core_nodes import (
     Body,
     Break,
     Continue,
@@ -24,11 +26,42 @@ from ..ir.glam_nodes import (
 from ..ir.glam_op import is_eager_einsum
 
 
+@dataclass(frozen=True)
+class LoopRegion:
+    """A while loop headed by the block which evaluates its condition. body
+    is the id of the first block of the loop body, and exit that of the block
+    after the loop."""
+
+    body: str
+    exit: str
+
+
+@dataclass(frozen=True)
+class BranchRegion:
+    """An if-else headed by the block which evaluates its condition. The
+    branches start at the blocks with ids if_entry and else_entry, and meet
+    at the block with id join."""
+
+    if_entry: str
+    else_entry: str
+    join: str
+
+
+class StructuredCFG(ControlFlowGraph):
+    """A control-flow graph which records the loop or branch that each
+    condition block heads, so the structured program can be rebuilt from it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        # The region each condition block heads, keyed by the block's id.
+        self.regions: dict[str, LoopRegion | BranchRegion] = {}
+
+
 class CFGBuilder(ABC):
     """Build the control-flow structure of loops, branches, and terminators."""
 
     def __init__(self) -> None:
-        self.cfg = ControlFlowGraph()
+        self.cfg = StructuredCFG()
         self.current_block: BasicBlock | None = self.cfg.entry_block
 
     def _ensure_current_block(self) -> BasicBlock:
@@ -103,6 +136,9 @@ class CFGBuilder(ABC):
         else_block = self.cfg.new_block()
         after_block = self.cfg.new_block()
         before_block.add_successor(condition_block)
+        self.cfg.regions[condition_block.id] = BranchRegion(
+            if_block.id, else_block.id, after_block.id
+        )
 
         self.current_block = condition_block
         self._emit(cond)
@@ -131,6 +167,7 @@ class CFGBuilder(ABC):
         loop_block = self.cfg.new_block()
         after_block = self.cfg.new_block()
         before_block.add_successor(header_block)
+        self.cfg.regions[header_block.id] = LoopRegion(loop_block.id, after_block.id)
 
         self.current_block = header_block
         self._emit(header)
@@ -143,7 +180,7 @@ class CFGBuilder(ABC):
             self.current_block.add_successor(header_block)
         self.current_block = after_block
 
-    def _build_function(self, name: str, bodies: tuple[Node, ...]) -> ControlFlowGraph:
+    def _build_function(self, name: str, bodies: tuple[Node, ...]) -> StructuredCFG:
         self.cfg.block_name = name
         function_entry = self.cfg.new_block()
         function_exit = self.cfg.new_block()
@@ -189,10 +226,34 @@ class GlamCFGBuilder(CFGBuilder):
             case _:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
-    def build(self, function: Function) -> ControlFlowGraph:
+    def build(self, function: Function) -> StructuredCFG:
         return self._build_function(str(function.name.val), function.body.bodies)
 
 
-def glam_build_cfg(function: Function) -> ControlFlowGraph:
+def glam_build_cfg(function: Function) -> StructuredCFG:
     """Build a control-flow graph for a Glam IR function."""
     return GlamCFGBuilder().build(function)
+
+
+def is_kernel_statement(node: Node) -> bool:
+    """Whether node is an Einsum which is compiled into a kernel."""
+    return isinstance(node, (Einsum, InplaceEinsum)) and not is_eager_einsum(node)
+
+
+def is_kernel_block(block: BasicBlock) -> bool:
+    """Whether block is a run of Einsums which is compiled to one kernel.
+
+    The builder puts eager Einsums, conditions and terminators in blocks of
+    their own, so the Einsums of a block are either all compiled or none are.
+    """
+    return bool(block.statements) and is_kernel_statement(block.statements[0])
+
+
+def kernel_blocks(function: Function) -> dict[int, tuple[Einsum | InplaceEinsum, ...]]:
+    """The statements of each kernel block of function, keyed by the id of
+    the block's first statement."""
+    return {
+        id(block.statements[0]): tuple(block.statements)
+        for block in glam_build_cfg(function).blocks.values()
+        if is_kernel_block(block)
+    }
