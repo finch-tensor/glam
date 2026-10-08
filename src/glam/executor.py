@@ -14,7 +14,10 @@ from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
 from .compile.logic_lowerer import LogicLowerer
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
+from .passes.core_analyze.loop_analysis import LoopAnalysisPass
+from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.passes import Pass, PassContext, run_pipeline
 
 
@@ -22,8 +25,17 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
 )
 
-# Liveness analysis runs last, because the lowerer looks up its results by
-# the statements of the program it lowers.
+# The active set rewrite needs the loop dependent arguments of the program it
+# rewrites.
+CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    EagerExprHoisting(),
+    LoopAnalysisPass(),
+    LoopDependenceAnalysisPass(),
+    ActiveSetPass(),
+)
+
+# Liveness runs after every rewrite, because its results are looked up by the
+# statements of the program being lowered.
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LivenessAnalysisPass(),
 )
@@ -50,11 +62,15 @@ class RuntimeCacheKey:
 class GlamExecutor:
     """Runtime entry point for a GLAM program."""
 
-    def __init__(self, program: str):
+    def __init__(self, program: str, optimize: bool = False):
+        """optimize selects CORE_STATIC_WITH_OPT_PIPELINE over CORE_STATIC_PIPELINE."""
+        core_static_pipeline = (
+            CORE_STATIC_WITH_OPT_PIPELINE if optimize else CORE_STATIC_PIPELINE
+        )
         self.source_program = GlamParser().parse_glam(program)
         self.context = PassContext()
         self.core_program = run_pipeline(
-            CORE_STATIC_PIPELINE, self.source_program, self.context
+            core_static_pipeline, self.source_program, self.context
         )
         self.interpreter = GlamInterpreter()
 
@@ -62,7 +78,9 @@ class GlamExecutor:
 
     def _compile(self, args: tuple) -> CompiledProgram:
         self.context.set_runtime_args(args)
-        core_program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
+        core_program = run_pipeline(
+            CORE_RUNTIME_PIPELINE, self.core_program, self.context
+        )
         program = LogicLowerer()(
             core_program, args, self.context.get_result(LivenessAnalysisPass)
         )

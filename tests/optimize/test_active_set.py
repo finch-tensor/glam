@@ -1,0 +1,287 @@
+import math
+
+import finch
+import numpy as np
+from finch.algebra import ffuncs
+from scipy.sparse.csgraph import shortest_path
+
+from glam.executor import GlamExecutor
+from glam.frontend.lark.parser import GlamParser
+from glam.ir.glam_nodes import Access, Alias, Call, Einsum, IfElse, Index, Literal, While
+from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
+from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
+from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from glam.passes.core_optimize.active_set import ActiveSetPass
+from glam.passes.passes import PassContext, run_pipeline
+
+BELLMAN_FORD = """
+function bellman_ford_standard(G, n, max_iter, source)
+    D[i] = full(n[], Inf)
+    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+    t[] = 0
+    while t[] < max_iter[]
+        D[j] min= D[i] + G[i, j]
+        t[] = t[] + 1
+    end
+    return D
+end
+"""
+
+
+def _hoisted(source: str):
+    return EagerExprHoisting().run(GlamParser().parse_glam(source), PassContext())
+
+
+def _active_set(source: str):
+    function = _hoisted(source)
+    context = PassContext()
+    return function, run_pipeline(
+        (
+            LoopAnalysisPass(),
+            LoopDependenceAnalysisPass(),
+            ActiveSetPass(),
+        ),
+        function,
+        context,
+    )
+
+
+def _loop(function):
+    return next(body for body in function.body.bodies if isinstance(body, While))
+
+
+def _peeled(bodies):
+    """Return the peeled iteration and the loop of the first peeled loop in bodies."""
+    peeled = next(body for body in bodies if isinstance(body, IfElse))
+    *iteration, loop = peeled.if_bodies
+    assert isinstance(loop, While) and peeled.cond == loop.cond
+    assert peeled.else_bodies == ()
+    return tuple(iteration), loop
+
+
+def test_active_set_masks_bellman_ford():
+    function, rewritten = _active_set(BELLMAN_FORD)
+    original = _loop(function)
+    peeled, loop = _peeled(rewritten.body.bodies)
+    D_i = Access(Alias("D"), (Index("i"),))
+    D_j = Access(Alias("D"), (Index("j"),))
+    G_ij = Access(Alias("G"), (Index("i"), Index("j")))
+
+    # The peeled iteration copies D right before the unchanged statement.
+    copy_before, statement, *rest = peeled
+    prev = copy_before.tns
+    assert prev.name.startswith("#D_prev")
+    assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
+    assert (statement, *rest) == original.bodies
+
+    active, copy, active_result, masked, merge, *_ = loop.bodies
+    inf, zero = Literal(math.inf), Literal(0)
+    assert active.idxs == (Index("i"),)
+    assert active.arg == Call(
+        Literal(ffuncs.where),
+        (Call(Literal(ffuncs.ne), (Access(prev, (Index("i"),)), D_i)), zero, inf),
+    )
+    assert copy.tns == prev and copy.arg == D_i
+
+    # G is loop invariant, so only D is swapped for its active set.
+    A_i = Access(active.tns, (Index("i"),))
+    assert active_result.op == Literal(ffuncs.min)
+    assert active_result.idxs == (Index("j"),)
+    assert active_result.arg == Call(Literal(ffuncs.add), (A_i, G_ij))
+
+    R_j = Access(active_result.tns, (Index("j"),))
+    is_active = Call(Literal(ffuncs.ne), (R_j, inf))
+    assert masked.op == Literal(ffuncs.min)
+    assert masked.arg == Call(
+        Literal(ffuncs.add),
+        (Call(Literal(ffuncs.where), (is_active, zero, inf)), D_i, G_ij),
+    )
+    assert merge == Einsum(
+        Literal(ffuncs.overwrite),
+        Alias("D"),
+        (Index("j"),),
+        Call(
+            Literal(ffuncs.where),
+            (is_active, Access(masked.tns, (Index("j"),)), D_j),
+        ),
+    )
+
+
+def test_active_set_masks_every_loop_dependent_operand():
+    function, rewritten = _active_set(
+        """
+        function f(n, iters)
+            X[i] = full(n[], 1.0)
+            Y[i] = full(n[], 2.0)
+            Z[] = 0.0
+            t[] = 0
+            while t[] < iters[]
+                Z[] += X[i] * Y[i]
+                X[i] = min(X[i], 1.0)
+                Y[i] = min(Y[i], 2.0)
+                t[] = t[] + 1
+            end
+            return Z
+        end
+        """,
+    )
+
+    peeled, loop = _peeled(rewritten.body.bodies)
+    copy_x0, copy_y0, *_ = peeled
+    assert [copy.arg for copy in (copy_x0, copy_y0)] == [
+        Access(Alias("X"), (Index("i"),)),
+        Access(Alias("Y"), (Index("i"),)),
+    ]
+
+    active_x, copy_x, active_y, copy_y, active_result, _, _, *_ = loop.bodies
+    assert active_result.op == Literal(ffuncs.add)
+    assert active_result.arg == Call(
+        Literal(ffuncs.mul),
+        (
+            Access(active_x.tns, (Index("i"),)),
+            Access(active_y.tns, (Index("i"),)),
+        ),
+    )
+    assert copy_x.tns == copy_x0.tns and copy_y.tns == copy_y0.tns
+    # val2 = 1 marks an active entry of the +/* semiring and val1 = 0 the rest.
+    assert active_x.arg.args[1:] == (Literal(1), Literal(0))
+
+
+def test_active_set_masks_matrix_operands():
+    function, rewritten = _active_set(
+        """
+        function f(G, iters)
+            X[i, j] = G[i, j]
+            Z[i] = 0.0
+            t[] = 0
+            while t[] < iters[]
+                Z[i] += X[i, j] * G[i, j]
+                X[i, j] = min(X[i, j], 1.0)
+                t[] = t[] + 1
+            end
+            return Z
+        end
+        """,
+    )
+    peeled, loop = _peeled(rewritten.body.bodies)
+    copy = peeled[0]
+    assert copy.idxs == (Index("i"), Index("j"))
+    assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
+    assert loop.bodies[1].tns == copy.tns
+
+
+def test_active_set_skips_non_semirings_and_statements_outside_loops():
+    source = """
+    function f(G, n, iters)
+        D[i] = full(n[], Inf)
+        E[j] min= D[i] + G[i, j]
+        t[] = 0
+        while t[] < iters[]
+            D[j] max= D[i] * G[i, j]
+            t[] = t[] + 1
+        end
+        return D
+    end
+    """
+    function, rewritten = _active_set(source)
+    assert rewritten is function
+
+
+def test_active_set_skips_statements_under_if_else():
+    source = """
+    function f(G, n, iters)
+        D[i] = full(n[], Inf)
+        t[] = 0
+        while t[] < iters[]
+            if t[] > 0
+                D[j] min= D[i] + G[i, j]
+            end
+            t[] = t[] + 1
+        end
+        return D
+    end
+    """
+    function, rewritten = _active_set(source)
+    assert rewritten is function
+
+
+def test_active_set_peels_the_innermost_loop():
+    function, rewritten = _active_set(
+        """
+        function f(G, n, iters)
+            D[i] = full(n[], Inf)
+            s[] = 0
+            while s[] < iters[]
+                t[] = 0
+                while t[] < iters[]
+                    D[j] min= D[i] + G[i, j]
+                    t[] = t[] + 1
+                end
+                s[] = s[] + 1
+            end
+            return D
+        end
+        """,
+    )
+
+    assert not any(isinstance(body, IfElse) for body in rewritten.body.bodies)
+    peeled, _ = _peeled(_loop(rewritten).bodies)
+    assert peeled[0].tns.name.startswith("#D_prev")
+
+
+def test_executor_runs_active_set_bellman_ford():
+    rng = np.random.default_rng(0)
+    n = 12
+    weights = rng.uniform(1.0, 5.0, (n, n))
+    weights[rng.random((n, n)) < 0.7] = np.inf
+    np.fill_diagonal(weights, 0.0)
+
+    executor = GlamExecutor(BELLMAN_FORD, optimize=True)
+    G = finch.asarray(weights)
+    for source in (0, 5):
+        result = executor(
+            G, finch.Scalar(n), finch.ConstantScalar(n), finch.ConstantScalar(source)
+        )
+        # The rewrite ran, since the lowered program reads the active result.
+        assert "active_result" in str(executor.program)
+        expected = shortest_path(
+            np.where(np.isinf(weights), 0.0, weights), indices=source
+        )
+        np.testing.assert_allclose(finch.to_numpy(result), expected)
+
+
+def _statements(bodies):
+    for body in bodies:
+        yield body
+        match body:
+            case While(_, loop_bodies):
+                yield from _statements(loop_bodies)
+            case IfElse(_, if_bodies, else_bodies):
+                yield from _statements(if_bodies)
+                yield from _statements(else_bodies)
+
+
+def test_active_set_peeled_statements_are_distinct():
+    _, rewritten = _active_set(
+        """
+        function f(G, n, iters)
+            D[i] = full(n[], Inf)
+            E[i] = full(n[], Inf)
+            s[] = 0
+            while s[] < iters[]
+                E[j] min= E[i] + G[i, j]
+                t[] = 0
+                while t[] < iters[]
+                    D[j] min= D[i] + G[i, j]
+                    t[] = t[] + 1
+                end
+                s[] = s[] + 1
+            end
+            return D
+        end
+        """
+    )
+    statements = list(_statements(rewritten.body.bodies))
+    # Both loops are peeled, so the inner loop appears in the outer peel too.
+    assert sum(isinstance(statement, IfElse) for statement in statements) == 3
+    assert len({id(statement) for statement in statements}) == len(statements)

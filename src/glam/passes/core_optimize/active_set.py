@@ -1,0 +1,242 @@
+"""Active Set Optimization Pass
+
+A statement A[out] f= g(args...) inside a loop, where f and g form a semiring
+<f, g, val1, val2>, performs redundant work across iterations by recomputing
+results assocaited with unchanged input entries. The active set optimization
+introduces a rewrite that first computes an active mask for output entries that
+need to be updated using input masks for loop-dependent inputs.
+
+As a preparatory step we perform loop peeling
+
+                                            if cond                            
+        while cond                              block (B1)                              
+            block                               while cond            
+        end                instead of             block (B2)
+                                                end
+                                            end
+
+In block B1 every loop-dependent argument X[idxs] is copied into
+X_prev[idxs] = X[idxs] right before the active set eligible statement
+
+Then in block B2 we actually introduce active sets:
+    active[idxs] = where(X_prev[idxs] != X[idxs], val2, val1)
+    X_prev[idxs] = X[idxs]
+    active_result[out] f= g(args with each X replaced by its active set)
+    A_new[out] f= g(where(active_result[out] != val1, val2, val1), args...)
+    A[out] = where(active_result[out] != val1, A_new[out], A[out])
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, replace
+from typing import Any
+
+from finch.algebra import ffuncs
+from finch.symbolic import gensym
+
+from ...ir.glam_nodes import (
+    Access,
+    Alias,
+    Body,
+    Call,
+    Einsum,
+    Function,
+    IfElse,
+    Literal,
+    Node,
+    While,
+)
+from ..core_analyze.loop_dependence_analysis import (
+    LoopDependenceAnalysisPass,
+    LoopDependenceInfo,
+)
+from ..passes import Pass, PassContext
+
+# (f, g) -> (val1, val2): identity of f / annihilator of g, identity of g.
+SEMIRINGS: dict[tuple[Any, Any], tuple[Any, Any]] = {
+    (ffuncs.add, ffuncs.mul): (0, 1),
+    (ffuncs.min, ffuncs.add): (math.inf, 0),
+    (ffuncs.max, ffuncs.add): (-math.inf, 0),
+}
+
+@dataclass
+class LoopDependentArg:
+    """An argument of a marked statement that is defined in its loop."""
+
+    position: int
+    access: Access
+    prev: Alias
+
+
+@dataclass
+class MarkedStatement:
+    """A semiring Einsum that the pass masks with active sets."""
+
+    val1: Any
+    val2: Any
+    dependent_args: list[LoopDependentArg]
+
+
+def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
+    """Return new statements equal to bodies, so no statement appears twice."""
+    statements: list[Node] = []
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies):
+                statements.append(replace(statement, bodies=_clone(loop_bodies)))
+            case IfElse(_, if_bodies, else_bodies):
+                statements.append(
+                    replace(
+                        statement,
+                        if_bodies=_clone(if_bodies),
+                        else_bodies=_clone(else_bodies),
+                    )
+                )
+            case _:
+                statements.append(replace(statement))
+    return tuple(statements)
+
+
+class ActiveSetPass(Pass[Function]):
+    """Pass that masks semiring Einsums in loops with active sets."""
+
+    def run(self, program: Function, context: PassContext) -> Function:
+        self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
+        self.marked: dict[int, MarkedStatement] = {}
+        self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
+        if not self.marked:
+            return program
+        return replace(program, body=Body(self._rewrite(program.body.bodies)))
+
+    def _mark_active_set_eligible_stmt(
+        self, bodies: tuple[Node, ...], in_loop: bool
+    ) -> None:
+        for statement in bodies:
+            match statement:
+                # We only mark statements immediately within a loop
+                # as active-set eligible, this is because statements
+                # immediately within an if-else can generate compilcated
+                # cases for peeling that we avoid altogether here.
+                case Einsum() if in_loop:
+                    marked = self._mark(statement, self.loop_dependence)
+                    if marked is not None:
+                        self.marked[id(statement)] = marked
+                case While(_, loop_bodies):
+                    self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
+                case IfElse(_, if_bodies, else_bodies):
+                    self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
+                    self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
+
+    @staticmethod
+    def _mark(
+        statement: Einsum, loop_dependence: LoopDependenceInfo
+    ) -> MarkedStatement | None:
+        """Return how to mask statement, or None if it is left unchanged."""
+        if not isinstance(statement.arg, Call):
+            return None
+        semiring = SEMIRINGS.get((statement.op.val, statement.arg.op.val))
+        if semiring is None:
+            return None
+
+        loop_dependent = loop_dependence.get_loop_dependent_args(statement)
+        dependent_args = [
+            LoopDependentArg(position, arg, Alias(gensym(f"{arg.tns.name}_prev")))
+            for position, arg in enumerate(statement.arg.args)
+            if isinstance(arg, Access) and arg.tns in loop_dependent
+        ]
+        if not dependent_args:
+            return None
+        return MarkedStatement(*semiring, dependent_args)
+
+    def _rewrite(self, bodies: tuple[Node, ...], peeled: bool = False) -> tuple[Node, ...]:
+        """Rewrite bodies, copying operands in a peeled iteration and masking otherwise."""
+        statements: list[Node] = []
+        for statement in bodies:
+            match statement:
+                case While(cond, loop_bodies):
+                    loop = replace(statement, bodies=self._rewrite(loop_bodies))
+                    if any(id(body) in self.marked for body in loop_bodies):
+                        # Clone the peeled block so that statements continue to have
+                        # unique ids.
+                        peeled_bodies = _clone(self._rewrite(loop_bodies, peeled=True))
+                        statements.append(IfElse(cond, (*peeled_bodies, loop), ()))
+                    else:
+                        statements.append(loop)
+                case IfElse(_, if_bodies, else_bodies):
+                    statements.append(
+                        replace(
+                            statement,
+                            if_bodies=self._rewrite(if_bodies, peeled),
+                            else_bodies=self._rewrite(else_bodies, peeled),
+                        )
+                    )
+                case Einsum() if id(statement) in self.marked and peeled:
+                    marked = self.marked[id(statement)]
+                    statements.extend(
+                        Einsum(
+                            Literal(ffuncs.overwrite), arg.prev, arg.access.idxs, arg.access
+                        )
+                        for arg in marked.dependent_args
+                    )
+                    statements.append(statement)
+                case Einsum() if id(statement) in self.marked:
+                    statements.extend(
+                        self._insert_active_set(statement, self.marked[id(statement)])
+                    )
+                case _:
+                    statements.append(statement)
+        return tuple(statements)
+
+    @staticmethod
+    def _insert_active_set(
+        statement: Einsum, marked: MarkedStatement
+    ) -> list[Einsum]:
+        call = statement.arg
+        assert isinstance(call, Call)
+        f_op, g_op = statement.op, call.op
+        overwrite = Literal(ffuncs.overwrite)
+        val1, val2 = Literal(marked.val1), Literal(marked.val2)
+
+        # Initialize active sets and set prev aliases to equal the current value
+        statements: list[Einsum] = []
+        swapped_args = list(call.args)
+        for arg in marked.dependent_args:
+            idxs = arg.access.idxs
+            active = Alias(gensym("active"))
+            changed = Call(Literal(ffuncs.ne), (Access(arg.prev, idxs), arg.access))
+            statements.append(
+                Einsum(
+                    overwrite, active, idxs, Call(Literal(ffuncs.where), (changed, val2, val1))
+                )
+            )
+
+            statements.append(Einsum(overwrite, arg.prev, idxs, arg.access))
+            swapped_args[arg.position] = Access(active, idxs)
+
+        # Compute output active set
+        out = statement.idxs
+        active_result = Alias(gensym("active_result"))
+        statements.append(
+            Einsum(f_op, active_result, out, Call(g_op, tuple(swapped_args)))
+        )
+        is_output_active = Call(Literal(ffuncs.ne), (Access(active_result, out), val1))
+
+        # Compute result using active set
+        new = Alias(gensym(f"{statement.tns.name}_new"))
+        mask = Call(Literal(ffuncs.where), (is_output_active, val2, val1))
+        statements.append(
+            Einsum(f_op, new, out, Call(g_op, (mask, *call.args)))
+        )
+        statements.append(
+            Einsum(
+                overwrite,
+                statement.tns,
+                out,
+                Call(
+                    Literal(ffuncs.where),
+                    (is_output_active, Access(new, out), Access(statement.tns, out)),
+                ),
+            )
+        )
+        return statements

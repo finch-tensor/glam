@@ -31,3 +31,28 @@ D[i] = where(equal(eager_tmp[i], source[]), 0.0, D[i])
 The temporary takes the consuming Einsum's indices, so it has the shape needed
 by the surrounding expression. Top-level eager operations remain directly
 interpreted by GLAM.
+
+## Benchmarks
+
+### Bellman-Ford
+
+`benchmarking/bellman_ford/glam_kernel.py` runs single-source Bellman-Ford on
+SuiteSparse HB/bcsstk15 (3948 nodes, 117816 non-zeros) from source 0 for the
+39 iterations it takes to converge. Times are the mean of 5 runs after warmup,
+and every variant matches SciPy's result.
+
+| Variant | Time |
+|---|---|
+| SciPy sparse BF | 381.78 ms |
+| Standard GLAM | 3.50 ms |
+| Standard GLAM + active set pass | 7.27 ms |
+| Active set pass output, written by hand | 6.73 ms |
+| Manual active-set GLAM | 3.39 ms |
+
+The active set pass peels the first loop iteration and masks the rest, but
+each masked iteration still makes two full min-plus passes over G, one for the
+active result and one for the update, so it is slower than the standard
+program. The manual version makes one masked pass per iteration and stops once
+no distance changes.
+
+Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.
