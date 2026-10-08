@@ -48,11 +48,3 @@ and every variant matches SciPy's result.
 | Standard GLAM + active set pass | 7.27 ms |
 | Active set pass output, written by hand | 6.73 ms |
 | Manual active-set GLAM | 3.39 ms |
-
-The active set pass peels the first loop iteration and masks the rest, but
-each masked iteration still makes two full min-plus passes over G, one for the
-active result and one for the update, so it is slower than the standard
-program. The manual version makes one masked pass per iteration and stops once
-no distance changes.
-
-Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.
