@@ -12,9 +12,7 @@ from finch.algebra import (
     apply_fill,
     as_fill,
     ffuncs,
-    fixpoint_type,
     ftype,
-    init_value,
     is_dynamic,
     promote_type,
     return_type,
@@ -112,38 +110,6 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             raise NotImplementedError(
                 f"Cannot infer the type of {type(expression).__name__}"
             )
-
-
-def _reduction_init(op: Any, arg_type: FType) -> Any:
-    """The value a reduction with op over elements of arg_type starts from."""
-    if op is ffuncs.overwrite:
-        raise ValueError("overwrite Einsums cannot reduce over indices")
-    return init_value(op.ftype, arg_type)
-
-
-def statement_inits(
-    bodies: Iterable[Einsum | InplaceEinsum], types: dict[Alias, FType]
-) -> tuple[Any, ...]:
-    """The init of each Einsum in bodies that reduces, and None for the
-    others, given the element types of the aliases bodies read first. types
-    is updated with the element types of the aliases bodies write."""
-    inits = []
-    for body in bodies:
-        arg_type = element_type(body.arg, types)
-        init = None
-        if isinstance(body, InplaceEinsum):
-            # Folding into the alias is a reduction which starts from it.
-            fold_type = fixpoint_type(
-                body.op.val.ftype, _reduction_init(body.op.val, arg_type), arg_type
-            )
-            types[body.tns] = return_type(body.op.val.ftype, types[body.tns], fold_type)
-        elif reduced_idxs(body):
-            init = _reduction_init(body.op.val, arg_type)
-            types[body.tns] = fixpoint_type(body.op.val.ftype, init, arg_type)
-        else:
-            types[body.tns] = arg_type
-        inits.append(init)
-    return tuple(inits)
 
 
 def _reduce_fill(op: Any, init: Any, arg_fill: Any) -> Any:

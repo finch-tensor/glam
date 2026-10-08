@@ -491,7 +491,7 @@ class NotationLowerer:
         live_out: result of LivenessAnalysisPass
         block_arg_fills: result of FillAnalysisPass, mapping each block to
                          the fills of its arguments
-        block_inits: result of ElementTypeAnalysisPass, mapping each block to
+        block_inits: result of ReductionInitAnalysis, mapping each block to
                      the inits of its Einsums
 
         Returns the kernel of each kernel block, keyed by the block's id.

@@ -3,7 +3,7 @@ from finch.algebra import StaticFill, is_dynamic
 
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
-from glam.passes.core_analyze.element_type_analysis import ElementTypeAnalysisPass
+from glam.passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
 from glam.passes.core_analyze.fill_analysis import FillAnalysis
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
@@ -19,7 +19,7 @@ def _analyze(source: str, *args):
         (
             EagerExprHoisting(),
             LivenessAnalysisPass(),
-            ElementTypeAnalysisPass(),
+            ReductionInitAnalysis(),
         ),
         source_program,
         context,
@@ -28,7 +28,7 @@ def _analyze(source: str, *args):
         context.cfg,
         dict(zip(function.args, args, strict=True)),
         context.get_result(LivenessAnalysisPass),
-        context.get_result(ElementTypeAnalysisPass),
+        context.get_result(ReductionInitAnalysis),
     )
     analysis.analyze()
     return function, analysis

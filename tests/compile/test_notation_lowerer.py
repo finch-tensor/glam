@@ -15,7 +15,7 @@ from glam.ir.core_nodes import (
     InplaceEinsum,
     Literal,
 )
-from glam.ir.einsum_properties import statement_inits
+from glam.passes.core_analyze.reduction_init_analysis import statement_inits
 
 A, D, G, X = Alias("A"), Alias("D"), Alias("G"), Alias("X")
 i, j = Index("i"), Index("j")

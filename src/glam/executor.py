@@ -6,7 +6,7 @@ from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
-from .passes.core_analyze.element_type_analysis import ElementTypeAnalysisPass
+from .passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
 from .passes.core_analyze.fill_analysis import FillAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -45,7 +45,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 # Fills depend on the element types of the runtime arguments.
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    ElementTypeAnalysisPass(),
+    ReductionInitAnalysis(),
     FillAnalysisPass(),
 )
 
@@ -87,7 +87,7 @@ class GlamExecutor:
             args,
             self.context.get_result(LivenessAnalysisPass),
             fills.block_arg_fills,
-            self.context.get_result(ElementTypeAnalysisPass),
+            self.context.get_result(ReductionInitAnalysis),
         )
         return AssemblyLowerer()(program, kernels, fills.eager_fills)
 
