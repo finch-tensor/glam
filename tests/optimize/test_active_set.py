@@ -9,13 +9,16 @@ from glam.executor import GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.glam_nodes import Access, Alias, Call, Einsum, Index, Literal, While
 from glam.ir.glam_op import full
-from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
-from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
-from glam.passes.core_optimize.active_set import (
-    _DYNAMIC,
-    ActiveSetPass,
-    compute_shapes_and_fills,
+from glam.passes.core_analyze.fill_analysis import (
+    DYNAMIC,
+    StaticFillAnalysisPass,
+    compute_fills,
 )
+from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
+from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
+from glam.passes.core_analyze.shape_analysis import ShapeAnalysisPass, compute_shapes
+from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.passes import PassContext, run_pipeline
 
 BELLMAN_FORD = """
@@ -49,7 +52,17 @@ def _active_set(source: str, args):
     function = _hoisted(source)
     context = PassContext()
     context.set_runtime_args(args)
-    return function, run_pipeline((LoopAnalysisPass(), ActiveSetPass()), function, context)
+    return function, run_pipeline(
+        (
+            LoopAnalysisPass(),
+            LoopDependenceAnalysisPass(),
+            ShapeAnalysisPass(),
+            StaticFillAnalysisPass(),
+            ActiveSetPass(),
+        ),
+        function,
+        context,
+    )
 
 
 def _loop(function):
@@ -58,19 +71,20 @@ def _loop(function):
 
 def test_shapes_and_fills_of_bellman_ford():
     function = _hoisted(BELLMAN_FORD)
-    inferred = compute_shapes_and_fills(function, _bellman_ford_args())
+    shape_info = compute_shapes(function)
+    fill_info = compute_fills(function, _bellman_ford_args())
 
-    assert inferred.get_shape(Alias("D")) == (Access(Alias("n"), ()),)
-    assert inferred.get_fill(Alias("D")) == math.inf
+    assert shape_info.get_shape(Alias("D")) == (Access(Alias("n"), ()),)
+    assert fill_info.get_fill(Alias("D")) == math.inf
     # Arguments have runtime sizes, so their shapes stay unknown.
-    assert inferred.get_shape(Alias("G")) is None
+    assert shape_info.get_shape(Alias("G")) is None
 
 
 def test_dynamic_argument_fill_leaves_bellman_ford_unchanged():
     # A Scalar's fill is its runtime value, so the fill of D is not static.
     args = _bellman_ford_args(source=finch.Scalar(0))
     function = _hoisted(BELLMAN_FORD)
-    assert compute_shapes_and_fills(function, args).get_fill(Alias("D")) is _DYNAMIC
+    assert compute_fills(function, args).get_fill(Alias("D")) is DYNAMIC
 
     function, rewritten = _active_set(BELLMAN_FORD, args)
     assert rewritten is function
@@ -170,7 +184,7 @@ def test_active_set_skips_non_semirings_and_statements_outside_loops():
         E[j] min= D[i] + G[i, j]
         t[] = 0
         while t[] < iters[]
-            D[j] max= D[i] + G[i, j]
+            D[j] max= D[i] * G[i, j]
             t[] = t[] + 1
         end
         return D

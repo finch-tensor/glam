@@ -13,8 +13,11 @@ from .interpreter import GlamInterpreter
 from .ir import glam_nodes as glm
 from .ir import logic_nodes as lgc
 from .compile.logic_lowerer import LogicLowerer
+from .passes.core_analyze.fill_analysis import StaticFillAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
+from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
+from .passes.core_analyze.shape_analysis import ShapeAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.passes import Pass, PassContext, run_pipeline
@@ -30,9 +33,13 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LivenessAnalysisPass(),
 )
 
-# The active set rewrite needs the loops of the program it rewrites.
+# The active set rewrite needs the loop dependent arguments, shapes, and fills
+# of the program it rewrites.
 CORE_RUNTIME_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
+    LoopDependenceAnalysisPass(),
+    ShapeAnalysisPass(),
+    StaticFillAnalysisPass(),
     ActiveSetPass(),
     *CORE_RUNTIME_PIPELINE,
 )
