@@ -1,14 +1,10 @@
 """Lower the kernel blocks of a Glam IR program to Finch Notation and compile
 them to Finch Julia kernels.
 
-Each Einsum of a block becomes one loop nest. A block is lowered in two steps:
-
-1. The block is renamed so that no Einsum overwrites a tensor that is bound
-   before the block or that the Einsum reads. Such an Einsum writes a fresh
-   tensor instead, which is returned in place of the original alias, so the
-   kernel never modifies the tensors it is passed.
-2. The tensors the block defines are given dense formats, and each Einsum is
-   lowered to a loop nest whose loop order keeps reads concordant.
+Each Einsum of a block becomes one loop nest. The blocks are expected to have
+been rewritten by RemoveReadWriteOverlapPass, so no statement reads the tensor
+it writes. The tensors a block defines are given dense formats, and each
+Einsum is lowered to a loop nest whose loop order keeps reads concordant.
 """
 
 from __future__ import annotations
@@ -85,67 +81,6 @@ class LoweredBlock:
 # A statement of a block together with its reduction init, or None if it
 # doesn't reduce.
 _Statement = tuple[Einsum | InplaceEinsum, Any]
-
-
-def _rename_reads(expression: Expression, current: dict[Alias, Alias]) -> Expression:
-    match expression:
-        case Access(alias, idxs):
-            return Access(current.get(alias, alias), idxs)
-        case Call(op, args):
-            return Call(op, tuple(_rename_reads(arg, current) for arg in args))
-        case Literal():
-            return expression
-        case _:
-            raise NotImplementedError(
-                f"Cannot lower {type(expression).__name__} to Finch Notation"
-            )
-
-
-def _rename_writes(
-    statements: tuple[_Statement, ...], arguments: tuple[Alias, ...]
-) -> tuple[tuple[_Statement, ...], dict[Alias, Alias]]:
-    """Rename the writes of statements so that each tensor is written by one
-    Einsum, after which only in-place updates that don't read it may update
-    it. Arguments of the block are never written.
-
-    Returns the renamed statements and the alias holding the final value of
-    each alias the statements write.
-    """
-    current: dict[Alias, Alias] = {}
-    defined: set[Alias] = set()
-
-    def fresh(alias: Alias) -> Alias:
-        if alias in arguments or alias in defined:
-            alias = Alias(gensym(alias.name))
-        defined.add(alias)
-        return alias
-
-    renamed: list[_Statement] = []
-    for statement, init in statements:
-        match statement:
-            case Einsum(op, alias, idxs, arg):
-                arg = _rename_reads(arg, current)
-                current[alias] = fresh(alias)
-                renamed.append((Einsum(op, current[alias], idxs, arg), init))
-            case InplaceEinsum(op, alias, idxs, arg):
-                previous = current.get(alias, alias)
-                arg = _rename_reads(arg, current)
-                if previous not in defined or previous in expression_reads(arg):
-                    # The update starts from a copy of the previous value.
-                    current[alias] = fresh(alias)
-                    copy = Einsum(
-                        Literal(ffuncs.overwrite),
-                        current[alias],
-                        idxs,
-                        Access(previous, idxs),
-                    )
-                    renamed.append((copy, None))
-                renamed.append((InplaceEinsum(op, current[alias], idxs, arg), init))
-            case _:
-                raise NotImplementedError(
-                    f"Cannot lower {type(statement).__name__} to Finch Notation"
-                )
-    return tuple(renamed), current
 
 
 def _dense_ftype(
@@ -343,9 +278,7 @@ class BlockNotationLowerer:
         inits: init of each Einsum of the block that reduces, and None for
                the others, as computed by statement_inits
         """
-        statements, current = _rename_writes(
-            tuple(zip(block, inits, strict=True)), block_arguments(block, produces)
-        )
+        statements = tuple(zip(block, inits, strict=True))
         self.ftypes = _defined_ftypes(statements, arguments)
 
         args: dict[Alias, ntn.Variable] = {}
@@ -375,7 +308,7 @@ class BlockNotationLowerer:
         )
         returned = ntn.Call(
             ntn.Literal(ffuncs.make_tuple),
-            tuple(args[current.get(alias, alias)] for alias in produces),
+            tuple(args[alias] for alias in produces),
         )
         stmts.append(ntn.Return(returned))
 
@@ -393,10 +326,7 @@ class BlockNotationLowerer:
             ntn.Module((function,)),
             self.ftypes,
             produces,
-            {
-                alias: self.ftypes[current.get(alias, alias)]
-                for alias in produces
-            },
+            {alias: self.ftypes[alias] for alias in produces},
             shape_vars((statement for statement, _ in statements), arguments),
         )
 

@@ -16,6 +16,7 @@ from glam.ir.core_nodes import (
     Literal,
 )
 from glam.passes.core_analyze.reduction_init_analysis import statement_inits
+from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 
 A, D, G, X = Alias("A"), Alias("D"), Alias("G"), Alias("X")
 i, j = Index("i"), Index("j")
@@ -24,6 +25,7 @@ MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
 def _lower(*bodies, produces, arguments):
+    bodies = remove_read_write_overlap(bodies)
     types = {alias: ftype.element_type for alias, ftype in arguments.items()}
     inits = statement_inits(bodies, types)
     lowered = BlockNotationLowerer()(bodies, produces, arguments, inits)
@@ -65,27 +67,35 @@ def test_einsum_reading_its_alias_writes_a_fresh_tensor():
 
     (renamed,) = lowered.arguments.keys() - {D, G}
     assert lowered.produced == (D,)
-    assert lowered.produced_ftypes == {D: lowered.arguments[renamed]}
-    assert _written(function) == [alias_slots[renamed]]
-    assert _returned(function, alias_slots) == (renamed,)
+    assert _written(function) == [alias_slots[renamed], alias_slots[D]]
+    assert _returned(function, alias_slots) == (D,)
     # The reduction starts from the identity of min.
-    (declare,) = (n for n in function.body.bodies if isinstance(n, ntn.Declare))
+    declare, _ = (n for n in function.body.bodies if isinstance(n, ntn.Declare))
     assert declare.init.val == np.inf
     # Loops visit G in storage order.
-    (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    outer, _ = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
     assert outer.idx.name.startswith("#i")
     assert outer.body.idx.name.startswith("#j")
 
 
-def test_in_place_update_of_an_argument_starts_from_a_copy():
-    update = InplaceEinsum(Literal(ffuncs.add), D, (i,), Access(A, (i,)))
+def test_in_place_update_reading_its_alias_updates_a_copy():
+    update = InplaceEinsum(
+        Literal(ffuncs.add),
+        D,
+        (j,),
+        Call(Literal(ffuncs.mul), (Access(D, (i,)), Access(G, (i, j)))),
+    )
     lowered, function, alias_slots = _lower(
-        update, produces=(D,), arguments={A: VECTOR, D: VECTOR}
+        update, produces=(D,), arguments={D: VECTOR, G: MATRIX}
     )
 
-    (copy,) = lowered.arguments.keys() - {A, D}
-    assert _written(function) == [alias_slots[copy], alias_slots[copy]]
-    assert _returned(function, alias_slots) == (copy,)
+    (copy,) = lowered.arguments.keys() - {D, G}
+    assert _written(function) == [
+        alias_slots[copy],
+        alias_slots[copy],
+        alias_slots[D],
+    ]
+    assert _returned(function, alias_slots) == (D,)
 
 
 def test_in_place_update_of_a_defined_tensor_is_not_copied():

@@ -148,6 +148,7 @@ def test_executor_folds_reductions_into_in_place_updates():
     G = finch.asarray(np.array([[0.0, 1.0, 4.0], [inf, 0.0, 2.0], [inf, inf, 0.0]]))
 
     assert finch.to_numpy(executor(D, G)).tolist() == [0.0, 1.0, 4.0]
-    update, _ = executor.core_program.body.bodies
-    assert isinstance(update, InplaceEinsum)
+    assert any(
+        isinstance(body, InplaceEinsum) for body in executor.core_program.body.bodies
+    )
     assert finch.to_numpy(D).tolist() == [0.0, inf, inf]

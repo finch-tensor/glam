@@ -12,6 +12,9 @@ from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from .passes.core_normalize.remove_read_write_overlap import (
+    RemoveReadWriteOverlapPass,
+)
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.inline_single_read_intermediates import (
     InlineSingleReadIntermediatesPass,
@@ -28,6 +31,7 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LivenessAnalysisPass(),
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
+    RemoveReadWriteOverlapPass(),
     LivenessAnalysisPass(),
 )
 
@@ -40,6 +44,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LivenessAnalysisPass(),
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
+    RemoveReadWriteOverlapPass(),
     LivenessAnalysisPass(),
 )
 
