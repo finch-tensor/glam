@@ -65,10 +65,10 @@ and every variant matches SciPy's result.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 391.68 ms |
+| SciPy sparse BF | 374.94 ms |
 | Standard GLAM | 2.78 ms |
-| Standard GLAM + active set pass | 6.11 ms |
-| Active set pass output, written by hand | 5.33 ms |
-| Manual active-set GLAM | 2.29 ms |
+| Standard GLAM + active set pass | 5.65 ms |
+| Active set pass output, written by hand | 5.06 ms |
+| Manual active-set GLAM | 1.98 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.
