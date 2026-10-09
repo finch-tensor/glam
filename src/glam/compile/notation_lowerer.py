@@ -19,7 +19,6 @@ from ..ir.core_nodes import (
     Expression,
     Function,
     Index,
-    InplaceEinsum,
     Literal,
 )
 from ..passes.cfg_builder import CoreCFGBuilder
@@ -103,7 +102,7 @@ class NotationLowerer:
                 )
 
     def _loop_nest(
-        self, statement: Einsum | InplaceEinsum, op: ntn.Literal
+        self, statement: Einsum, op: ntn.Literal
     ) -> ntn.NotationStatement:
         """Loops over the indices of statement that fold its arg into the
         tensor it writes with op."""
@@ -139,9 +138,12 @@ class NotationLowerer:
         return body
 
     def _lower_statement(
-        self, statement: Einsum | InplaceEinsum, init: Any
+        self, statement: Einsum, init: Any
     ) -> tuple[ntn.NotationStatement, ...]:
         match statement:
+            case Einsum(Literal(op), alias, _, _) if statement.is_inplace:
+                op = ntn.Literal(op)
+                prepare = self._thaw(alias, op)
             case Einsum(Literal(op), alias, _, _) if init is not None:
                 op = ntn.Literal(op)
                 prepare = self._declare(alias, ntn.Literal(init), op)
@@ -153,9 +155,6 @@ class NotationLowerer:
                     fill = fill.value
                     op = ntn.Literal(ffuncs.init_write(fill))
                 prepare = self._declare(alias, ntn.Literal(fill), op)
-            case InplaceEinsum(Literal(op), alias, _, _):
-                op = ntn.Literal(op)
-                prepare = self._thaw(alias, op)
             case _:
                 raise NotImplementedError(
                     f"Cannot lower {type(statement).__name__} to Finch Notation"
@@ -169,7 +168,7 @@ class NotationLowerer:
 
     def lower_block(
         self,
-        block: tuple[Einsum | InplaceEinsum, ...],
+        block: tuple[Einsum, ...],
         produces: tuple[Alias, ...],
         ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],

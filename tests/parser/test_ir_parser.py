@@ -10,7 +10,6 @@ from glam.ir.core_nodes import (
     Einsum,
     Function,
     IfElse,
-    InplaceEinsum,
     Return,
     While,
 )
@@ -126,17 +125,65 @@ def test_parser_builds_in_place_updates_over_the_same_indices():
         function f(D, E, G)
             D[i, j] min= E[j, i]
             D[i, j] min= D[i, k] + G[k, j]
-            D[i, j] min= E[i]
             return D
         end
         """
     )
 
-    in_place, reduction, broadcast, _ = program.body.bodies
-    assert isinstance(in_place, InplaceEinsum)
+    in_place, reduction, _ = program.body.bodies
+    assert in_place.is_inplace
     assert in_place.op.val is ffuncs.min
-    assert type(reduction) is Einsum
-    assert type(broadcast) is Einsum
+    assert not reduction.is_inplace
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "D[i, j] = E[i]",
+        "D[i, j] min= E[i]",
+        "D[i] = 0.0",
+        "D[i] += E[j]",
+        # Only op= may reduce.
+        "D[i] = E[i, j]",
+        "D[i] = D[i] + E[i, j]",
+    ],
+)
+def test_parser_rejects_mismatched_indices(statement):
+    with pytest.raises(SemanticError):
+        GlamParser().parse_glam(
+            f"""
+            function f(D, E)
+                {statement}
+                return D
+            end
+            """
+        )
+
+
+def test_parser_allows_eager_operations_without_rhs_indices():
+    program = GlamParser().parse_glam(
+        """
+        function f(n)
+            D[i] = full(n[], 0.0)
+            return D
+        end
+        """
+    )
+
+    assert program.body.bodies[0].tns.name == "D"
+
+
+def test_parser_does_not_treat_assignments_as_in_place():
+    program = GlamParser().parse_glam(
+        """
+        function f(D, E)
+            D[i] = min(D[i], E[i])
+            return D
+        end
+        """
+    )
+
+    assert not program.body.bodies[0].is_inplace
 
 
 def test_parser_rejects_in_place_updates_of_undefined_tensors():

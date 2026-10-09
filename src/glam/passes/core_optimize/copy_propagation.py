@@ -28,7 +28,6 @@ from ...ir.core_nodes import (
     Einsum,
     Expression,
     Function,
-    InplaceEinsum,
     Node,
 )
 from ..core_analyze.liveness_analysis import get_definitions_in_stmt
@@ -53,10 +52,10 @@ def _rename(expression: Expression, copies: Mapping[Alias, Alias]) -> Expression
 def propagate(statement: Node, copies: Copies) -> Node:
     """Rewrite the reads of statement to read the sources of copies."""
     match statement:
-        case Einsum(op, tns, idxs, arg) | InplaceEinsum(op, tns, idxs, arg):
+        case Einsum(op, tns, idxs, arg):
             # Don't make statement read the alias it writes.
             copies = {dst: src for dst, src in copies.items() if src != tns}
-            return type(statement)(op, tns, idxs, _rename(arg, copies))
+            return Einsum(op, tns, idxs, _rename(arg, copies))
         case Expression():
             return _rename(statement, copies)
         case _:

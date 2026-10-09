@@ -26,7 +26,6 @@ from ..ir.core_nodes import (
     Einsum,
     Expression,
     Index,
-    InplaceEinsum,
     Literal,
 )
 from ..ir.glam_op import EagerGlamOp
@@ -53,7 +52,7 @@ def expression_idxs(expression: Expression) -> tuple[Index, ...]:
             )
 
 
-def reduced_idxs(statement: Einsum | InplaceEinsum) -> tuple[Index, ...]:
+def reduced_idxs(statement: Einsum) -> tuple[Index, ...]:
     """The indices statement reduces over: those of its arg it doesn't write."""
     return tuple(
         idx for idx in expression_idxs(statement.arg) if idx not in statement.idxs
@@ -85,7 +84,7 @@ def expression_accesses(expression: Expression) -> list[Access]:
 
 
 def block_arguments(
-    statements: Iterable[Einsum | InplaceEinsum], produces: Iterable[Alias]
+    statements: Iterable[Einsum], produces: Iterable[Alias]
 ) -> tuple[Alias, ...]:
     """The aliases statements read before defining them, followed by the
     aliases in produces which they don't define."""
@@ -94,7 +93,7 @@ def block_arguments(
     for body in statements:
         # An in-place update reads the alias it updates.
         reads = expression_reads(body.arg)
-        if isinstance(body, InplaceEinsum):
+        if body.is_inplace:
             reads = (body.tns, *reads)
         for alias in reads:
             if alias not in defined:
@@ -149,13 +148,13 @@ def _expression_fill(expression: Expression, fills: Mapping[Alias, Any]) -> Any:
 
 
 def statement_fill(
-    statement: Einsum | InplaceEinsum, init: Any, fills: Mapping[Alias, Any]
+    statement: Einsum, init: Any, fills: Mapping[Alias, Any]
 ) -> AbstractFill:
     """The fill of the alias statement writes; init is the init of a reducing
     Einsum."""
     arg_fill = _expression_fill(statement.arg, fills)
     match statement:
-        case InplaceEinsum(Literal(op), tns, _, _):
+        case Einsum(Literal(op), tns, _, _) if statement.is_inplace:
             return as_fill(_reduce_fill(op, fills[tns], arg_fill))
         case Einsum(Literal(op), _, _, _) if init is not None:
             return as_fill(_reduce_fill(op, init, arg_fill))
@@ -182,14 +181,14 @@ def _expression_dims(
 
 
 def statement_dims(
-    statement: Einsum | InplaceEinsum,
+    statement: Einsum,
     op: Callable[[T | None, T | None], T | None],
     dim_bindings: Mapping[Alias, tuple[T | None, ...]],
 ) -> tuple[T | None, ...]:
     """Combine the dimensions statement writes with op. Dimensions the arg
     lacks are None."""
     dims = _expression_dims(statement.arg, op, dim_bindings)
-    if isinstance(statement, InplaceEinsum):
+    if statement.is_inplace:
         current = dim_bindings[statement.tns]
         for idx, dim in zip(statement.idxs, current, strict=True):
             dims[idx] = op(dims[idx], dim) if idx in dims else dim
@@ -203,7 +202,7 @@ def merge_dim_type(d1: FType | None, d2: FType | None) -> FType | None:
 
 
 def shape_vars(
-    bodies: Iterable[Einsum | InplaceEinsum], arguments: Mapping[Alias, TensorFType]
+    bodies: Iterable[Einsum], arguments: Mapping[Alias, TensorFType]
 ) -> dict[Alias, tuple[Index | None, ...]]:
     """Name the dimensions of the arguments and of the aliases bodies define,
     so dimensions which must be equal share a name. Dimensions which may be
@@ -254,7 +253,7 @@ def shape_vars(
 
 
 # The statements of a kernel block.
-Statements = tuple[Einsum | InplaceEinsum, ...]
+Statements = tuple[Einsum, ...]
 
 
 def _accesses(expression: Expression, alias: Alias) -> list[Access]:

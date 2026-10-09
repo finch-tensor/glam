@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Set
 
-from ...ir.core_nodes import Alias, Body, Einsum, Function, InplaceEinsum, Node
+from ...ir.core_nodes import Alias, Body, Einsum, Function, Node
 from ..core_analyze.liveness_analysis import (
     LivenessAnalysis,
     get_definitions_in_stmt,
@@ -29,7 +29,7 @@ def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list
     live = set(live_out)
     kept = []
     for statement in reversed(statements):
-        if isinstance(statement, Einsum | InplaceEinsum) and statement.tns not in live:
+        if isinstance(statement, Einsum) and statement.tns not in live:
             continue
         live -= get_definitions_in_stmt(statement)
         live |= get_variables_in_stmt(statement)

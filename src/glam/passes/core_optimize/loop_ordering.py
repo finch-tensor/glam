@@ -12,7 +12,7 @@ from dataclasses import replace
 
 from finch.autoschedule.loop_orderer import CycleInFields, toposort
 
-from ...ir.core_nodes import Body, Einsum, Function, Index, InplaceEinsum
+from ...ir.core_nodes import Body, Einsum, Function, Index
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, PassContext
 from ..utils import Statements, expression_accesses, expression_idxs
@@ -20,7 +20,7 @@ from ..utils import Statements, expression_accesses, expression_idxs
 LOOP_ORDER = "loop_order"
 
 
-def loop_order(statement: Einsum | InplaceEinsum) -> tuple[Index, ...]:
+def loop_order(statement: Einsum) -> tuple[Index, ...]:
     idxs = (
         *statement.idxs,
         *(idx for idx in expression_idxs(statement.arg) if idx not in statement.idxs),

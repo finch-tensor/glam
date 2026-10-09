@@ -31,7 +31,6 @@ from ...ir.core_nodes import (
     Einsum,
     Expression,
     Function,
-    InplaceEinsum,
     Literal,
 )
 from ...ir.glam_op import is_eager_einsum
@@ -63,7 +62,7 @@ def _dense_ftype(
 
 
 def block_ftypes(
-    bodies: Iterable[Einsum | InplaceEinsum],
+    bodies: Iterable[Einsum],
     inits: Iterable[Any],
     arguments: Mapping[Alias, TensorFType],
 ) -> dict[Alias, TensorFType]:
@@ -105,7 +104,7 @@ def eager_ftype(
 
 
 def _block_arguments(
-    bodies: tuple[Einsum | InplaceEinsum, ...],
+    bodies: tuple[Einsum, ...],
     produces: tuple[Alias, ...],
     ftypes: Mapping[Alias, TensorFType],
     arg_fills: Mapping[Alias, AbstractFill],

@@ -9,7 +9,6 @@ from ...ir.core_nodes import (
     Einsum,
     Expression,
     Function,
-    InplaceEinsum,
     Node,
     Return,
 )
@@ -34,10 +33,10 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
 def get_variables_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases read by a CFG statement."""
     match statement:
+        case Einsum(_, tns, _, arg) if statement.is_inplace:
+            return {tns} | get_variables_in_expr(arg)
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)
-        case InplaceEinsum(_, tns, _, arg):
-            return {tns} | get_variables_in_expr(arg)
         case Return(args):
             return set(args)
         case Expression():
@@ -49,7 +48,7 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
 def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases defined by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, _) | InplaceEinsum(_, tns, _, _):
+        case Einsum(_, tns, _, _):
             return {tns}
         case _:
             return set()

@@ -7,13 +7,14 @@ GLAM is domain-specific language for representing graph algorithms using control
 A GLAM program is built from `while` loops, `if`/`else` branches, `break`,
 `continue`, `return`, and einsum statements. 
 
-Each einsum statement is one of three kinds, decided by its assignment operator and by how the indices on the left-hand side (`lhs_idxs`) compare to the indices that appear on the right-hand side (`rhs_idxs`).
+Each einsum statement is one of four kinds, decided by its assignment operator and by how the indices on the left-hand side (`lhs_idxs`) compare to the indices that appear on the right-hand side (`rhs_idxs`).
 
 | Kind | Form | Indices |
 | --- | --- | --- |
 | Elementwise | `A[lhs_idxs] = expr` | `set(lhs_idxs) == set(rhs_idxs)` |
 | Reduction | `A[lhs_idxs] op= expr` | `set(lhs_idxs) < set(rhs_idxs)` |
 | In-place | `A[lhs_idxs] op= expr` | `set(lhs_idxs) == set(rhs_idxs)` |
+| Eager | `A[lhs_idxs] = eager_op(args)` | `rhs_idxs` is empty |
 
 1. **Elementwise** statements evaluate `expr` at every point of `lhs_idxs`
    and overwrite `A` with the results.
@@ -44,6 +45,20 @@ Each einsum statement is one of three kinds, decided by its assignment operator 
    ```
    A[lhs_idxs] = op(A[lhs_idxs], expr)
    ```
+
+4. **Eager** statements construct a new tensor by calling an eager operation
+   (defined in `src/glam/ir/glam_op.py`) on scalar arguments. The shape of `A`
+   comes from the arguments rather than from indices, so `lhs_idxs` only name
+   its dimensions. Eager operations are evaluated by GLAM directly instead of
+   being compiled into a kernel.
+
+   ```
+   D[i] = full(n[], Inf)    # n entries, all Inf
+   idx[i] = arange(n[])     # 0, 1, ..., n - 1
+   ```
+
+   An eager operation nested inside another expression is hoisted into its
+   own eager statement during normalization (see below).
 
 ### Normalized GLAM programs
 

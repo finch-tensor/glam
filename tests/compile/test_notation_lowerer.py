@@ -12,7 +12,6 @@ from glam.ir.core_nodes import (
     Call,
     Einsum,
     Index,
-    InplaceEinsum,
     Literal,
 )
 from glam.passes.core_analyze.ftype_analysis import block_ftypes
@@ -80,17 +79,17 @@ def test_einsum_reading_its_alias_writes_a_fresh_tensor():
 
 
 def test_in_place_update_reading_its_alias_updates_a_copy():
-    update = InplaceEinsum(
+    update = Einsum(
         Literal(ffuncs.add),
         D,
         (j,),
-        Call(Literal(ffuncs.mul), (Access(D, (i,)), Access(G, (i, j)))),
+        Call(Literal(ffuncs.mul), (Access(D, (j,)), Access(A, (j,)))),
     )
     ftypes, function, alias_slots = _lower(
-        update, produces=(D,), arguments={D: VECTOR, G: MATRIX}
+        update, produces=(D,), arguments={D: VECTOR, A: VECTOR}
     )
 
-    (copy,) = ftypes.keys() - {D, G}
+    (copy,) = ftypes.keys() - {D, A}
     assert _written(function) == [
         alias_slots[copy],
         alias_slots[copy],
@@ -102,7 +101,7 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
 def test_in_place_update_of_a_defined_tensor_is_not_copied():
     ftypes, function, alias_slots = _lower(
         Einsum(Literal(ffuncs.overwrite), X, (i,), Access(A, (i,))),
-        InplaceEinsum(Literal(ffuncs.add), X, (i,), Access(A, (i,))),
+        Einsum(Literal(ffuncs.add), X, (i,), Access(A, (i,))),
         produces=(X,),
         arguments={A: VECTOR},
     )

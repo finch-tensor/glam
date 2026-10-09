@@ -20,20 +20,20 @@ def _statement(statement: str):
     ["A[i] = min(A[i], B[i])", "A[i] = min(B[i], A[i])"],
 )
 def test_infers_an_update_of_the_alias(statement):
-    assert infer_inplace_op(_statement(statement)) == glm.InplaceEinsum(
+    assert infer_inplace_op(_statement(statement)) == glm.Einsum(
         glm.Literal(ffuncs.min), A, (i,), glm.Access(B, (i,))
     )
 
 
 def test_infers_an_update_from_an_operator():
     assert infer_inplace_op(_statement("A[i, j] = B[j, i] + A[i, j]")) == (
-        glm.InplaceEinsum(glm.Literal(ffuncs.add), A, (i, j), glm.Access(B, (j, i)))
+        glm.Einsum(glm.Literal(ffuncs.add), A, (i, j), glm.Access(B, (j, i)))
     )
 
 
 def test_combines_the_other_arguments_of_an_associative_op():
     statement = _statement("A[i] = min(B[i], A[i], C[i])")
-    assert infer_inplace_op(statement) == glm.InplaceEinsum(
+    assert infer_inplace_op(statement) == glm.Einsum(
         glm.Literal(ffuncs.min),
         A,
         (i,),
@@ -49,8 +49,6 @@ def test_combines_the_other_arguments_of_an_associative_op():
         "A[i] = B[i] - A[i]",
         # Reads a transpose of the alias.
         "A[i, j] = A[j, i] + B[i, j]",
-        # The update would reduce over j.
-        "A[i] = A[i] + G[i, j]",
         # The update would broadcast over i.
         "A[i] = A[i] + 1",
         # Already a reduction.

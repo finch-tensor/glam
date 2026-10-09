@@ -4,7 +4,7 @@ from finch.algebra import StaticFill
 
 import glam.executor as executor_module
 from glam.ir import assembly_nodes as asm
-from glam.ir.core_nodes import Access, Einsum, InplaceEinsum, Return, While
+from glam.ir.core_nodes import Access, Einsum, Return, While
 from glam.executor import GlamExecutor
 from glam.interpreter import GlamInterpreter
 
@@ -149,6 +149,7 @@ def test_executor_runs_in_place_updates():
 
     assert finch.to_numpy(executor(D, G)).tolist() == [0.0, 1.0, 4.0]
     assert any(
-        isinstance(body, InplaceEinsum) for body in executor.core_program.body.bodies
+        isinstance(body, Einsum) and body.is_inplace
+        for body in executor.core_program.body.bodies
     )
     assert finch.to_numpy(D).tolist() == [0.0, inf, inf]

@@ -12,12 +12,12 @@ becomes
 
 and an in-place update that reads the alias it updates updates a copy:
 
-    D[j] <<min>>= D[i] + G[i, j]
+    D[j] min= D[j] + E[j]
 
 becomes
 
     D'[j] = D[j]
-    D'[j] <<min>>= D[i] + G[i, j]
+    D'[j] min= D[j] + E[j]
     D[j] = D'[j]
 """
 
@@ -33,7 +33,6 @@ from ...ir.core_nodes import (
     Einsum,
     Function,
     Index,
-    InplaceEinsum,
     Literal,
 )
 from ..cfg_builder import CoreCFGBuilder
@@ -48,17 +47,14 @@ def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
 def remove_read_write_overlap(bodies: Statements) -> Statements:
     """Rewrite the statements of a kernel block so that none reads the alias
     it writes."""
-    rewritten: list[Einsum | InplaceEinsum] = []
+    rewritten: list[Einsum] = []
     for body in bodies:
         match body:
             case Einsum(op, alias, idxs, arg) if alias in expression_reads(arg):
                 fresh = Alias(gensym(alias.name))
+                if body.is_inplace:
+                    rewritten.append(_copy(fresh, idxs, alias))
                 rewritten.append(Einsum(op, fresh, idxs, arg))
-                rewritten.append(_copy(alias, idxs, fresh))
-            case InplaceEinsum(op, alias, idxs, arg) if alias in expression_reads(arg):
-                fresh = Alias(gensym(alias.name))
-                rewritten.append(_copy(fresh, idxs, alias))
-                rewritten.append(InplaceEinsum(op, fresh, idxs, arg))
                 rewritten.append(_copy(alias, idxs, fresh))
             case _:
                 rewritten.append(body)

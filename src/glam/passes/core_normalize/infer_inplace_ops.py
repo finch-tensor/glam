@@ -4,14 +4,14 @@ An assignment of the form
 
     A[idxs] = op(A[idxs], arg)
 
-becomes A[idxs] <<op>>= arg when arg has exactly the indices idxs, so the
+becomes A[idxs] op= arg when arg has exactly the indices idxs, so the
 update reduces over nothing. A[idxs] may only follow other arguments when op
 is commutative, and op may only take more than one other argument when it is
 associative:
 
     A[idxs] = op(B[idxs], A[idxs], C[idxs])
 
-becomes A[idxs] <<op>>= op(B[idxs], C[idxs]). Only the ops that an op= update
+becomes A[idxs] op= op(B[idxs], C[idxs]). Only the ops that an op= update
 accepts are inferred.
 """
 
@@ -26,7 +26,6 @@ from ...ir.core_nodes import (
     Call,
     Einsum,
     Function,
-    InplaceEinsum,
     Literal,
 )
 from ..cfg_builder import CoreCFGBuilder
@@ -36,7 +35,7 @@ from ..utils import Statements
 INPLACE_OPS = frozenset(reduction_ops.values())
 
 
-def infer_inplace_op(statement: Einsum | InplaceEinsum) -> Einsum | InplaceEinsum:
+def infer_inplace_op(statement: Einsum) -> Einsum:
     """statement as an in-place update when it combines its alias with an
     expression over the same indices, and statement otherwise."""
     match statement:
@@ -58,7 +57,7 @@ def infer_inplace_op(statement: Einsum | InplaceEinsum) -> Einsum | InplaceEinsu
     arg = rest[0] if len(rest) == 1 else Call(Literal(op), rest)
     if arg.get_idxs() != set(idxs):
         return statement
-    return InplaceEinsum(Literal(op), tns, idxs, arg)
+    return Einsum(Literal(op), tns, idxs, arg)
 
 
 def infer_inplace_ops(bodies: Statements) -> Statements:
