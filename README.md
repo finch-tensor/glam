@@ -5,10 +5,10 @@ GLAM is domain-specific language for representing array programs with loops. Apa
 ## Normalized GLAM programs
 
 Before grouping Einsums into kernel blocks, which are lowered to Finch
-Notation kernels, GLAM normalizes a parsed program under these
-conditions:
+Notation kernels, GLAM normalizes a parsed program with the passes of
+`NORMALIZATION_PIPELINE` under these conditions:
 
-1. `EagerArgHoisting` materializes every `if` and `while` predicate into a
+1. `EagerExprHoisting` materializes every `if` and `while` predicate into a
    scalar assignment. A `while` predicate is recomputed on each loop back-edge,
    including before a `continue`. It also materializes any non-literal,
    non-access argument to an eager-only operation into a scalar temporary.
@@ -33,6 +33,24 @@ The temporary takes the consuming Einsum's indices, so it has the shape needed
 by the surrounding expression. Top-level eager operations remain directly
 interpreted by GLAM.
 
+3. `RemoveReadWriteOverlapPass` makes sure no statement of a kernel block reads
+   the tensor it writes. Such a statement writes a fresh tensor instead, which
+   is copied back:
+
+```
+D[j] min= D[i] + G[i, j]
+```
+
+becomes
+
+```
+D_tmp[j] min= D[i] + G[i, j]
+D[j] = D_tmp[j]
+```
+
+After normalization, `CopyPropagation` rewrites reads of copies to read their
+sources, and `DeadCodeEliminationPass` removes the statements left unread.
+
 ## Benchmarks
 
 ### Bellman-Ford
@@ -44,8 +62,10 @@ and every variant matches SciPy's result.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 359.69 ms |
-| Standard GLAM | 2.87 ms |
-| Standard GLAM + active set pass | 6.13 ms |
-| Active set pass output, written by hand | 5.29 ms |
-| Manual active-set GLAM | 2.45 ms |
+| SciPy sparse BF | 391.68 ms |
+| Standard GLAM | 2.78 ms |
+| Standard GLAM + active set pass | 6.11 ms |
+| Active set pass output, written by hand | 5.33 ms |
+| Manual active-set GLAM | 2.29 ms |
+
+Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.

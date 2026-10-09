@@ -51,7 +51,6 @@ function bellman_ford_activeset_pass(G, n, max_iter, source)
 end
 """
 
-# TODO: bring this back, currently commented
 BELLMAN_FORD_MANUAL_ACTIVESET = """
 function bellman_ford_activeset(G, n, max_iter, source)
     D[i] = full(n[], Inf)
@@ -247,17 +246,16 @@ def run_benchmark(kernel_dump_dir=None):
         converge_iters,
         source,
     )
-    # TODO: re-enable once Finch can compile kernels that declare a tensor twice.
-    # arr_glam_active, mean_active = benchmark_variant(
-    #     "Active-set",
-    #     bellman_ford_activeset,
-    #     BELLMAN_FORD_MANUAL_ACTIVESET,
-    #     G,
-    #     n,
-    #     converge_iters,
-    #     source,
-    #     kernel_dump_dir=kernel_dump_dir,
-    # )
+    arr_glam_active, mean_active = benchmark_variant(
+        "Active-set",
+        bellman_ford_activeset,
+        BELLMAN_FORD_MANUAL_ACTIVESET,
+        G,
+        n,
+        converge_iters,
+        source,
+        kernel_dump_dir=kernel_dump_dir,
+    )
 
     print("=" * 70)
     print("Verification")
@@ -265,11 +263,11 @@ def run_benchmark(kernel_dump_dir=None):
     standard_vs_scipy = np.allclose(arr_glam_std, scipy_dists, equal_nan=True)
     opt_vs_scipy = np.allclose(arr_glam_opt, scipy_dists, equal_nan=True)
     pass_vs_scipy = np.allclose(arr_glam_pass, scipy_dists, equal_nan=True)
-    # active_vs_scipy = np.allclose(arr_glam_active, scipy_dists, equal_nan=True)
+    active_vs_scipy = np.allclose(arr_glam_active, scipy_dists, equal_nan=True)
     print(f"  Standard GLAM matches SciPy:   {standard_vs_scipy}")
     print(f"  Standard + pass matches SciPy: {opt_vs_scipy}")
     print(f"  Pass output matches SciPy:     {pass_vs_scipy}")
-    # print(f"  Active-set GLAM matches SciPy: {active_vs_scipy}")
+    print(f"  Active-set GLAM matches SciPy: {active_vs_scipy}")
 
     print("\n" + "=" * 70)
     print("Summary")
@@ -279,7 +277,7 @@ def run_benchmark(kernel_dump_dir=None):
         (f"Standard GLAM ({converge_iters} iters):", mean_std),
         (f"Standard + active set pass ({converge_iters} iters):", mean_opt),
         (f"Active set pass output ({converge_iters} iters):", mean_pass),
-        # (f"Active-set GLAM ({converge_iters} iters):", mean_active),
+        (f"Active-set GLAM ({converge_iters} iters):", mean_active),
     ):
         print(f"  {label:<38} {mean:8.2f} ms")
     print("=" * 70)

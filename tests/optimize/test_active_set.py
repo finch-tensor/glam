@@ -75,7 +75,7 @@ def test_active_set_masks_bellman_ford():
     assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
     assert (statement, *rest) == original.bodies
 
-    active, copy, active_result, masked, merge, *_ = loop.bodies
+    active, copy, active_result, masked, merge, copy_back, *_ = loop.bodies
     inf, zero = Literal(math.inf), Literal(0)
     assert active.idxs == (Index("i"),)
     assert active.arg == Call(
@@ -97,14 +97,19 @@ def test_active_set_masks_bellman_ford():
         Literal(ffuncs.add),
         (Call(Literal(ffuncs.where), (is_active, zero, inf)), D_i, G_ij),
     )
+    merged = merge.tns
+    assert merged.name.startswith("#D_merged")
     assert merge == Einsum(
         Literal(ffuncs.overwrite),
-        Alias("D"),
+        merged,
         (Index("j"),),
         Call(
             Literal(ffuncs.where),
             (is_active, Access(masked.tns, (Index("j"),)), D_j),
         ),
+    )
+    assert copy_back == Einsum(
+        Literal(ffuncs.overwrite), Alias("D"), (Index("j"),), Access(merged, (Index("j"),))
     )
 
 
