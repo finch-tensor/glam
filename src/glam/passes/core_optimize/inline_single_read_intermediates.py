@@ -18,12 +18,11 @@ from __future__ import annotations
 from collections.abc import Set
 from dataclasses import replace
 
-from ...ir.einsum_properties import expression_idxs
 from ...ir.core_nodes import Access, Alias, Body, Function
 from ..cfg_builder import CoreCFGBuilder
 from ..core_analyze.liveness_analysis import LivenessAnalysisPass
 from ..passes import Pass, PassContext
-from .utils import Statements, single_reader, substitute
+from ..utils import Statements, expression_idxs, single_reader, substitute
 
 
 def _inline_one(bodies: Statements, live_out: Set[Alias]) -> Statements | None:
@@ -56,9 +55,15 @@ class InlineSingleReadIntermediatesPass(Pass[Function]):
         cfg = context.cfg
         live_out = context.get_result(LivenessAnalysisPass)
         rewritten = cfg.map_blocks(
-            lambda block: list(inline_single_read_intermediates(tuple(block.statements), live_out[block.id]))
-            if CoreCFGBuilder.is_kernel_block(block)
-            else block.statements
+            lambda block: (
+                list(
+                    inline_single_read_intermediates(
+                        tuple(block.statements), live_out[block.id]
+                    )
+                )
+                if CoreCFGBuilder.is_kernel_block(block)
+                else block.statements
+            )
         )
         program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)

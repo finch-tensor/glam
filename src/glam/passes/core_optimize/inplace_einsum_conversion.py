@@ -26,11 +26,10 @@ from ...ir.core_nodes import (
     InplaceEinsum,
     Literal,
 )
-from ...ir.einsum_properties import reduced_idxs
 from ..cfg_builder import CoreCFGBuilder
 from ..core_analyze.liveness_analysis import LivenessAnalysisPass
 from ..passes import Pass, PassContext
-from .utils import Statements, single_reader
+from ..utils import Statements, reduced_idxs, single_reader
 
 
 def _fold(definition: Einsum, reader: Einsum) -> InplaceEinsum | None:
@@ -44,7 +43,9 @@ def _fold(definition: Einsum, reader: Einsum) -> InplaceEinsum | None:
             if (first, second) == (lhs, reduction) or (
                 (first, second) == (reduction, lhs) and is_commutative(op.ftype)
             ):
-                return InplaceEinsum(definition.op, reader.tns, reader.idxs, definition.arg)
+                return InplaceEinsum(
+                    definition.op, reader.tns, reader.idxs, definition.arg
+                )
     return None
 
 
@@ -75,9 +76,13 @@ class InplaceEinsumConversionPass(Pass[Function]):
         cfg = context.cfg
         live_out = context.get_result(LivenessAnalysisPass)
         rewritten = cfg.map_blocks(
-            lambda block: list(convert_inplace_einsums(tuple(block.statements), live_out[block.id]))
-            if CoreCFGBuilder.is_kernel_block(block)
-            else block.statements
+            lambda block: (
+                list(
+                    convert_inplace_einsums(tuple(block.statements), live_out[block.id])
+                )
+                if CoreCFGBuilder.is_kernel_block(block)
+                else block.statements
+            )
         )
         program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)

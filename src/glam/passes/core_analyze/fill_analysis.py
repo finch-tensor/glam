@@ -23,13 +23,13 @@ from typing import Any
 from finch.algebra import AbstractFill, DynamicFill, StaticFill, Tensor
 from finch.symbolic.dataflow import DataFlowAnalysis
 
-from ...ir.einsum_properties import block_arguments, statement_fill
 from ...ir.core_nodes import Alias, Call, Einsum, Function, Literal, Node
 from ...ir.glam_op import is_eager_einsum
 from ..cfg_builder import StructuredCFG
 from ..passes import Pass, PassContext
-from .reduction_init_analysis import ReductionInitAnalysis
+from ..utils import block_arguments, statement_fill
 from .liveness_analysis import LivenessAnalysisPass
+from .reduction_init_analysis import ReductionInitAnalysis
 
 
 class UnknownFill(AbstractFill):
@@ -87,7 +87,9 @@ class FillAnalysis(DataFlowAnalysis):
         # Fills for the results of eager Einsums, keyed by the id of their block
         self.eager_fill_dict: dict[str, FillState] = {}
 
-    def transfer(self, stmts: list[Node], state: dict[Alias, FillState]) -> dict[Alias, FillState]:
+    def transfer(
+        self, stmts: list[Node], state: dict[Alias, FillState]
+    ) -> dict[Alias, FillState]:
         current = self.initial_state.copy() if not state else state.copy()
         key = self.block_ids.get(id(stmts))
         if key in self.block_inits:
@@ -197,8 +199,6 @@ class FillAnalysisPass(Pass[Function]):
         analysis.analyze()
         context.set_result(
             self,
-            FillAnalysisResult(
-                analysis.block_arg_fill_dict, analysis.eager_fill_dict
-            ),
+            FillAnalysisResult(analysis.block_arg_fill_dict, analysis.eager_fill_dict),
         )
         return program

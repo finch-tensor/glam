@@ -1,8 +1,9 @@
-"""Indices, element types, fills, and shapes of Einsums and their expressions."""
+"""Helpers shared by the passes: indices, element types, fills, and shapes of
+Einsums and their expressions, and helpers for rewriting kernel blocks."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Set
 from typing import Any, TypeVar
 
 from finch.algebra import (
@@ -18,7 +19,7 @@ from finch.algebra import (
     return_type,
 )
 
-from .core_nodes import (
+from ..ir.core_nodes import (
     Access,
     Alias,
     Call,
@@ -28,7 +29,7 @@ from .core_nodes import (
     InplaceEinsum,
     Literal,
 )
-from .glam_op import EagerGlamOp
+from ..ir.glam_op import EagerGlamOp
 
 T = TypeVar("T")
 
@@ -70,6 +71,17 @@ def expression_reads(expression: Expression) -> tuple[Alias, ...]:
             )
         case _:
             return ()
+
+
+def expression_accesses(expression: Expression) -> list[Access]:
+    """The accesses of expression, in order of appearance."""
+    match expression:
+        case Access():
+            return [expression]
+        case Call(_, args):
+            return [access for arg in args for access in expression_accesses(arg)]
+        case _:
+            return []
 
 
 def block_arguments(
@@ -239,3 +251,55 @@ def shape_vars(
         )
         for alias, idxs in dim_bindings.items()
     }
+
+
+# The statements of a kernel block.
+Statements = tuple[Einsum | InplaceEinsum, ...]
+
+
+def _accesses(expression: Expression, alias: Alias) -> list[Access]:
+    return [access for access in expression_accesses(expression) if access.tns == alias]
+
+
+def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | None:
+    """The position of the one statement of a kernel block which reads the
+    alias that statement k defines, if the definition can be moved to that
+    read. live_out holds the aliases live at the end of the block.
+
+    The alias must appear only in the definition and in one read of a later
+    statement, which accesses it with the indices it is defined with, and it
+    must not be live out. Nothing in between may overwrite what the
+    definition reads.
+    """
+    definition = bodies[k]
+    alias = definition.tns
+    if not isinstance(definition, Einsum) or alias in live_out:
+        return None
+    if _accesses(definition.arg, alias):
+        return None
+    uses: list[int] = []
+    for m, body in enumerate(bodies):
+        if m != k:
+            uses += [m] * (len(_accesses(body.arg, alias)) + (body.tns == alias))
+    match uses:
+        case [m] if m > k and bodies[m].tns != alias:
+            pass
+        case _:
+            return None
+    if _accesses(bodies[m].arg, alias) != [Access(alias, definition.idxs)]:
+        return None
+    reads = set(expression_reads(definition.arg))
+    if any(body.tns in reads for body in bodies[k + 1 : m]):
+        return None
+    return m
+
+
+def substitute(expression: Expression, access: Access, value: Expression) -> Expression:
+    """Replace each access in expression with value."""
+    match expression:
+        case Access() if expression == access:
+            return value
+        case Call(op, args):
+            return Call(op, tuple(substitute(arg, access, value) for arg in args))
+        case _:
+            return expression

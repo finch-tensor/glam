@@ -13,18 +13,21 @@ from glam.ir.core_nodes import (
     Literal,
 )
 from glam.passes.core_analyze.ftype_analysis import block_ftypes
+from glam.passes.core_optimize.loop_ordering import order_loops
 
 
 def test_block_compiler_compiles_blocks_for_dynamic_fills():
     A, B = Alias("A"), Alias("B")
     i = Index("i")
-    block = (
-        Einsum(
-            Literal(ffuncs.overwrite),
-            B,
-            (i,),
-            Call(Literal(ffuncs.add), (Access(A, (i,)), Literal(1.0))),
-        ),
+    block = order_loops(
+        (
+            Einsum(
+                Literal(ffuncs.overwrite),
+                B,
+                (i,),
+                Call(Literal(ffuncs.add), (Access(A, (i,)), Literal(1.0))),
+            ),
+        )
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
     compiled, _ = NotationLowerer().compile_block(

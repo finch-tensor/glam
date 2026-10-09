@@ -14,7 +14,6 @@ from typing import Any
 
 from finch import finch_notation as ntn
 from finch.algebra import TensorFType, ffuncs, is_dynamic
-from finch.autoschedule.loop_orderer import CycleInFields, toposort
 from finch.compile.lower import make_extent
 from finch.compile_jl import FinchJLCompiler
 from finch.finch_assembly import AssemblyKernelFType
@@ -33,13 +32,14 @@ from ..ir.core_nodes import (
     InplaceEinsum,
     Literal,
 )
-from ..ir.einsum_properties import (
+from ..passes.cfg_builder import CoreCFGBuilder
+from ..passes.core_optimize.loop_ordering import LOOP_ORDER
+from ..passes.utils import (
     block_arguments,
-    expression_idxs,
+    expression_accesses,
     expression_reads,
     shape_vars,
 )
-from ..passes.cfg_builder import CoreCFGBuilder
 
 
 @dataclass
@@ -58,35 +58,6 @@ class LoweredBlock:
     produced: tuple[Alias, ...]
     produced_ftypes: dict[Alias, TensorFType]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
-
-
-def _accesses(expression: Expression) -> list[Access]:
-    match expression:
-        case Access():
-            return [expression]
-        case Call(_, args):
-            return [access for arg in args for access in _accesses(arg)]
-        case _:
-            return []
-
-
-def _loop_order(statement: Einsum | InplaceEinsum) -> tuple[Index, ...]:
-    """Order the loops so every read, and if possible the write, visits its
-    indices in storage order."""
-    idxs = (
-        *statement.idxs,
-        *(idx for idx in expression_idxs(statement.arg) if idx not in statement.idxs),
-    )
-    reads = [list(access.idxs) for access in _accesses(statement.arg)]
-    singletons = [[idx] for idx in idxs]
-    # Dense outputs may be written in any order, but reads which conflict are
-    # left for Finch to handle.
-    for chains in ([*reads, list(statement.idxs)], reads):
-        try:
-            return toposort([*chains, *singletons])
-        except CycleInFields:
-            continue
-    return idxs
 
 
 class BlockNotationLowerer:
@@ -151,10 +122,14 @@ class BlockNotationLowerer:
         # with it, preferring the tensors read.
         dims: dict[Index, ntn.Variable] = {}
         lhs = Access(statement.tns, statement.idxs)
-        for access in (*_accesses(statement.arg), lhs):
+        for access in (*expression_accesses(statement.arg), lhs):
             for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
                 dims.setdefault(idx, dim)
-        order = _loop_order(statement)
+        order = statement.get_metadata(LOOP_ORDER)
+        if order is None:
+            raise ValueError(
+                f"{statement} has no loop order; run LoopOrderingPass first"
+            )
         loops = {
             idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
         }

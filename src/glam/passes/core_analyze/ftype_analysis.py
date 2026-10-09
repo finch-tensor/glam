@@ -34,15 +34,15 @@ from ...ir.core_nodes import (
     InplaceEinsum,
     Literal,
 )
-from ...ir.einsum_properties import (
+from ...ir.glam_op import is_eager_einsum
+from ..cfg_builder import CoreCFGBuilder
+from ..passes import Pass, PassContext
+from ..utils import (
     block_arguments,
     merge_dim_type,
     statement_dims,
     statement_fill,
 )
-from ...ir.glam_op import is_eager_einsum
-from ..cfg_builder import CoreCFGBuilder
-from ..passes import Pass, PassContext
 from .fill_analysis import FillAnalysisPass
 from .liveness_analysis import LivenessAnalysisPass
 from .reduction_init_analysis import ReductionInitAnalysis

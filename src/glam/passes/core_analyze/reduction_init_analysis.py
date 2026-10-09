@@ -13,10 +13,10 @@ from typing import Any
 from finch.algebra import FType, fixpoint_type, init_value, return_type
 
 from ...ir.core_nodes import Alias, Einsum, Function, InplaceEinsum
-from ...ir.einsum_properties import element_type, reduced_idxs
 from ...ir.glam_op import is_eager_einsum
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, PassContext
+from ..utils import element_type, reduced_idxs
 
 
 def statement_inits(

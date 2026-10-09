@@ -17,6 +17,7 @@ from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
 from .passes.core_optimize.active_set import ActiveSetPass
+from .passes.core_optimize.loop_ordering import LoopOrderingPass
 from .passes.core_optimize.inline_single_read_intermediates import (
     InlineSingleReadIntermediatesPass,
 )
@@ -33,6 +34,7 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
     RemoveReadWriteOverlapPass(),
+    LoopOrderingPass(),
     LivenessAnalysisPass(),
 )
 
@@ -46,6 +48,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InlineSingleReadIntermediatesPass(),
     InplaceEinsumConversionPass(),
     RemoveReadWriteOverlapPass(),
+    LoopOrderingPass(),
     LivenessAnalysisPass(),
 )
 

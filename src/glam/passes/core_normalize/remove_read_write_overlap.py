@@ -36,10 +36,9 @@ from ...ir.core_nodes import (
     InplaceEinsum,
     Literal,
 )
-from ...ir.einsum_properties import expression_reads
 from ..cfg_builder import CoreCFGBuilder
-from ..core_optimize.utils import Statements
 from ..passes import Pass, PassContext
+from ..utils import Statements, expression_reads
 
 
 def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
@@ -70,9 +69,11 @@ class RemoveReadWriteOverlapPass(Pass[Function]):
     def run(self, program: Function, context: PassContext) -> Function:
         cfg = context.cfg
         rewritten = cfg.map_blocks(
-            lambda block: list(remove_read_write_overlap(tuple(block.statements)))
-            if CoreCFGBuilder.is_kernel_block(block)
-            else block.statements
+            lambda block: (
+                list(remove_read_write_overlap(tuple(block.statements)))
+                if CoreCFGBuilder.is_kernel_block(block)
+                else block.statements
+            )
         )
         program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)
