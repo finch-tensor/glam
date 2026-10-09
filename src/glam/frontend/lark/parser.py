@@ -9,7 +9,7 @@ from typing import Any
 
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
-from ...ir.glam_op import arange, full
+from ...ir.glam_op import arange, full, is_eager_einsum
 from finch.algebra import ffuncs
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
@@ -147,12 +147,29 @@ class GlamParser:
     def _make_einsum(
         op: glm.Literal, tensor: Token, indices: list[Token], arg: glm.Expression
     ) -> glm.Einsum:
-        return glm.Einsum(
+        einsum = glm.Einsum(
             op,
             glm.Alias(tensor.value),
             tuple(glm.Index(index.value) for index in indices),
             arg,
         )
+        # Eager operations construct tensors, so their shape comes from their
+        # arguments rather than from indices.
+        missing = set(einsum.idxs) - arg.get_idxs()
+        if missing and not is_eager_einsum(einsum):
+            names = ", ".join(sorted(idx.name for idx in missing))
+            raise SemanticError(
+                f"Indices {names} of {tensor.value} do not appear on the right-hand side"
+            )
+        # Only an op= update may reduce over indices.
+        extra = arg.get_idxs() - set(einsum.idxs)
+        if extra and op.val is ffuncs.overwrite:
+            names = ", ".join(sorted(idx.name for idx in extra))
+            raise SemanticError(
+                f"Indices {names} are reduced in an assignment to {tensor.value};"
+                " use op= to reduce"
+            )
+        return einsum
 
     def _parse_einsum_expr(self, tree: Tree) -> glm.Expression:
         """
@@ -341,9 +358,15 @@ class GlamParser:
                 [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
             ):
                 arg = self._parse_einsum_expr(expr_node)
-                self.defined_variables.add(tns.value)
                 op = self._make_operator(reduction_ops, op_token)
-                return self._make_einsum(op, tns, idxs, arg)
+                einsum = self._make_einsum(op, tns, idxs, arg)
+                # An in-place update reads the tensor it updates.
+                if einsum.is_inplace and tns.value not in self.defined_variables:
+                    raise SemanticError(
+                        f"Undefined variable {tns.value} in in-place update"
+                    )
+                self.defined_variables.add(tns.value)
+                return einsum
 
             case _:
                 raise SyntaxError(

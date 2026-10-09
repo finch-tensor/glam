@@ -136,7 +136,7 @@ class ActiveSetPass(Pass[Function]):
         statement: Einsum, loop_dependence: LoopDependenceInfo
     ) -> MarkedStatement | None:
         """Return how to mask statement, or None if it is left unchanged."""
-        if not isinstance(statement.arg, Call):
+        if statement.is_inplace or not isinstance(statement.arg, Call):
             return None
         semiring = SEMIRINGS.get((statement.op.val, statement.arg.op.val))
         if semiring is None:

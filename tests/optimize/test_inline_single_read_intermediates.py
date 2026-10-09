@@ -1,3 +1,5 @@
+from finch.algebra import ffuncs
+
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
 from glam.passes.core_optimize.inline_single_read_intermediates import (
@@ -54,7 +56,7 @@ def test_keeps_an_intermediate_whose_operands_are_overwritten_before_the_read():
     block = _block(
         """
         X[j] = D[j] + 1.0
-        D[j] = 0.0
+        D[j] = A[j]
         E[j] = min(X[j], D[j])
         """,
         "D",
@@ -65,15 +67,14 @@ def test_keeps_an_intermediate_whose_operands_are_overwritten_before_the_read():
 
 def test_keeps_an_intermediate_broadcast_over_its_indices():
     # B[i, j] = A[i] is broadcast over j, so the sum over j of B is not the
-    # sum over j of A.
-    block = _block(
-        """
-        B[i, j] = A[i]
-        C[i] += B[i, j]
-        """,
-        "C",
+    # sum over j of A. The parser rejects broadcasts, so it is built directly.
+    i, j = glm.Index("i"), glm.Index("j")
+    A, B, C = glm.Alias("A"), glm.Alias("B"), glm.Alias("C")
+    statements = (
+        glm.Einsum(glm.Literal(ffuncs.overwrite), B, (i, j), glm.Access(A, (i,))),
+        glm.Einsum(glm.Literal(ffuncs.add), C, (i,), glm.Access(B, (i, j))),
     )
-    assert inline_single_read_intermediates(*block) == block[0]
+    assert inline_single_read_intermediates(statements, frozenset({C})) == statements
 
 
 def test_keeps_an_intermediate_which_reduces():

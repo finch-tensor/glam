@@ -12,7 +12,7 @@ from typing import Any
 
 from finch.algebra import FType, fixpoint_type, init_value, return_type
 
-from ...ir.core_nodes import Alias, Einsum, Function, InplaceEinsum
+from ...ir.core_nodes import Alias, Einsum, Function
 from ...ir.glam_op import is_eager_einsum
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, PassContext
@@ -20,7 +20,7 @@ from ..utils import element_type, reduced_idxs
 
 
 def statement_inits(
-    bodies: Iterable[Einsum | InplaceEinsum], types: dict[Alias, FType]
+    bodies: Iterable[Einsum], types: dict[Alias, FType]
 ) -> tuple[Any, ...]:
     """The init of each Einsum in bodies that reduces, and None for the
     others, given the element types of the aliases bodies read first. types
@@ -29,7 +29,7 @@ def statement_inits(
     for body in bodies:
         arg_type = element_type(body.arg, types)
         init = None
-        if isinstance(body, InplaceEinsum):
+        if body.is_inplace:
             # Folding into the alias is a reduction which starts from it.
             fold_type = fixpoint_type(
                 body.op.val.ftype, init_value(body.op.val.ftype, arg_type), arg_type

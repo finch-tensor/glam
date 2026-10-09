@@ -156,9 +156,9 @@ def test_active_set_masks_every_loop_dependent_operand():
 def test_active_set_masks_matrix_operands():
     function, rewritten = _active_set(
         """
-        function f(G, iters)
+        function f(G, n, iters)
             X[i, j] = G[i, j]
-            Z[i] = 0.0
+            Z[i] = full(n[], 0.0)
             t[] = 0
             while t[] < iters[]
                 Z[i] += X[i, j] * G[i, j]
@@ -184,6 +184,23 @@ def test_active_set_skips_non_semirings_and_statements_outside_loops():
         t[] = 0
         while t[] < iters[]
             D[j] max= D[i] * G[i, j]
+            t[] = t[] + 1
+        end
+        return D
+    end
+    """
+    function, rewritten = _active_set(source)
+    assert rewritten is function
+
+
+def test_active_set_skips_in_place_updates():
+    source = """
+    function f(G, n, iters)
+        D[i] = full(n[], Inf)
+        E[i] = full(n[], 1.0)
+        t[] = 0
+        while t[] < iters[]
+            D[i] min= D[i] + E[i]
             t[] = t[] + 1
         end
         return D

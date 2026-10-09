@@ -15,7 +15,6 @@ from ..ir.core_nodes import (
     Einsum,
     Function,
     IfElse,
-    InplaceEinsum,
     Literal,
     Node,
     Return,
@@ -255,7 +254,7 @@ class CoreCFGBuilder:
                 self._build_block(bodies, break_block, continue_block, return_block)
             case Einsum() if is_eager_einsum(node):
                 self._emit_isolated(node)
-            case Einsum() | InplaceEinsum():
+            case Einsum():
                 self._emit(node)
             case Return():
                 self._build_jump(node, return_block, "return")
@@ -299,7 +298,7 @@ class CoreCFGBuilder:
         their own, so the Einsums of a block are either all compiled or none are.
         """
         match block.statements:
-            case [Einsum() | InplaceEinsum() as first, *_]:
+            case [Einsum() as first, *_]:
                 return not is_eager_einsum(first)
             case _:
                 return False

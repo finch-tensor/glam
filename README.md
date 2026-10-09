@@ -1,55 +1,73 @@
 # GLAM
 
-GLAM is domain-specific language for representing array programs with loops. Apart from being able to represent these programs in a concise format, GLAM also applies a number of loop-aware optimizations to the code to make it more performant. Graph algorithms implemented in the language of linear algebra is a good example of programs that can be compiled and optimized by GLAM.
+GLAM is domain-specific language for representing graph algorithms using control flow over einsums. A number of graph algorithms can be represented in a concise format through this language. Additionally, the GLAM compiler applies several loop-aware optimizations to improve the performance of compiled code. The GLAM IR is compiled down to sparse kernels that are invoked through an execution layer. 
 
-## Normalized GLAM programs
+## Language
 
-Before grouping Einsums into kernel blocks, which are lowered to Finch
-Notation kernels, GLAM normalizes a parsed program with the passes of
-`NORMALIZATION_PIPELINE` under these conditions:
+A GLAM program is built from `while` loops, `if`/`else` branches, `break`,
+`continue`, `return`, and einsum statements. 
 
-1. `EagerExprHoisting` materializes every `if` and `while` predicate into a
-   scalar assignment. A `while` predicate is recomputed on each loop back-edge,
-   including before a `continue`. It also materializes any non-literal,
-   non-access argument to an eager-only operation into a scalar temporary.
-2. An eager tensor-construction call nested inside another call is materialized
-   into its own Einsum assignment. The original expression accesses that
-   temporary instead. The eager-only operations are `arange` and `full`.
+Each einsum statement is one of four kinds, decided by its assignment operator and by how the indices on the left-hand side (`lhs_idxs`) compare to the indices that appear on the right-hand side (`rhs_idxs`).
 
-For example, the nested `arange` call below:
+| Kind | Form | Indices |
+| --- | --- | --- |
+| Elementwise | `A[lhs_idxs] = expr` | `set(lhs_idxs) == set(rhs_idxs)` |
+| Reduction | `A[lhs_idxs] op= expr` | `set(lhs_idxs) < set(rhs_idxs)` |
+| In-place | `A[lhs_idxs] op= expr` | `set(lhs_idxs) == set(rhs_idxs)` |
+| Eager | `A[lhs_idxs] = eager_op(args)` | `rhs_idxs` is empty |
 
-```
-D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
-```
+1. **Elementwise** statements evaluate `expr` at every point of `lhs_idxs`
+   and overwrite `A` with the results.
 
-is normalized to the equivalent program shape:
+   ```
+   active_D[i] = D[i] != D_old[i]
+   ```
 
-```
-eager_tmp[i] = arange(n[])
-D[i] = where(equal(eager_tmp[i], source[]), 0.0, D[i])
-```
+2. **Reduction** statements reduce `expr` with `op` over the indices that
+   appear only on the right-hand side. The reduction starts from the identity
+   of `op`, so `A` is overwritten and its previous value is not read.
 
-The temporary takes the consuming Einsum's indices, so it has the shape needed
-by the surrounding expression. Top-level eager operations remain directly
-interpreted by GLAM.
+   ```
+   # reduces over i
+   D_mask[j] min= where(active_D[i], D[i], Inf) + G[i, j]
+   ```
 
-3. `RemoveReadWriteOverlapPass` makes sure no statement of a kernel block reads
-   the tensor it writes. Such a statement writes a fresh tensor instead, which
-   is copied back:
+3. **In-place** statements use the same `op=` syntax as reductions but reduce
+   over no indices. They fold `expr` into the current value of `A`, which must
+   already be defined:
 
-```
-D[j] min= D[i] + G[i, j]
-```
+   ```
+   A[lhs_idxs] op= expr
+   ```
 
-becomes
+   is equivalent to
 
-```
-D_tmp[j] min= D[i] + G[i, j]
-D[j] = D_tmp[j]
-```
+   ```
+   A[lhs_idxs] = op(A[lhs_idxs], expr)
+   ```
 
-After normalization, `CopyPropagation` rewrites reads of copies to read their
-sources, and `DeadCodeEliminationPass` removes the statements left unread.
+4. **Eager** statements construct a new tensor by calling an eager operation
+   (defined in `src/glam/ir/glam_op.py`) on scalar arguments. The shape of `A`
+   comes from the arguments rather than from indices, so `lhs_idxs` only name
+   its dimensions. Eager operations are evaluated by GLAM directly instead of
+   being compiled into a kernel.
+
+   ```
+   D[i] = full(n[], Inf)    # n entries, all Inf
+   idx[i] = arange(n[])     # 0, 1, ..., n - 1
+   ```
+
+   An eager operation nested inside another expression is hoisted into its
+   own eager statement during normalization (see below).
+
+### Normalized GLAM programs
+
+Normalized GLAM programs satisfy the following properties
+1. Eager operations (those defined in `src/glam/ir/glam_op.py`) always assign to an alias.
+2. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
+
+The `NORMALIZATION_PIPELINE` is responsible for normalizing the GLAM program.
+
 
 ## Benchmarks
 
@@ -62,10 +80,10 @@ and every variant matches SciPy's result.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 391.68 ms |
+| SciPy sparse BF | 374.94 ms |
 | Standard GLAM | 2.78 ms |
-| Standard GLAM + active set pass | 6.11 ms |
-| Active set pass output, written by hand | 5.33 ms |
-| Manual active-set GLAM | 2.29 ms |
+| Standard GLAM + active set pass | 5.65 ms |
+| Active set pass output, written by hand | 5.06 ms |
+| Manual active-set GLAM | 1.98 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.
