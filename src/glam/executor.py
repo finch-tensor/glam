@@ -20,6 +20,7 @@ from .passes.core_normalize.remove_read_write_overlap import (
 )
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
+from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
 from .passes.core_optimize.inplace_einsum_conversion import (
     InplaceEinsumConversionPass,
@@ -38,6 +39,7 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     *NORMALIZATION_PIPELINE,
     CopyPropagation(),
+    DeadCodeEliminationPass(),
     LivenessAnalysisPass(),
     InplaceEinsumConversionPass(),
     LoopOrderingPass(),
@@ -51,6 +53,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopDependenceAnalysisPass(),
     ActiveSetPass(),
     CopyPropagation(),
+    DeadCodeEliminationPass(),
     LivenessAnalysisPass(),
     InplaceEinsumConversionPass(),
     LoopOrderingPass(),

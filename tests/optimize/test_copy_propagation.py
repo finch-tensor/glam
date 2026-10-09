@@ -1,6 +1,7 @@
 from glam.frontend.lark.parser import GlamParser
 from glam.passes.core_optimize.copy_propagation import CopyPropagation
-from glam.passes.passes import PassContext
+from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
+from glam.passes.passes import PassContext, run_pipeline
 
 
 def _function(statements: str):
@@ -9,8 +10,13 @@ def _function(statements: str):
 
 
 def _propagated(statements: str):
+    """Propagate copies, then remove the copies left dead."""
     function = _function(statements)
-    return CopyPropagation().run(function, PassContext(function))
+    return run_pipeline(
+        (CopyPropagation(), DeadCodeEliminationPass()),
+        function,
+        PassContext(function),
+    )
 
 
 def test_propagates_a_copy_and_removes_it():
@@ -106,7 +112,7 @@ def test_does_not_propagate_a_copy_killed_on_one_path():
         if n[] > 0
             D[j] = A[j] + 1.0
         end
-        E[j] = X[j]
+        E[j] = X[j] + D[j]
         return E
         """
     assert _propagated(statements) == _function(statements)
@@ -116,7 +122,7 @@ def test_does_not_propagate_a_copy_redefined_in_a_loop():
     statements = """
         X[j] = D[j]
         while n[] > 0
-            E[j] = X[j] + 1.0
+            E[j] = X[j] + D[j]
             D[j] = E[j] * 2.0
         end
         return E
