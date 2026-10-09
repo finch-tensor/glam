@@ -1,5 +1,5 @@
-"""Lower a Glam IR program to Glam Assembly, given the kernel of each of its
-kernel blocks.
+"""Lower a Glam IR program to Glam Assembly, given the Finch Notation kernel
+of each of its kernel blocks, which is compiled to a Finch Julia kernel.
 
 The program is lowered through its CFG: the lowerer walks the loops and
 branches recorded in the CFG, lowering each basic block to Glam Assembly as it
@@ -8,9 +8,12 @@ reaches it, and builds the structured Glam Assembly program.
 
 from __future__ import annotations
 
+from finch import finch_notation as ntn
 from finch.algebra import AbstractFill
+from finch.compile_jl import FinchJLCompiler
 from finch.symbolic.dataflow import BasicBlock
 
+from ..backend.runtime import JL_RUNTIME
 from ..ir import assembly_nodes as asm
 from ..ir import core_nodes as glm
 from ..ir.core_nodes import Access, Call, Einsum, Expression, Literal
@@ -21,15 +24,28 @@ from ..passes.cfg_builder import (
     LoopRegion,
     StructuredCFG,
 )
+from .notation_lowerer import NotationKernel
 
 
 class AssemblyLowerer:
     """Lower a Glam IR function to Glam Assembly. Each kernel block is
-    replaced by its kernel, and each eager Einsum by an EagerStatement."""
+    replaced by its compiled kernel, and each eager Einsum by an
+    EagerStatement."""
 
     def __init__(self):
+        self.compiler = FinchJLCompiler(JL_RUNTIME)
         self.kernels: dict[str, asm.OpaqueFinchKernel] = {}
         self.eager_fills: dict[str, AbstractFill] = {}
+
+    def _compile_kernel(self, kernel: NotationKernel) -> asm.OpaqueFinchKernel:
+        lib = self.compiler(ntn.Module((kernel.function,)))
+        return asm.OpaqueFinchKernel(
+            getattr(lib, kernel.function.name.name),
+            kernel.arguments,
+            kernel.live_args,
+            kernel.produced,
+            kernel.shape_vars,
+        )
 
     @staticmethod
     def _lower_scalar(expression: Expression) -> asm.Scalar:
@@ -111,18 +127,21 @@ class AssemblyLowerer:
     def __call__(
         self,
         program: glm.Function,
-        kernels: dict[str, asm.OpaqueFinchKernel],
+        kernels: dict[str, NotationKernel],
         eager_fills: dict[str, AbstractFill],
     ) -> asm.Function:
         """Lower program to Glam Assembly
 
         program: program to lower
-        kernels: result of NotationLowerer, mapping each kernel block to its
-                 kernel
+        kernels: result of NotationLowerer after NOTATION_PIPELINE, mapping
+                 each kernel block to its Finch Notation kernel
         eager_fills: result of FillAnalysisPass, mapping the block of each
                      eager Einsum to the fill of its result
         """
-        self.kernels = kernels
+        self.kernels = {
+            block_id: self._compile_kernel(kernel)
+            for block_id, kernel in kernels.items()
+        }
         self.eager_fills = eager_fills
         cfg = CoreCFGBuilder.build(program)
         bodies = self._rebuild_bodies(cfg, cfg.entry_block, cfg.exit_block)

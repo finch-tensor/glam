@@ -1,7 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from finch import finch_notation as ntn
 
 from .compile.assembly_lowerer import AssemblyLowerer
-from .compile.notation_lowerer import NotationLowerer
+from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import assembly_nodes as asm
@@ -24,6 +26,8 @@ from .passes.core_optimize.inline_single_read_intermediates import (
 from .passes.core_optimize.inplace_einsum_conversion import (
     InplaceEinsumConversionPass,
 )
+from .passes.notation_optimize.copy_propagation import CopyPropagationPass
+from .passes.notation_optimize.guard_lifting import GuardLiftingPass
 from .passes.passes import Pass, PassContext, run_pipeline
 
 
@@ -57,6 +61,12 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     ReductionInitAnalysis(),
     FillAnalysisPass(),
     FTypeAnalysisPass(),
+)
+
+# Run on the Finch Notation function of each kernel block independently.
+NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (
+    GuardLiftingPass(),
+    CopyPropagationPass(),
 )
 
 
@@ -98,7 +108,15 @@ class GlamExecutor:
             self.context.get_result(FTypeAnalysisPass),
             self.context.get_result(ReductionInitAnalysis),
         )
+        kernels = {
+            block_id: self._run_notation_pipeline(kernel)
+            for block_id, kernel in kernels.items()
+        }
         return AssemblyLowerer()(program, kernels, fills.eager_fills)
+
+    def _run_notation_pipeline(self, kernel: NotationKernel) -> NotationKernel:
+        function = run_pipeline(NOTATION_PIPELINE, kernel.function, self.context)
+        return replace(kernel, function=function)
 
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)

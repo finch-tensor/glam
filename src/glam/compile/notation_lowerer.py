@@ -1,20 +1,16 @@
-"""Lower the kernel blocks of a Glam IR program to Finch Notation and compile
-them to Finch Julia kernels.
-"""
+"""Lower the kernel blocks of a Glam IR program to Finch Notation."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from finch import finch_notation as ntn
 from finch.algebra import TensorFType, ffuncs, is_dynamic
 from finch.compile.lower import make_extent
-from finch.compile_jl import FinchJLCompiler
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
 
-from ..backend.runtime import JL_RUNTIME
-from ..ir.assembly_nodes import OpaqueFinchKernel
 from ..ir.core_nodes import (
     Access,
     Alias,
@@ -39,12 +35,24 @@ from ..passes.utils import (
 KERNEL_FUNCTION = "main"
 
 
+@dataclass(frozen=True)
+class NotationKernel:
+    """A kernel block lowered to a Finch Notation function, which takes one
+    tensor for each alias in arguments, in order, and returns the tensors of
+    produced. live_args and shape_vars are as in OpaqueFinchKernel."""
+
+    function: ntn.Function
+    arguments: dict[Alias, TensorFType]
+    live_args: tuple[Alias, ...]
+    produced: tuple[Alias, ...]
+    shape_vars: dict[Alias, tuple[Index | None, ...]]
+
+
 class NotationLowerer:
-    """Lower each kernel block of a Glam IR function to Finch Notation and
-    compile it to a Finch Julia kernel."""
+    """Lower each kernel block of a Glam IR function to a Finch Notation
+    function."""
 
     def __init__(self):
-        self.compiler = FinchJLCompiler(JL_RUNTIME)
         self.ftypes: dict[Alias, TensorFType] = {}
         self.slots: dict[Alias, ntn.Slot] = {}
         self.shapes: dict[Alias, tuple[ntn.Variable, ...]] = {}
@@ -165,7 +173,7 @@ class NotationLowerer:
         produces: tuple[Alias, ...],
         ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],
-    ) -> ntn.Module:
+    ) -> ntn.Function:
         statements = tuple(zip(block, inits, strict=True))
         self.ftypes = dict(ftypes)
         self.slots = {}
@@ -208,12 +216,11 @@ class NotationLowerer:
             tuple(arg.result_type for arg in args.values()),
             returned.result_type,
         )
-        function = ntn.Function(
+        return ntn.Function(
             ntn.Variable(KERNEL_FUNCTION, kernel_ftype),
             tuple(args.values()),
             ntn.Block((*prologue, *stmts)),
         )
-        return ntn.Module((function,))
 
     def __call__(
         self,
@@ -221,20 +228,17 @@ class NotationLowerer:
         live_out: dict[str, frozenset[Alias]],
         block_ftypes: dict[str, dict[Alias, TensorFType]],
         block_inits: dict[str, tuple[Any, ...]],
-    ) -> dict[str, OpaqueFinchKernel]:
-        kernels: dict[str, OpaqueFinchKernel] = {}
+    ) -> dict[str, NotationKernel]:
+        kernels: dict[str, NotationKernel] = {}
         for block in CoreCFGBuilder.build(program).blocks.values():
             if not CoreCFGBuilder.is_kernel_block(block):
                 continue
             statements = tuple(block.statements)
             produces = tuple(sorted(live_out[block.id], key=lambda alias: alias.name))
             ftypes = block_ftypes[block.id]
-            lib = self.compiler(
-                self.lower_block(statements, produces, ftypes, block_inits[block.id])
-            )
             live_args = block_arguments(statements, produces)
-            kernels[block.id] = OpaqueFinchKernel(
-                getattr(lib, KERNEL_FUNCTION),
+            kernels[block.id] = NotationKernel(
+                self.lower_block(statements, produces, ftypes, block_inits[block.id]),
                 dict(ftypes),
                 live_args,
                 produces,

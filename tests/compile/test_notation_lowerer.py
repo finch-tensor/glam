@@ -31,8 +31,7 @@ def _lower(*bodies, produces, arguments):
     types = {alias: ftype.element_type for alias, ftype in arguments.items()}
     inits = statement_inits(bodies, types)
     ftypes = block_ftypes(bodies, inits, arguments)
-    module = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
-    (function,) = module.funcs
+    function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
     slots = {
         stmt.rhs: stmt.lhs
         for stmt in PostOrderDFS(function)

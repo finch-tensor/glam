@@ -2,6 +2,7 @@ import finch
 import numpy as np
 from finch.algebra import DynamicFill, ffuncs, is_dynamic
 
+from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.interpreter import GlamInterpreter
 from glam.ir.core_nodes import (
@@ -46,7 +47,7 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
         {block_id: block_ftypes(block, (None,), {A: argument.ftype})},
         {block_id: (None,)},
     )
-    compiled = kernels[block_id]
+    compiled, _ = AssemblyLowerer()(program, kernels, {}).bodies
 
     # A fill computed from a dynamic fill is dynamic.
     assert is_dynamic(compiled.arguments[B].fill_value)
