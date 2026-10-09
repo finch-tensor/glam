@@ -89,7 +89,7 @@ class GlamInterpreter:
         # Aliases the block defines before reading keep no value from earlier
         # bindings, so they are leased fresh storage instead.
         bound = {
-            alias: bindings[alias] for alias in compiled.reads if alias in bindings
+            alias: bindings[alias] for alias in compiled.live_args if alias in bindings
         }
         bound |= self._materialize_unallocated_tensors(compiled, bound)
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))

@@ -7,12 +7,16 @@ from glam.interpreter import GlamInterpreter
 from glam.ir.core_nodes import (
     Access,
     Alias,
+    Body,
     Call,
     Einsum,
+    Function,
     Index,
     Literal,
+    Return,
 )
 from glam.passes.core_analyze.ftype_analysis import block_ftypes
+from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_optimize.loop_ordering import order_loops
 
 
@@ -30,9 +34,19 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
         )
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
-    compiled, _ = NotationLowerer().compile_block(
-        block, (B,), block_ftypes(block, (None,), {A: argument.ftype}), (None,)
+    program = Function(Literal("f"), (A,), Body((*block, Return((B,)))))
+    (block_id,) = (
+        cfg_block.id
+        for cfg_block in CoreCFGBuilder.build(program).blocks.values()
+        if CoreCFGBuilder.is_kernel_block(cfg_block)
     )
+    kernels = NotationLowerer()(
+        program,
+        {block_id: frozenset({B})},
+        {block_id: block_ftypes(block, (None,), {A: argument.ftype})},
+        {block_id: (None,)},
+    )
+    compiled = kernels[block_id]
 
     # A fill computed from a dynamic fill is dynamic.
     assert is_dynamic(compiled.arguments[B].fill_value)

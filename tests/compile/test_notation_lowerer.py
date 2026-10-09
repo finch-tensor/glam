@@ -4,7 +4,7 @@ from finch import finch_notation as ntn
 from finch.algebra import ffuncs
 from finch.symbolic import PostOrderDFS
 
-from glam.compile.notation_lowerer import BlockNotationLowerer
+from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
 from glam.ir.core_nodes import (
     Access,
@@ -31,16 +31,16 @@ def _lower(*bodies, produces, arguments):
     types = {alias: ftype.element_type for alias, ftype in arguments.items()}
     inits = statement_inits(bodies, types)
     ftypes = block_ftypes(bodies, inits, arguments)
-    lowered = BlockNotationLowerer()(bodies, produces, ftypes, inits)
-    (function,) = lowered.module.funcs
+    module = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
+    (function,) = module.funcs
     slots = {
         stmt.rhs: stmt.lhs
         for stmt in PostOrderDFS(function)
         if isinstance(stmt, ntn.Unpack)
     }
     # The slot of each alias, in the order of the kernel arguments.
-    alias_slots = dict(zip(lowered.arguments, (slots[a] for a in function.args)))
-    return lowered, function, alias_slots
+    alias_slots = dict(zip(ftypes, (slots[a] for a in function.args)))
+    return ftypes, function, alias_slots
 
 
 def _written(function):
@@ -64,12 +64,11 @@ def test_einsum_reading_its_alias_writes_a_fresh_tensor():
         (j,),
         Call(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
     )
-    lowered, function, alias_slots = _lower(
+    ftypes, function, alias_slots = _lower(
         relax, produces=(D,), arguments={D: VECTOR, G: MATRIX}
     )
 
-    (renamed,) = lowered.arguments.keys() - {D, G}
-    assert lowered.produced == (D,)
+    (renamed,) = ftypes.keys() - {D, G}
     assert _written(function) == [alias_slots[renamed], alias_slots[D]]
     assert _returned(function, alias_slots) == (D,)
     # The reduction starts from the identity of min.
@@ -88,11 +87,11 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
         (j,),
         Call(Literal(ffuncs.mul), (Access(D, (i,)), Access(G, (i, j)))),
     )
-    lowered, function, alias_slots = _lower(
+    ftypes, function, alias_slots = _lower(
         update, produces=(D,), arguments={D: VECTOR, G: MATRIX}
     )
 
-    (copy,) = lowered.arguments.keys() - {D, G}
+    (copy,) = ftypes.keys() - {D, G}
     assert _written(function) == [
         alias_slots[copy],
         alias_slots[copy],
@@ -102,14 +101,14 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
 
 
 def test_in_place_update_of_a_defined_tensor_is_not_copied():
-    lowered, function, alias_slots = _lower(
+    ftypes, function, alias_slots = _lower(
         Einsum(Literal(ffuncs.overwrite), X, (i,), Access(A, (i,))),
         InplaceEinsum(Literal(ffuncs.add), X, (i,), Access(A, (i,))),
         produces=(X,),
         arguments={A: VECTOR},
     )
 
-    assert lowered.arguments.keys() == {A, X}
+    assert ftypes.keys() == {A, X}
     assert _written(function) == [alias_slots[X], alias_slots[X]]
     assert any(isinstance(n, ntn.Thaw) for n in function.body.bodies)
 

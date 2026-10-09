@@ -53,13 +53,13 @@ class OpaqueFinchKernel(AssemblyNode):
     The kernel takes one tensor for each alias in arguments, in order, and
     returns the tensors of produced. The kernel overwrites the aliases the
     block defines before reading them, so those may be passed any storage of
-    the right shape; reads holds the others. shape_vars names the dimensions
+    the right shape; live_args holds the others. shape_vars names the dimensions
     of each argument, so that equal names have equal extents.
     """
 
     kernel: FinchJLKernel
     arguments: dict[Alias, TensorFType]
-    reads: tuple[Alias, ...]
+    live_args: tuple[Alias, ...]
     produced: tuple[Alias, ...]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
 
