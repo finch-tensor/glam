@@ -10,6 +10,7 @@ import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
+from glam.ir.assembly_nodes import kernels
 
 
 BELLMAN_FORD_STANDARD = """
@@ -50,7 +51,7 @@ function bellman_ford_activeset_pass(G, n, max_iter, source)
 end
 """
 
-
+# TODO: bring this back, currently commented
 BELLMAN_FORD_MANUAL_ACTIVESET = """
 function bellman_ford_activeset(G, n, max_iter, source)
     D[i] = full(n[], Inf)
@@ -137,23 +138,22 @@ def load_bcsstk15():
 
 
 def dump_kernels(executor, out_dir):
-    """Write the Finch Julia kernel of every plan the executor compiled."""
+    """Write the Finch Julia kernel of every kernel block the executor compiled."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for c, compiled in enumerate(executor.compiled_cache.values()):
-        # Plan kernels are keyed in program (CFG block) order.
-        for k, plan in enumerate(compiled.plan_kernels.values()):
+        for k, block in enumerate(kernels(compiled)):
             arguments = ", ".join(
-                f"{alias} :: {ftype}" for alias, ftype in plan.arguments.items()
+                f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
             )
-            produced = ", ".join(str(alias) for alias in plan.produced)
+            produced = ", ".join(str(alias) for alias in block.produced)
             header = (
-                f"# compiled program {c}, plan kernel {k}\n"
+                f"# compiled program {c}, block kernel {k}\n"
                 f"# arguments: {arguments}\n"
                 f"# produces: {produced}\n\n"
             )
-            path = out_dir / f"program{c}_plan{k:02d}.jl"
-            path.write_text(header + plan.kernel.jl_code)
+            path = out_dir / f"program{c}_block{k:02d}.jl"
+            path.write_text(header + block.kernel.jl_code)
     print(f"  Dumped Finch Julia kernels to {out_dir}")
 
 
@@ -247,16 +247,17 @@ def run_benchmark(kernel_dump_dir=None):
         converge_iters,
         source,
     )
-    arr_glam_active, mean_active = benchmark_variant(
-        "Active-set",
-        bellman_ford_activeset,
-        BELLMAN_FORD_MANUAL_ACTIVESET,
-        G,
-        n,
-        converge_iters,
-        source,
-        kernel_dump_dir=kernel_dump_dir,
-    )
+    # TODO: re-enable once Finch can compile kernels that declare a tensor twice.
+    # arr_glam_active, mean_active = benchmark_variant(
+    #     "Active-set",
+    #     bellman_ford_activeset,
+    #     BELLMAN_FORD_MANUAL_ACTIVESET,
+    #     G,
+    #     n,
+    #     converge_iters,
+    #     source,
+    #     kernel_dump_dir=kernel_dump_dir,
+    # )
 
     print("=" * 70)
     print("Verification")
@@ -264,11 +265,11 @@ def run_benchmark(kernel_dump_dir=None):
     standard_vs_scipy = np.allclose(arr_glam_std, scipy_dists, equal_nan=True)
     opt_vs_scipy = np.allclose(arr_glam_opt, scipy_dists, equal_nan=True)
     pass_vs_scipy = np.allclose(arr_glam_pass, scipy_dists, equal_nan=True)
-    active_vs_scipy = np.allclose(arr_glam_active, scipy_dists, equal_nan=True)
+    # active_vs_scipy = np.allclose(arr_glam_active, scipy_dists, equal_nan=True)
     print(f"  Standard GLAM matches SciPy:   {standard_vs_scipy}")
     print(f"  Standard + pass matches SciPy: {opt_vs_scipy}")
     print(f"  Pass output matches SciPy:     {pass_vs_scipy}")
-    print(f"  Active-set GLAM matches SciPy: {active_vs_scipy}")
+    # print(f"  Active-set GLAM matches SciPy: {active_vs_scipy}")
 
     print("\n" + "=" * 70)
     print("Summary")
@@ -278,7 +279,7 @@ def run_benchmark(kernel_dump_dir=None):
         (f"Standard GLAM ({converge_iters} iters):", mean_std),
         (f"Standard + active set pass ({converge_iters} iters):", mean_opt),
         (f"Active set pass output ({converge_iters} iters):", mean_pass),
-        (f"Active-set GLAM ({converge_iters} iters):", mean_active),
+        # (f"Active-set GLAM ({converge_iters} iters):", mean_active),
     ):
         print(f"  {label:<38} {mean:8.2f} ms")
     print("=" * 70)

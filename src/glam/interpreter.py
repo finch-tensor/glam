@@ -1,4 +1,4 @@
-"""Interpreter for Logic IR programs."""
+"""Interpreter for Glam Assembly programs."""
 
 from __future__ import annotations
 
@@ -6,27 +6,22 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import Tensor
-from finch.autoschedule import set_default_scheduler
-from finch.compile_jl.runtime import JuliaOwnedTensor
+from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
-from .backend.scheduler import COMPILE_EAGER
-from .compile.kernels import CompiledPlan, CompiledProgram, PlanKernels
-from .ir.logic_nodes import (
-    Alias,
+from .backend.runtime import JL_RUNTIME
+from .ir.assembly_nodes import (
+    AssemblyNode,
     Break,
     Continue,
-    EagerQuery,
-    Field,
+    EagerStatement,
     Function,
     IfElse,
-    Literal,
-    LogicNode,
-    Plan,
+    OpaqueFinchKernel,
     Return,
-    Table,
+    Scalar,
     While,
-    plan_arguments,
 )
+from .ir.core_nodes import Alias, Index, Literal
 
 
 @dataclass
@@ -43,37 +38,34 @@ class _Continue:
 
 
 class GlamInterpreter:
-    """Evaluate Logic IR control flow, eager queries, and Finch Logic plans."""
+    """Evaluate Glam Assembly: control flow, eager statements, and compiled
+    kernels."""
 
-    def __init__(self):
-        # Eager operations need a scheduler when they call finch.compute
-        set_default_scheduler(COMPILE_EAGER)
+    def __init__(self, runtime: DefaultFinchJLRuntime = JL_RUNTIME):
+        # The runtime eager results are released to.
+        self.runtime = runtime
 
     @staticmethod
-    def _value(expression: Table | Literal, bindings: dict[Alias, Tensor]) -> Any:
-        """Value of a literal or a scalar table."""
-        match expression:
+    def _value(scalar: Scalar, bindings: dict[Alias, Tensor]) -> Any:
+        """Value of a literal or a scalar alias."""
+        match scalar:
             case Literal(value):
                 return value
-            case Table(Alias() as alias, idxs):
-                if idxs or alias not in bindings:
-                    raise ValueError(f"{alias.name} must be a bound scalar table")
-                return bindings[alias].item()
-            case _:
-                raise ValueError(
-                    f"Expected a literal or table, got {type(expression).__name__}"
-                )
+            case Alias(name):
+                if scalar not in bindings:
+                    raise ValueError(f"{name} must be a bound scalar")
+                return bindings[scalar].item()
 
     @staticmethod
     def _materialize_unallocated_tensors(
-        compiled: CompiledPlan, bound: dict[Alias, Tensor]
+        compiled: OpaqueFinchKernel, bound: dict[Alias, Tensor]
     ) -> dict[Alias, JuliaOwnedTensor]:
         """Lease Julia storage for the kernel arguments missing from ``bound``.
 
-        These are aliases the plan defines before reading them, so the kernel
+        These are aliases the block defines before reading them, so the kernel
         overwrites their storage. Their shapes come from the ``bound`` tensors.
         """
-        shapes: dict[Field | None, int] = {}
+        shapes: dict[Index | None, int] = {}
         for alias, tensor in bound.items():
             for idx, dim in zip(compiled.shape_vars[alias], tensor.shape, strict=True):
                 if idx is not None:
@@ -91,31 +83,20 @@ class GlamInterpreter:
             )
         return tensors
 
-    def _evaluate_plan(
-        self,
-        plan: Plan,
-        bindings: dict[Alias, Tensor],
-        plan_kernels: PlanKernels,
+    def _evaluate_kernel(
+        self, compiled: OpaqueFinchKernel, bindings: dict[Alias, Tensor]
     ) -> None:
-        compiled = plan_kernels[id(plan)]
-
-        # Aliases the plan defines before reading keep no value from earlier
+        # Aliases the block defines before reading keep no value from earlier
         # bindings, so they are leased fresh storage instead.
-        reads = set(plan_arguments(plan))
         bound = {
-            alias: bindings[alias]
-            for alias in compiled.arguments
-            if alias in reads and alias in bindings
+            alias: bindings[alias] for alias in compiled.live_args if alias in bindings
         }
         bound |= self._materialize_unallocated_tensors(compiled, bound)
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
         bindings.update(zip(compiled.produced, results, strict=True))
 
     def _evaluate(
-        self,
-        node: LogicNode,
-        bindings: dict[Alias, Tensor],
-        compiled_program: CompiledProgram,
+        self, node: AssemblyNode, bindings: dict[Alias, Tensor]
     ) -> _Return | _Break | _Continue | None:
         """Evaluate the program, there are three signals returned during the
         evaluation: Return, Break and Continue.
@@ -126,33 +107,32 @@ class GlamInterpreter:
         """
         match node:
             case Function(_, _, bodies):
-                for statement in bodies:
-                    result = self._evaluate(statement, bindings, compiled_program)
+                for body in bodies:
+                    result = self._evaluate(body, bindings)
                     if result is not None:
                         return result
             case IfElse(condition, if_bodies, else_bodies):
                 branch = if_bodies if self._value(condition, bindings) else else_bodies
-                for statement in branch:
-                    result = self._evaluate(statement, bindings, compiled_program)
+                for body in branch:
+                    result = self._evaluate(body, bindings)
                     if result is not None:
                         return result
             case While(condition, bodies):
                 while self._value(condition, bindings):
                     result = None
-                    for statement in bodies:
-                        result = self._evaluate(statement, bindings, compiled_program)
+                    for body in bodies:
+                        result = self._evaluate(body, bindings)
                         if result is not None:
                             break
                     if isinstance(result, _Return):
                         return result
                     if isinstance(result, _Break):
                         break
-            case EagerQuery(Table(alias, _), Literal(op), args):
-                arguments = tuple(self._value(argument, bindings) for argument in args)
-                eager_plan = compiled_program.eager_kernels[id(node)]
-                bindings[alias] = op.evaluate(arguments, eager_plan.expected_fill)
-            case Plan():
-                self._evaluate_plan(node, bindings, compiled_program.plan_kernels)
+            case OpaqueFinchKernel():
+                self._evaluate_kernel(node, bindings)
+            case EagerStatement(alias, op, args, expected_fill):
+                arguments = tuple(self._value(arg, bindings) for arg in args)
+                bindings[alias] = op.evaluate(arguments, expected_fill, self.runtime)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:
@@ -169,13 +149,7 @@ class GlamInterpreter:
         return None
 
     @staticmethod
-    def validate_inputs(
-        function: Function,
-        *args: Any,
-        plan_kernels: PlanKernels,
-    ) -> None:
-        if plan_kernels is None:
-            raise ValueError("GlamInterpreter requires plan_kernels")
+    def validate_inputs(function: Function, *args: Any) -> None:
         if len(args) != len(function.args):
             raise TypeError(
                 f"{function.name.val} expects {len(function.args)} arguments, "
@@ -184,10 +158,9 @@ class GlamInterpreter:
         if any(not isinstance(value, Tensor) for value in args):
             raise TypeError("GlamInterpreter arguments must be Finch tensors")
 
-    def __call__(self, compiled: CompiledProgram, *args: Any):
-        function = compiled.program
+    def __call__(self, function: Function, *args: Any):
         bindings = dict(zip(function.args, args, strict=True))
-        result = self._evaluate(function, bindings, compiled)
+        result = self._evaluate(function, bindings)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")
         return result.values[0] if len(result.values) == 1 else result.values

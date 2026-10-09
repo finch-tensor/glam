@@ -3,7 +3,7 @@ from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.glam_nodes import Break, Call, Continue, Einsum, Function, IfElse, Return, While
+from glam.ir.core_nodes import Break, Call, Continue, Einsum, Function, IfElse, Return, While
 from glam.ir.glam_op import arange, full
 
 

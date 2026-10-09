@@ -1,5 +1,5 @@
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.glam_nodes import Alias, Einsum, While
+from glam.ir.core_nodes import Alias, Einsum, While
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
@@ -9,7 +9,7 @@ from glam.passes.passes import PassContext, run_pipeline
 
 def _loop_dependence(source: str):
     function = GlamParser().parse_glam(source)
-    context = PassContext()
+    context = PassContext(function)
     pipeline = (LoopAnalysisPass(), LoopDependenceAnalysisPass())
     assert run_pipeline(pipeline, function, context) is function
     return function, context.get_result(LoopDependenceAnalysisPass)

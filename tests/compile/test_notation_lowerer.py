@@ -1,0 +1,145 @@
+import finch
+import numpy as np
+from finch import finch_notation as ntn
+from finch.algebra import ffuncs
+from finch.symbolic import PostOrderDFS
+
+from glam.compile.notation_lowerer import NotationLowerer
+from glam.executor import GlamExecutor
+from glam.ir.core_nodes import (
+    Access,
+    Alias,
+    Call,
+    Einsum,
+    Index,
+    InplaceEinsum,
+    Literal,
+)
+from glam.passes.core_analyze.ftype_analysis import block_ftypes
+from glam.passes.core_analyze.reduction_init_analysis import statement_inits
+from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
+from glam.passes.core_optimize.loop_ordering import order_loops
+
+A, D, G, X = Alias("A"), Alias("D"), Alias("G"), Alias("X")
+i, j = Index("i"), Index("j")
+VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
+MATRIX = finch.asarray(np.ones((2, 2))).ftype
+
+
+def _lower(*bodies, produces, arguments):
+    bodies = order_loops(remove_read_write_overlap(bodies))
+    types = {alias: ftype.element_type for alias, ftype in arguments.items()}
+    inits = statement_inits(bodies, types)
+    ftypes = block_ftypes(bodies, inits, arguments)
+    function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
+    slots = {
+        stmt.rhs: stmt.lhs
+        for stmt in PostOrderDFS(function)
+        if isinstance(stmt, ntn.Unpack)
+    }
+    # The slot of each alias, in the order of the kernel arguments.
+    alias_slots = dict(zip(ftypes, (slots[a] for a in function.args)))
+    return ftypes, function, alias_slots
+
+
+def _written(function):
+    return [
+        node.lhs.tns
+        for node in PostOrderDFS(function)
+        if isinstance(node, ntn.Increment)
+    ]
+
+
+def _returned(function, alias_slots):
+    (ret,) = (n for n in PostOrderDFS(function) if isinstance(n, ntn.Return))
+    names = {arg.name: alias for alias, arg in zip(alias_slots, function.args)}
+    return tuple(names[arg.name] for arg in ret.val.args)
+
+
+def test_einsum_reading_its_alias_writes_a_fresh_tensor():
+    relax = Einsum(
+        Literal(ffuncs.min),
+        D,
+        (j,),
+        Call(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
+    )
+    ftypes, function, alias_slots = _lower(
+        relax, produces=(D,), arguments={D: VECTOR, G: MATRIX}
+    )
+
+    (renamed,) = ftypes.keys() - {D, G}
+    assert _written(function) == [alias_slots[renamed], alias_slots[D]]
+    assert _returned(function, alias_slots) == (D,)
+    # The reduction starts from the identity of min.
+    declare, _ = (n for n in function.body.bodies if isinstance(n, ntn.Declare))
+    assert declare.init.val == np.inf
+    # Loops visit G in storage order.
+    outer, _ = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    assert outer.idx.name.startswith("#i")
+    assert outer.body.idx.name.startswith("#j")
+
+
+def test_in_place_update_reading_its_alias_updates_a_copy():
+    update = InplaceEinsum(
+        Literal(ffuncs.add),
+        D,
+        (j,),
+        Call(Literal(ffuncs.mul), (Access(D, (i,)), Access(G, (i, j)))),
+    )
+    ftypes, function, alias_slots = _lower(
+        update, produces=(D,), arguments={D: VECTOR, G: MATRIX}
+    )
+
+    (copy,) = ftypes.keys() - {D, G}
+    assert _written(function) == [
+        alias_slots[copy],
+        alias_slots[copy],
+        alias_slots[D],
+    ]
+    assert _returned(function, alias_slots) == (D,)
+
+
+def test_in_place_update_of_a_defined_tensor_is_not_copied():
+    ftypes, function, alias_slots = _lower(
+        Einsum(Literal(ffuncs.overwrite), X, (i,), Access(A, (i,))),
+        InplaceEinsum(Literal(ffuncs.add), X, (i,), Access(A, (i,))),
+        produces=(X,),
+        arguments={A: VECTOR},
+    )
+
+    assert ftypes.keys() == {A, X}
+    assert _written(function) == [alias_slots[X], alias_slots[X]]
+    assert any(isinstance(n, ntn.Thaw) for n in function.body.bodies)
+
+
+def test_executor_does_not_modify_its_arguments():
+    executor = GlamExecutor(
+        """
+        function f(A, G)
+            A[i] = A[i] + 1
+            A[j] += A[i] * G[i, j]
+            return A
+        end
+        """
+    )
+    A_arg = finch.asarray(np.array([1.0, 2.0]))
+    G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
+
+    result = executor(A_arg, G_arg)
+
+    assert finch.to_numpy(A_arg).tolist() == [1.0, 2.0]
+    assert finch.to_numpy(result).tolist() == [2.0 * 1 + 3 * 3, 2.0 * 2 + 3 * 4]
+
+
+def test_executor_transposes_against_the_storage_order():
+    executor = GlamExecutor(
+        """
+        function f(G)
+            B[j, i] = G[i, j]
+            return B
+        end
+        """
+    )
+    G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
+
+    assert finch.to_numpy(executor(G_arg)).tolist() == [[1.0, 3.0], [2.0, 4.0]]

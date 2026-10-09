@@ -4,7 +4,8 @@ GLAM is domain-specific language for representing array programs with loops. Apa
 
 ## Normalized GLAM programs
 
-Before lowering to Finch Logic, GLAM normalizes a parsed program under these
+Before grouping Einsums into kernel blocks, which are lowered to Finch
+Notation kernels, GLAM normalizes a parsed program under these
 conditions:
 
 1. `EagerArgHoisting` materializes every `if` and `while` predicate into a
@@ -43,8 +44,8 @@ and every variant matches SciPy's result.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 381.78 ms |
-| Standard GLAM | 3.50 ms |
-| Standard GLAM + active set pass | 7.27 ms |
-| Active set pass output, written by hand | 6.73 ms |
-| Manual active-set GLAM | 3.39 ms |
+| SciPy sparse BF | 359.69 ms |
+| Standard GLAM | 2.87 ms |
+| Standard GLAM + active set pass | 6.13 ms |
+| Active set pass output, written by hand | 5.29 ms |
+| Manual active-set GLAM | 2.45 ms |

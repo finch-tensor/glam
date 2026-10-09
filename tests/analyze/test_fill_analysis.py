@@ -1,41 +1,52 @@
 import finch
 from finch.algebra import StaticFill, is_dynamic
 
-from glam.passes.cfg_builder import logic_build_cfg
-from glam.passes.logic_analyze.fill_analysis import FillAnalysis
-from glam.compile.logic_lowerer import LogicLowerer
 from glam.frontend.lark.parser import GlamParser
-from glam.ir import logic_nodes as lgc
-from glam.ir.glam_nodes import Literal
+from glam.ir import core_nodes as glm
+from glam.passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
+from glam.passes.core_analyze.fill_analysis import FillAnalysis
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.passes import PassContext, run_pipeline
 
 
 def _analyze(source: str, *args):
-    """Lower ``source`` to the Logic IR as the runtime does, then analyze it."""
-    context = PassContext(args)
+    """Find the kernel blocks of source as the runtime does, then analyze it.
+    Block results are keyed by block id."""
+    source_program = GlamParser().parse_glam(source)
+    context = PassContext(source_program, args)
     function = run_pipeline(
-        (EagerExprHoisting(), LivenessAnalysisPass()),
-        GlamParser().parse_glam(source),
+        (
+            EagerExprHoisting(),
+            LivenessAnalysisPass(),
+            ReductionInitAnalysis(),
+        ),
+        source_program,
         context,
     )
-    lowered = LogicLowerer()(function, args, context.get_result(LivenessAnalysisPass))
     analysis = FillAnalysis(
-        logic_build_cfg(lowered), dict(zip(lowered.args, args, strict=True))
+        context.cfg,
+        dict(zip(function.args, args, strict=True)),
+        context.get_result(LivenessAnalysisPass),
+        context.get_result(ReductionInitAnalysis),
     )
     analysis.analyze()
-    return lowered, analysis
+    return function, analysis
 
 
-def _block_output(analysis: FillAnalysis, statement: lgc.LogicNode):
-    """The fill state at the end of the CFG block containing ``statement``."""
+def _block_id(analysis: FillAnalysis, statement: glm.Node) -> str:
+    """The id of the CFG block containing statement."""
     (block,) = (
         block
         for block in analysis.cfg.blocks.values()
         if any(stmt is statement for stmt in block.statements)
     )
-    return analysis.output_states[block.id]
+    return block.id
+
+
+def _block_output(analysis: FillAnalysis, statement: glm.Node):
+    """The fill state at the end of the CFG block containing statement."""
+    return analysis.output_states[_block_id(analysis, statement)]
 
 
 def test_literal_derived_eager_fills_are_static():
@@ -49,15 +60,15 @@ def test_literal_derived_eager_fills_are_static():
         """,
         finch.Scalar(4),
     )
-    values, result, _ = function.bodies
-    assert isinstance(values, lgc.EagerQuery)
-    assert isinstance(result, lgc.Plan)
+    values, result, _ = function.body.bodies
+    assert isinstance(values, glm.Einsum)
+    assert isinstance(result, glm.Einsum)
 
-    plan_fills = analysis.logic_plan_arg_fill_dict[id(result)]
-    assert plan_fills[lgc.Alias("values")] == StaticFill(2.0)
-    # Finch Logic makes computed plan fills dynamic, so a kernel is not
+    block_fills = analysis.block_arg_fill_dict[_block_id(analysis, result)]
+    assert block_fills[glm.Alias("values")] == StaticFill(2.0)
+    # Computed block fills are dynamic, so a kernel is not
     # specialized on (and recompiled for) every distinct fill value.
-    result_fill = _block_output(analysis, result)[lgc.Alias("result")]
+    result_fill = _block_output(analysis, result)[glm.Alias("result")]
     assert is_dynamic(result_fill)
     assert result_fill.value == 5.0
 
@@ -77,10 +88,11 @@ def test_join_preserves_only_equal_static_fills():
         """,
         finch.Scalar(True),
     )
-    result = function.bodies[-2]
-    assert isinstance(result, lgc.Plan)
-    value = lgc.Alias("value")
-    assert analysis.logic_plan_arg_fill_dict[id(result)][value] == StaticFill(2.0)
+    result = function.body.bodies[-2]
+    assert isinstance(result, glm.Einsum)
+    value = glm.Alias("value")
+    result_fills = analysis.block_arg_fill_dict[_block_id(analysis, result)]
+    assert result_fills[value] == StaticFill(2.0)
 
     function, analysis = _analyze(
         """
@@ -96,9 +108,9 @@ def test_join_preserves_only_equal_static_fills():
         """,
         finch.Scalar(True),
     )
-    result = function.bodies[-2]
-    assert isinstance(result, lgc.Plan)
-    assert is_dynamic(analysis.logic_plan_arg_fill_dict[id(result)][value])
+    result = function.body.bodies[-2]
+    assert isinstance(result, glm.Einsum)
+    assert is_dynamic(analysis.block_arg_fill_dict[_block_id(analysis, result)][value])
 
 
 def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
@@ -114,14 +126,15 @@ def test_loop_backedge_degrades_a_changing_fill_to_dynamic():
         """,
         finch.Scalar(True),
     )
-    loop = next(body for body in function.bodies if isinstance(body, lgc.While))
+    loop = next(body for body in function.body.bodies if isinstance(body, glm.While))
     update = loop.bodies[0]
-    assert isinstance(update, lgc.Plan)
+    assert isinstance(update, glm.Einsum)
     # The update reads the join of the initial fill and the back-edge fill.
-    assert is_dynamic(analysis.logic_plan_arg_fill_dict[id(update)][lgc.Alias("value")])
+    update_fills = analysis.block_arg_fill_dict[_block_id(analysis, update)]
+    assert is_dynamic(update_fills[glm.Alias("value")])
 
 
-def test_plan_arguments_use_the_join_of_fills_across_the_program():
+def test_block_arguments_use_the_join_of_fills_across_the_program():
     function, analysis = _analyze(
         """
         function f(n, source, cond)
@@ -139,30 +152,31 @@ def test_plan_arguments_use_the_join_of_fills_across_the_program():
         finch.Scalar(0),
         finch.Scalar(True),
     )
-    initial, _, update, branch, _ = function.bodies
-    assert isinstance(initial, lgc.EagerQuery)
-    assert isinstance(update, lgc.Plan)
-    assert isinstance(branch, lgc.IfElse)
+    initial, _, update, _, branch, _ = function.body.bodies
+    assert isinstance(initial, glm.Einsum)
+    assert isinstance(update, glm.Einsum)
+    assert isinstance(branch, glm.IfElse)
     (read,) = branch.if_bodies
 
-    distance = lgc.Alias("distance")
+    distance = glm.Alias("distance")
     # The update reads distance as StaticFill(inf) but makes it dynamic for
-    # the plan that reads it next, so both plans use the dynamic fill.
-    plan_fills = analysis.logic_plan_arg_fill_dict
-    assert is_dynamic(plan_fills[id(update)][distance])
-    assert plan_fills[id(update)][distance] == plan_fills[id(read)][distance]
+    # the block that reads it next, so both blocks use the dynamic fill.
+    block_fills = analysis.block_arg_fill_dict
+    assert is_dynamic(block_fills[_block_id(analysis, update)][distance])
+    read_fills = block_fills[_block_id(analysis, read)]
+    assert block_fills[_block_id(analysis, update)][distance] == read_fills[distance]
 
 
 def test_metadata_is_available_on_every_ir_node():
-    literal = Literal(0, metadata=(("test.key", "value"),))
+    literal = glm.Literal(0, metadata=(("test.key", "value"),))
     assert literal.metadata == (("test.key", "value"),)
     assert literal.get_metadata("test.key") == "value"
     assert literal.get_metadata("missing", 0) == 0
 
 
-def test_logic_plan_arg_fill_dict_use_the_state_where_each_plan_starts():
+def test_block_arg_fill_dict_uses_the_state_where_each_block_starts():
     limit = finch.ConstantScalar(2)
-    lowered, analysis = _analyze(
+    function, analysis = _analyze(
         """
         function f(limit)
             t[] = 0
@@ -174,18 +188,17 @@ def test_logic_plan_arg_fill_dict_use_the_state_where_each_plan_starts():
         """,
         limit,
     )
-    plan_fills = analysis.logic_plan_arg_fill_dict
+    block_fills = analysis.block_arg_fill_dict
 
-    initialization = lowered.bodies[0]
-    loop = lowered.bodies[1]
-    assert isinstance(initialization, lgc.Plan)
-    assert isinstance(loop, lgc.While)
+    initialization, _, loop, _ = function.body.bodies
+    assert isinstance(initialization, glm.Einsum)
+    assert isinstance(loop, glm.While)
     update = loop.bodies[0]
-    assert isinstance(update, lgc.Plan)
+    assert isinstance(update, glm.Einsum)
 
-    t = lgc.Alias("t")
-    initialization_fills = plan_fills[id(initialization)]
+    t = glm.Alias("t")
+    initialization_fills = block_fills[_block_id(analysis, initialization)]
     assert t not in initialization_fills
-    assert initialization_fills[lowered.args[0]] == StaticFill(2)
+    assert initialization_fills[function.args[0]] == StaticFill(2)
     # At the loop body, t joins its initial value with the back-edge update.
-    assert is_dynamic(plan_fills[id(update)][t])
+    assert is_dynamic(block_fills[_block_id(analysis, update)][t])

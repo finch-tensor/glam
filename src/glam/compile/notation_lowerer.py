@@ -1,0 +1,247 @@
+"""Lower the kernel blocks of a Glam IR program to Finch Notation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from finch import finch_notation as ntn
+from finch.algebra import TensorFType, ffuncs, is_dynamic
+from finch.compile.lower import make_extent
+from finch.finch_assembly import AssemblyKernelFType
+from finch.symbolic import gensym
+
+from ..ir.core_nodes import (
+    Access,
+    Alias,
+    Call,
+    Einsum,
+    Expression,
+    Function,
+    Index,
+    InplaceEinsum,
+    Literal,
+)
+from ..passes.cfg_builder import CoreCFGBuilder
+from ..passes.core_optimize.loop_ordering import LOOP_ORDER
+from ..passes.utils import (
+    block_arguments,
+    expression_accesses,
+    expression_reads,
+    shape_vars,
+)
+
+# The name of the function each kernel block is lowered to.
+KERNEL_FUNCTION = "main"
+
+
+@dataclass(frozen=True)
+class NotationKernel:
+    """A kernel block lowered to a Finch Notation function, which takes one
+    tensor for each alias in arguments, in order, and returns the tensors of
+    produced. live_args and shape_vars are as in OpaqueFinchKernel."""
+
+    function: ntn.Function
+    arguments: dict[Alias, TensorFType]
+    live_args: tuple[Alias, ...]
+    produced: tuple[Alias, ...]
+    shape_vars: dict[Alias, tuple[Index | None, ...]]
+
+
+class NotationLowerer:
+    """Lower each kernel block of a Glam IR function to a Finch Notation
+    function."""
+
+    def __init__(self):
+        self.ftypes: dict[Alias, TensorFType] = {}
+        self.slots: dict[Alias, ntn.Slot] = {}
+        self.shapes: dict[Alias, tuple[ntn.Variable, ...]] = {}
+        # The mode each tensor is in: frozen tensors are read, and thawed
+        # tensors are updated with an op.
+        self.modes: dict[Alias, ntn.AccessMode] = {}
+
+    def _freeze(self, alias: Alias) -> tuple[ntn.NotationStatement, ...]:
+        match self.modes[alias]:
+            case ntn.Update(op):
+                self.modes[alias] = ntn.Read()
+                return (ntn.Freeze(self.slots[alias], op),)
+        return ()
+
+    def _thaw(self, alias: Alias, op: ntn.Literal) -> tuple[ntn.NotationStatement, ...]:
+        if self.modes[alias] == ntn.Update(op):
+            return ()
+        stmts = self._freeze(alias)
+        self.modes[alias] = ntn.Update(op)
+        return (*stmts, ntn.Thaw(self.slots[alias], op))
+
+    def _declare(
+        self, alias: Alias, init: ntn.Literal, op: ntn.Literal
+    ) -> tuple[ntn.NotationStatement, ...]:
+        stmts = self._freeze(alias)
+        self.modes[alias] = ntn.Update(op)
+        return (*stmts, ntn.Declare(self.slots[alias], init, op, ()))
+
+    def _pointwise(
+        self, ex: Expression, loops: dict[Index, ntn.Variable]
+    ) -> ntn.NotationExpression:
+        match ex:
+            case Call(Literal(op), args):
+                return ntn.Call(
+                    ntn.Literal(op), tuple(self._pointwise(arg, loops) for arg in args)
+                )
+            case Access(alias, idxs):
+                return ntn.Unwrap(
+                    ntn.Access(
+                        self.slots[alias], ntn.Read(), tuple(loops[idx] for idx in idxs)
+                    )
+                )
+            case Literal(val):
+                return ntn.Literal(val)
+            case _:
+                raise NotImplementedError(
+                    f"Cannot lower {type(ex).__name__} to a pointwise expression"
+                )
+
+    def _loop_nest(
+        self, statement: Einsum | InplaceEinsum, op: ntn.Literal
+    ) -> ntn.NotationStatement:
+        """Loops over the indices of statement that fold its arg into the
+        tensor it writes with op."""
+        # The extent of each index is measured from the first tensor accessed
+        # with it, preferring the tensors read.
+        dims: dict[Index, ntn.Variable] = {}
+        lhs = Access(statement.tns, statement.idxs)
+        for access in (*expression_accesses(statement.arg), lhs):
+            for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
+                dims.setdefault(idx, dim)
+        order = statement.get_metadata(LOOP_ORDER)
+        if order is None:
+            raise ValueError(
+                f"{statement} has no loop order; run LoopOrderingPass first"
+            )
+        loops = {
+            idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
+        }
+        body: ntn.NotationStatement = ntn.Increment(
+            ntn.Access(
+                self.slots[statement.tns],
+                ntn.Update(op),
+                tuple(loops[idx] for idx in statement.idxs),
+            ),
+            self._pointwise(statement.arg, loops),
+        )
+        for idx in reversed(order):
+            stop = dims[idx]
+            extent = ntn.Call(
+                ntn.Literal(make_extent), (ntn.Literal(stop.result_type(0)), stop)
+            )
+            body = ntn.Loop(loops[idx], extent, body)
+        return body
+
+    def _lower_statement(
+        self, statement: Einsum | InplaceEinsum, init: Any
+    ) -> tuple[ntn.NotationStatement, ...]:
+        match statement:
+            case Einsum(Literal(op), alias, _, _) if init is not None:
+                op = ntn.Literal(op)
+                prepare = self._declare(alias, ntn.Literal(init), op)
+            case Einsum(_, alias, _, _):
+                fill = self.ftypes[alias].fill_value
+                if is_dynamic(fill):
+                    op = ntn.Literal(ffuncs.overwrite)
+                else:
+                    fill = fill.value
+                    op = ntn.Literal(ffuncs.init_write(fill))
+                prepare = self._declare(alias, ntn.Literal(fill), op)
+            case InplaceEinsum(Literal(op), alias, _, _):
+                op = ntn.Literal(op)
+                prepare = self._thaw(alias, op)
+            case _:
+                raise NotImplementedError(
+                    f"Cannot lower {type(statement).__name__} to Finch Notation"
+                )
+        freezes = tuple(
+            stmt
+            for read in expression_reads(statement.arg)
+            for stmt in self._freeze(read)
+        )
+        return (*freezes, *prepare, self._loop_nest(statement, op))
+
+    def lower_block(
+        self,
+        block: tuple[Einsum | InplaceEinsum, ...],
+        produces: tuple[Alias, ...],
+        ftypes: dict[Alias, TensorFType],
+        inits: tuple[Any, ...],
+    ) -> ntn.Function:
+        statements = tuple(zip(block, inits, strict=True))
+        self.ftypes = dict(ftypes)
+        self.slots = {}
+        self.shapes = {}
+        self.modes = {}
+
+        args: dict[Alias, ntn.Variable] = {}
+        prologue: list[ntn.NotationStatement] = []
+        for alias, tns_ftype in self.ftypes.items():
+            args[alias] = ntn.Variable(gensym(alias.name), tns_ftype)
+            self.slots[alias] = ntn.Slot(gensym(f"_{alias.name}"), tns_ftype)
+            self.modes[alias] = ntn.Read()
+            prologue.append(ntn.Unpack(self.slots[alias], args[alias]))
+            shape = []
+            for axis, dim_type in enumerate(tns_ftype.shape_type):
+                dim = ntn.Variable(gensym(f"{alias.name}_dim_{axis}"), dim_type)
+                prologue.append(
+                    ntn.Assign(dim, ntn.Dimension(self.slots[alias], ntn.Literal(axis)))
+                )
+                shape.append(dim)
+            self.shapes[alias] = tuple(shape)
+
+        stmts = [
+            stmt
+            for statement, init in statements
+            for stmt in self._lower_statement(statement, init)
+        ]
+        stmts.extend(stmt for alias in self.ftypes for stmt in self._freeze(alias))
+        stmts.extend(
+            ntn.Repack(self.slots[alias], args[alias]) for alias in self.ftypes
+        )
+        returned = ntn.Call(
+            ntn.Literal(ffuncs.make_tuple),
+            tuple(args[alias] for alias in produces),
+        )
+        stmts.append(ntn.Return(returned))
+
+        kernel_ftype = AssemblyKernelFType(
+            KERNEL_FUNCTION,
+            tuple(arg.result_type for arg in args.values()),
+            returned.result_type,
+        )
+        return ntn.Function(
+            ntn.Variable(KERNEL_FUNCTION, kernel_ftype),
+            tuple(args.values()),
+            ntn.Block((*prologue, *stmts)),
+        )
+
+    def __call__(
+        self,
+        program: Function,
+        live_out: dict[str, frozenset[Alias]],
+        block_ftypes: dict[str, dict[Alias, TensorFType]],
+        block_inits: dict[str, tuple[Any, ...]],
+    ) -> dict[str, NotationKernel]:
+        kernels: dict[str, NotationKernel] = {}
+        for block in CoreCFGBuilder.build(program).blocks.values():
+            if not CoreCFGBuilder.is_kernel_block(block):
+                continue
+            statements = tuple(block.statements)
+            produces = tuple(sorted(live_out[block.id], key=lambda alias: alias.name))
+            ftypes = block_ftypes[block.id]
+            live_args = block_arguments(statements, produces)
+            kernels[block.id] = NotationKernel(
+                self.lower_block(statements, produces, ftypes, block_inits[block.id]),
+                dict(ftypes),
+                live_args,
+                produces,
+                shape_vars(statements, {alias: ftypes[alias] for alias in live_args}),
+            )
+        return kernels

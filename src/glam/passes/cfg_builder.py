@@ -1,39 +1,139 @@
-"""Build control-flow graphs for the Glam and Logic IRs.
-
-Both IRs share the same structured control flow, so CFGBuilder builds the
-graph for loops, branches, and terminators, and each IR's builder decides how
-its own statements are placed into basic blocks.
-"""
+"""Build control-flow graphs for the Glam IR."""
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
-from ..ir import logic_nodes as lgc
-from ..ir.glam_nodes import (
+from ..ir.core_nodes import (
+    Alias,
     Body,
     Break,
-    Call,
     Continue,
     Einsum,
     Function,
     IfElse,
+    InplaceEinsum,
+    Literal,
     Node,
     Return,
     While,
 )
-from ..ir.glam_op import EagerGlamOp
-
-# A node of either IR; the shared builder only inspects control-flow structure.
-IRNode = Node | lgc.LogicNode
+from ..ir.glam_op import is_eager_einsum
 
 
-class CFGBuilder(ABC):
-    """Build the control-flow structure shared by the Glam and Logic IRs."""
+@dataclass(frozen=True)
+class LoopRegion:
+    """A while loop headed by the block which evaluates its condition. body
+    is the id of the first block of the loop body, and exit that of the block
+    after the loop."""
+
+    body: str
+    exit: str
+
+
+@dataclass(frozen=True)
+class BranchRegion:
+    """An if-else headed by the block which evaluates its condition. The
+    branches start at the blocks with ids if_entry and else_entry, and meet
+    at the block with id join."""
+
+    if_entry: str
+    else_entry: str
+    join: str
+
+
+class StructuredCFG(ControlFlowGraph):
+    """The control-flow graph of a function, which records the loop or
+    branch that each condition block heads, so the structured program can be
+    rebuilt from it."""
 
     def __init__(self) -> None:
-        self.cfg = ControlFlowGraph()
+        super().__init__()
+        self.name: Literal = Literal("")
+        self.args: tuple[Alias, ...] = ()
+        # The region each condition block heads, keyed by the block's id.
+        self.regions: dict[str, LoopRegion | BranchRegion] = {}
+        # The ids of the blocks which end with a break, continue or return.
+        self.jumps: set[str] = set()
+
+    def map_blocks(self, f: Callable[[BasicBlock], list]) -> StructuredCFG:
+        """A CFG with the blocks, edges and regions of this one, whose blocks
+        hold the statements f gives for the blocks of this one."""
+        mapped = StructuredCFG()
+        mapped.block_name = self.block_name
+        mapped.block_counter = self.block_counter
+        mapped.name = self.name
+        mapped.args = self.args
+        mapped.regions = dict(self.regions)
+        mapped.jumps = set(self.jumps)
+        mapped.blocks = {block_id: BasicBlock(block_id) for block_id in self.blocks}
+        for block in self.blocks.values():
+            mapped_block = mapped.blocks[block.id]
+            mapped_block.statements = f(block)
+            for successor in block.successors:
+                mapped_block.add_successor(mapped.blocks[successor.id])
+        mapped.entry_block = mapped.blocks[self.entry_block.id]
+        mapped.exit_block = mapped.blocks[self.exit_block.id]
+        return mapped
+
+    def rebuild(self) -> tuple[Node, ...]:
+        """The statements of the program, with its loops and branches rebuilt
+        as While and IfElse nodes."""
+
+        def region(start: BasicBlock, stop: BasicBlock) -> tuple[Node, ...]:
+            bodies: list[Node] = []
+            block = start
+            while block is not stop:
+                match self.regions.get(block.id):
+                    case LoopRegion(body, exit):
+                        (cond,) = block.statements
+                        loop_bodies = region(self.blocks[body], block)
+                        bodies.append(While(cond, loop_bodies))
+                        block = self.blocks[exit]
+                    case BranchRegion(if_entry, else_entry, join):
+                        (cond,) = block.statements
+                        join_block = self.blocks[join]
+                        if_bodies = region(self.blocks[if_entry], join_block)
+                        else_bodies = region(self.blocks[else_entry], join_block)
+                        bodies.append(IfElse(cond, if_bodies, else_bodies))
+                        block = join_block
+                    case None:
+                        bodies.extend(block.statements)
+                        if block.id in self.jumps or not block.successors:
+                            break
+                        (block,) = block.successors
+            return tuple(bodies)
+
+        return region(self.entry_block, self.exit_block)
+
+    def reverse_postorder(self) -> list[BasicBlock]:
+        """The blocks reachable from the entry in reverse postorder, so that
+        a block comes before the blocks it reaches without a back edge."""
+        visited: set[str] = set()
+        postorder: list[BasicBlock] = []
+
+        def visit(block: BasicBlock) -> None:
+            visited.add(block.id)
+            # Successors are visited last to first, so the body of a loop or
+            # the if branch of a branch, which the builder adds first, comes
+            # before the blocks after it.
+            for successor in reversed(block.successors):
+                if successor.id not in visited:
+                    visit(successor)
+            postorder.append(block)
+
+        visit(self.entry_block)
+        return postorder[::-1]
+
+
+class CoreCFGBuilder:
+    """Build a control-flow graph from a Glam IR function."""
+
+    def __init__(self) -> None:
+        self.cfg = StructuredCFG()
         self.current_block: BasicBlock | None = self.cfg.entry_block
 
     def _ensure_current_block(self) -> BasicBlock:
@@ -41,10 +141,10 @@ class CFGBuilder(ABC):
             self.current_block = self.cfg.new_block()
         return self.current_block
 
-    def _emit(self, statement: IRNode) -> None:
+    def _emit(self, statement: Node) -> None:
         self._ensure_current_block().add_statement(statement)
 
-    def _emit_isolated(self, statement: IRNode) -> None:
+    def _emit_isolated(self, statement: Node) -> None:
         """Emit ``statement`` in a basic block of its own."""
         current_block = self._ensure_current_block()
         if current_block.statements:
@@ -66,7 +166,7 @@ class CFGBuilder(ABC):
 
     def _build_block(
         self,
-        bodies: tuple[IRNode, ...],
+        bodies: tuple[Node, ...],
         break_block: BasicBlock | None,
         continue_block: BasicBlock | None,
         return_block: BasicBlock,
@@ -76,28 +176,19 @@ class CFGBuilder(ABC):
                 return
             self._build(statement, break_block, continue_block, return_block)
 
-    @abstractmethod
-    def _build(
-        self,
-        node: IRNode,
-        break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
-        return_block: BasicBlock,
-    ) -> None: ...
-
-    def _build_jump(self, node: IRNode, target: BasicBlock | None, name: str) -> None:
+    def _build_jump(self, node: Node, target: BasicBlock | None, name: str) -> None:
         if target is None:
             raise ValueError(f"{name} is only valid inside a loop")
-        self._start_terminator_block()
+        self.cfg.jumps.add(self._start_terminator_block().id)
         self._emit(node)
         self._ensure_current_block().add_successor(target)
         self.current_block = None
 
     def _build_if_else(
         self,
-        cond: IRNode,
-        if_bodies: tuple[IRNode, ...],
-        else_bodies: tuple[IRNode, ...],
+        cond: Node,
+        if_bodies: tuple[Node, ...],
+        else_bodies: tuple[Node, ...],
         break_block: BasicBlock | None,
         continue_block: BasicBlock | None,
         return_block: BasicBlock,
@@ -108,6 +199,9 @@ class CFGBuilder(ABC):
         else_block = self.cfg.new_block()
         after_block = self.cfg.new_block()
         before_block.add_successor(condition_block)
+        self.cfg.regions[condition_block.id] = BranchRegion(
+            if_block.id, else_block.id, after_block.id
+        )
 
         self.current_block = condition_block
         self._emit(cond)
@@ -129,13 +223,14 @@ class CFGBuilder(ABC):
         self.current_block = after_block if if_reaches_after or else_reaches_after else None
 
     def _build_loop(
-        self, header: IRNode, bodies: tuple[IRNode, ...], return_block: BasicBlock
+        self, header: Node, bodies: tuple[Node, ...], return_block: BasicBlock
     ) -> None:
         before_block = self._ensure_current_block()
         header_block = self.cfg.new_block()
         loop_block = self.cfg.new_block()
         after_block = self.cfg.new_block()
         before_block.add_successor(header_block)
+        self.cfg.regions[header_block.id] = LoopRegion(loop_block.id, after_block.id)
 
         self.current_block = header_block
         self._emit(header)
@@ -148,30 +243,6 @@ class CFGBuilder(ABC):
             self.current_block.add_successor(header_block)
         self.current_block = after_block
 
-    def _build_function(self, name: str, bodies: tuple[IRNode, ...]) -> ControlFlowGraph:
-        self.cfg.block_name = name
-        function_entry = self.cfg.new_block()
-        function_exit = self.cfg.new_block()
-        self.cfg.entry_block.add_successor(function_entry)
-
-        self.current_block = function_entry
-        self._build_block(bodies, None, None, function_exit)
-        if self.current_block is not None:
-            self.current_block.add_successor(function_exit)
-        function_exit.add_successor(self.cfg.exit_block)
-        return self.cfg
-
-
-class GlamCFGBuilder(CFGBuilder):
-    """Build a control-flow graph from a Glam IR function."""
-
-    @staticmethod
-    def _is_eager_only_einsum(statement: Einsum) -> bool:
-        return (
-            isinstance(statement.arg, Call)
-            and isinstance(statement.arg.op.val, EagerGlamOp)
-        )
-
     def _build(
         self,
         node: Node,
@@ -182,11 +253,10 @@ class GlamCFGBuilder(CFGBuilder):
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, continue_block, return_block)
-            case Einsum() as einsum:
-                if self._is_eager_only_einsum(einsum):
-                    self._emit_isolated(einsum)
-                else:
-                    self._emit(einsum)
+            case Einsum() if is_eager_einsum(node):
+                self._emit_isolated(node)
+            case Einsum() | InplaceEinsum():
+                self._emit(node)
             case Return():
                 self._build_jump(node, return_block, "return")
             case Break():
@@ -202,49 +272,34 @@ class GlamCFGBuilder(CFGBuilder):
             case _:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
-    def build(self, function: Function) -> ControlFlowGraph:
-        return self._build_function(str(function.name.val), function.body.bodies)
+    @staticmethod
+    def build(function: Function) -> StructuredCFG:
+        """Build a control-flow graph for a Glam IR function."""
+        builder = CoreCFGBuilder()
+        cfg = builder.cfg
+        cfg.name = function.name
+        cfg.args = function.args
+        cfg.block_name = str(function.name.val)
+        function_entry = cfg.new_block()
+        function_exit = cfg.new_block()
+        cfg.entry_block.add_successor(function_entry)
 
+        builder.current_block = function_entry
+        builder._build_block(function.body.bodies, None, None, function_exit)
+        if builder.current_block is not None:
+            builder.current_block.add_successor(function_exit)
+        function_exit.add_successor(cfg.exit_block)
+        return cfg
 
-def glam_build_cfg(function: Function) -> ControlFlowGraph:
-    """Build a control-flow graph for a Glam IR function."""
-    return GlamCFGBuilder().build(function)
+    @staticmethod
+    def is_kernel_block(block: BasicBlock) -> bool:
+        """Whether block is a run of Einsums which is compiled to one kernel.
 
-
-class LogicCFGBuilder(CFGBuilder):
-    """Build a control-flow graph from a Logic IR function."""
-
-    def _build(
-        self,
-        node: lgc.LogicNode,
-        break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
-        return_block: BasicBlock,
-    ) -> None:
-        match node:
-            case lgc.Plan():
-                self._emit(node)
-            case lgc.EagerQuery():
-                self._emit_isolated(node)
-            case lgc.Return():
-                self._build_jump(node, return_block, "return")
-            case lgc.Break():
-                self._build_jump(node, break_block, "break")
-            case lgc.Continue():
-                self._build_jump(node, continue_block, "continue")
-            case lgc.IfElse(cond, if_bodies, else_bodies):
-                self._build_if_else(
-                    cond, if_bodies, else_bodies, break_block, continue_block, return_block
-                )
-            case lgc.While(cond, bodies):
-                self._build_loop(cond, bodies, return_block)
+        The builder puts eager Einsums, conditions and terminators in blocks of
+        their own, so the Einsums of a block are either all compiled or none are.
+        """
+        match block.statements:
+            case [Einsum() | InplaceEinsum() as first, *_]:
+                return not is_eager_einsum(first)
             case _:
-                raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
-
-    def build(self, function: lgc.Function) -> ControlFlowGraph:
-        return self._build_function(str(function.name.val), function.bodies)
-
-
-def logic_build_cfg(function: lgc.Function) -> ControlFlowGraph:
-    """Build a control-flow graph for a Logic IR function."""
-    return LogicCFGBuilder().build(function)
+                return False

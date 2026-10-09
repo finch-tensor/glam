@@ -1,7 +1,7 @@
 from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.glam_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
+from glam.ir.core_nodes import Access, Break, Call, Continue, Einsum, IfElse, While
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.passes import PassContext
 
@@ -22,7 +22,7 @@ def test_eager_expr_hoisting_materializes_if_and_while_conditions():
         """
     )
 
-    extracted = EagerExprHoisting().run(function, PassContext())
+    extracted = EagerExprHoisting().run(function, PassContext(function))
 
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
@@ -55,7 +55,7 @@ def test_eager_expr_hoisting_refreshes_while_condition_on_back_edges():
         """
     )
 
-    extracted = EagerExprHoisting().run(function, PassContext())
+    extracted = EagerExprHoisting().run(function, PassContext(function))
     initial_condition, while_loop, _ = extracted.body.bodies
     assert isinstance(initial_condition, Einsum)
     assert isinstance(while_loop, While)
@@ -73,7 +73,7 @@ def test_eager_expr_hoisting_materializes_expression_arguments_to_eager_ops():
         """
     )
 
-    hoisted = EagerExprHoisting().run(function, PassContext())
+    hoisted = EagerExprHoisting().run(function, PassContext(function))
     eager_arg, arange, _ = hoisted.body.bodies
 
     assert isinstance(eager_arg, Einsum)
@@ -97,7 +97,7 @@ def test_eager_expr_hoisting_hoists_nested_arange_using_the_consuming_einsum_ind
         """
     )
 
-    normalized = EagerExprHoisting().run(function, PassContext())
+    normalized = EagerExprHoisting().run(function, PassContext(function))
     eager, initialize, _ = normalized.body.bodies
 
     assert isinstance(eager, Einsum)
@@ -129,7 +129,7 @@ def test_eager_expr_hoisting_hoists_nested_eager_calls_inside_loop_bodies():
         """
     )
 
-    normalized = EagerExprHoisting().run(function, PassContext())
+    normalized = EagerExprHoisting().run(function, PassContext(function))
     _, loop, _ = normalized.body.bodies
 
     assert isinstance(loop, While)
@@ -152,7 +152,7 @@ def test_eager_expr_hoisting_recomputes_eager_condition_calls_on_continue():
         """
     )
 
-    normalized = EagerExprHoisting().run(function, PassContext())
+    normalized = EagerExprHoisting().run(function, PassContext(function))
     eager, condition, loop, _ = normalized.body.bodies
 
     assert isinstance(eager, Einsum)
@@ -160,5 +160,27 @@ def test_eager_expr_hoisting_recomputes_eager_condition_calls_on_continue():
     assert isinstance(loop, While)
     recompute_eager, recompute_condition, continue_ = loop.bodies
     assert recompute_eager.tns == eager.tns
+    assert recompute_eager is not eager
     assert recompute_condition.tns == condition.tns
     assert isinstance(continue_, Continue)
+
+
+def test_eager_expr_hoisting_recomputes_eager_conditions_with_distinct_statements():
+    function = GlamParser().parse_glam(
+        """
+        function f(n)
+            t[] = 0
+            while t[] < full(n[], 3)
+                t[] = t[] + 1
+            end
+            return t
+        end
+        """
+    )
+
+    normalized = EagerExprHoisting().run(function, PassContext(function))
+
+    _, eager, _, loop, _ = normalized.body.bodies
+    _, recompute_eager, _ = loop.bodies
+    assert recompute_eager == eager
+    assert recompute_eager is not eager

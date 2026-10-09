@@ -1,50 +1,72 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from .passes.logic_analyze.fill_analysis import FillAnalysisPass
-from .compile.jl_lowerer import JLLowerer
-from .compile.kernels import CompiledProgram, EagerPlan
-from .passes.logic_optimize.crows_nest_scheduler import CrowsNestSchedulerPass
-from .passes.logic_optimize.inline_single_read_intermediates import (
-    InlineSingleReadIntermediatesPass,
-)
-from .passes.logic_optimize.query_into_conversion import QueryIntoConversionPass
+from finch import finch_notation as ntn
+
+from .compile.assembly_lowerer import AssemblyLowerer
+from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
-from .ir import glam_nodes as glm
-from .ir import logic_nodes as lgc
-from .compile.logic_lowerer import LogicLowerer
+from .ir import assembly_nodes as asm
+from .ir import core_nodes as glm
+from .passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
+from .passes.core_analyze.fill_analysis import FillAnalysisPass
+from .passes.core_analyze.ftype_analysis import FTypeAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from .passes.core_normalize.remove_read_write_overlap import (
+    RemoveReadWriteOverlapPass,
+)
 from .passes.core_optimize.active_set import ActiveSetPass
+from .passes.core_optimize.loop_ordering import LoopOrderingPass
+from .passes.core_optimize.inline_single_read_intermediates import (
+    InlineSingleReadIntermediatesPass,
+)
+from .passes.core_optimize.inplace_einsum_conversion import (
+    InplaceEinsumConversionPass,
+)
+from .passes.notation_optimize.copy_propagation import CopyPropagationPass
+from .passes.notation_optimize.guard_lifting import GuardLiftingPass
 from .passes.passes import Pass, PassContext, run_pipeline
+
 
 
 CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
+    LivenessAnalysisPass(),
+    InlineSingleReadIntermediatesPass(),
+    InplaceEinsumConversionPass(),
+    RemoveReadWriteOverlapPass(),
+    LoopOrderingPass(),
+    LivenessAnalysisPass(),
 )
 
-# The active set rewrite needs the loop dependent arguments of the program it
-# rewrites.
+
 CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
     ActiveSetPass(),
-)
-
-# Liveness runs after every rewrite, because its results are looked up by the
-# statements of the program being lowered.
-CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    LivenessAnalysisPass(),
+    InlineSingleReadIntermediatesPass(),
+    InplaceEinsumConversionPass(),
+    RemoveReadWriteOverlapPass(),
+    LoopOrderingPass(),
     LivenessAnalysisPass(),
 )
 
-LOGIC_RUNTIME_PIPELINE: tuple[Pass[lgc.Function], ...] = (
-    InlineSingleReadIntermediatesPass(),
-    QueryIntoConversionPass(),
+# Fills depend on the element types of the runtime arguments.
+CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    ReductionInitAnalysis(),
     FillAnalysisPass(),
-    CrowsNestSchedulerPass(),
+    FTypeAnalysisPass(),
+)
+
+# Run on the Finch Notation function of each kernel block independently.
+NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (
+    GuardLiftingPass(),
+    CopyPropagationPass(),
 )
 
 
@@ -68,41 +90,39 @@ class GlamExecutor:
             CORE_STATIC_WITH_OPT_PIPELINE if optimize else CORE_STATIC_PIPELINE
         )
         self.source_program = GlamParser().parse_glam(program)
-        self.context = PassContext()
+        self.context = PassContext(self.source_program)
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )
         self.interpreter = GlamInterpreter()
 
-        self.compiled_cache: dict[RuntimeCacheKey, CompiledProgram] = {}
+        self.compiled_cache: dict[RuntimeCacheKey, asm.Function] = {}
 
-    def _compile(self, args: tuple) -> CompiledProgram:
+    def _compile(self, args: tuple) -> asm.Function:
         self.context.set_runtime_args(args)
-        core_program = run_pipeline(
-            CORE_RUNTIME_PIPELINE, self.core_program, self.context
+        program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
+        fills = self.context.get_result(FillAnalysisPass)
+        kernels = NotationLowerer()(
+            program,
+            self.context.get_result(LivenessAnalysisPass),
+            self.context.get_result(FTypeAnalysisPass),
+            self.context.get_result(ReductionInitAnalysis),
         )
-        program = LogicLowerer()(
-            core_program, args, self.context.get_result(LivenessAnalysisPass)
-        )
-        program = run_pipeline(LOGIC_RUNTIME_PIPELINE, program, self.context)
-        plan_kernels = JLLowerer()(
-            program, self.context.get_result(CrowsNestSchedulerPass)
-        )
-        eager_fills = self.context.get_result(FillAnalysisPass).eager_fills
-        eager_kernels = {
-            eager_id: EagerPlan(fill) for eager_id, fill in eager_fills.items()
+        kernels = {
+            block_id: self._run_notation_pipeline(kernel)
+            for block_id, kernel in kernels.items()
         }
-        return CompiledProgram(program, plan_kernels, eager_kernels)
+        return AssemblyLowerer()(program, kernels, fills.eager_fills)
+
+    def _run_notation_pipeline(self, kernel: NotationKernel) -> NotationKernel:
+        function = run_pipeline(NOTATION_PIPELINE, kernel.function, self.context)
+        return replace(kernel, function=function)
 
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)
         if key not in self.compiled_cache:
             compiled = self._compile(args)
             # Validate that the interpreter can run the compiled code
-            self.interpreter.validate_inputs(
-                compiled.program, *args, plan_kernels=compiled.plan_kernels
-            )
+            self.interpreter.validate_inputs(compiled, *args)
             self.compiled_cache[key] = compiled
-        compiled = self.compiled_cache[key]
-        self.program = compiled.program
-        return self.interpreter(compiled, *args)
+        return self.interpreter(self.compiled_cache[key], *args)

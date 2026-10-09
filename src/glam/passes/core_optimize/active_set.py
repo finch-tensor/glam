@@ -35,7 +35,7 @@ from typing import Any
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
-from ...ir.glam_nodes import (
+from ...ir.core_nodes import (
     Access,
     Alias,
     Body,
@@ -107,7 +107,9 @@ class ActiveSetPass(Pass[Function]):
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
             return program
-        return replace(program, body=Body(self._rewrite(program.body.bodies)))
+        program = replace(program, body=Body(self._rewrite(program.body.bodies)))
+        context.rebuild_cfg(program)
+        return program
 
     def _mark_active_set_eligible_stmt(
         self, bodies: tuple[Node, ...], in_loop: bool

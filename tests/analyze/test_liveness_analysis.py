@@ -1,10 +1,10 @@
-from glam.passes.cfg_builder import glam_build_cfg
+from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_analyze.liveness_analysis import (
     LivenessAnalysis,
     LivenessAnalysisPass,
 )
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.glam_nodes import Alias
+from glam.ir.core_nodes import Alias
 from glam.passes.passes import PassContext
 
 
@@ -19,7 +19,7 @@ def test_liveness_tracks_einsum_uses_and_definitions():
         """
     )
 
-    cfg = glam_build_cfg(function)
+    cfg = CoreCFGBuilder.build(function)
     analysis = LivenessAnalysis(cfg)
     analysis.analyze()
 
@@ -27,7 +27,7 @@ def test_liveness_tracks_einsum_uses_and_definitions():
     assert set(analysis.output_states[function_entry.id]) == {Alias("A"), Alias("B")}
 
 
-def test_liveness_pass_records_live_out_by_first_statement():
+def test_liveness_pass_records_live_out_by_block():
     function = GlamParser().parse_glam(
         """
         function f(A, B)
@@ -38,9 +38,10 @@ def test_liveness_pass_records_live_out_by_first_statement():
         """
     )
 
-    context = PassContext()
+    context = PassContext(function)
     assert LivenessAnalysisPass().run(function, context) is function
 
-    first_statement = function.body.bodies[0]
+    # Both Einsums are in the block after the entry.
+    function_entry = context.cfg.entry_block.successors[0]
     live_out = context.get_result(LivenessAnalysisPass)
-    assert live_out[id(first_statement)] == {Alias("D")}
+    assert live_out[function_entry.id] == {Alias("D")}
