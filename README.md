@@ -87,3 +87,24 @@ and every variant matches SciPy's result.
 | Manual active-set GLAM | 1.98 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.
+
+### BFS
+
+`benchmarking/bfs/glam_kernel.py` runs a level-synchronous BFS on SuiteSparse
+SNAP/soc-Epinions1, made undirected (75888 nodes, 811480 non-zeros), from
+source 0. The search takes 9 iterations. Times are over 5 runs after warmup,
+and both versions match SciPy's result.
+`benchmarking/bfs/handwritten_kernel.jl` is the push-pull Finch BFS from
+GlamBenchmarks, run on the same graph.
+
+| Variant | Mean | Min |
+|---|---|---|
+| SciPy BFS | 20.52 ms | |
+| GLAM BFS | 6.27 ms | 2.56 ms |
+| Handwritten push-pull BFS (Finch) | 1.01 ms | 0.95 ms |
+
+GLAM's mean is skewed by an occasional slow run of about 15 ms which need to
+be debugged further.
+
+Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
+`julia benchmarking/bfs/handwritten_kernel.jl`.
