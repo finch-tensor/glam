@@ -8,6 +8,7 @@ from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
 from .passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
 from .passes.core_analyze.fill_analysis import FillAnalysisPass
+from .passes.core_analyze.ftype_analysis import FTypeAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
@@ -52,6 +53,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
 CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     ReductionInitAnalysis(),
     FillAnalysisPass(),
+    FTypeAnalysisPass(),
 )
 
 
@@ -89,9 +91,8 @@ class GlamExecutor:
         fills = self.context.get_result(FillAnalysisPass)
         kernels = NotationLowerer()(
             program,
-            args,
             self.context.get_result(LivenessAnalysisPass),
-            fills.block_arg_fills,
+            self.context.get_result(FTypeAnalysisPass),
             self.context.get_result(ReductionInitAnalysis),
         )
         return AssemblyLowerer()(program, kernels, fills.eager_fills)

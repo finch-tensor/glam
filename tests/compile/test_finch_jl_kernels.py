@@ -12,6 +12,7 @@ from glam.ir.core_nodes import (
     Index,
     Literal,
 )
+from glam.passes.core_analyze.ftype_analysis import block_ftypes
 
 
 def test_block_compiler_compiles_blocks_for_dynamic_fills():
@@ -27,7 +28,7 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
     compiled, _ = NotationLowerer().compile_block(
-        block, (B,), {A: argument.ftype}, (None,)
+        block, (B,), block_ftypes(block, (None,), {A: argument.ftype}), (None,)
     )
 
     # A fill computed from a dynamic fill is dynamic.

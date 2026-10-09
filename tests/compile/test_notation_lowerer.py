@@ -15,6 +15,7 @@ from glam.ir.core_nodes import (
     InplaceEinsum,
     Literal,
 )
+from glam.passes.core_analyze.ftype_analysis import block_ftypes
 from glam.passes.core_analyze.reduction_init_analysis import statement_inits
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 
@@ -28,7 +29,8 @@ def _lower(*bodies, produces, arguments):
     bodies = remove_read_write_overlap(bodies)
     types = {alias: ftype.element_type for alias, ftype in arguments.items()}
     inits = statement_inits(bodies, types)
-    lowered = BlockNotationLowerer()(bodies, produces, arguments, inits)
+    ftypes = block_ftypes(bodies, inits, arguments)
+    lowered = BlockNotationLowerer()(bodies, produces, ftypes, inits)
     (function,) = lowered.module.funcs
     slots = {
         stmt.rhs: stmt.lhs

@@ -9,30 +9,16 @@ Einsum is lowered to a loop nest whose loop order keeps reads concordant.
 
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass
 from typing import Any
 
-import numpy as np
 from finch import finch_notation as ntn
-from finch.algebra import (
-    AbstractFill,
-    FType,
-    StaticFill,
-    Tensor,
-    TensorFType,
-    TupleFType,
-    ffuncs,
-    ftype,
-    is_dynamic,
-)
+from finch.algebra import TensorFType, ffuncs, is_dynamic
 from finch.autoschedule.loop_orderer import CycleInFields, toposort
-from finch.codegen import NumpyBufferFType
 from finch.compile.lower import make_extent
 from finch.compile_jl import FinchJLCompiler
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
-from finch.tensor import BufferizedNDArrayFType
 
 from ..backend.runtime import JL_RUNTIME
 from ..ir.assembly_nodes import OpaqueFinchKernel
@@ -51,12 +37,8 @@ from ..ir.einsum_properties import (
     block_arguments,
     expression_idxs,
     expression_reads,
-    merge_dim_type,
     shape_vars,
-    statement_dims,
-    statement_fill,
 )
-from ..ir.glam_op import is_eager_einsum
 from ..passes.cfg_builder import CoreCFGBuilder
 
 
@@ -76,44 +58,6 @@ class LoweredBlock:
     produced: tuple[Alias, ...]
     produced_ftypes: dict[Alias, TensorFType]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
-
-
-# A statement of a block together with its reduction init, or None if it
-# doesn't reduce.
-_Statement = tuple[Einsum | InplaceEinsum, Any]
-
-
-def _dense_ftype(
-    fill: AbstractFill, shape_type: tuple[FType | None, ...]
-) -> TensorFType:
-    """The format of a tensor a block defines."""
-    fill_ftype = ftype(fill.dtype if isinstance(fill, np.ndarray) else fill)
-    dims = tuple(ftype(np.intp) if dim is None else dim for dim in shape_type)
-    return BufferizedNDArrayFType(
-        buffer_type=NumpyBufferFType(fill_ftype),
-        ndim=len(dims),
-        dimension_type=TupleFType.from_tuple(dims),
-        fill_value=fill,
-    )
-
-
-def _defined_ftypes(
-    statements: tuple[_Statement, ...], arguments: dict[Alias, TensorFType]
-) -> dict[Alias, TensorFType]:
-    """The formats of the arguments and of the tensors statements define. A
-    tensor takes the fill of the last Einsum that writes it."""
-    fills = {alias: ftype.fill_value for alias, ftype in arguments.items()}
-    shape_types = {alias: ftype.shape_type for alias, ftype in arguments.items()}
-    for statement, init in statements:
-        fills[statement.tns] = statement_fill(statement, init, fills)
-        if isinstance(statement, Einsum):
-            shape_types[statement.tns] = statement_dims(
-                statement, merge_dim_type, shape_types
-            )
-    ftypes = dict(arguments)
-    for alias in shape_types.keys() - arguments.keys():
-        ftypes[alias] = _dense_ftype(fills[alias], shape_types[alias])
-    return ftypes
 
 
 def _accesses(expression: Expression) -> list[Access]:
@@ -267,19 +211,22 @@ class BlockNotationLowerer:
         self,
         block: tuple[Einsum | InplaceEinsum, ...],
         produces: tuple[Alias, ...],
-        arguments: dict[Alias, TensorFType],
+        ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],
     ) -> LoweredBlock:
         """Lower block.
 
         block: statements of the block to lower
         produces: aliases the kernel returns
-        arguments: format of each alias the block reads before defining it
+        ftypes: format of each alias the block reads before defining it,
+                followed by those of the aliases it defines, as computed by
+                block_ftypes
         inits: init of each Einsum of the block that reduces, and None for
                the others, as computed by statement_inits
         """
         statements = tuple(zip(block, inits, strict=True))
-        self.ftypes = _defined_ftypes(statements, arguments)
+        self.ftypes = dict(ftypes)
+        arguments = {alias: ftypes[alias] for alias in block_arguments(block, produces)}
 
         args: dict[Alias, ntn.Variable] = {}
         prologue: list[ntn.NotationStatement] = []
@@ -337,125 +284,59 @@ class NotationLowerer:
 
     def __init__(self):
         self.compiler = FinchJLCompiler(JL_RUNTIME)
-        # The ftype of each alias defined so far. Statements are visited in
-        # reverse postorder, so an alias is defined before the blocks that read it.
-        self.tensor_ftypes: dict[Alias, TensorFType] = {}
-        self.block_arg_fills: dict[str, dict[Alias, AbstractFill]] = {}
 
     def compile_block(
         self,
         block: tuple[Einsum | InplaceEinsum, ...],
         produces: tuple[Alias, ...],
-        arguments: dict[Alias, TensorFType],
+        ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],
     ) -> tuple[OpaqueFinchKernel, dict[Alias, TensorFType]]:
         """Compile the statements of block, which returns the aliases in
-        produces, for the ftypes of the aliases it reads before defining, and
-        the inits of its Einsums.
+        produces, for the ftypes of the aliases it reads and defines, and the
+        inits of its Einsums.
 
         Returns the kernel and the ftypes of the aliases it produces.
         """
-        lowered = BlockNotationLowerer()(block, produces, arguments, inits)
+        lowered = BlockNotationLowerer()(block, produces, ftypes, inits)
         lib = self.compiler(lowered.module)
         compiled = OpaqueFinchKernel(
             lib.main,
             lowered.arguments,
-            tuple(arguments),
+            block_arguments(block, produces),
             lowered.produced,
             lowered.shape_vars,
         )
         return compiled, lowered.produced_ftypes
 
-    def _block_arguments(
-        self,
-        block_id: str,
-        block: tuple[Einsum | InplaceEinsum, ...],
-        produces: tuple[Alias, ...],
-    ) -> dict[Alias, TensorFType]:
-        arguments = {
-            alias: self.tensor_ftypes[alias]
-            for alias in block_arguments(block, produces)
-        }
-        for alias, fill in self.block_arg_fills.get(block_id, {}).items():
-            known_fill = arguments[alias].fill_value
-            if isinstance(fill, StaticFill) and known_fill != fill:
-                warnings.warn(
-                    f"{alias.name} has fill {known_fill!r}, but fill analysis "
-                    f"expects {fill!r}; compiling with the expected fill",
-                    stacklevel=2,
-                )
-            arguments[alias] = arguments[alias].with_fill(fill)
-        return arguments
-
-    def _eager_ftype(self, op, args: tuple[Expression, ...], ndim: int) -> TensorFType:
-        """The ftype of an eager-only result; eager Finch operations return
-        dense BufferizedNDArray tensors."""
-        types, fills = [], []
-        for arg in args:
-            match arg:
-                case Literal(value):
-                    types.append(ftype(value))
-                    fills.append(StaticFill(value))
-                case Access(alias, _):
-                    types.append(self.tensor_ftypes[alias].element_type)
-                    fills.append(self.tensor_ftypes[alias].fill_value)
-        return BufferizedNDArrayFType(
-            buffer_type=NumpyBufferFType(op.element_type(tuple(types))),
-            ndim=ndim,
-            dimension_type=TupleFType.from_tuple((ftype(np.intp),) * ndim),
-            fill_value=op.infer_fill_value_from_args(tuple(fills)),
-        )
-
     def __call__(
         self,
         program: Function,
-        args: tuple[Tensor, ...],
         live_out: dict[str, frozenset[Alias]],
-        block_arg_fills: dict[str, dict[Alias, AbstractFill]],
+        block_ftypes: dict[str, dict[Alias, TensorFType]],
         block_inits: dict[str, tuple[Any, ...]],
     ) -> dict[str, OpaqueFinchKernel]:
         """Compile the kernel blocks of program
 
         program: program whose blocks to compile
-        args: runtime input tensors
         live_out: result of LivenessAnalysisPass
-        block_arg_fills: result of FillAnalysisPass, mapping each block to
-                         the fills of its arguments
+        block_ftypes: result of FTypeAnalysisPass, mapping each block to the
+                      ftypes of the aliases it reads and defines
         block_inits: result of ReductionInitAnalysis, mapping each block to
                      the inits of its Einsums
 
         Returns the kernel of each kernel block, keyed by the block's id.
         """
-        self.tensor_ftypes = {
-            alias: arg.ftype for alias, arg in zip(program.args, args, strict=True)
-        }
-        self.block_arg_fills = block_arg_fills
         kernels: dict[str, OpaqueFinchKernel] = {}
-        # Blocks are compiled in reverse postorder, so an alias is defined before
-        # the blocks that read it.
-        for block in CoreCFGBuilder.build(program).reverse_postorder():
+        for block in CoreCFGBuilder.build(program).blocks.values():
             if CoreCFGBuilder.is_kernel_block(block):
-                statements = tuple(block.statements)
                 produces = tuple(
                     sorted(live_out[block.id], key=lambda alias: alias.name)
                 )
-                kernels[block.id], produced_ftypes = self.compile_block(
-                    statements,
+                kernels[block.id], _ = self.compile_block(
+                    tuple(block.statements),
                     produces,
-                    self._block_arguments(block.id, statements, produces),
+                    block_ftypes[block.id],
                     block_inits[block.id],
                 )
-                # TODO: we really should be doing dataflow analysis for ftypes,
-                # what we are doing with our current approach assumes that
-                # ftypes from multiple branches for the same alias are the same
-                # which may not be true.
-                self.tensor_ftypes.update(produced_ftypes)
-            for statement in block.statements:
-                match statement:
-                    case Einsum(_, alias, idxs, Call(Literal(op), args)) if (
-                        is_eager_einsum(statement)
-                    ):
-                        self.tensor_ftypes[alias] = self._eager_ftype(
-                            op, args, len(idxs)
-                        )
         return kernels
