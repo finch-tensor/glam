@@ -23,7 +23,8 @@ Then in block B2 we actually introduce active sets:
     X_prev[idxs] = X[idxs]
     active_result[out] f= g(args with each X replaced by its active set)
     A_new[out] f= g(where(active_result[out] != val1, val2, val1), args...)
-    A[out] = where(active_result[out] != val1, A_new[out], A[out])
+    A_merged[out] = where(active_result[out] != val1, A_new[out], A[out])
+    A[out] = A_merged[out]
 """
 
 from __future__ import annotations
@@ -230,10 +231,12 @@ class ActiveSetPass(Pass[Function]):
         statements.append(
             Einsum(f_op, new, out, Call(g_op, (mask, *call.args)))
         )
+        # The merge reads A, so it writes a fresh alias which is copied back.
+        merged = Alias(gensym(f"{statement.tns.name}_merged"))
         statements.append(
             Einsum(
                 overwrite,
-                statement.tns,
+                merged,
                 out,
                 Call(
                     Literal(ffuncs.where),
@@ -241,4 +244,5 @@ class ActiveSetPass(Pass[Function]):
                 ),
             )
         )
+        statements.append(Einsum(overwrite, statement.tns, out, Access(merged, out)))
         return statements
