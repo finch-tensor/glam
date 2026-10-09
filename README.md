@@ -7,7 +7,7 @@ GLAM is domain-specific language for representing graph algorithms using control
 A GLAM program is built from `while` loops, `if`/`else` branches, `break`,
 `continue`, `return`, and einsum statements. 
 
-Each einsum statement is one of three kinds, decided by its assignment operator and by how the indices on the left-hand side (`lhs_idxs`) compare to the indices that appear on the right-hand side (`rhs_idxs`). All operations within einsum statements are pointwise.
+Each einsum statement is one of three kinds, decided by its assignment operator and by how the indices on the left-hand side (`lhs_idxs`) compare to the indices that appear on the right-hand side (`rhs_idxs`).
 
 | Kind | Form | Indices |
 | --- | --- | --- |
