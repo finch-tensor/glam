@@ -2,8 +2,18 @@ import pytest
 from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
-from glam.frontend.lark.parser import GlamParser, glam_operations
-from glam.ir.core_nodes import Break, Call, Continue, Einsum, Function, IfElse, Return, While
+from glam.frontend.lark.parser import GlamParser, SemanticError, glam_operations
+from glam.ir.core_nodes import (
+    Break,
+    Call,
+    Continue,
+    Einsum,
+    Function,
+    IfElse,
+    InplaceEinsum,
+    Return,
+    While,
+)
 from glam.ir.glam_op import arange, full
 
 
@@ -108,3 +118,34 @@ def test_parser_uses_defined_operations_for_tensor_constructors():
     assert arange_assignment.arg.op.val is glam_operations["arange"]
     assert full_assignment.arg.op.val is full
     assert arange_assignment.arg.op.val is arange
+
+
+def test_parser_builds_in_place_updates_over_the_same_indices():
+    program = GlamParser().parse_glam(
+        """
+        function f(D, E, G)
+            D[i, j] min= E[j, i]
+            D[i, j] min= D[i, k] + G[k, j]
+            D[i, j] min= E[i]
+            return D
+        end
+        """
+    )
+
+    in_place, reduction, broadcast, _ = program.body.bodies
+    assert isinstance(in_place, InplaceEinsum)
+    assert in_place.op.val is ffuncs.min
+    assert type(reduction) is Einsum
+    assert type(broadcast) is Einsum
+
+
+def test_parser_rejects_in_place_updates_of_undefined_tensors():
+    with pytest.raises(SemanticError):
+        GlamParser().parse_glam(
+            """
+            function f(E)
+                D[i] min= E[i]
+                return D
+            end
+            """
+        )

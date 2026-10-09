@@ -16,6 +16,7 @@ from ...ir.core_nodes import (
     Expression,
     Function,
     IfElse,
+    InplaceEinsum,
     Literal,
     Node,
     Return,
@@ -142,12 +143,14 @@ class EagerExprHoisting(Pass[Function]):
                     statements.append(statement)
                     falls_through = False
 
-                case Einsum(op, tensor, indices, expression):
+                case Einsum(op, tensor, indices, expression) | InplaceEinsum(
+                    op, tensor, indices, expression
+                ):
                     expression, eager_args = self._hoist_eager_calls(
                         expression, indices
                     )
                     statements.extend(eager_args)
-                    statements.append(Einsum(op, tensor, indices, expression))
+                    statements.append(type(statement)(op, tensor, indices, expression))
 
                 case _:
                     raise NotImplementedError(

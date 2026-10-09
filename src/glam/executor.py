@@ -22,9 +22,6 @@ from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
-from .passes.core_optimize.inplace_einsum_conversion import (
-    InplaceEinsumConversionPass,
-)
 from .passes.notation_optimize.copy_propagation import CopyPropagationPass
 from .passes.notation_optimize.guard_lifting import GuardLiftingPass
 from .passes.passes import Pass, PassContext, run_pipeline
@@ -40,8 +37,6 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     *NORMALIZATION_PIPELINE,
     CopyPropagation(),
     DeadCodeEliminationPass(),
-    LivenessAnalysisPass(),
-    InplaceEinsumConversionPass(),
     LoopOrderingPass(),
     LivenessAnalysisPass(),
 )
@@ -54,8 +49,6 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     ActiveSetPass(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
-    LivenessAnalysisPass(),
-    InplaceEinsumConversionPass(),
     LoopOrderingPass(),
     LivenessAnalysisPass(),
 )

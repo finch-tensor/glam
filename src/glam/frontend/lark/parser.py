@@ -341,9 +341,17 @@ class GlamParser:
                 [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
             ):
                 arg = self._parse_einsum_expr(expr_node)
-                self.defined_variables.add(tns.value)
                 op = self._make_operator(reduction_ops, op_token)
-                return self._make_einsum(op, tns, idxs, arg)
+                einsum = self._make_einsum(op, tns, idxs, arg)
+                # Without reduced or broadcast indices, op= updates tns in place.
+                if arg.get_idxs() == set(einsum.idxs):
+                    if tns.value not in self.defined_variables:
+                        raise SemanticError(
+                            f"Undefined variable {tns.value} in in-place update"
+                        )
+                    return glm.InplaceEinsum(*einsum.children)
+                self.defined_variables.add(tns.value)
+                return einsum
 
             case _:
                 raise SyntaxError(

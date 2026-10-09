@@ -133,12 +133,12 @@ def test_executor_runs_bellman_ford_with_compiled_blocks():
         assert finch.to_numpy(result).tolist() == expected
 
 
-def test_executor_folds_reductions_into_in_place_updates():
+def test_executor_runs_in_place_updates():
     executor = GlamExecutor(
         """
         function f(D, G)
             relaxed[j] min= D[i] + G[i, j]
-            D[j] = min(D[j], relaxed[j])
+            D[j] min= relaxed[j]
             return D
         end
         """

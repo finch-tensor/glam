@@ -8,8 +8,7 @@ becomes E[j] = min(D[j] + 1, D[j]).
 
 X[idxs] = arg is inlined when arg has exactly the indices idxs, X appears
 only there and in one later read X[idxs], and nothing in between overwrites
-what arg reads. Intermediates which reduce are left in place: they are folded
-into in-place updates by InplaceEinsumConversionPass, and otherwise need a
+what arg reads. Intermediates which reduce are left in place: they need a
 loop nest of their own.
 """
 

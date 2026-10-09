@@ -253,8 +253,8 @@ class Einsum(Tree):
 class InplaceEinsum(Tree):
     """Fold an expression into the current values of indexed tensor storage.
 
-    X[idxs] <<op>>= arg is X[idxs] = op(X[idxs], arg reduced with op over the
-    indices of arg that idxs lacks).
+    X[idxs] <<op>>= arg is X[idxs] = op(X[idxs], arg), where arg has exactly
+    the indices idxs.
     """
 
     op: Literal
