@@ -16,7 +16,7 @@ from glam.ir.assembly_nodes import kernels
 # is unreachable. GLAM has no choose reduction, so the frontier update uses
 # or, which matches choose(false) on booleans. Summing booleans infers a
 # boolean result, so the frontier is scaled by 1 to count it as integers.
-BFS = """
+BFS_PUSH_ONLY = """
 function bfs(G, n, source)
     visited[i] = full(n[], False)
     frontier[i] = full(n[], False)
@@ -35,10 +35,40 @@ function bfs(G, n, source)
 end
 """
 
+BFS_PUSH_PULL = """
+function bfs(G, n, source)
+    G_T[i, j] = G[j, i]
+    visited[i] = full(n[], False)
+    frontier[i] = full(n[], False)
+    frontier[i] = where(equal(arange(n[]), source[]), True, frontier[i])
+    level[i] = full(n[], 0)
+    level_idx[] = 1
+    fnz_count[] = 1
+    while fnz_count[] > 0
+        level[i] = level[i] | (frontier[i] * level_idx[])
+        visited[i] = visited[i] or frontier[i]
+        if fnz_count[] / n[] > 0.01
+            frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
+        else
+            frontier[j] or= frontier[i] and G[i, j] and not visited[j]
+        end
+        fnz_count[] += frontier[i] * 1
+        level_idx[] = level_idx[] + 1
+    end
+    return level
+end
+"""
 
-def bfs(G, n, source=0):
-    """Run the parsed GLAM BFS program."""
-    executor = GlamExecutor(BFS)
+
+def bfs_push_only(G, n, source=0):
+    """Run the parsed GLAM push-only BFS program."""
+    executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
+    return executor(G, ft.Scalar(n), ft.ConstantScalar(source))
+
+
+def bfs_push_pull(G, n, source=0):
+    """Run the parsed GLAM push-pull BFS program."""
+    executor = GlamExecutor(BFS_PUSH_PULL, optimize=False)
     return executor(G, ft.Scalar(n), ft.ConstantScalar(source))
 
 
@@ -84,7 +114,9 @@ def dump_kernels(executor, out_dir):
     print(f"  Dumped Finch Julia kernels to {out_dir}")
 
 
-def benchmark_variant(name, kernel, program, G, n, source, kernel_dump_dir=None):
+def benchmark_variant(
+    name, kernel, program, G, n, source, kernel_dump_dir=None, optimize=False
+):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
     print(f"{name} GLAM BFS")
@@ -98,7 +130,7 @@ def benchmark_variant(name, kernel, program, G, n, source, kernel_dump_dir=None)
 
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
-    executor = GlamExecutor(program)
+    executor = GlamExecutor(program, optimize=optimize)
     args = (G, ft.Scalar(n), ft.ConstantScalar(source))
     executor(*args)
     if kernel_dump_dir is not None:
@@ -138,22 +170,39 @@ def run_benchmark(kernel_dump_dir=None):
     iters = int(scipy_levels.max())
     print(f"  BFS runs {iters} iterations (source node {source})\n")
 
-    arr_glam, mean_glam, min_glam = benchmark_variant(
-        "Standard", bfs, BFS, G, n, source, kernel_dump_dir=kernel_dump_dir
-    )
-
-    glam_vs_scipy = np.array_equal(arr_glam, scipy_levels)
+    variants = [
+        ("Push-only", "push_only", bfs_push_only, BFS_PUSH_ONLY),
+        ("Push-pull", "push_pull", bfs_push_pull, BFS_PUSH_PULL),
+    ]
+    results = []
+    for name, dir_name, kernel, program in variants:
+        dump_dir = None
+        if kernel_dump_dir is not None:
+            dump_dir = Path(kernel_dump_dir) / dir_name
+        arr_glam, mean_glam, min_glam = benchmark_variant(
+            name,
+            kernel,
+            program,
+            G,
+            n,
+            source,
+            kernel_dump_dir=dump_dir,
+            optimize=False,
+        )
+        matches = np.array_equal(arr_glam, scipy_levels)
+        results.append((name, mean_glam, min_glam, matches))
 
     print("=" * 70)
     print("Summary")
     print("=" * 70)
     print(f"  {'SciPy BFS:':<38} {scipy_time:8.2f} ms")
-    print(
-        f"  {f'GLAM BFS ({iters} iters):':<38} {mean_glam:8.2f} ms "
-        f"(min: {min_glam:.2f} ms)"
-    )
-    print(f"  {'  Per-iteration average:':<38} {mean_glam / iters:8.3f} ms")
-    print(f"  {'GLAM BFS matches SciPy:':<38} {str(glam_vs_scipy):>8}")
+    for name, mean_glam, min_glam, matches in results:
+        print(
+            f"  {f'GLAM {name} BFS ({iters} iters):':<38} {mean_glam:8.2f} ms "
+            f"(min: {min_glam:.2f} ms)"
+        )
+        print(f"  {'  Per-iteration average:':<38} {mean_glam / iters:8.3f} ms")
+        print(f"  {'  Matches SciPy:':<38} {str(matches):>8}")
     print("=" * 70)
 
 
@@ -162,9 +211,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--dump-kernels",
         nargs="?",
-        const=str(Path(__file__).parent / "kernels" / "standard"),
+        const=str(Path(__file__).parent / "kernels"),
         default=None,
         metavar="DIR",
-        help="write the Finch Julia kernels of the BFS program to DIR",
+        help="write the Finch Julia kernels of each BFS program under DIR",
     )
     run_benchmark(kernel_dump_dir=parser.parse_args().dump_kernels)
