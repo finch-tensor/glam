@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ...ir.core_nodes import Alias, Function, Node
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 from .liveness_analysis import get_definitions_in_stmt, get_variables_in_stmt
 from .loop_analysis import Loop, LoopAnalysisPass, LoopInfo
 
@@ -48,7 +48,7 @@ def compute_loop_dependence(loop_info: LoopInfo) -> LoopDependenceInfo:
 class LoopDependenceAnalysisPass(Pass[Function]):
     """Pass that records the loop dependent arguments of statements in loops."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         loop_info = context.get_result(LoopAnalysisPass)
         context.set_result(self, compute_loop_dependence(loop_info))
         return program

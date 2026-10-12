@@ -10,12 +10,12 @@ from glam.passes.core_analyze.ftype_analysis import FTypeAnalysisPass
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
-from glam.passes.passes import PassContext, run_pipeline
+from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 def _analyze(source: str, *args):
     source_program = GlamParser().parse_glam(source)
-    context = PassContext(source_program, args)
+    context = GlamPassContext(source_program, args)
     run_pipeline(
         (
             EagerExprHoisting(),

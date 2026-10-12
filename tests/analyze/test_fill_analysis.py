@@ -7,14 +7,14 @@ from glam.passes.core_analyze.reduction_init_analysis import ReductionInitAnalys
 from glam.passes.core_analyze.fill_analysis import FillAnalysis
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
-from glam.passes.passes import PassContext, run_pipeline
+from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 def _analyze(source: str, *args):
     """Find the kernel blocks of source as the runtime does, then analyze it.
     Block results are keyed by block id."""
     source_program = GlamParser().parse_glam(source)
-    context = PassContext(source_program, args)
+    context = GlamPassContext(source_program, args)
     function = run_pipeline(
         (
             EagerExprHoisting(),

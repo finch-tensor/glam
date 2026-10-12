@@ -23,8 +23,16 @@ from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
-from .passes.notation_optimize.insert_loop_guards import InsertLoopGuardsPass
-from .passes.passes import Pass, PassContext, run_pipeline
+from .passes.notation_analyze.reaching_definitions import ReachingDefinitionsPass
+from .passes.notation_optimize.loop_invariant_code_motion import (
+    LoopInvariantCodeMotionPass,
+)
+from .passes.passes import (
+    GlamPassContext,
+    NotationPassContext,
+    Pass,
+    run_pipeline,
+)
 
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
@@ -63,7 +71,8 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 # Run on the Finch Notation function of each kernel block independently.
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (
-    InsertLoopGuardsPass(),
+    ReachingDefinitionsPass(),
+    LoopInvariantCodeMotionPass(),
 )
 
 
@@ -87,7 +96,7 @@ class GlamExecutor:
             CORE_STATIC_WITH_OPT_PIPELINE if optimize else CORE_STATIC_PIPELINE
         )
         self.source_program = GlamParser().parse_glam(program)
-        self.context = PassContext(self.source_program)
+        self.context = GlamPassContext(self.source_program)
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )
@@ -112,7 +121,10 @@ class GlamExecutor:
         return AssemblyLowerer()(program, kernels, fills.eager_fills)
 
     def _run_notation_pipeline(self, kernel: NotationKernel) -> NotationKernel:
-        function = run_pipeline(NOTATION_PIPELINE, kernel.function, self.context)
+        # Each kernel gets its own context, so no pass sees the results of
+        # another kernel.
+        context = NotationPassContext()
+        function = run_pipeline(NOTATION_PIPELINE, kernel.function, context)
         return replace(kernel, function=function)
 
     def __call__(self, *args):

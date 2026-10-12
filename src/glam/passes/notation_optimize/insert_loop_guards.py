@@ -27,7 +27,7 @@ from finch.symbolic.simplification import (
     fold_literals,
 )
 
-from ..passes import Pass, PassContext
+from ..passes import Pass, NotationPassContext
 
 
 def _fold_where(node):
@@ -244,5 +244,5 @@ def insert_loop_guards(func: ntn.Function) -> ntn.Function:
 class InsertLoopGuardsPass(Pass[ntn.Function]):
     """Pass that guards loop bodies on reads that make them a no-op."""
 
-    def run(self, program: ntn.Function, context: PassContext) -> ntn.Function:
+    def run(self, program: ntn.Function, context: NotationPassContext) -> ntn.Function:
         return insert_loop_guards(program)

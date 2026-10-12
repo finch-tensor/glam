@@ -20,7 +20,7 @@ from dataclasses import replace
 from ...ir.core_nodes import Access, Alias, Body, Function
 from ..cfg_builder import CoreCFGBuilder
 from ..core_analyze.liveness_analysis import LivenessAnalysisPass
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 from ..utils import Statements, expression_idxs, single_reader, substitute
 
 
@@ -50,7 +50,7 @@ def inline_single_read_intermediates(
 
 
 class InlineSingleReadIntermediatesPass(Pass[Function]):
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         cfg = context.cfg
         live_out = context.get_result(LivenessAnalysisPass)
         rewritten = cfg.map_blocks(

@@ -1,7 +1,7 @@
 from glam.frontend.lark.parser import GlamParser
 from glam.passes.core_optimize.copy_propagation import CopyPropagation
 from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
-from glam.passes.passes import PassContext, run_pipeline
+from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 def _function(statements: str):
@@ -15,7 +15,7 @@ def _propagated(statements: str):
     return run_pipeline(
         (CopyPropagation(), DeadCodeEliminationPass()),
         function,
-        PassContext(function),
+        GlamPassContext(function),
     )
 
 

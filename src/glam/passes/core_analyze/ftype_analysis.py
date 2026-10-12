@@ -36,7 +36,7 @@ from ...ir.core_nodes import (
 )
 from ...ir.glam_op import is_eager_einsum
 from ..cfg_builder import CoreCFGBuilder
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 from ..utils import (
     block_arguments,
     merge_dim_type,
@@ -143,7 +143,7 @@ class FTypeAnalysisPass(Pass[Function]):
     LivenessAnalysisPass, ReductionInitAnalysis and FillAnalysisPass must run
     first."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         if context.args is None:
             raise ValueError("FTypeAnalysisPass needs runtime arguments")
         live_out = context.get_result(LivenessAnalysisPass)

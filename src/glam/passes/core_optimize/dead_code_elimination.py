@@ -20,7 +20,7 @@ from ..core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_stmt,
 )
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 
 
 def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list[Node]:
@@ -38,7 +38,7 @@ def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list
 
 
 class DeadCodeEliminationPass(Pass[Function]):
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         while True:
             liveness = LivenessAnalysis(context.cfg)
             liveness.analyze()

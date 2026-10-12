@@ -22,7 +22,7 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.glam_op import EagerGlamOp
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 
 EAGER_ALIAS_PREFIX = "eager"
 
@@ -155,7 +155,7 @@ class EagerExprHoisting(Pass[Function]):
                     )
         return tuple(statements), falls_through
 
-    def run(self, function: Function, context: PassContext) -> Function:
+    def run(self, function: Function, context: GlamPassContext) -> Function:
         bodies, _ = self._rewrite(function.body.bodies)
         function = Function(function.name, function.args, Body(bodies))
         context.rebuild_cfg(function)

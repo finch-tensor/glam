@@ -5,7 +5,7 @@ from glam.passes.core_analyze.liveness_analysis import (
 )
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import Alias
-from glam.passes.passes import PassContext
+from glam.passes.passes import GlamPassContext
 
 
 def test_liveness_tracks_einsum_uses_and_definitions():
@@ -38,7 +38,7 @@ def test_liveness_pass_records_live_out_by_block():
         """
     )
 
-    context = PassContext(function)
+    context = GlamPassContext(function)
     assert LivenessAnalysisPass().run(function, context) is function
 
     # Both Einsums are in the block after the entry.

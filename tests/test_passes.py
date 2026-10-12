@@ -1,7 +1,7 @@
 import pytest
 
 from glam.frontend.lark.parser import GlamParser
-from glam.passes.passes import Pass, PassContext, run_pipeline
+from glam.passes.passes import Pass, GlamPassContext, run_pipeline
 
 
 def _context():
@@ -12,19 +12,19 @@ def _context():
         end
         """
     )
-    return PassContext(function)
+    return GlamPassContext(function)
 
 
 class Append(Pass[tuple]):
     def __init__(self, item):
         self.item = item
 
-    def run(self, program: tuple, context: PassContext) -> tuple:
+    def run(self, program: tuple, context: GlamPassContext) -> tuple:
         return (*program, self.item)
 
 
 class Length(Pass[tuple]):
-    def run(self, program: tuple, context: PassContext) -> tuple:
+    def run(self, program: tuple, context: GlamPassContext) -> tuple:
         context.set_result(self, len(program))
         return program
 
