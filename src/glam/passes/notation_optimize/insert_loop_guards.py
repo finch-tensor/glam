@@ -6,10 +6,16 @@ enclosing loop is invariant there. If interpreting the body of the innermost
 loop the read depends on, with the read set to its tensor's fill, shows that
 every write in the body is a no-op, then the body only does work when the
 read differs from the fill. The body is then wrapped in if read != fill.
+
+Otherwise the body is interpreted assuming read != fill. That only gives
+concrete values to comparisons of the read with its fill, and to the read
+itself when it is boolean. If every write is then a no-op, the body is
+wrapped in if read == fill.
 """
 
 from __future__ import annotations
 
+import numpy as np
 from finch import finch_notation as ntn
 from finch.algebra import ffuncs, is_dynamic, is_identity
 from finch.algebra.fill import AbstractFill
@@ -58,20 +64,47 @@ def _substitute(node, target, val):
     return Rewrite(PostWalk(lambda x: val if x == target else None))(node)
 
 
-def _is_noop(stmt, read, fill):
-    """Whether stmt writes nothing when read equals fill."""
+_NOT_EQUAL_OPS = (ffuncs.ne, ffuncs.not_equal)
+_EQUAL_OPS = (ffuncs.eq, ffuncs.equal)
+
+
+def _assume_not_fill(node, read, fill):
+    """Fold what node knows about read when read != fill."""
+
+    def is_fill(x):
+        return isinstance(x, ntn.Literal) and x.val == fill.val
+
+    def fold_comparison(x):
+        match x:
+            case ntn.Call(ntn.Literal(op), (a, b)) if (
+                a == read and is_fill(b) or b == read and is_fill(a)
+            ):
+                if op in _NOT_EQUAL_OPS:
+                    return ntn.Literal(True)
+                if op in _EQUAL_OPS:
+                    return ntn.Literal(False)
+        return None
+
+    node = Rewrite(PostWalk(fold_comparison))(node)
+    if isinstance(fill.val, (bool, np.bool_)):
+        node = _substitute(node, read, ntn.Literal(not fill.val))
+    return node
+
+
+def _is_noop(stmt, assume):
+    """Whether stmt writes nothing, after assume rewrites its expressions."""
     match stmt:
         case ntn.Block(bodies):
-            return all(_is_noop(body, read, fill) for body in bodies)
+            return all(_is_noop(body, assume) for body in bodies)
         case ntn.Loop(_, _, body):
-            return _is_noop(body, read, fill)
+            return _is_noop(body, assume)
         case ntn.If(cond, body):
-            cond = _simplify(_substitute(cond, read, fill))
-            return cond == ntn.Literal(False) or _is_noop(body, read, fill)
+            cond = _simplify(assume(cond))
+            return cond == ntn.Literal(False) or _is_noop(body, assume)
         case ntn.Increment(ntn.Access(_, ntn.Update(op), _), rhs):
             # Finch may omit an init_write store of the fill, so the identity
             # check covers init_write too.
-            rhs = _simplify(_substitute(rhs, read, fill))
+            rhs = _simplify(assume(rhs))
             return isinstance(rhs, ntn.Literal) and is_identity(
                 op.result_type, rhs.val
             )
@@ -112,8 +145,8 @@ def _static_fill(read):
     return ntn.Literal(fill.value)
 
 
-def _is_guard(read, body, bound, guarded):
-    """Whether body can be guarded by read != fill."""
+def _guard_cond(read, body, bound, guarded):
+    """The condition under which body does work, or None."""
     access = read.arg
     idx_vars = {
         node
@@ -122,24 +155,27 @@ def _is_guard(read, body, bound, guarded):
         if isinstance(node, ntn.Variable)
     }
     if read in guarded or not idx_vars <= bound:
-        return False
+        return None
     fill = _static_fill(read)
-    return (
-        fill is not None
-        and not _modifies(body, access.tns)
-        and _is_noop(body, read, fill)
-    )
+    if fill is None or _modifies(body, access.tns):
+        return None
+    if _is_noop(body, lambda x: _substitute(x, read, fill)):
+        return ntn.Call(ntn.Literal(ffuncs.ne), (read, fill))
+    if _is_noop(body, lambda x: _assume_not_fill(x, read, fill)):
+        return ntn.Call(ntn.Literal(ffuncs.eq), (read, fill))
+    return None
 
 
 def _guard_body(body, bound, guarded):
     """Guard body, the region directly under a loop, and its inner loops."""
-    guards = []
+    guards = {}
     for read in _loop_reads(body):
-        if read not in guards and _is_guard(read, body, bound, guarded):
-            guards.append(read)
+        if read not in guards:
+            cond = _guard_cond(read, body, bound, guarded)
+            if cond is not None:
+                guards[read] = cond
     body = _insert(body, bound, guarded | frozenset(guards))
-    for read in reversed(guards):
-        cond = ntn.Call(ntn.Literal(ffuncs.ne), (read, _static_fill(read)))
+    for cond in reversed(guards.values()):
         body = ntn.If(cond, body)
     return body
 

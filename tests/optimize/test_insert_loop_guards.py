@@ -18,6 +18,8 @@ i, j = Index("i"), Index("j")
 BOOL_SCALAR = finch.asarray(np.array(True)).ftype
 BOOL_VECTOR = finch.asarray(np.array([True, False])).ftype
 BOOL_MATRIX = finch.asarray(np.ones((2, 2), dtype=bool)).ftype
+FLOAT_VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
+FLOAT_MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
 def _lower(*bodies, produces, arguments):
@@ -39,6 +41,21 @@ def _guards(function):
     return [node for node in PostOrderDFS(function) if isinstance(node, ntn.If)]
 
 
+def _outer_guard(function):
+    """The op, read slot and fill of the guard directly under the outer loop."""
+    (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    match outer.body:
+        case ntn.If(
+            ntn.Call(
+                ntn.Literal(op),
+                (ntn.Unwrap(ntn.Access(tns, ntn.Read(), (idx,))), ntn.Literal(fill)),
+            ),
+            ntn.Loop(),
+        ) if idx == outer.idx:
+            return op, tns, fill
+    raise AssertionError(f"Expected a guarded inner loop, got {outer.body}")
+
+
 def _push(x):
     """Y[j] or= x and A[i, j]."""
     return Einsum(
@@ -56,30 +73,62 @@ def test_guard_is_inserted_below_the_loop_the_read_depends_on():
         arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
     )
 
-    result = insert_loop_guards(function)
-
-    (outer,) = (n for n in result.body.bodies if isinstance(n, ntn.Loop))
-    match outer.body:
-        case ntn.If(
-            ntn.Call(
-                ntn.Literal(ffuncs.ne),
-                (ntn.Unwrap(ntn.Access(tns, ntn.Read(), (idx,))), ntn.Literal(fill)),
-            ),
-            ntn.Loop(),
-        ):
-            assert tns == slots[X]
-            assert idx == outer.idx
-            assert fill == False
-        case _:
-            raise AssertionError(f"Expected a guarded inner loop, got {outer.body}")
+    assert _outer_guard(insert_loop_guards(function)) == (
+        ffuncs.ne,
+        slots[X],
+        False,
+    )
 
 
-def test_no_guard_when_the_fill_does_not_make_the_update_a_noop():
+def test_boolean_read_guards_on_the_fill_when_its_negation_is_a_noop():
     negated = Call(Literal(ffuncs.logical_not), (Access(X, (i,)),))
-    function, _ = _lower(
+    function, slots = _lower(
         _push(negated),
         produces=(Y,),
         arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+    )
+
+    assert _outer_guard(insert_loop_guards(function)) == (
+        ffuncs.eq,
+        slots[X],
+        False,
+    )
+
+
+def test_comparison_with_the_fill_guards_on_the_fill():
+    """Y[j] or= where(X[i] != 0, False, A[i, j])."""
+    nonzero = Call(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
+    update = Einsum(
+        Literal(ffuncs.logical_or),
+        Y,
+        (j,),
+        Call(Literal(ffuncs.where), (nonzero, Literal(False), Access(A, (i, j)))),
+    )
+    function, slots = _lower(
+        update, produces=(Y,), arguments={X: FLOAT_VECTOR, A: BOOL_MATRIX}
+    )
+
+    assert _outer_guard(insert_loop_guards(function)) == (
+        ffuncs.eq,
+        slots[X],
+        0.0,
+    )
+
+
+def test_no_guard_when_neither_the_fill_nor_its_negation_is_a_noop():
+    """Y[j] += where(X[i] != 0, X[i], 1) * A[i, j]."""
+    nonzero = Call(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
+    scale = Call(
+        Literal(ffuncs.where), (nonzero, Access(X, (i,)), Literal(1.0))
+    )
+    update = Einsum(
+        Literal(ffuncs.add),
+        Y,
+        (j,),
+        Call(Literal(ffuncs.mul), (scale, Access(A, (i, j)))),
+    )
+    function, _ = _lower(
+        update, produces=(Y,), arguments={X: FLOAT_VECTOR, A: FLOAT_MATRIX}
     )
 
     assert _guards(insert_loop_guards(function)) == []
@@ -144,3 +193,23 @@ def test_guarded_push_step_matches_numpy():
     result = executor(finch.asarray(x), finch.asarray(a))
 
     assert finch.to_numpy(result).tolist() == (x @ a).astype(bool).tolist()
+
+
+def test_guarded_pull_step_matches_numpy():
+    executor = GlamExecutor(
+        """
+        function f(X, A, V)
+            Y[j] or= X[i] and A[j, i] and not V[j]
+            return Y
+        end
+        """
+    )
+    rng = np.random.default_rng(0)
+    x = rng.random(6) < 0.3
+    a = rng.random((6, 6)) < 0.4
+    v = rng.random(6) < 0.5
+
+    result = executor(finch.asarray(x), finch.asarray(a), finch.asarray(v))
+
+    expected = (a @ x).astype(bool) & ~v
+    assert finch.to_numpy(result).tolist() == expected.tolist()
