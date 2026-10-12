@@ -7,7 +7,6 @@ from scipy.sparse.csgraph import shortest_path
 
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
-from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
@@ -170,33 +169,6 @@ def benchmark_variant(
     return result, mean, min(times)
 
 
-def benchmark_julia_driver(G, G_T, n, source):
-    """Time glam_driver.jl, which runs the push-pull kernels from Julia."""
-    print("-" * 70)
-    print("Manual push-pull GLAM BFS, Julia driver")
-    print("-" * 70)
-    jl.include(str(Path(__file__).parent / "glam_driver.jl"))
-    G, G_T = G.raw_julia_obj, G_T.raw_julia_obj
-
-    def run():
-        # The driver overwrites its frontier, so each run gets a fresh one.
-        frontier = tensor_to_jl(sparse_frontier(n, source))
-        t0 = time.perf_counter()
-        level = jl.bfs_driver(G, G_T, frontier, n)
-        return level, (time.perf_counter() - t0) * 1000.0
-
-    level, jit_time = run()
-    print(f"  First run (JIT + execution): {jit_time:.2f} ms")
-    result = np.asarray(jl.Array(level))
-    times = [run()[1] for _ in range(5)]
-    mean = np.mean(times)
-    print(
-        f"  Execution time (5 runs): {mean:.2f} ms ± {np.std(times):.2f} ms "
-        f"(min: {min(times):.2f} ms)\n"
-    )
-    return result, mean, min(times)
-
-
 def run_benchmark(kernel_dump_dir=None):
     print("=" * 70)
     print("Benchmarking GLAM BFS on SuiteSparse SNAP/soc-Epinions1")
@@ -255,10 +227,6 @@ def run_benchmark(kernel_dump_dir=None):
         )
         matches = np.array_equal(arr_glam, scipy_levels)
         results.append((name, mean_glam, min_glam, matches))
-
-    arr_jl, mean_jl, min_jl = benchmark_julia_driver(G, G_T, n, source)
-    matches = np.array_equal(arr_jl, scipy_levels)
-    results.append(("Julia-driven push-pull", mean_jl, min_jl, matches))
 
     print("=" * 70)
     print("Summary")
