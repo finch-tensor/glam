@@ -16,9 +16,6 @@ from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
-from .passes.core_normalize.isolate_semiring_reductions import (
-    IsolateSemiringReductionsPass,
-)
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -32,7 +29,6 @@ from .passes.passes import Pass, PassContext, run_pipeline
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     EagerExprHoisting(),
-    IsolateSemiringReductionsPass(),
     InferInplaceOps(),
     RemoveReadWriteOverlapPass(),
 )
