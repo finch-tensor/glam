@@ -35,7 +35,7 @@ function bfs(G, n, source)
 end
 """
 
-BFS_PUSH_PULL = """
+BFS_MANUAL_PUSH_PULL = """
 function bfs(G, n, source)
     G_T[i, j] = G[j, i]
     visited[i] = full(n[], False)
@@ -68,7 +68,7 @@ def bfs_push_only(G, n, source=0):
 
 def bfs_push_pull(G, n, source=0):
     """Run the parsed GLAM push-pull BFS program."""
-    executor = GlamExecutor(BFS_PUSH_PULL, optimize=False)
+    executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
     return executor(G, ft.Scalar(n), ft.ConstantScalar(source))
 
 
@@ -172,7 +172,7 @@ def run_benchmark(kernel_dump_dir=None):
 
     variants = [
         ("Push-only", "push_only", bfs_push_only, BFS_PUSH_ONLY),
-        ("Push-pull", "push_pull", bfs_push_pull, BFS_PUSH_PULL),
+        ("Push-pull", "push_pull", bfs_push_pull, BFS_MANUAL_PUSH_PULL),
     ]
     results = []
     for name, dir_name, kernel, program in variants:
