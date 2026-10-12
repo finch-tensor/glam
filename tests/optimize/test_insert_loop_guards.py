@@ -1,0 +1,146 @@
+import finch
+import numpy as np
+from finch import finch_notation as ntn
+from finch.algebra import DynamicFill, ffuncs
+from finch.symbolic import PostOrderDFS, PostWalk, Rewrite
+
+from glam.compile.notation_lowerer import NotationLowerer
+from glam.executor import GlamExecutor
+from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Literal
+from glam.passes.core_analyze.ftype_analysis import block_ftypes
+from glam.passes.core_analyze.reduction_init_analysis import statement_inits
+from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
+from glam.passes.core_optimize.loop_ordering import order_loops
+from glam.passes.notation_optimize.insert_loop_guards import insert_loop_guards
+
+A, S, X, Y = Alias("A"), Alias("S"), Alias("X"), Alias("Y")
+i, j = Index("i"), Index("j")
+BOOL_SCALAR = finch.asarray(np.array(True)).ftype
+BOOL_VECTOR = finch.asarray(np.array([True, False])).ftype
+BOOL_MATRIX = finch.asarray(np.ones((2, 2), dtype=bool)).ftype
+
+
+def _lower(*bodies, produces, arguments):
+    bodies = order_loops(remove_read_write_overlap(bodies))
+    types = {alias: ftype.element_type for alias, ftype in arguments.items()}
+    inits = statement_inits(bodies, types)
+    ftypes = block_ftypes(bodies, inits, arguments)
+    function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
+    slots = {
+        stmt.rhs: stmt.lhs
+        for stmt in PostOrderDFS(function)
+        if isinstance(stmt, ntn.Unpack)
+    }
+    alias_slots = dict(zip(ftypes, (slots[a] for a in function.args)))
+    return function, alias_slots
+
+
+def _guards(function):
+    return [node for node in PostOrderDFS(function) if isinstance(node, ntn.If)]
+
+
+def _push(x):
+    """Y[j] or= x and A[i, j]."""
+    return Einsum(
+        Literal(ffuncs.logical_or),
+        Y,
+        (j,),
+        Call(Literal(ffuncs.logical_and), (x, Access(A, (i, j)))),
+    )
+
+
+def test_guard_is_inserted_below_the_loop_the_read_depends_on():
+    function, slots = _lower(
+        _push(Access(X, (i,))),
+        produces=(Y,),
+        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+    )
+
+    result = insert_loop_guards(function)
+
+    (outer,) = (n for n in result.body.bodies if isinstance(n, ntn.Loop))
+    match outer.body:
+        case ntn.If(
+            ntn.Call(
+                ntn.Literal(ffuncs.ne),
+                (ntn.Unwrap(ntn.Access(tns, ntn.Read(), (idx,))), ntn.Literal(fill)),
+            ),
+            ntn.Loop(),
+        ):
+            assert tns == slots[X]
+            assert idx == outer.idx
+            assert fill == False
+        case _:
+            raise AssertionError(f"Expected a guarded inner loop, got {outer.body}")
+
+
+def test_no_guard_when_the_fill_does_not_make_the_update_a_noop():
+    negated = Call(Literal(ffuncs.logical_not), (Access(X, (i,)),))
+    function, _ = _lower(
+        _push(negated),
+        produces=(Y,),
+        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+    )
+
+    assert _guards(insert_loop_guards(function)) == []
+
+
+def test_guard_on_a_read_without_loop_indices_wraps_the_loop_nest():
+    update = Einsum(
+        Literal(ffuncs.overwrite),
+        Y,
+        (i,),
+        Call(Literal(ffuncs.logical_and), (Access(S, ()), Access(X, (i,)))),
+    )
+    function, slots = _lower(
+        update, produces=(Y,), arguments={X: BOOL_VECTOR, S: BOOL_SCALAR}
+    )
+
+    result = insert_loop_guards(function)
+
+    (guard,) = (n for n in result.body.bodies if isinstance(n, ntn.If))
+    assert guard.cond.args[0].arg.tns == slots[S]
+    assert isinstance(guard.body, ntn.Loop)
+
+
+def test_no_guard_when_the_read_tensor_is_written_in_the_loop():
+    function, slots = _lower(
+        _push(Access(X, (i,))),
+        produces=(Y,),
+        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+    )
+    # Make the loop write the tensor it reads.
+    function = Rewrite(
+        PostWalk(lambda node: slots[X] if node == slots[Y] else None)
+    )(function)
+
+    assert _guards(insert_loop_guards(function)) == []
+
+
+def test_no_guard_on_a_dynamic_fill():
+    dynamic = finch.asarray(np.array([True, False])).with_fill(DynamicFill(False))
+    function, _ = _lower(
+        _push(Access(X, (i,))),
+        produces=(Y,),
+        arguments={X: dynamic.ftype, A: BOOL_MATRIX},
+    )
+
+    assert _guards(insert_loop_guards(function)) == []
+
+
+def test_guarded_push_step_matches_numpy():
+    executor = GlamExecutor(
+        """
+        function f(X, A)
+            Y[j] or= X[i] and A[i, j]
+            return Y
+        end
+        """
+    )
+    rng = np.random.default_rng(0)
+    x = rng.random(6) < 0.3
+    a = rng.random((6, 6)) < 0.4
+
+    result = executor(finch.asarray(x), finch.asarray(a))
+
+    assert finch.to_numpy(result).tolist() == (x @ a).astype(bool).tolist()

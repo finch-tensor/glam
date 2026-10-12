@@ -23,8 +23,7 @@ from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
-from .passes.notation_optimize.copy_propagation import CopyPropagationPass
-from .passes.notation_optimize.guard_lifting import GuardLiftingPass
+from .passes.notation_optimize.insert_loop_guards import InsertLoopGuardsPass
 from .passes.passes import Pass, PassContext, run_pipeline
 
 
@@ -64,8 +63,7 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 # Run on the Finch Notation function of each kernel block independently.
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (
-    # GuardLiftingPass(),
-    # CopyPropagationPass(),
+    InsertLoopGuardsPass(),
 )
 
 

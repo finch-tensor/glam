@@ -36,8 +36,7 @@ end
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G, n, source)
-    G_T[i, j] = G[j, i]
+function bfs(G, G_T, n, source)
     visited[i] = full(n[], False)
     frontier[i] = full(n[], False)
     frontier[i] = where(equal(arange(n[]), source[]), True, frontier[i])
@@ -66,10 +65,10 @@ def bfs_push_only(G, n, source=0):
     return executor(G, ft.Scalar(n), ft.ConstantScalar(source))
 
 
-def bfs_manual_push_pull(G, n, source=0):
+def bfs_manual_push_pull(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, ft.Scalar(n), ft.ConstantScalar(source))
+    return executor(G, G_T, ft.Scalar(n), ft.ConstantScalar(source))
 
 
 def load_soc_epinions1():
@@ -77,21 +76,28 @@ def load_soc_epinions1():
     mat = sio.mmread(mtx_path).tocsr()
     # Symmetrize, as GlamBenchmarks/graphs/run_graphs.jl does.
     mat = (mat + mat.T).astype(bool).tocsr()
+    n = mat.shape[0]
+    G = to_julia_tensor(mat)
+    G_T = to_julia_tensor(mat.T.tocsr())
+    return G, G_T, mat, n
+
+
+def to_julia_tensor(mat):
+    """Materialize a CSR matrix as a Julia-owned Dense(SparseList) tensor."""
     mat.sort_indices()
     # The Julia kernels use Int64 sparse coordinates.  SciPy commonly loads
     # Matrix Market data with Int32 indices, which otherwise produces a kernel
     # signature mismatch for the Dense(SparseList) representation.
     mat.indices = mat.indices.astype(np.int64, copy=False)
     mat.indptr = mat.indptr.astype(np.int64, copy=False)
-    n = mat.shape[0]
-
     # Materialize CSR as Dense(SparseList) with false implicit fill.
-    G = ft.FiberTensor.from_scipy_csr(mat)
+    tns = ft.FiberTensor.from_scipy_csr(mat)
     # Hand the kernels a tensor already in Julia, so no run pays for
-    # translating G. Julia owns this storage outright rather than leasing it
+    # translating it. Julia owns this storage outright rather than leasing it
     # from the runtime's pool, so releasing it is a no-op.
-    G = JuliaOwnedTensor(G.ftype, G.shape, lambda _: None, tensor_to_jl(G), False)
-    return G, mat, n
+    return JuliaOwnedTensor(
+        tns.ftype, tns.shape, lambda _: None, tensor_to_jl(tns), False
+    )
 
 
 def dump_kernels(executor, out_dir):
@@ -115,7 +121,7 @@ def dump_kernels(executor, out_dir):
 
 
 def benchmark_variant(
-    name, kernel, program, G, n, source, kernel_dump_dir=None, optimize=False
+    name, kernel, program, graphs, n, source, kernel_dump_dir=None, optimize=False
 ):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
@@ -124,14 +130,14 @@ def benchmark_variant(
 
     # Warmup / JIT compilation.
     t0 = time.perf_counter()
-    result = ft.to_numpy(kernel(G, n, source=source))
+    result = ft.to_numpy(kernel(*graphs, n, source=source))
     jit_time = (time.perf_counter() - t0) * 1000.0
     print(f"  First run (parse + JIT + execution): {jit_time:.2f} ms")
 
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    args = (G, ft.Scalar(n), ft.ConstantScalar(source))
+    args = (*graphs, ft.Scalar(n), ft.ConstantScalar(source))
     executor(*args)
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
@@ -153,7 +159,7 @@ def run_benchmark(kernel_dump_dir=None):
     print("Benchmarking GLAM BFS on SuiteSparse SNAP/soc-Epinions1")
     print("=" * 70)
 
-    G, mat_sp, n = load_soc_epinions1()
+    G, G_T, mat_sp, n = load_soc_epinions1()
     print(f"Matrix: SNAP/soc-Epinions1 | Nodes (n): {n} | Non-zeros: {mat_sp.nnz}")
     source = 0
 
@@ -171,16 +177,17 @@ def run_benchmark(kernel_dump_dir=None):
     print(f"  BFS runs {iters} iterations (source node {source})\n")
 
     variants = [
-        ("Push-only", "push_only", bfs_push_only, BFS_PUSH_ONLY),
+        ("Push-only", "push_only", bfs_push_only, BFS_PUSH_ONLY, (G,)),
         (
             "Manual push-pull",
             "manual_push_pull",
             bfs_manual_push_pull,
             BFS_MANUAL_PUSH_PULL,
+            (G, G_T),
         ),
     ]
     results = []
-    for name, dir_name, kernel, program in variants:
+    for name, dir_name, kernel, program, graphs in variants:
         dump_dir = None
         if kernel_dump_dir is not None:
             dump_dir = Path(kernel_dump_dir) / dir_name
@@ -188,7 +195,7 @@ def run_benchmark(kernel_dump_dir=None):
             name,
             kernel,
             program,
-            G,
+            graphs,
             n,
             source,
             kernel_dump_dir=dump_dir,

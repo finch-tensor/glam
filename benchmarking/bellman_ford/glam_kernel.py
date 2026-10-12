@@ -218,6 +218,11 @@ def run_benchmark(kernel_dump_dir=None):
     converge_iters = 39
     print(f"  Graph converges in {converge_iters} iterations (source node {source})\n")
 
+    def dump_dir(name):
+        if kernel_dump_dir is None:
+            return None
+        return Path(kernel_dump_dir) / name
+
     arr_glam_std, mean_std = benchmark_variant(
         "Standard",
         bellman_ford_standard,
@@ -226,6 +231,7 @@ def run_benchmark(kernel_dump_dir=None):
         n,
         converge_iters,
         source,
+        kernel_dump_dir=dump_dir("standard"),
     )
     arr_glam_opt, mean_opt = benchmark_variant(
         "Standard + active set pass",
@@ -236,6 +242,7 @@ def run_benchmark(kernel_dump_dir=None):
         converge_iters,
         source,
         optimize=True,
+        kernel_dump_dir=dump_dir("standard_opt"),
     )
     arr_glam_pass, mean_pass = benchmark_variant(
         "Active set pass output",
@@ -245,6 +252,7 @@ def run_benchmark(kernel_dump_dir=None):
         n,
         converge_iters,
         source,
+        kernel_dump_dir=dump_dir("activeset_pass"),
     )
     arr_glam_active, mean_active = benchmark_variant(
         "Active-set",
@@ -254,7 +262,7 @@ def run_benchmark(kernel_dump_dir=None):
         n,
         converge_iters,
         source,
-        kernel_dump_dir=kernel_dump_dir,
+        kernel_dump_dir=dump_dir("activeset"),
     )
 
     print("=" * 70)
@@ -288,9 +296,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--dump-kernels",
         nargs="?",
-        const=str(Path(__file__).parent / "kernels" / "activeset"),
+        const=str(Path(__file__).parent / "kernels"),
         default=None,
         metavar="DIR",
-        help="write the Finch Julia kernels of the active-set program to DIR",
+        help="write the Finch Julia kernels of each Bellman-Ford program under DIR",
     )
     run_benchmark(kernel_dump_dir=parser.parse_args().dump_kernels)
