@@ -20,6 +20,7 @@ from finch import finch_notation as ntn
 from finch.algebra import ffuncs, is_dynamic, is_identity
 from finch.algebra.fill import AbstractFill
 from finch.symbolic import Chain, Fixpoint, PostOrderDFS, PostWalk, Rewrite
+from finch.tensor import ShortCircuitScalarFType
 from finch.symbolic.simplification import (
     annihilate,
     drop_identities,
@@ -91,20 +92,50 @@ def _assume_not_fill(node, read, fill):
     return node
 
 
-def _is_noop(stmt, assume):
-    """Whether stmt writes nothing, after assume rewrites its expressions."""
+def _is_scratch(tns):
+    """Whether tns is a short-circuit scalar, which only lives inside the
+    kernel."""
+    return isinstance(tns.result_type, ShortCircuitScalarFType)
+
+
+def _read_scalars(node, scalars):
+    """Replace the reads of the scratch scalars in scalars with their values."""
+
+    def read(x):
+        match x:
+            case ntn.Unwrap(ntn.Access(tns, ntn.Read(), ())) if tns in scalars:
+                return scalars[tns]
+        return None
+
+    return Rewrite(PostWalk(read))(node)
+
+
+def _is_noop(stmt, assume, scalars):
+    """
+    Whether stmt writes nothing that outlives the kernel, after assume
+    rewrites its expressions. scalars holds the values of the scratch scalars
+    stmt may read, and is updated by the scratch scalars stmt resets.
+    """
     match stmt:
         case ntn.Block(bodies):
-            return all(_is_noop(body, assume) for body in bodies)
+            return all(_is_noop(body, assume, scalars) for body in bodies)
         case ntn.Loop(_, _, body):
-            return _is_noop(body, assume)
+            # The loop may not run, so its resets are not known after it.
+            return _is_noop(body, assume, dict(scalars))
         case ntn.If(cond, body):
-            cond = _simplify(assume(cond))
-            return cond == ntn.Literal(False) or _is_noop(body, assume)
+            cond = _simplify(_read_scalars(assume(cond), scalars))
+            return cond == ntn.Literal(False) or _is_noop(
+                body, assume, dict(scalars)
+            )
+        case ntn.Declare(tns, init, _, _) if _is_scratch(tns):
+            scalars[tns] = init
+            return True
+        case ntn.Freeze(tns, _) | ntn.Thaw(tns, _) if _is_scratch(tns):
+            return True
         case ntn.Increment(ntn.Access(_, ntn.Update(op), _), rhs):
             # Finch may omit an init_write store of the fill, so the identity
             # check covers init_write too.
-            rhs = _simplify(assume(rhs))
+            rhs = _simplify(_read_scalars(assume(rhs), scalars))
             return isinstance(rhs, ntn.Literal) and is_identity(
                 op.result_type, rhs.val
             )
@@ -159,9 +190,9 @@ def _guard_cond(read, body, bound, guarded):
     fill = _static_fill(read)
     if fill is None or _modifies(body, access.tns):
         return None
-    if _is_noop(body, lambda x: _substitute(x, read, fill)):
+    if _is_noop(body, lambda x: _substitute(x, read, fill), {}):
         return ntn.Call(ntn.Literal(ffuncs.ne), (read, fill))
-    if _is_noop(body, lambda x: _assume_not_fill(x, read, fill)):
+    if _is_noop(body, lambda x: _assume_not_fill(x, read, fill), {}):
         return ntn.Call(ntn.Literal(ffuncs.eq), (read, fill))
     return None
 

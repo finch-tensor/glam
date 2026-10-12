@@ -7,6 +7,7 @@ from scipy.sparse.csgraph import shortest_path
 
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
+from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
@@ -36,10 +37,8 @@ end
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G, G_T, n, source)
+function bfs(G, G_T, frontier, n)
     visited[i] = full(n[], False)
-    frontier[i] = full(n[], False)
-    frontier[i] = where(equal(arange(n[]), source[]), True, frontier[i])
     level[i] = full(n[], 0)
     level_idx[] = 1
     fnz_count[] = 1
@@ -68,7 +67,22 @@ def bfs_push_only(G, n, source=0):
 def bfs_manual_push_pull(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, G_T, ft.Scalar(n), ft.ConstantScalar(source))
+    return executor(G, G_T, sparse_frontier(n, source), ft.Scalar(n))
+
+
+def sparse_frontier(n, source):
+    """A SparseByteMap boolean vector of length n holding only source."""
+    val = np.zeros(n, dtype=np.bool_)
+    val[source] = True
+    elem = ft.element(np.False_, ft.ftype(np.bool_), ft.ftype(np.intp))
+    lvl = ft.SparseByteMapLevel(
+        ft.ElementLevel(elem, ft.NumpyBuffer(val)),
+        np.intp(n),
+        ft.NumpyBuffer(np.array([0, 1], dtype=np.intp)),
+        ft.NumpyBuffer(val.copy()),
+        ft.NumpyBuffer(np.array([source], dtype=np.intp)),
+    )
+    return ft.FiberTensor(lvl)
 
 
 def load_soc_epinions1():
@@ -121,7 +135,8 @@ def dump_kernels(executor, out_dir):
 
 
 def benchmark_variant(
-    name, kernel, program, graphs, n, source, kernel_dump_dir=None, optimize=False
+    name, kernel, program, graphs, make_args, n, source, kernel_dump_dir=None,
+    optimize=False,
 ):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
@@ -137,15 +152,43 @@ def benchmark_variant(
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    args = (*graphs, ft.Scalar(n), ft.ConstantScalar(source))
-    executor(*args)
+    executor(*make_args())
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
     times = []
     for _ in range(5):
+        # Fresh arguments each run, since the program may update its inputs.
+        args = make_args()
         t0 = time.perf_counter()
         _ = ft.to_numpy(executor(*args))
         times.append((time.perf_counter() - t0) * 1000.0)
+    mean = np.mean(times)
+    print(
+        f"  Execution time (5 runs): {mean:.2f} ms ± {np.std(times):.2f} ms "
+        f"(min: {min(times):.2f} ms)\n"
+    )
+    return result, mean, min(times)
+
+
+def benchmark_julia_driver(G, G_T, n, source):
+    """Time glam_driver.jl, which runs the push-pull kernels from Julia."""
+    print("-" * 70)
+    print("Manual push-pull GLAM BFS, Julia driver")
+    print("-" * 70)
+    jl.include(str(Path(__file__).parent / "glam_driver.jl"))
+    G, G_T = G.raw_julia_obj, G_T.raw_julia_obj
+
+    def run():
+        # The driver overwrites its frontier, so each run gets a fresh one.
+        frontier = tensor_to_jl(sparse_frontier(n, source))
+        t0 = time.perf_counter()
+        level = jl.bfs_driver(G, G_T, frontier, n)
+        return level, (time.perf_counter() - t0) * 1000.0
+
+    level, jit_time = run()
+    print(f"  First run (JIT + execution): {jit_time:.2f} ms")
+    result = np.asarray(jl.Array(level))
+    times = [run()[1] for _ in range(5)]
     mean = np.mean(times)
     print(
         f"  Execution time (5 runs): {mean:.2f} ms ± {np.std(times):.2f} ms "
@@ -177,17 +220,25 @@ def run_benchmark(kernel_dump_dir=None):
     print(f"  BFS runs {iters} iterations (source node {source})\n")
 
     variants = [
-        ("Push-only", "push_only", bfs_push_only, BFS_PUSH_ONLY, (G,)),
+        (
+            "Push-only",
+            "push_only",
+            bfs_push_only,
+            BFS_PUSH_ONLY,
+            (G,),
+            lambda: (G, ft.Scalar(n), ft.ConstantScalar(source)),
+        ),
         (
             "Manual push-pull",
             "manual_push_pull",
             bfs_manual_push_pull,
             BFS_MANUAL_PUSH_PULL,
             (G, G_T),
+            lambda: (G, G_T, sparse_frontier(n, source), ft.Scalar(n)),
         ),
     ]
     results = []
-    for name, dir_name, kernel, program, graphs in variants:
+    for name, dir_name, kernel, program, graphs, make_args in variants:
         dump_dir = None
         if kernel_dump_dir is not None:
             dump_dir = Path(kernel_dump_dir) / dir_name
@@ -196,6 +247,7 @@ def run_benchmark(kernel_dump_dir=None):
             kernel,
             program,
             graphs,
+            make_args,
             n,
             source,
             kernel_dump_dir=dump_dir,
@@ -203,6 +255,10 @@ def run_benchmark(kernel_dump_dir=None):
         )
         matches = np.array_equal(arr_glam, scipy_levels)
         results.append((name, mean_glam, min_glam, matches))
+
+    arr_jl, mean_jl, min_jl = benchmark_julia_driver(G, G_T, n, source)
+    matches = np.array_equal(arr_jl, scipy_levels)
+    results.append(("Julia-driven push-pull", mean_jl, min_jl, matches))
 
     print("=" * 70)
     print("Summary")

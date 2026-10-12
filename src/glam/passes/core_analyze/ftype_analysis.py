@@ -19,10 +19,11 @@ from finch.algebra import (
     StaticFill,
     TensorFType,
     TupleFType,
+    ffuncs,
     ftype,
 )
 from finch.codegen import NumpyBufferFType
-from finch.tensor import BufferizedNDArrayFType
+from finch.tensor import BufferizedNDArrayFType, FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -78,6 +79,18 @@ def block_ftypes(
     ftypes = dict(arguments)
     for alias in shape_types.keys() - arguments.keys():
         ftypes[alias] = _dense_ftype(fills[alias], shape_types[alias])
+    # TODO: hack until formats are inferred. A tensor the block defines and
+    # then copies into a fiber tensor takes that tensor's format, so the copy
+    # stays sparse.
+    for body in bodies:
+        match body:
+            case Einsum(Literal(op), tns, idxs, Access(src, src_idxs)) if (
+                op is ffuncs.overwrite
+                and src_idxs == idxs
+                and src not in arguments
+                and isinstance(ftypes.get(tns), FiberTensorFType)
+            ):
+                ftypes[src] = ftypes[tns].with_fill(fills[src])
     return ftypes
 
 

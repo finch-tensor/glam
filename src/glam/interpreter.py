@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import Tensor
+from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
 from .backend.runtime import JL_RUNTIME
@@ -22,6 +24,30 @@ from .ir.assembly_nodes import (
     While,
 )
 from .ir.core_nodes import Alias, Index, Literal
+
+
+# TODO: debug only. Set GLAM_DEBUG_BUFFERS=frontier to print the Julia
+# identity of each kernel argument whose name contains "frontier".
+_DEBUG_BUFFERS = os.environ.get("GLAM_DEBUG_BUFFERS")
+
+
+def _buffer_id(tensor: Tensor) -> str:
+    """The Julia objectid of a tensor's storage, or its Python type."""
+    if not isinstance(tensor, JuliaOwnedTensor):
+        return f"<python {type(tensor).__name__} {id(tensor):x}>"
+    return f"{jl.objectid(tensor.raw_julia_obj):x}"
+
+
+def _print_buffers(compiled, before: dict, after: dict) -> None:
+    """Print the storage of the watched aliases before and after a kernel."""
+    for alias in compiled.arguments:
+        if _DEBUG_BUFFERS not in alias.name:
+            continue
+        out = _buffer_id(after[alias]) if alias in after else "-"
+        print(
+            f"[buffers] {compiled.kernel.func_name[-8:]} {alias.name:>16}: "
+            f"in {_buffer_id(before[alias])} out {out}"
+        )
 
 
 @dataclass
@@ -93,6 +119,8 @@ class GlamInterpreter:
         }
         bound |= self._materialize_unallocated_tensors(compiled, bound)
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
+        if _DEBUG_BUFFERS:
+            _print_buffers(compiled, bound, dict(zip(compiled.produced, results)))
         bindings.update(zip(compiled.produced, results, strict=True))
 
     def _evaluate(

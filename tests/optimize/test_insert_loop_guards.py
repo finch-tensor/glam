@@ -13,7 +13,7 @@ from glam.passes.core_normalize.remove_read_write_overlap import remove_read_wri
 from glam.passes.core_optimize.loop_ordering import order_loops
 from glam.passes.notation_optimize.insert_loop_guards import insert_loop_guards
 
-A, S, X, Y = Alias("A"), Alias("S"), Alias("X"), Alias("Y")
+A, S, V, X, Y = Alias("A"), Alias("S"), Alias("V"), Alias("X"), Alias("Y")
 i, j = Index("i"), Index("j")
 BOOL_SCALAR = finch.asarray(np.array(True)).ftype
 BOOL_VECTOR = finch.asarray(np.array([True, False])).ftype
@@ -213,3 +213,34 @@ def test_guarded_pull_step_matches_numpy():
 
     expected = (a @ x).astype(bool) & ~v
     assert finch.to_numpy(result).tolist() == expected.tolist()
+
+
+def test_short_circuit_scalar_does_not_block_a_guard():
+    """Y[j] or= X[i] and A[j, i] and V[j], reduced through a scalar."""
+    and_ = Literal(ffuncs.logical_and)
+    pull = Einsum(
+        Literal(ffuncs.logical_or),
+        Y,
+        (j,),
+        Call(
+            and_,
+            (Call(and_, (Access(X, (i,)), Access(A, (j, i)))), Access(V, (j,))),
+        ),
+    )
+    function, slots = _lower(
+        pull,
+        produces=(Y,),
+        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX, V: BOOL_VECTOR},
+    )
+
+    result = insert_loop_guards(function)
+
+    (outer,) = (n for n in result.body.bodies if isinstance(n, ntn.Loop))
+    match outer.body:
+        case ntn.If(
+            ntn.Call(ntn.Literal(ffuncs.ne), (ntn.Unwrap(ntn.Access(tns, _, _)), _)),
+            ntn.Block((ntn.Declare(), *_)),
+        ):
+            assert tns == slots[V]
+        case _:
+            raise AssertionError(f"Expected a guarded reset, got {outer.body}")
