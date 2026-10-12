@@ -64,8 +64,8 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 # Run on the Finch Notation function of each kernel block independently.
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (
-    GuardLiftingPass(),
-    CopyPropagationPass(),
+    # GuardLiftingPass(),
+    # CopyPropagationPass(),
 )
 
 

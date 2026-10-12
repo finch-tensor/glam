@@ -9,6 +9,8 @@ X, provided neither is touched after the copy. The caller binds returned
 tensors by position, so X's storage need not hold the result.
 """
 
+#TODO: this file needs to be reviewed or removed. Its currently disabled.
+
 from __future__ import annotations
 
 from finch import finch_notation as ntn
