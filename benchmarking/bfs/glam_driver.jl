@@ -11,7 +11,7 @@
 using Finch
 
 # compiled program 0, block kernel 0
-# arguments: G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G_T :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), level :: BufferizedNDArray, n :: Scalar(val: finch.int_), visited :: BufferizedNDArray, #condition#294 :: BufferizedNDArray, level_idx :: BufferizedNDArray, fnz_count :: BufferizedNDArray
+# arguments: G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G_T :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), level :: BufferizedNDArray, n :: Scalar(val: finch.int_), visited :: BufferizedNDArray, fnz_count :: BufferizedNDArray, level_idx :: BufferizedNDArray, #condition#294 :: BufferizedNDArray
 # produces: #condition#294, G, G_T, fnz_count, frontier, level, level_idx, n, visited
 
 eval(let
@@ -21,17 +21,17 @@ eval(let
         v3 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v4 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v5 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
-        v6 = Finch.Tensor(Finch.ElementLevel(true, Bool[]))
+        v6 = Finch.Tensor(Finch.ElementLevel(1, Int64[]))
         v7 = Finch.Tensor(Finch.ElementLevel(1, Int64[]))
-        v8 = Finch.Tensor(Finch.ElementLevel(1, Int64[]))
-    Finch.@finch_kernel function kernel_dfee0cbabb3e459b8c4a62f8157ad7db(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+        v8 = Finch.Tensor(Finch.ElementLevel(true, Bool[]))
+    Finch.@finch_kernel function kernel_9bb85fbe0b194eaa8015979b789e489e(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v7 .= 1
         v7[] <<Finch.initwrite(1)>>= 1
-        v8 .= 1
-        v8[] <<Finch.initwrite(1)>>= 1
-        v6 .= true
-        v6[] <<Finch.initwrite(true)>>= (v8[] > 0)
-        return v6,v0,v1,v8,v2,v3,v7,v4,v5
+        v6 .= 1
+        v6[] <<Finch.initwrite(1)>>= 1
+        v8 .= true
+        v8[] <<Finch.initwrite(true)>>= (v6[] > 0)
+        return v8,v0,v1,v6,v2,v3,v7,v4,v5
     end
 end)
 
@@ -50,7 +50,7 @@ eval(let
         v7 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v8 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v10 = 1
-    Finch.@finch_kernel function kernel_6ddf02fe40c642c990e3deb2089103e9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10)
+    Finch.@finch_kernel function kernel_25cb55034bff4defa5e2d4bd4ea7ce24(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10)
         for v16 = 1:v10
             v0[v16] |= (v1[v16] * v2[])
         end
@@ -79,14 +79,16 @@ eval(let
         v8 = Finch.ShortCircuitScalar{false, Bool}()
         v9 = 1
         v10 = 1
-    Finch.@finch_kernel function kernel_7daf26c1e56349b58211d7ef7b3a55b0(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_2f9af6776ef440d5986bc5ca5140460c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         v7 .= false
         for v17 = 1:v10
-            v8 .= false
-            for v18 = 1:v9
-                v8[] |= Finch.and(Finch.and(v0[Finch.follow(v18)],v1[v18,v17]),!(v2[v17]))
+            if (v2[v17] == false)
+                v8 .= false
+                for v18 = 1:v9
+                    v8[] |= Finch.and(Finch.and(v0[Finch.follow(v18)],v1[v18,v17]),!(v2[v17]))
+                end
+                v7[v17] |= v8[]
             end
-            v7[v17] |= v8[]
         end
         return v3,v1,v7,v4,v5,v6,v2
     end
@@ -107,11 +109,13 @@ eval(let
         v7 = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])))
         v8 = 1
         v10 = 1
-    Finch.@finch_kernel function kernel_86812ed8b4b0488b9326e594be6db4b6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10)
+    Finch.@finch_kernel function kernel_1b93052191a3462f877987b2b4410007(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10)
         v7 .= false
         for v16 = 1:v8
-            for v17 = 1:v10
-                v7[v17] |= Finch.and(Finch.and(v0[v16],v1[v17,v16]),!(v2[v17]))
+            if (v0[v16] != false)
+                for v17 = 1:v10
+                    v7[v17] |= Finch.and(Finch.and(v0[v16],v1[v17,v16]),!(v2[v17]))
+                end
             end
         end
         return v1,v3,v7,v4,v5,v6,v2
@@ -119,7 +123,7 @@ eval(let
 end)
 
 # compiled program 0, block kernel 4
-# arguments: frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), level_idx :: BufferizedNDArray, G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G_T :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), level :: BufferizedNDArray, n :: Scalar(val: finch.int_), visited :: BufferizedNDArray, #condition#294 :: BufferizedNDArray, fnz_count :: BufferizedNDArray, #short_circuit#407 :: ShortCircuitScalarFType(_fill_value=StaticFill(np.int64(0)), _element_type=finch.int64)
+# arguments: frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), level_idx :: BufferizedNDArray, G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G_T :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), level :: BufferizedNDArray, n :: Scalar(val: finch.int_), visited :: BufferizedNDArray, fnz_count :: BufferizedNDArray, #condition#294 :: BufferizedNDArray, #short_circuit#407 :: ShortCircuitScalarFType(_fill_value=StaticFill(np.int64(0)), _element_type=finch.int64)
 # produces: #condition#294, G, G_T, fnz_count, frontier, level, level_idx, n, visited
 
 eval(let
@@ -130,30 +134,30 @@ eval(let
         v4 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v5 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
-        v7 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-        v8 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
+        v7 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
+        v8 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v9 = Finch.ShortCircuitScalar{0, Int64}()
         v10 = 1
-    Finch.@finch_kernel function kernel_e6a86ed7a105462590beeb0a4c664e24(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
-        v8 .= 0
+    Finch.@finch_kernel function kernel_388874f720294e77be3808359546ea13(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+        v7 .= 0
         v9 .= 0
         for v17 = 1:v10
             v9[] += (v0[v17] * 1)
         end
-        v8[] += v9[]
+        v7[] += v9[]
         v1[] += 1
-        v7 .= false
-        v7[] <<Finch.initwrite(false)>>= (v8[] > 0)
-        return v7,v2,v3,v8,v0,v4,v1,v5,v6
+        v8 .= false
+        v8[] <<Finch.initwrite(false)>>= (v7[] > 0)
+        return v8,v2,v3,v7,v0,v4,v1,v5,v6
     end
 end)
 
 # Kernel roles, by the block of the GLAM program they compile.
-const bfs_init = kernel_dfee0cbabb3e459b8c4a62f8157ad7db      # block 0: loop setup
-const bfs_head = kernel_6ddf02fe40c642c990e3deb2089103e9      # block 1: level, visited, branch condition
-const bfs_pull = kernel_7daf26c1e56349b58211d7ef7b3a55b0      # block 2: pull step
-const bfs_push = kernel_86812ed8b4b0488b9326e594be6db4b6      # block 3: push step
-const bfs_tail = kernel_e6a86ed7a105462590beeb0a4c664e24      # block 4: frontier count, loop condition
+const bfs_init = kernel_9bb85fbe0b194eaa8015979b789e489e      # block 0: loop setup
+const bfs_head = kernel_25cb55034bff4defa5e2d4bd4ea7ce24      # block 1: level, visited, branch condition
+const bfs_pull = kernel_2f9af6776ef440d5986bc5ca5140460c      # block 2: pull step
+const bfs_push = kernel_1b93052191a3462f877987b2b4410007      # block 3: push step
+const bfs_tail = kernel_388874f720294e77be3808359546ea13      # block 4: frontier count, loop condition
 
 """The 0-d tensor t with fill f, sharing t's storage."""
 refill(t, f) = Tensor(ElementLevel(f, t.lvl.val))
@@ -197,7 +201,7 @@ function bfs_driver(G, G_T, frontier, n::Int)
     # it in place of frontier, so the two buffers swap every iteration.
     next_frontier = deepcopy(frontier)
 
-    bfs_init(G, G_T, frontier, level, n_s, visited, cond_loop, level_idx, fnz_count)
+    bfs_init(G, G_T, frontier, level, n_s, visited, fnz_count, level_idx, cond_loop)
     # Fills are part of a tensor's type, and the later kernels were compiled
     # for different fills of these two than bfs_init.
     fnz_count = refill(fnz_count, 0)
@@ -213,8 +217,8 @@ function bfs_driver(G, G_T, frontier, n::Int)
                 next_frontier, n, n)
         end
         frontier, next_frontier = next_frontier, frontier
-        bfs_tail(frontier, level_idx, G, G_T, level, n_s, visited, cond_loop,
-            fnz_count, sc_tail, n)
+        bfs_tail(frontier, level_idx, G, G_T, level, n_s, visited, fnz_count,
+            cond_loop, sc_tail, n)
     end
     return level
 end
