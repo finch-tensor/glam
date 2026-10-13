@@ -332,8 +332,12 @@ def test_parser_applies_size_like_any_other_op():
         ("D = create(size(E[i], 0))", {"D": VECTOR}),
         ("D = create(size(E, 0.0))", {"D": VECTOR}),
         ("D = create(size(E))", {"D": VECTOR}),
-        # Only size takes an unindexed tensor.
+        ("D = create(size(E, 0, 1))", {"D": VECTOR}),
+        # Only attribute getters take an unindexed tensor, as their first
+        # argument.
         ("s[] = min(E, 0)", {}),
+        ("s[] = where(true, E, 0)", {}),
+        ("D = create(size(E, E))", {"D": VECTOR}),
     ],
 )
 def test_parser_rejects_invalid_creations(statements, formats):

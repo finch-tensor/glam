@@ -47,8 +47,8 @@ D = create(size(G, 0))   # a vector of size(G, 0) fills
 ```
 
 `create` takes one extent per level other than `Element`: a literal, a scalar
-such as `n[]`, an expression over scalars, or `size(T, k)`, the extent of axis
-`k` of `T`. Creating a tensor again resets it.
+such as `n[]`, or an expression over them, which may read the sizes of tensors
+such as `size(T, k) + 1`. Creating a tensor again resets it.
 
 An index assignment stores a scalar value at a 0-based position. The position
 and the value are literals, scalars, or expressions over them:
@@ -58,6 +58,25 @@ D[0] = 0.0
 D[source[]] = 0.0
 D[n[] - 1] = v[] * 2.0
 ```
+
+### Calls
+
+Expressions may call two kinds of functions.
+
+1. **Operators** (`equal`, `where`, `min`) apply to values. Every argument is
+   an expression, so tensors are passed indexed, such as
+   `where(active_D[i], D[i], Inf)` or `min(s[], 0)`.
+2. **Attribute getters** read an attribute of a tensor, which is passed
+   unindexed as their first argument. `size(T, k)` is the extent of axis `k`
+   of `T`, where `k` is an integer literal. It lowers to Finch's `dimension`.
+
+   ```
+   n[] = size(G, 0)
+   D = create(size(G, 0) + 1)
+   ```
+
+Passing an unindexed tensor to an operator, or anywhere but the first argument
+of an attribute getter, is an error.
 
 ### Einsum statements
 
@@ -105,7 +124,8 @@ the indices that appear on the right-hand side (`rhs_idxs`).
 
 Normalized GLAM programs satisfy the following properties
 1. Conditions of loops and branches are scalar aliases.
-2. The extents of a creation are literals, scalars, or sizes.
+2. The extents of a creation are literals or scalars. Other expressions,
+   including sizes, are assigned to scalars computed by a kernel.
 3. A reduction writes a tensor whose fill is the identity of its op.
 4. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
 

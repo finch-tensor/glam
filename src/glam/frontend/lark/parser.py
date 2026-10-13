@@ -20,10 +20,16 @@ class SemanticError(ValueError):
     """Raised when a program refers to an undefined variable."""
 
 
+# Operators apply to values.
 call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
     "min": ffuncs.min,
+}
+
+# Attribute getters read an attribute of the tensor passed as their first
+# argument, the only place a tensor may appear without being indexed.
+attribute_getters = {
     "size": dimension,
 }
 
@@ -264,24 +270,37 @@ class GlamParser:
                 raise SemanticError(f"{tns.value} is a scalar, which takes no format")
             self.formats[tns.value] = fmt
 
-    def _parse_call_arg(self, arg: Tree | Token) -> glm.Expression:
+    def _parse_call_arg(self, function: Token, arg: Tree | Token) -> glm.Expression:
         if isinstance(arg, Token):
-            raise SemanticError(f"Tensor {arg.value} must be indexed in an expression")
+            raise SemanticError(
+                f"{function.value} is not an attribute getter, so tensor"
+                f" {arg.value} must be indexed"
+            )
         return self._parse_einsum_expr(arg)
 
-    def _parse_size(self, args: list) -> glm.Call:
-        """size(tns, axis), the extent of axis of the tensor tns."""
+    def _parse_attribute_getter(self, function: Token, args: list) -> glm.Call:
+        """getter(tns, ...), an attribute of the tensor tns."""
         match args:
-            case [Token("TNS", _) as tns, axis_tree]:
-                axis = self._parse_einsum_expr(axis_tree)
+            case [Token("TNS", _) as tns, *rest]:
+                params = tuple(self._parse_call_arg(function, arg) for arg in rest)
             case _:
-                raise SemanticError("size takes a tensor and an axis")
-        if not isinstance(axis, glm.Literal) or type(axis.val) is not int:
-            raise SemanticError(f"The axis of size must be an integer, not {axis}")
-        ndim = self._check_defined(tns, "size")
-        if not 0 <= axis.val < ndim:
-            raise SemanticError(f"{tns.value} has no axis {axis.val}")
-        return glm.Call(glm.Literal(dimension), (glm.Alias(tns.value), axis))
+                raise SemanticError(f"{function.value} takes a tensor first")
+        ndim = self._check_defined(tns, function.value)
+        getter = attribute_getters[function.value]
+        if getter is dimension:
+            self._check_axis(tns, ndim, params)
+        return glm.Call(glm.Literal(getter), (glm.Alias(tns.value), *params))
+
+    @staticmethod
+    def _check_axis(tns: Token, ndim: int, params: tuple) -> None:
+        """size takes one axis of tns, an integer literal."""
+        match params:
+            case [glm.Literal(axis)] if type(axis) is int:
+                pass
+            case _:
+                raise SemanticError("size takes a tensor and an integer axis")
+        if not 0 <= axis < ndim:
+            raise SemanticError(f"{tns.value} has no axis {axis}")
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""
@@ -367,10 +386,10 @@ class GlamParser:
             case Tree("call", [function, *call_args]):
                 # Each call_arg holds an expression or a bare tensor.
                 args = [arg.children[0] for arg in call_args]
+                if function.value in attribute_getters:
+                    return self._parse_attribute_getter(function, args)
                 operator = call_operators.get(function.value, function.value)
-                if operator is dimension:
-                    return self._parse_size(args)
-                parsed_args = tuple(self._parse_call_arg(arg) for arg in args)
+                parsed_args = tuple(self._parse_call_arg(function, arg) for arg in args)
                 return glm.Call(
                     glm.Literal(operator),
                     parsed_args,
