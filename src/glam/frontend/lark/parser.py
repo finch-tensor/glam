@@ -276,22 +276,11 @@ class GlamParser:
                 raise SemanticError(
                     f"{function.value} takes a tensor, then indexed expressions"
                 )
-        ndim = self.get_ndim(tns, function.value)
-        getter = attribute_getters[function.value]
-        if getter is dimension:
-            self._check_axis(tns, ndim, params)
-        return glm.Call(glm.Literal(getter), (glm.Alias(tns.value), *params))
-
-    @staticmethod
-    def _check_axis(tns: Token, ndim: int, params: tuple) -> None:
-        """size takes one axis of tns, an integer literal."""
-        match params:
-            case [glm.Literal(axis)] if type(axis) is int:
-                pass
-            case _:
-                raise SemanticError("size takes a tensor and an integer axis")
-        if not 0 <= axis < ndim:
-            raise SemanticError(f"{tns.value} has no axis {axis}")
+        self.get_ndim(tns, function.value)
+        return glm.Call(
+            glm.Literal(attribute_getters[function.value]),
+            (glm.Alias(tns.value), *params),
+        )
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""

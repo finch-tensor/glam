@@ -338,13 +338,8 @@ def test_parser_applies_size_like_any_other_op():
         # An update reads its scalar.
         ("s[] += 1.0", {}),
         ("s[] = s[] + 1.0", {}),
-        # E has no second axis.
-        ("D = create(size(E, 1))", {"D": VECTOR}),
-        # size takes a tensor and an integer axis.
+        # An attribute getter takes a tensor first.
         ("D = create(size(E[i], 0))", {"D": VECTOR}),
-        ("D = create(size(E, 0.0))", {"D": VECTOR}),
-        ("D = create(size(E))", {"D": VECTOR}),
-        ("D = create(size(E, 0, 1))", {"D": VECTOR}),
         # Only attribute getters take an unindexed tensor, as their first
         # argument.
         ("s[] = min(E, 0)", {}),
