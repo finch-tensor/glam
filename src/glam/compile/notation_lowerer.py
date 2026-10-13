@@ -22,11 +22,13 @@ from ..ir.core_nodes import (
     Literal,
 )
 from ..passes.cfg_builder import CoreCFGBuilder
+from ..passes.core_analyze.identify_masks import MASKS
 from ..passes.core_optimize.loop_ordering import LOOP_ORDER
 from ..passes.utils import (
     block_arguments,
     expression_accesses,
     expression_reads,
+    get_op_from_einsum,
     shape_vars,
 )
 from .short_circuit import (
@@ -166,14 +168,49 @@ class NotationLowerer:
                     f"Cannot lower {type(ex).__name__} to a pointwise expression"
                 )
 
+    def _get_masks(
+        self,
+        statement: Einsum,
+        order: tuple[Index, ...],
+        loops: dict[Index, ntn.Variable],
+    ) -> dict[Index, list[ntn.NotationExpression]]:
+        """The conditions of the masks of statement, keyed by the innermost
+        loop binding the mask's indices. Masks bound by the innermost loop, or
+        by no loop, are not inserted."""
+        masks: dict[Index, list[ntn.NotationExpression]] = {}
+        for mask in statement.get_metadata(MASKS, ()):
+            bound = [idx for idx in order if idx in mask.access.idxs]
+            # We ignore the case when the mask is in the innermost loop
+            if not bound or bound[-1] == order[-1]:
+                continue
+            op = ffuncs.eq if mask.when_fill else ffuncs.ne
+            cond = ntn.Call(
+                ntn.Literal(op),
+                (self._pointwise(mask.access, loops), ntn.Literal(mask.fill)),
+            )
+
+            # We key the mask based on the loop-level at which it can be placed.
+            masks.setdefault(bound[-1], []).append(cond)
+        return masks
+
+    @staticmethod
+    def _insert_masks(
+        conds: list[ntn.NotationExpression], body: ntn.NotationStatement
+    ) -> ntn.NotationStatement:
+        for cond in reversed(conds):
+            body = ntn.If(cond, body)
+        return body
+
     @staticmethod
     def _loops(
         order: tuple[Index, ...],
         loops: dict[Index, ntn.Variable],
         dims: dict[Index, ntn.Variable],
         body: ntn.NotationStatement,
+        masks: dict[Index, list[ntn.NotationExpression]],
     ) -> ntn.NotationStatement:
         for idx in reversed(order):
+            body = NotationLowerer._insert_masks(masks.get(idx, []), body)
             stop = dims[idx]
             extent = ntn.Call(
                 ntn.Literal(make_extent), (ntn.Literal(stop.result_type(0)), stop)
@@ -207,45 +244,38 @@ class NotationLowerer:
             tuple(loops[idx] for idx in statement.idxs),
         )
         arg = self._pointwise(statement.arg, loops)
+        masks = self._get_masks(statement, order, loops)
         scalar = self.scalars.get(id(statement))
         if scalar is None:
-            return self._loops(order, loops, dims, ntn.Increment(out, arg))
+            return self._loops(order, loops, dims, ntn.Increment(out, arg), masks)
         outer, reduced = split_loop_order(statement)
         (declare,) = self._declare(scalar, ntn.Literal(init), op)
         (freeze,) = self._freeze(scalar)
         body = reduce_through_scalar(
             declare,
-            lambda reduce: self._loops(reduced, loops, dims, reduce),
+            lambda reduce: self._loops(reduced, loops, dims, reduce, masks),
             self.slots[scalar],
             freeze,
             out,
             op,
             arg,
         )
-        return self._loops(outer, loops, dims, body)
+        return self._loops(outer, loops, dims, body, masks)
 
     def _lower_statement(
         self, statement: Einsum, init: Any
     ) -> tuple[ntn.NotationStatement, ...]:
-        match statement:
-            case Einsum(Literal(op), alias, _, _) if statement.is_inplace:
-                op = ntn.Literal(op)
-                prepare = self._thaw(alias, op)
-            case Einsum(Literal(op), alias, _, _) if init is not None:
-                op = ntn.Literal(op)
-                prepare = self._declare(alias, ntn.Literal(init), op)
-            case Einsum(_, alias, _, _):
-                fill = self.ftypes[alias].fill_value
-                if is_dynamic(fill):
-                    op = ntn.Literal(ffuncs.overwrite)
-                else:
-                    fill = fill.value
-                    op = ntn.Literal(ffuncs.init_write(fill))
-                prepare = self._declare(alias, ntn.Literal(fill), op)
-            case _:
-                raise NotImplementedError(
-                    f"Cannot lower {type(statement).__name__} to Finch Notation"
-                )
+        alias = statement.tns
+        op = ntn.Literal(get_op_from_einsum(statement, init, self.ftypes))
+        if statement.is_inplace:
+            prepare = self._thaw(alias, op)
+        elif init is not None:
+            prepare = self._declare(alias, ntn.Literal(init), op)
+        else:
+            fill = self.ftypes[alias].fill_value
+            if not is_dynamic(fill):
+                fill = fill.value
+            prepare = self._declare(alias, ntn.Literal(fill), op)
         freezes = tuple(
             stmt
             for read in expression_reads(statement.arg)

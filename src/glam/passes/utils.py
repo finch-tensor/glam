@@ -162,6 +162,20 @@ def statement_fill(
             return as_fill(arg_fill)
 
 
+def get_op_from_einsum(
+    statement: Einsum, init: Any, ftypes: Mapping[Alias, TensorFType]
+) -> Any:
+    """The op statement writes its tensor with; init is the init of a reducing
+    Einsum. Pointwise Einsums store into a fresh tensor, with init_write of its
+    fill, or overwrite when the fill is dynamic."""
+    if statement.is_inplace or init is not None:
+        return statement.op.val
+    fill = ftypes[statement.tns].fill_value
+    if is_dynamic(fill):
+        return ffuncs.overwrite
+    return ffuncs.init_write(fill.value)
+
+
 def _expression_dims(
     expression: Expression,
     op: Callable[[T | None, T | None], T | None],

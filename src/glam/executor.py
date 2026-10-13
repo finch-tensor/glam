@@ -10,6 +10,7 @@ from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
 from .passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
 from .passes.core_analyze.fill_analysis import FillAnalysisPass
+from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.ftype_analysis import FTypeAnalysisPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -23,10 +24,6 @@ from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
-from .passes.notation_analyze.reaching_definitions import ReachingDefinitionsPass
-from .passes.notation_optimize.loop_invariant_code_motion import (
-    LoopInvariantCodeMotionPass,
-)
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
@@ -67,13 +64,11 @@ CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
     ReductionInitAnalysis(),
     FillAnalysisPass(),
     FTypeAnalysisPass(),
+    IdentifyMasksPass(),
 )
 
 # Run on the Finch Notation function of each kernel block independently.
-NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (
-    ReachingDefinitionsPass(),
-    LoopInvariantCodeMotionPass(),
-)
+NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
 
 
 @dataclass(eq=True, frozen=True)
