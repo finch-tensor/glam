@@ -231,14 +231,6 @@ class GlamParser:
         self.defined.add(tns.value)
         return einsum
 
-    def _parse_fill(self, tree: Tree) -> glm.Literal:
-        match tree:
-            case Tree("fill", [literal]):
-                val = self._parse_einsum_expr(literal).val
-                return glm.Literal(FILL_TYPES[type(val)](val))
-            case _:
-                raise SyntaxError(f"Expected a fill but got {tree}")
-
     def _parse_format_spec(self, tree: Tree) -> glm.TensorFormat:
         """The format of Level(...(Element(fill))), checking each level is a
         Finch level and that Element holds the fill."""
@@ -252,7 +244,8 @@ class GlamParser:
         if child.data == "fill":
             if level != "Element":
                 raise SemanticError(f"The fill must be held by an Element, not {level}")
-            return glm.TensorFormat((), self._parse_fill(child))
+            val = self._parse_einsum_expr(child.children[0]).val
+            return glm.TensorFormat((), glm.Literal(FILL_TYPES[type(val)](val)))
         if level == "Element":
             raise SemanticError("Element must hold a fill, not another level")
         inner = self._parse_format_spec(child)
@@ -272,21 +265,17 @@ class GlamParser:
                 raise SemanticError(f"{tns.value} is a scalar, which takes no format")
             self.formats[tns.value] = fmt
 
-    def _parse_call_arg(self, function: Token, arg: Tree | Token) -> glm.Expression:
-        if isinstance(arg, Token):
-            raise SemanticError(
-                f"{function.value} is not an attribute getter, so tensor"
-                f" {arg.value} must be indexed"
-            )
-        return self._parse_einsum_expr(arg)
-
     def _parse_attribute_getter(self, function: Token, args: list) -> glm.Call:
         """getter(tns, ...), an attribute of the tensor tns."""
         match args:
-            case [Token("TNS", _) as tns, *rest]:
-                params = tuple(self._parse_call_arg(function, arg) for arg in rest)
+            case [Token("TNS", _) as tns, *rest] if not any(
+                isinstance(arg, Token) for arg in rest
+            ):
+                params = tuple(self._parse_einsum_expr(arg) for arg in rest)
             case _:
-                raise SemanticError(f"{function.value} takes a tensor first")
+                raise SemanticError(
+                    f"{function.value} takes a tensor, then indexed expressions"
+                )
         ndim = self.get_ndim(tns, function.value)
         getter = attribute_getters[function.value]
         if getter is dimension:
@@ -386,12 +375,19 @@ class GlamParser:
                     tuple(glm.Index(idx.value) for idx in idxs),
                 )
             case Tree("call", [function, *call_args]):
-                # Each call_arg holds an expression or a bare tensor.
+                # Each call_arg holds an expression or a bare tensor, which only
+                # the first argument of an attribute getter may be.
                 args = [arg.children[0] for arg in call_args]
                 if function.value in attribute_getters:
                     return self._parse_attribute_getter(function, args)
+                for arg in args:
+                    if isinstance(arg, Token):
+                        raise SemanticError(
+                            f"{arg.value} must be indexed in {function.value},"
+                            " which is not an attribute getter"
+                        )
                 operator = call_operators.get(function.value, function.value)
-                parsed_args = tuple(self._parse_call_arg(function, arg) for arg in args)
+                parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
                 return glm.Call(
                     glm.Literal(operator),
                     parsed_args,
