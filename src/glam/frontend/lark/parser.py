@@ -58,7 +58,7 @@ lark_parser = Lark(
     break: BREAK
     continue: CONTINUE
     return: RETURN TNS
-    create: TNS "=" CREATE "(" (expr ("," expr)*)? ")"
+    create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
     index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
@@ -129,7 +129,6 @@ lark_parser = Lark(
     CONTINUE: "continue"
     END: "end"
     RETURN: "return"               
-    CREATE.2: "create"
     TENSOR.2: "Tensor"
 
     BOOL: "true" | "false"
@@ -494,7 +493,7 @@ class GlamParser:
                 self.get_ndim(tns, "return statement")
                 return glm.Return((glm.Alias(tns.value),))
 
-            case Tree("create", [tns, Token("CREATE", _), *args]):
+            case Tree("create", [tns, Token("TENSOR", _), *args]):
                 if tns.value in self.arguments:
                     raise SemanticError(f"Cannot recreate argument {tns.value}")
                 fmt = self.formats.get(tns.value)

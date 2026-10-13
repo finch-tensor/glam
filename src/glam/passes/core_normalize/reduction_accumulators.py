@@ -8,7 +8,7 @@ with the fill of its format, so with D = Tensor(Dense(Element(0.0)))
 
 becomes
 
-    acc = create(size(D, 0))
+    acc = Tensor(size(D, 0))
     acc[j] min= G[i, j]
     D[j] = acc[j]
 

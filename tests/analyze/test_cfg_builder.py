@@ -71,9 +71,9 @@ def test_cfg_builder_isolates_initializations_and_index_assignments():
     function = GlamParser().parse_glam(
         """
         function f(A)
-            before = create(size(A, 0))
+            before = Tensor(size(A, 0))
             before[i] = A[i]
-            after = create(size(A, 0))
+            after = Tensor(size(A, 0))
             after[0] = 1.0
             after[i] = before[i] + after[i]
             return after
@@ -116,8 +116,8 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
     function = GlamParser().parse_glam(
         """
         function f(A, G)
-            C = create(size(A, 0))
-            D = create(size(G, 1))
+            C = Tensor(size(A, 0))
+            D = Tensor(size(G, 1))
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D
@@ -138,7 +138,7 @@ def test_initializations_are_not_in_kernel_blocks():
     function = GlamParser().parse_glam(
         """
         function f(A)
-            result = create(size(A, 0))
+            result = Tensor(size(A, 0))
             result[i] = A[i]
             return result
         end
@@ -193,7 +193,7 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
                     break
                 end
             end
-            values = create(n[])
+            values = Tensor(n[])
             values[0] = 1
             return t
         end

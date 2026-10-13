@@ -139,7 +139,7 @@ def test_executor_transposes_against_the_storage_order():
     executor = GlamExecutor(
         """
         function f(G)
-            B = create(size(G, 1), size(G, 0))
+            B = Tensor(size(G, 1), size(G, 0))
             B[j, i] = G[i, j]
             return B
         end

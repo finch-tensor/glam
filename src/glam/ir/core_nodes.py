@@ -405,7 +405,7 @@ class CorePrinterContext:
                 return None
             case Initialize(tns, args):
                 self.exec(
-                    f"{feed}{self(tns)} = create({', '.join(self(arg) for arg in args)})"
+                    f"{feed}{self(tns)} = Tensor({', '.join(self(arg) for arg in args)})"
                 )
                 return None
             case IndexAssign(tns, idxs, val):

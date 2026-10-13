@@ -27,7 +27,7 @@ def _block(statements: str, formats: str):
 
 def test_reduction_from_another_fill_reduces_into_an_accumulator():
     block, formats = _block(
-        "D = create(size(G, 1))\nD[j] += G[i, j]", "D = Tensor(Dense(Element(1.0)))"
+        "D = Tensor(size(G, 1))\nD[j] += G[i, j]", "D = Tensor(Dense(Element(1.0)))"
     )
     initialize, reduce, copy = add_reduction_accumulators(block, formats)
 
@@ -42,7 +42,7 @@ def test_reduction_from_another_fill_reduces_into_an_accumulator():
 
 def test_accumulators_have_the_shape_of_the_alias():
     block, formats = _block(
-        "D = create(size(G, 1))\nD[j] min= G[i, j]", "D = Tensor(Dense(Element(0.0)))"
+        "D = Tensor(size(G, 1))\nD[j] min= G[i, j]", "D = Tensor(Dense(Element(0.0)))"
     )
     initialize, reduce, _ = add_reduction_accumulators(block, formats)
 
@@ -54,7 +54,7 @@ def test_accumulators_have_the_shape_of_the_alias():
 
 def test_reduction_from_the_fill_is_unchanged():
     block, formats = _block(
-        "D = create(size(G, 1))\nD[j] min= G[i, j]", "D = Tensor(Dense(Element(Inf)))"
+        "D = Tensor(size(G, 1))\nD[j] min= G[i, j]", "D = Tensor(Dense(Element(Inf)))"
     )
     before = dict(formats)
     assert add_reduction_accumulators(block, formats) == list(block)
@@ -63,7 +63,7 @@ def test_reduction_from_the_fill_is_unchanged():
 
 def test_updates_are_unchanged():
     block, formats = _block(
-        "D = create(size(G, 1))\nD[j] += G[j, j]", "D = Tensor(Dense(Element(1.0)))"
+        "D = Tensor(size(G, 1))\nD[j] += G[j, j]", "D = Tensor(Dense(Element(1.0)))"
     )
     assert add_reduction_accumulators(block, formats) == list(block)
 

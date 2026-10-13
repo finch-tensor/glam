@@ -56,7 +56,7 @@ def test_initialize_defines_its_alias_and_reads_its_shape():
     function = GlamParser().parse_glam(
         """
         function f(A, n)
-            B = create(size(A, 0), n[])
+            B = Tensor(size(A, 0), n[])
             B[0, 0] = 1.0
             return B
         end

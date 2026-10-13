@@ -84,7 +84,7 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
     hoisted = _hoist(
         """
         function f(n, step)
-            values = create(n[] + step[])
+            values = Tensor(n[] + step[])
             return values
         end
 
@@ -106,7 +106,7 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
 def test_init_arg_hoisting_keeps_literal_and_scalar_args():
     program = """
         function f(n)
-            A = create(3, n[])
+            A = Tensor(3, n[])
             return A
         end
 
@@ -124,7 +124,7 @@ def test_init_arg_hoisting_assigns_sizes_to_scalars():
     hoisted = _hoist(
         """
         function f(G)
-            A = create(size(G, 1))
+            A = Tensor(size(G, 1))
             return A
         end
 

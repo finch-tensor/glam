@@ -16,7 +16,7 @@ from glam.ir.assembly_nodes import kernels
 # Each program finds the shortest paths from the node source.
 BELLMAN_FORD_STANDARD = """
 function bellman_ford_standard(G, source, max_iter)
-    D = create(size(G, 0))
+    D = Tensor(size(G, 0))
     D[source[]] = 0.0
     t[] = 0
     while t[] < max_iter[]
@@ -35,13 +35,13 @@ D = Tensor(Dense(Element(Inf)))
 # through the default pipeline.
 BELLMAN_FORD_AUTOMATIC_ACTIVESET = """
 function bellman_ford_activeset_pass(G, source, max_iter)
-    D = create(size(G, 0))
+    D = Tensor(size(G, 0))
     D[source[]] = 0.0
     t[] = 0
-    D_prev = create(size(G, 0))
-    active = create(size(G, 0))
-    active_result = create(size(G, 0))
-    D_new = create(size(G, 0))
+    D_prev = Tensor(size(G, 0))
+    active = Tensor(size(G, 0))
+    active_result = Tensor(size(G, 0))
+    D_new = Tensor(size(G, 0))
     if t[] < max_iter[]
         D_prev[i] = D[i]
         D[j] min= D[i] + G[i, j]
@@ -68,14 +68,14 @@ D_new = Tensor(Dense(Element(Inf)))
 
 BELLMAN_FORD_MANUAL_ACTIVESET = """
 function bellman_ford_activeset(G, source, max_iter)
-    D = create(size(G, 0))
+    D = Tensor(size(G, 0))
     D[source[]] = 0.0
-    active_D = create(size(G, 0))
+    active_D = Tensor(size(G, 0))
     active_D[source[]] = true
     active_sets_have_values[] = true
     t[] = 0
-    D_old = create(size(G, 0))
-    D_mask = create(size(G, 0))
+    D_old = Tensor(size(G, 0))
+    D_mask = Tensor(size(G, 0))
     while t[] < max_iter[] and active_sets_have_values[]
         D_old[i] = D[i]
         D_mask[j] min= where(active_D[i], D[i], Inf) + G[i, j]

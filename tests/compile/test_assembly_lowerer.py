@@ -66,7 +66,7 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
                     break
                 end
             end
-            v = create(n[])
+            v = Tensor(n[])
             return v
         end
 
@@ -104,7 +104,7 @@ def test_lowering_keeps_initializations_whose_values_are_read():
     program = GlamParser().parse_glam(
         """
         function f(A, n)
-            D = create(n[])
+            D = Tensor(n[])
             D[i] min= A[i]
             return D
         end
@@ -126,7 +126,7 @@ def test_lowering_keeps_scalar_extents_and_index_assignments():
     program = GlamParser().parse_glam(
         """
         function f(G, n)
-            D = create(n[])
+            D = Tensor(n[])
             D[2] = 0.0
             return D
         end

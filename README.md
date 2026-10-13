@@ -12,7 +12,7 @@ so the same function can run with other formats by changing only them.
 
 ```
 function bellman_ford(G, source, max_iter)
-    D = create(size(G, 0))
+    D = Tensor(size(G, 0))
     D[source[]] = 0.0
     t[] = 0
     while t[] < max_iter[]
@@ -44,10 +44,10 @@ variable is defined by its first write which doesn't read it, such as
 Tensors other than arguments are created before they are used:
 
 ```
-D = create(size(G, 0))   # a vector of size(G, 0) fills
+D = Tensor(size(G, 0))   # a vector of size(G, 0) fills
 ```
 
-`create` takes one extent per level other than `Element`: a literal, a scalar
+`Tensor` takes one extent per level other than `Element`: a literal, a scalar
 such as `n[]`, or an expression over them, which may read the sizes of tensors
 such as `size(T, k) + 1`. Creating a tensor again resets it.
 
@@ -73,7 +73,7 @@ Expressions may call two kinds of functions.
 
    ```
    n[] = size(G, 0)
-   D = create(size(G, 0) + 1)
+   D = Tensor(size(G, 0) + 1)
    ```
 
 Passing an unindexed tensor to an operator, or anywhere but the first argument

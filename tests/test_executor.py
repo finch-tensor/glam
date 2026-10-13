@@ -21,7 +21,7 @@ INF = np.inf
 
 BELLMAN_FORD = """
     function bellman_ford(G, source, max_iter)
-        D = create(size(G, 0))
+        D = Tensor(size(G, 0))
         D[source[]] = 0.0
         t[] = 0
         while t[] < max_iter[]
@@ -83,7 +83,7 @@ def test_executor_initializes_tensors_with_their_format():
     executor = GlamExecutor(
         """
         function f(n)
-            values = create(n[] + 1)
+            values = Tensor(n[] + 1)
             values[0] = 1.0
             return values
         end
@@ -145,7 +145,7 @@ def test_executor_runs_in_place_updates():
     executor = GlamExecutor(
         """
         function f(D, G)
-            relaxed = create(size(G, 1))
+            relaxed = Tensor(size(G, 1))
             relaxed[j] min= D[i] + G[i, j]
             D[j] min= relaxed[j]
             return D
@@ -184,7 +184,7 @@ def test_executor_reduces_from_the_identity_of_the_op():
 
 REACHABLE = """
 function reachable(G, steps)
-    reached = create(size(G, 0))
+    reached = Tensor(size(G, 0))
     reached[0] = true
     t[] = 0
     while t[] < steps[]
@@ -214,7 +214,7 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions():
     executor = GlamExecutor(
         """
         function f(n, v)
-            values = create(n[])
+            values = Tensor(n[])
             values[n[] - 1] = v[] * 2.0
             values[0] = v[]
             return values

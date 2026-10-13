@@ -7,15 +7,15 @@ from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationP
 from glam.passes.passes import GlamPassContext
 
 # Creations of the vectors X, Y, and E of length n.
-X_ = "X = create(n[])"
-Y_ = "Y = create(n[])"
-E_ = "E = create(n[])"
+X_ = "X = Tensor(n[])"
+Y_ = "Y = Tensor(n[])"
+E_ = "E = Tensor(n[])"
 
 
 def _function(statements: str):
     """A function of A, D, and the scalar n with the given statements. Each variable
     statements creates is a dense vector."""
-    created = re.findall(r"(\w+) = create", statements)
+    created = re.findall(r"(\w+) = Tensor", statements)
     formats = "".join(f"{name} = Tensor(Dense(Element(0.0)))\n" for name in created)
     return GlamParser().parse_glam(
         f"function f(A, D, n)\n{statements}\nend\n"

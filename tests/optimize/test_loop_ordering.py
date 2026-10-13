@@ -46,8 +46,8 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
     function = GlamParser().parse_glam(
         """
         function f(A, G)
-            C = create(size(A, 0))
-            D = create(size(G, 1))
+            C = Tensor(size(A, 0))
+            D = Tensor(size(G, 1))
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D

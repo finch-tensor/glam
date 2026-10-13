@@ -14,10 +14,10 @@ from glam.passes.passes import GlamPassContext
 
 PROGRAM = """
 function f(A, n)
-    D = create(n[])
+    D = Tensor(n[])
     t[] = 1
     while t[] < n[]
-        E = create(size(A, 0))
+        E = Tensor(size(A, 0))
         t[] = t[] + 1
     end
     return D

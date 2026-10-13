@@ -13,9 +13,9 @@ def _block(statements: str, *live_out: str):
     vector = "Tensor(Dense(Element(0.0)))"
     function = GlamParser().parse_glam(
         "function f(A, D, E, G)\n"
-        "F = create(size(D, 0))\n"
-        "X = create(size(D, 0))\n"
-        "Y = create(size(D, 0))\n"
+        "F = Tensor(size(D, 0))\n"
+        "X = Tensor(size(D, 0))\n"
+        "Y = Tensor(size(D, 0))\n"
         f"{statements}\nend\n"
         f"A = {vector}\nD = {vector}\nE = {vector}\n"
         "G = Tensor(Dense(Dense(Element(0.0))))\n"

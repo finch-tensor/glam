@@ -28,7 +28,7 @@ from finch.compile import dimension
 
 BELLMAN_FORD = """
 function bellman_ford_standard(G, max_iter)
-    D = create(size(G, 0))
+    D = Tensor(size(G, 0))
     D[0] = 0.0
     t[] = 0
     while t[] < max_iter[]
@@ -162,8 +162,8 @@ def test_active_set_masks_every_loop_dependent_operand():
     function, rewritten = _active_set(
         """
         function f(n, iters)
-            X = create(n[])
-            Y = create(n[])
+            X = Tensor(n[])
+            Y = Tensor(n[])
             Z[] = 0.0
             t[] = 0
             while t[] < iters[]
@@ -205,8 +205,8 @@ def test_active_set_masks_matrix_operands():
     function, rewritten = _active_set(
         _program(
             """
-            X = create(size(G, 0), size(G, 1))
-            Z = create(n[])
+            X = Tensor(size(G, 0), size(G, 1))
+            Z = Tensor(n[])
             X[i, j] = G[i, j]
             t[] = 0
             while t[] < iters[]
@@ -236,8 +236,8 @@ def test_active_set_masks_matrix_operands():
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
     source = _program(
         """
-        D = create(n[])
-        E = create(n[])
+        D = Tensor(n[])
+        E = Tensor(n[])
         E[j] min= D[i] + G[i, j]
         t[] = 0
         while t[] < iters[]
@@ -256,8 +256,8 @@ def test_active_set_skips_non_semirings_and_statements_outside_loops():
 def test_active_set_skips_in_place_updates():
     source = _program(
         """
-        D = create(n[])
-        E = create(n[])
+        D = Tensor(n[])
+        E = Tensor(n[])
         t[] = 0
         while t[] < iters[]
             D[i] min= D[i] + E[i]
@@ -275,7 +275,7 @@ def test_active_set_skips_in_place_updates():
 def test_active_set_skips_statements_under_if_else():
     source = _program(
         """
-        D = create(n[])
+        D = Tensor(n[])
         t[] = 0
         while t[] < iters[]
             if t[] > 0
@@ -295,7 +295,7 @@ def test_active_set_peels_the_innermost_loop():
     function, rewritten = _active_set(
         _program(
             """
-            D = create(n[])
+            D = Tensor(n[])
             s[] = 0
             while s[] < iters[]
                 t[] = 0
@@ -347,8 +347,8 @@ def test_active_set_peeled_statements_are_distinct():
     _, rewritten = _active_set(
         _program(
             """
-            D = create(n[])
-            E = create(n[])
+            D = Tensor(n[])
+            E = Tensor(n[])
             s[] = 0
             t[] = 0
             while s[] < iters[]

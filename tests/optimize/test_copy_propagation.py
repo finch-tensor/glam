@@ -9,9 +9,9 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 # Creations of the vectors X, Y, and E of length n.
-X_ = "X = create(n[])"
-Y_ = "Y = create(n[])"
-E_ = "E = create(n[])"
+X_ = "X = Tensor(n[])"
+Y_ = "Y = Tensor(n[])"
+E_ = "E = Tensor(n[])"
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
 
@@ -19,7 +19,7 @@ MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
 def _function(statements: str, formats: dict[str, str] = {}):
     """A function of A, D, and the scalar n with the given statements. Each variable
     statements creates is a dense vector, unless formats gives its format."""
-    created = re.findall(r"(\w+) = create", statements)
+    created = re.findall(r"(\w+) = Tensor", statements)
     declarations = "".join(
         f"{name} = {formats.get(name, VECTOR)}\n" for name in created
     )
@@ -128,8 +128,8 @@ def test_does_not_propagate_past_a_redefined_source():
 
 def test_does_not_propagate_a_transpose():
     statements = """
-        X = create(n[], n[])
-        E = create(n[], n[])
+        X = Tensor(n[], n[])
+        E = Tensor(n[], n[])
         X[i, j] = A[j, i]
         E[i, j] = X[i, j]
         return E
@@ -205,8 +205,8 @@ def test_does_not_make_a_statement_read_its_alias():
 
 def test_does_not_propagate_a_copy_between_formats():
     statements = """
-        S = create(n[])
-        E = create(n[])
+        S = Tensor(n[])
+        E = Tensor(n[])
         S[j] = D[j]
         E[j] = S[j] + 1.0
         return E

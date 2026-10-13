@@ -68,7 +68,7 @@ def test_parser_builds_bellman_ford_ir():
     program = GlamParser().parse_glam(
         """
         function bellman_ford(G, source, max_iter)
-            D = create(size(G, 0))
+            D = Tensor(size(G, 0))
             D[source[]] = 0.0
             t[] = 0
             while t[] < max_iter[]
@@ -109,7 +109,7 @@ def test_parser_builds_bellman_ford_ir():
 def test_formats_are_declared_apart_from_the_program():
     program = """
     function f(A)
-        B = create(size(A, 0))
+        B = Tensor(size(A, 0))
         B[i] = A[i]
         return B
     end
@@ -126,9 +126,9 @@ def test_parser_types_fills_by_their_literals():
     program = _parse(
         """
         function f(n)
-            a = create(n[])
-            b = create(n[])
-            c = create(n[] + 1)
+            a = Tensor(n[])
+            b = Tensor(n[])
+            c = Tensor(n[] + 1)
             return a
         end
         """,
@@ -151,7 +151,7 @@ def test_parser_reads_scalar_accesses_and_literals_as_extents():
     program = _parse(
         """
         function f(n)
-            D = create(n[], 3)
+            D = Tensor(n[], 3)
             return D
         end
         """,
@@ -166,7 +166,7 @@ def test_parser_uses_finch_operators_for_equal_and_where_calls():
     program = _parse(
         """
         function select(A, B)
-            C = create(size(A, 0))
+            C = Tensor(size(A, 0))
             C[i] = where(equal(A[i], B[i]), A[i], B[i])
             return C
         end
@@ -187,7 +187,7 @@ def test_parser_reads_true_and_false():
     program = _parse(
         """
         function f(A)
-            C = create(size(A, 0))
+            C = Tensor(size(A, 0))
             C[i] = where(A[i] > 0.0, true, false)
             return C
         end
@@ -261,8 +261,8 @@ def test_parser_allows_creating_a_variable_again():
     program = _parse(
         """
         function f(E)
-            D = create(size(E, 0))
-            D = create(size(E, 0))
+            D = Tensor(size(E, 0))
+            D = Tensor(size(E, 0))
             return D
         end
         """,
@@ -290,7 +290,7 @@ def test_parser_applies_size_like_any_other_op():
     program = _parse(
         """
         function f(E)
-            D = create(size(E, 0) + 1)
+            D = Tensor(size(E, 0) + 1)
             s[] = size(E, 0)
             return D
         end
@@ -314,37 +314,37 @@ def test_parser_applies_size_like_any_other_op():
         ("D[i] = E[i]", {"D": VECTOR}),
         ("D[i] min= E[i]", {"D": VECTOR}),
         ("D[0] = 1.0", {"D": VECTOR}),
-        ("D = create(size(F, 0))", {"D": VECTOR}),
+        ("D = Tensor(size(F, 0))", {"D": VECTOR}),
         # Arguments are not created.
-        ("E = create(size(E, 0))", {}),
+        ("E = Tensor(size(E, 0))", {}),
         # Every created variable has a format.
-        ("D = create(size(E, 0))", {}),
+        ("D = Tensor(size(E, 0))", {}),
         # One extent per level.
-        ("D = create()", {"D": VECTOR}),
-        ("D = create(size(E, 0), size(E, 0))", {"D": VECTOR}),
+        ("D = Tensor()", {"D": VECTOR}),
+        ("D = Tensor(size(E, 0), size(E, 0))", {"D": VECTOR}),
         # One index per dimension.
-        ("D = create(size(E, 0))\nD[0, 1] = 1.0", {"D": VECTOR}),
+        ("D = Tensor(size(E, 0))\nD[0, 1] = 1.0", {"D": VECTOR}),
         ("s[] = E[]", {}),
         ("s[] += E[i, j]", {}),
         ("s[] = 0.0\ns[0] = 1.0", {}),
         # Index assignments take scalar positions and values.
-        ("D = create(size(E, 0))\nD[i] = 1.0", {"D": VECTOR}),
-        ("D = create(size(E, 0))\nD[0] = E[i]", {"D": VECTOR}),
-        ("D = create(size(E, 0))\nD[n[]] = 1.0", {"D": VECTOR}),
+        ("D = Tensor(size(E, 0))\nD[i] = 1.0", {"D": VECTOR}),
+        ("D = Tensor(size(E, 0))\nD[0] = E[i]", {"D": VECTOR}),
+        ("D = Tensor(size(E, 0))\nD[n[]] = 1.0", {"D": VECTOR}),
         # Variables indexed without a format are not scalars.
         ("s[i] = E[i]", {}),
         # Scalars are not created.
-        ("s = create()", {}),
+        ("s = Tensor()", {}),
         # An update reads its scalar.
         ("s[] += 1.0", {}),
         ("s[] = s[] + 1.0", {}),
         # An attribute getter takes a tensor first.
-        ("D = create(size(E[i], 0))", {"D": VECTOR}),
+        ("D = Tensor(size(E[i], 0))", {"D": VECTOR}),
         # Only attribute getters take an unindexed tensor, as their first
         # argument.
         ("s[] = min(E, 0)", {}),
         ("s[] = where(true, E, 0)", {}),
-        ("D = create(size(E, E))", {"D": VECTOR}),
+        ("D = Tensor(size(E, E))", {"D": VECTOR}),
     ],
 )
 def test_parser_rejects_invalid_creations(statements, formats):
@@ -424,7 +424,7 @@ def test_index_assignments_take_scalar_expressions():
     program = _parse(
         """
         function f(A, n, v)
-            D = create(size(A, 0))
+            D = Tensor(size(A, 0))
             D[n[] - 1] = v[] * 2.0
             return D
         end

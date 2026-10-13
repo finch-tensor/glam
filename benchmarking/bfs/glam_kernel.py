@@ -18,10 +18,10 @@ from glam.ir.assembly_nodes import kernels
 # boolean result, so the frontier is scaled by 1 to count it as integers.
 BFS_PUSH_ONLY = """
 function bfs(G, source)
-    visited = create(size(G, 0))
-    frontier = create(size(G, 0))
+    visited = Tensor(size(G, 0))
+    frontier = Tensor(size(G, 0))
     frontier[source[]] = true
-    level = create(size(G, 0))
+    level = Tensor(size(G, 0))
     level_idx[] = 1
     fnz_count[] = 1
     while fnz_count[] > 0
@@ -42,10 +42,10 @@ level = Tensor(Dense(Element(0)))
 
 BFS_MANUAL_PUSH_PULL = """
 function bfs(G, G_T, source, n)
-    visited = create(size(G, 0))
-    frontier = create(size(G, 0))
+    visited = Tensor(size(G, 0))
+    frontier = Tensor(size(G, 0))
     frontier[source[]] = true
-    level = create(size(G, 0))
+    level = Tensor(size(G, 0))
     level_idx[] = 1
     fnz_count[] = 1
     while fnz_count[] > 0

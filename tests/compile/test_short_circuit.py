@@ -86,7 +86,7 @@ def test_short_circuited_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A, V)
-            Y = create(size(X, 0))
+            Y = Tensor(size(X, 0))
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
