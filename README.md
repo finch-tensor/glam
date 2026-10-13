@@ -101,11 +101,13 @@ GlamBenchmarks, run on the same graph.
 |---|---|---|
 | SciPy BFS | 12.61 ms | |
 | GLAM push-only BFS | 6.37 ms | 2.09 ms |
-| GLAM manual push-pull BFS | 8.08 ms | 6.34 ms |
+| GLAM manual push-pull BFS | 5.38 ms | 3.63 ms |
 | Handwritten push-pull BFS (Finch) | 1.08 ms | 0.96 ms |
 
-GLAM push-only's mean is skewed by occasional slow runs (±8.28 ms) which need
-to be debugged further.
+The manual push-pull row is the average of 10 benchmark runs' means and the
+best of their minimums; each run's minimum fell between 3.63 ms and 3.87 ms.
+Both GLAM means are skewed by occasional slow runs which need to be debugged
+further.
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.
