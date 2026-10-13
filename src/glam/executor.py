@@ -8,11 +8,7 @@ from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
-from .ir.formats import conforms
-from .passes.core_analyze.format_resolution import (
-    FormatResolutionPass,
-    runtime_ftypes,
-)
+from .passes.core_analyze.format_resolution import runtime_ftypes
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.scalar_formats import ScalarFormatAnalysis
@@ -52,7 +48,6 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DeadCodeEliminationPass(),
     LoopOrderingPass(),
     LivenessAnalysisPass(),
-    FormatResolutionPass(),
 )
 
 
@@ -65,7 +60,6 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DeadCodeEliminationPass(),
     LoopOrderingPass(),
     LivenessAnalysisPass(),
-    FormatResolutionPass(),
 )
 
 # Scalar types and masks depend on the runtime arguments.
@@ -97,8 +91,8 @@ class GlamExecutor:
         core_static_pipeline = (
             CORE_STATIC_WITH_OPT_PIPELINE if optimize else CORE_STATIC_PIPELINE
         )
-        self.source_program = GlamParser().parse_glam(program)
-        self.context = GlamPassContext(self.source_program)
+        self.source_program, self.formats = GlamParser().parse_glam(program)
+        self.context = GlamPassContext(self.source_program, self.formats)
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )
@@ -106,23 +100,24 @@ class GlamExecutor:
 
         self.compiled_cache: dict[RuntimeCacheKey, asm.Function] = {}
 
-    def _check_formats(self, args: tuple) -> None:
-        """Raise a TypeError unless each argument has its declared format."""
+    def _check_args(self, args: tuple) -> None:
+        """Raise a TypeError unless each argument has the dimensions of its
+        declared format."""
         program = self.core_program
         if len(args) != len(program.args):
             raise TypeError(
                 f"{program.name.val} expects {len(program.args)} arguments, "
                 f"got {len(args)}"
             )
-        formats = dict(program.formats)
         for alias, arg in zip(program.args, args):
-            fmt = formats.get(alias)
-            if fmt is None:
-                # Arguments without a format are scalars.
-                if len(arg.shape) != 0:
-                    raise TypeError(f"{alias.name} must be a scalar, got {arg.ftype}")
-            elif not conforms(arg.ftype, fmt):
-                raise TypeError(f"{alias.name} must be {fmt}, got {arg.ftype}")
+            fmt = self.formats.get(alias)
+            # Arguments without a format are scalars.
+            if fmt is None and len(arg.shape) != 0:
+                raise TypeError(f"{alias.name} must be a scalar, got {arg.ftype}")
+            if fmt is not None and len(arg.shape) != fmt.ndim:
+                raise TypeError(
+                    f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
+                )
 
     def _compile(self, args: tuple) -> asm.Function:
         self.context.set_runtime_args(args)
@@ -146,7 +141,7 @@ class GlamExecutor:
     def __call__(self, *args):
         key = RuntimeCacheKey.from_args(args)
         if key not in self.compiled_cache:
-            self._check_formats(args)
+            self._check_args(args)
             compiled = self._compile(args)
             # Validate that the interpreter can run the compiled code
             self.interpreter.validate_inputs(compiled, *args)

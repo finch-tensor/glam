@@ -16,10 +16,12 @@ OVERWRITE = glm.Literal(ffuncs.overwrite)
 
 def _block(statements: str):
     """The statements of a kernel block, which may read A, D, and G."""
-    return _function(statements).body.bodies
+    function, _ = _function(statements)
+    return function.body.bodies
 
 
 def _function(statements: str):
+    """The function of statements, and its formats."""
     return GlamParser().parse_glam(
         f"function f(A, D, G)\n{statements}\nend\n"
         "A = Tensor(Dense(Element(0.0)))\n"
@@ -60,13 +62,13 @@ def test_statements_not_reading_their_alias_are_unchanged():
 
 
 def test_pass_creates_fresh_aliases_before_the_kernel_block():
-    function = _function("D[j] min= D[i] + G[i, j]\nreturn D")
-    rewritten = RemoveReadWriteOverlapPass().run(function, GlamPassContext(function))
+    function, formats = _function("D[j] min= D[i] + G[i, j]\nreturn D")
+    context = GlamPassContext(function, formats)
+    rewritten = RemoveReadWriteOverlapPass().run(function, context)
 
     initialize, relax, copy_back, _ = rewritten.body.bodies
     fresh = relax.tns
     assert initialize == glm.Initialize(fresh, (glm.Call(glm.Literal(dimension), (D, glm.Literal(0))),))
     # The fresh alias has the format of the alias it replaces.
-    formats = dict(rewritten.formats)
-    assert formats[fresh] == formats[D]
+    assert context.formats[fresh] == context.formats[D]
     assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))

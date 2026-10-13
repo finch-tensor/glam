@@ -15,6 +15,7 @@ from glam.ir.core_nodes import (
 )
 from glam.executor import GlamExecutor
 from glam.interpreter import GlamInterpreter
+from glam.ir.formats import level_names
 
 INF = np.inf
 
@@ -127,13 +128,12 @@ def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expec
     assert finch.to_numpy(result).tolist() == expected
 
 
-def test_executor_rejects_arguments_of_other_formats():
+def test_executor_rejects_arguments_of_other_shapes():
     executor = GlamExecutor(BELLMAN_FORD)
 
-    # G is declared with fill 0.0.
-    G = finch.asarray(np.zeros((3, 3))).with_fill(INF)
-    with pytest.raises(TypeError, match="G must be"):
-        executor(G, finch.Scalar(0), finch.Scalar(3))
+    # G is declared as a matrix.
+    with pytest.raises(TypeError, match="G must have 2 dimensions"):
+        executor(finch.asarray(np.zeros(3)), finch.Scalar(0), finch.Scalar(3))
     # max_iter takes no format, so it is a scalar.
     with pytest.raises(TypeError, match="max_iter must be a scalar"):
         executor(_graph(), finch.Scalar(0), finch.asarray(np.zeros(3)))
@@ -207,7 +207,7 @@ def test_executor_runs_a_program_under_different_formats(level):
     result = executor(G, finch.Scalar(1))
 
     assert finch.to_numpy(result).tolist() == [False, True, False]
-    assert dict(executor.core_program.formats)[Alias("reached")].levels == (level,)
+    assert level_names(executor.formats[Alias("reached")]) == (level,)
 
 
 def test_executor_assigns_scalar_expressions_at_scalar_positions():

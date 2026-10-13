@@ -49,14 +49,14 @@ def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list
     return kept[::-1]
 
 
-def _used_formats(program: Function, context: GlamPassContext) -> tuple:
-    """The formats of program's arguments and of the aliases it uses."""
+def _used_aliases(program: Function, context: GlamPassContext) -> set[Alias]:
+    """program's arguments and the aliases it uses."""
     used = set(program.args)
     for block in context.cfg.blocks.values():
         for statement in block.statements:
             used |= get_variables_in_stmt(statement)
             used |= get_definitions_in_stmt(statement)
-    return tuple((alias, fmt) for alias, fmt in program.formats if alias in used)
+    return used
 
 
 class DeadCodeEliminationPass(Pass[Function]):
@@ -73,10 +73,10 @@ class DeadCodeEliminationPass(Pass[Function]):
             body = Body(cleaned.rebuild())
             if body == program.body:
                 break
-            program = Function(program.name, program.args, body, program.formats)
+            program = Function(program.name, program.args, body)
             context.rebuild_cfg(program)
-        formats = _used_formats(program, context)
-        if formats != program.formats:
-            program = Function(program.name, program.args, program.body, formats)
-            context.rebuild_cfg(program)
+        used = _used_aliases(program, context)
+        context.formats = {
+            alias: fmt for alias, fmt in context.formats.items() if alias in used
+        }
         return program

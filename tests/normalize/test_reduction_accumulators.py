@@ -3,10 +3,10 @@ from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
+from glam.ir.formats import fiber_ftype
 from glam.passes.core_normalize.reduction_accumulators import (
     add_reduction_accumulators,
 )
-from glam.passes.utils import static_formats
 from finch.compile import dimension
 
 i, j = glm.Index("i"), glm.Index("j")
@@ -16,13 +16,13 @@ s, D = glm.Alias("s"), glm.Alias("D")
 def _block(statements: str, formats: str):
     """The statements of a kernel block, which may read the vector A and the
     matrix G, and the formats of its aliases."""
-    function = GlamParser().parse_glam(
+    function, declared = GlamParser().parse_glam(
         f"function f(A, G)\n{statements}\nend\n"
         "A = Tensor(Dense(Element(0)))\n"
         f"G = Tensor(Dense(Dense(Element(0.0))))\n{formats}"
     )
     *initializations, body = function.body.bodies
-    return (body,), static_formats(function)
+    return (body,), declared
 
 
 def test_reduction_from_another_fill_reduces_into_an_accumulator():
@@ -33,7 +33,7 @@ def test_reduction_from_another_fill_reduces_into_an_accumulator():
 
     acc = reduce.tns
     assert initialize == glm.Initialize(acc, (glm.Call(glm.Literal(dimension), (D, glm.Literal(0))),))
-    assert formats[acc] == glm.TensorFormat(("Dense",), glm.Literal(np.float64(0.0)))
+    assert formats[acc] == fiber_ftype(("Dense",), np.float64(0.0))
     assert reduce == glm.Einsum(glm.Literal(ffuncs.add), acc, (j,), block[0].arg)
     assert copy == glm.Einsum(
         glm.Literal(ffuncs.overwrite), D, (j,), glm.Access(acc, (j,))
@@ -46,9 +46,7 @@ def test_accumulators_have_the_shape_of_the_alias():
     )
     initialize, reduce, _ = add_reduction_accumulators(block, formats)
 
-    assert formats[reduce.tns] == glm.TensorFormat(
-        ("Dense",), glm.Literal(np.float64(np.inf))
-    )
+    assert formats[reduce.tns] == fiber_ftype(("Dense",), np.float64(np.inf))
     assert initialize.args == (glm.Call(glm.Literal(dimension), (D, glm.Literal(0))),)
 
 

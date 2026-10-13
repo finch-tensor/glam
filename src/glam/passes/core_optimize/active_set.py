@@ -53,16 +53,16 @@ from ...ir.core_nodes import (
     Initialize,
     Literal,
     Node,
-    TensorFormat,
     While,
 )
+from ...ir.formats import with_fill
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
 from ..passes import Pass, GlamPassContext
-from ..utils import create_like, static_formats
+from ..utils import create_like
 
 
 @dataclass
@@ -108,7 +108,7 @@ class ActiveSetPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
-        self.formats = static_formats(program)
+        self.formats = context.formats
         # The Initializes of the aliases introduced in the loop being rewritten.
         self.initializations: list[Initialize] = []
         self.marked: dict[int, MarkedStatement] = {}
@@ -116,7 +116,7 @@ class ActiveSetPass(Pass[Function]):
         if not self.marked:
             return program
         body = Body(self._rewrite(program.body.bodies))
-        program = replace(program, body=body, formats=tuple(self.formats.items()))
+        program = replace(program, body=body)
         context.rebuild_cfg(program)
         return program
 
@@ -231,7 +231,7 @@ class ActiveSetPass(Pass[Function]):
         if fmt is None:
             return ()
         if fill is not None:
-            fmt = TensorFormat(fmt.levels, Literal(np.asarray(fill)[()]))
+            fmt = with_fill(fmt, np.asarray(fill)[()])
         self.formats[tns] = fmt
         return (create_like(tns, source, fmt.ndim),)
 

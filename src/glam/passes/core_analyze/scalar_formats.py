@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from finch.algebra import FType, fixpoint_type, init_value, np_dtype
 
-from ...ir.core_nodes import Alias, Einsum, Function, Literal, TensorFormat
+from ...ir.core_nodes import Alias, Einsum, Function
+from ...ir.formats import fiber_ftype
 from ..passes import Pass, GlamPassContext
-from ..utils import element_type, reduced_idxs, static_formats
+from ..utils import element_type, reduced_idxs
 
 
 class ScalarFormatAnalysis(Pass[Function]):
@@ -22,9 +23,9 @@ class ScalarFormatAnalysis(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         if context.args is None:
             raise ValueError("ScalarFormatAnalysis needs runtime arguments")
-        formats = static_formats(program)
+        formats = context.formats
         types: dict[Alias, FType] = {
-            alias: fmt.fill.result_type for alias, fmt in formats.items()
+            alias: fmt.element_type for alias, fmt in formats.items()
         }
         types |= {
             alias: tensor.element_type
@@ -58,6 +59,6 @@ class ScalarFormatAnalysis(Pass[Function]):
                     f"{alias.name} is reduced from different inits {fills}"
                 )
             (fill,) = fills
-            scalar_formats[alias] = TensorFormat((), Literal(fill))
+            scalar_formats[alias] = fiber_ftype((), fill)
         context.set_result(self, scalar_formats)
         return program

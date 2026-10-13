@@ -13,7 +13,7 @@ from glam.ir.core_nodes import (
 
 
 def test_cfg_builder_models_control_flow():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function relax(A, B, M, N)
             while M[] < N[]
@@ -68,7 +68,7 @@ def test_cfg_builder_models_control_flow():
 
 
 def test_cfg_builder_isolates_initializations_and_index_assignments():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(A)
             before = Tensor(size(A, 0))
@@ -113,7 +113,7 @@ def _kernel_blocks(function):
 
 
 def test_einsums_of_a_basic_block_form_one_kernel_block():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(A, G)
             C = Tensor(size(A, 0))
@@ -135,7 +135,7 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
 
 
 def test_initializations_are_not_in_kernel_blocks():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(A)
             result = Tensor(size(A, 0))
@@ -153,7 +153,7 @@ def test_initializations_are_not_in_kernel_blocks():
 
 
 def test_control_flow_splits_kernel_blocks():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(n, flag)
             t[] = 0
@@ -178,7 +178,7 @@ def test_control_flow_splits_kernel_blocks():
 
 
 def test_rebuilding_the_program_from_its_cfg_gives_the_program():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(n, flag)
             t[] = 0
@@ -203,6 +203,6 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
     )
 
     cfg = CoreCFGBuilder.build(function)
-    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()), cfg.formats)
+    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()))
 
     assert rebuilt == function

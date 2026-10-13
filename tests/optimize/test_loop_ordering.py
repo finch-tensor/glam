@@ -43,7 +43,7 @@ def test_transposed_write_keeps_the_read_concordant():
 
 
 def test_pass_annotates_every_einsum_of_kernel_blocks():
-    function = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(A, G)
             C = Tensor(size(A, 0))
@@ -59,7 +59,7 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
         D = Tensor(Dense(Element(Inf)))
         """
     )
-    context = GlamPassContext(function)
+    context = GlamPassContext(function, formats)
     LoopOrderingPass().run(function, context)
 
     kernel_statements = [

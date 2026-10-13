@@ -47,7 +47,7 @@ def identify_masks(
 class IdentifyMasksPass(Pass[Function]):
     """Pass that annotates each Einsum of each kernel block with its masks.
     Masks depend on fills, so it needs the runtime arguments and the result
-    of FormatResolutionPass."""
+    of ScalarFormatAnalysis."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         ftypes = runtime_ftypes(program, context)
@@ -59,6 +59,6 @@ class IdentifyMasksPass(Pass[Function]):
                 else block.statements
             )
         )
-        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.formats)
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)
         return program

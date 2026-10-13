@@ -9,9 +9,8 @@ from glam.ir.core_nodes import (
     Einsum,
     Index,
     Literal,
-    TensorFormat,
 )
-from glam.ir.formats import format_ftype
+from glam.ir.formats import fiber_ftype
 from glam.passes.core_analyze.einsum_interpreter import (
     Mask,
     assume_fill,
@@ -27,8 +26,8 @@ BOOL_VECTOR = finch.asarray(np.array([True, False])).ftype
 BOOL_MATRIX = finch.asarray(np.ones((2, 2), dtype=bool)).ftype
 FLOAT_VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
 FLOAT_MATRIX = finch.asarray(np.ones((2, 2))).ftype
-BOOL_OUTPUT = format_ftype(TensorFormat(("Dense",), Literal(np.False_)))
-FLOAT_OUTPUT = format_ftype(TensorFormat(("Dense",), Literal(np.float64(0.0))))
+BOOL_OUTPUT = fiber_ftype(("Dense",), np.False_)
+FLOAT_OUTPUT = fiber_ftype(("Dense",), np.float64(0.0))
 
 
 def _call(op, *args):

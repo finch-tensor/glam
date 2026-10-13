@@ -74,6 +74,6 @@ class InferInplaceOps(Pass[Function]):
                 else block.statements
             )
         )
-        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.formats)
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)
         return program

@@ -5,11 +5,9 @@ from glam.compile.notation_lowerer import NotationKernel
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import assembly_nodes as asm
 from glam.ir.core_nodes import Alias, Literal
-from glam.ir.formats import format_ftype
 from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from glam.passes.passes import GlamPassContext
-from glam.passes.utils import static_formats
 
 
 class StubAssemblyLowerer(AssemblyLowerer):
@@ -20,7 +18,7 @@ class StubAssemblyLowerer(AssemblyLowerer):
         return asm.OpaqueFinchKernel(kernel, {}, (), kernel.produced, {})
 
 
-def _lower(program):
+def _lower(program, formats):
     cfg = CoreCFGBuilder.build(program)
     # A stand-in kernel for each kernel block, which produces the alias its
     # first statement defines.
@@ -30,9 +28,7 @@ def _lower(program):
         if CoreCFGBuilder.is_kernel_block(block)
     }
     ftypes = {
-        alias: format_ftype(fmt)
-        for alias, fmt in static_formats(program).items()
-        if alias not in program.args
+        alias: fmt for alias, fmt in formats.items() if alias not in program.args
     }
     # The id of the block holding each statement.
     block_ids = {
@@ -40,7 +36,7 @@ def _lower(program):
         for block in cfg.blocks.values()
         for statement in block.statements
     }
-    context = GlamPassContext(program)
+    context = GlamPassContext(program, formats)
     LivenessAnalysisPass().run(program, context)
     live_out = context.get_result(LivenessAnalysisPass)
     function = StubAssemblyLowerer()(program, kernels, ftypes, live_out)
@@ -48,7 +44,7 @@ def _lower(program):
 
 
 def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
-    program = GlamParser().parse_glam(
+    program, formats = GlamParser().parse_glam(
         """
         function f(flag, n)
             x[] = 0
@@ -77,7 +73,7 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
     (branch,) = loop.bodies
     increment = branch.if_bodies[0]
 
-    function, kernels, block_ids, ftypes = _lower(program)
+    function, kernels, block_ids, ftypes = _lower(program, formats)
 
     flag, n, x, v = (Alias(name) for name in ("flag", "n", "x", "v"))
     # The kernels which write x and y allocate them, as nothing reads their
@@ -101,7 +97,7 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
 
 
 def test_lowering_keeps_initializations_whose_values_are_read():
-    program = GlamParser().parse_glam(
+    program, formats = GlamParser().parse_glam(
         """
         function f(A, n)
             D = Tensor(n[])
@@ -114,7 +110,7 @@ def test_lowering_keeps_initializations_whose_values_are_read():
         """
     )
 
-    function, _, _, ftypes = _lower(program)
+    function, _, _, ftypes = _lower(program, formats)
 
     n, D = Alias("n"), Alias("D")
     init, update, _ = function.bodies
@@ -123,7 +119,7 @@ def test_lowering_keeps_initializations_whose_values_are_read():
 
 
 def test_lowering_keeps_scalar_extents_and_index_assignments():
-    program = GlamParser().parse_glam(
+    program, formats = GlamParser().parse_glam(
         """
         function f(G, n)
             D = Tensor(n[])
@@ -136,7 +132,7 @@ def test_lowering_keeps_scalar_extents_and_index_assignments():
         """
     )
 
-    function, _, _, ftypes = _lower(program)
+    function, _, _, ftypes = _lower(program, formats)
 
     n, D = Alias("n"), Alias("D")
     init, assign, _ = function.bodies

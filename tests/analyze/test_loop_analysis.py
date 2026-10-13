@@ -5,8 +5,8 @@ from glam.passes.passes import GlamPassContext
 
 
 def _loop_info(source: str):
-    function = GlamParser().parse_glam(source)
-    context = GlamPassContext(function)
+    function, formats = GlamParser().parse_glam(source)
+    context = GlamPassContext(function, formats)
     assert LoopAnalysisPass().run(function, context) is function
     return function, context.get_result(LoopAnalysisPass)
 

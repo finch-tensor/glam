@@ -16,9 +16,9 @@ from glam.ir.core_nodes import (
     Index,
     Initialize,
     Literal,
-    TensorFormat,
     While,
 )
+from glam.ir.formats import fiber_ftype
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
@@ -42,7 +42,7 @@ G = Tensor(Dense(Dense(Element(0.0))))
 D = Tensor(Dense(Element(Inf)))
 """
 
-DENSE_INF = TensorFormat(("Dense",), Literal(math.inf))
+DENSE_INF = fiber_ftype(("Dense",), np.float64(math.inf))
 VECTOR_INF = "Tensor(Dense(Element(Inf)))"
 
 
@@ -57,15 +57,13 @@ def _program(body: str, **formats: str) -> str:
     )
 
 
-def _hoisted(source: str):
-    function = GlamParser().parse_glam(source)
-    return InitArgHoisting().run(function, GlamPassContext(function))
-
-
 def _active_set(source: str):
-    function = _hoisted(source)
-    context = GlamPassContext(function)
-    return function, run_pipeline(
+    """The hoisted function of source, its rewrite with active sets, and the
+    formats of the aliases of the rewrite."""
+    function, formats = GlamParser().parse_glam(source)
+    context = GlamPassContext(function, formats)
+    function = InitArgHoisting().run(function, context)
+    rewritten = run_pipeline(
         (
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
@@ -74,6 +72,7 @@ def _active_set(source: str):
         function,
         context,
     )
+    return function, rewritten, context.formats
 
 
 def _loop(function):
@@ -90,7 +89,7 @@ def _peeled(bodies):
 
 
 def test_active_set_masks_bellman_ford():
-    function, rewritten = _active_set(BELLMAN_FORD)
+    function, rewritten, formats = _active_set(BELLMAN_FORD)
     original = _loop(function)
     peeled, loop = _peeled(rewritten.body.bodies)
     D_i = Access(Alias("D"), (Index("i"),))
@@ -104,7 +103,6 @@ def test_active_set_masks_bellman_ford():
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
     assert initialize_prev == Initialize(prev, size_D)
-    formats = dict(rewritten.formats)
     assert formats[prev] == DENSE_INF
     assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
     *statements, init_active, init_result, init_masked, init_merged = rest
@@ -159,7 +157,7 @@ def test_active_set_masks_bellman_ford():
 
 
 def test_active_set_masks_every_loop_dependent_operand():
-    function, rewritten = _active_set(
+    function, rewritten, _ = _active_set(
         """
         function f(n, iters)
             X = Tensor(n[])
@@ -202,7 +200,7 @@ def test_active_set_masks_every_loop_dependent_operand():
 
 
 def test_active_set_masks_matrix_operands():
-    function, rewritten = _active_set(
+    function, rewritten, formats = _active_set(
         _program(
             """
             X = Tensor(size(G, 0), size(G, 1))
@@ -227,9 +225,7 @@ def test_active_set_masks_matrix_operands():
     assert initialize == Initialize(
         copy.tns, (Call(Literal(dimension), (Alias("X"), Literal(0))), Call(Literal(dimension), (Alias("X"), Literal(1))))
     )
-    assert dict(rewritten.formats)[copy.tns] == TensorFormat(
-        ("Dense", "Dense"), Literal(0.0)
-    )
+    assert formats[copy.tns] == fiber_ftype(("Dense", "Dense"), np.float64(0.0))
     assert loop.bodies[1].tns == copy.tns
 
 
@@ -249,7 +245,7 @@ def test_active_set_skips_non_semirings_and_statements_outside_loops():
         D=VECTOR_INF,
         E=VECTOR_INF,
     )
-    function, rewritten = _active_set(source)
+    function, rewritten, _ = _active_set(source)
     assert rewritten is function
 
 
@@ -268,7 +264,7 @@ def test_active_set_skips_in_place_updates():
         D=VECTOR_INF,
         E="Tensor(Dense(Element(1.0)))",
     )
-    function, rewritten = _active_set(source)
+    function, rewritten, _ = _active_set(source)
     assert rewritten is function
 
 
@@ -287,12 +283,12 @@ def test_active_set_skips_statements_under_if_else():
         """,
         D=VECTOR_INF,
     )
-    function, rewritten = _active_set(source)
+    function, rewritten, _ = _active_set(source)
     assert rewritten is function
 
 
 def test_active_set_peels_the_innermost_loop():
-    function, rewritten = _active_set(
+    function, rewritten, _ = _active_set(
         _program(
             """
             D = Tensor(n[])
@@ -344,7 +340,7 @@ def _statements(bodies):
 
 
 def test_active_set_peeled_statements_are_distinct():
-    _, rewritten = _active_set(
+    _, rewritten, _ = _active_set(
         _program(
             """
             D = Tensor(n[])

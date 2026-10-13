@@ -29,7 +29,7 @@ def _kernel_block(cfg):
 
 
 def test_liveness_tracks_einsum_uses_and_definitions():
-    function = GlamParser().parse_glam(PROGRAM)
+    function, _ = GlamParser().parse_glam(PROGRAM)
 
     cfg = CoreCFGBuilder.build(function)
     analysis = LivenessAnalysis(cfg)
@@ -41,9 +41,9 @@ def test_liveness_tracks_einsum_uses_and_definitions():
 
 
 def test_liveness_pass_records_live_out_by_block():
-    function = GlamParser().parse_glam(PROGRAM)
+    function, formats = GlamParser().parse_glam(PROGRAM)
 
-    context = GlamPassContext(function)
+    context = GlamPassContext(function, formats)
     assert LivenessAnalysisPass().run(function, context) is function
 
     # Both Einsums are in one kernel block.
@@ -53,7 +53,7 @@ def test_liveness_pass_records_live_out_by_block():
 
 
 def test_initialize_defines_its_alias_and_reads_its_shape():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(A, n)
             B = Tensor(size(A, 0), n[])

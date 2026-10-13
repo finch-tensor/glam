@@ -20,6 +20,7 @@ from collections.abc import Mapping
 
 from finch.algebra import ffuncs
 from finch.symbolic.dataflow import DataFlowAnalysis
+from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -30,11 +31,9 @@ from ...ir.core_nodes import (
     Expression,
     Function,
     Node,
-    TensorFormat,
 )
 from ..core_analyze.liveness_analysis import get_definitions_in_stmt
 from ..passes import Pass, GlamPassContext
-from ..utils import static_formats
 
 # The copies available at a statement, mapping each copy to its source.
 Copies = dict[Alias, Alias]
@@ -66,7 +65,7 @@ def propagate(statement: Node, copies: Copies) -> Node:
 
 
 def transfer_copies(
-    statement: Node, copies: Copies, formats: Mapping[Alias, TensorFormat]
+    statement: Node, copies: Copies, formats: Mapping[Alias, FiberTensorFType]
 ) -> Copies:
     """The copies available after statement, given those available before."""
     defined = get_definitions_in_stmt(statement)
@@ -92,7 +91,7 @@ class AvailableCopiesAnalysis(DataFlowAnalysis):
     """Forward dataflow analysis that computes the copies available on entry
     to each basic block."""
 
-    def __init__(self, cfg, formats: Mapping[Alias, TensorFormat]):
+    def __init__(self, cfg, formats: Mapping[Alias, FiberTensorFType]):
         self.formats = formats
         super().__init__(cfg)
 
@@ -117,7 +116,7 @@ class AvailableCopiesAnalysis(DataFlowAnalysis):
 
 
 def _propagate_block(
-    statements: list[Node], copies: Copies, formats: Mapping[Alias, TensorFormat]
+    statements: list[Node], copies: Copies, formats: Mapping[Alias, FiberTensorFType]
 ) -> list[Node]:
     rewritten = []
     for statement in statements:
@@ -129,7 +128,7 @@ def _propagate_block(
 
 class CopyPropagation(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
-        formats = static_formats(program)
+        formats = context.formats
         analysis = AvailableCopiesAnalysis(context.cfg, formats)
         analysis.analyze()
         propagated = context.cfg.map_blocks(
@@ -138,7 +137,6 @@ class CopyPropagation(Pass[Function]):
             )
         )
         program = Function(
-            program.name, program.args, Body(propagated.rebuild()), program.formats
-        )
+            program.name, program.args, Body(propagated.rebuild()))
         context.rebuild_cfg(program)
         return program

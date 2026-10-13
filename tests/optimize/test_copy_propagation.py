@@ -17,8 +17,9 @@ MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
 
 
 def _function(statements: str, formats: dict[str, str] = {}):
-    """A function of A, D, and the scalar n with the given statements. Each variable
-    statements creates is a dense vector, unless formats gives its format."""
+    """A function of A, D, and the scalar n with the given statements, and its
+    formats. Each variable statements creates is a dense vector, unless
+    formats gives its format."""
     created = re.findall(r"(\w+) = Tensor", statements)
     declarations = "".join(
         f"{name} = {formats.get(name, VECTOR)}\n" for name in created
@@ -53,17 +54,17 @@ def _without_creations(
 ):
     """The function of statements, without the creations of the aliases not
     in keep, which DCE removes as they are overwritten before they are read."""
-    function = _function(statements, formats)
+    function, _ = _function(statements, formats)
     return replace(function, body=Body(_strip(function.body.bodies, keep)))
 
 
 def _propagated(statements: str, formats: dict[str, str] = {}):
     """Propagate copies, then remove the copies left dead."""
-    function = _function(statements, formats)
+    function, declared = _function(statements, formats)
     return run_pipeline(
         (CopyPropagation(), DeadCodeEliminationPass()),
         function,
-        GlamPassContext(function),
+        GlamPassContext(function, declared),
     )
 
 

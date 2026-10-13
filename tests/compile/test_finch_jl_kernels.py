@@ -15,9 +15,8 @@ from glam.ir.core_nodes import (
     Index,
     Literal,
     Return,
-    TensorFormat,
 )
-from glam.ir.formats import format_ftype
+from glam.ir.formats import fiber_ftype
 from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_optimize.loop_ordering import order_loops
 
@@ -35,17 +34,14 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
             ),
         )
     )
-    vector = TensorFormat(("Dense",), Literal(np.float64(0.0)))
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
-    program = Function(
-        Literal("f"), (A,), Body((*block, Return((B,)))), ((A, vector), (B, vector))
-    )
+    program = Function(Literal("f"), (A,), Body((*block, Return((B,)))))
     (block_id,) = (
         cfg_block.id
         for cfg_block in CoreCFGBuilder.build(program).blocks.values()
         if CoreCFGBuilder.is_kernel_block(cfg_block)
     )
-    ftypes = {A: argument.ftype, B: format_ftype(vector)}
+    ftypes = {A: argument.ftype, B: fiber_ftype(("Dense",), np.float64(0.0))}
     live_out = {block_id: frozenset({B})}
     kernels = NotationLowerer()(program, live_out, ftypes)
     compiled, _ = AssemblyLowerer()(program, kernels, ftypes, live_out).bodies

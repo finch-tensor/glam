@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
+from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -38,11 +39,10 @@ from ...ir.core_nodes import (
     Index,
     Literal,
     Node,
-    TensorFormat,
 )
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
-from ..utils import Statements, create_like, expression_reads, static_formats
+from ..utils import Statements, create_like, expression_reads
 
 
 def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
@@ -77,7 +77,7 @@ def remove_read_write_overlap(bodies: Statements) -> Statements:
 
 
 def _rewrite_block(
-    bodies: Statements, formats: dict[Alias, TensorFormat]
+    bodies: Statements, formats: dict[Alias, FiberTensorFType]
 ) -> list[Node]:
     """The statements of a kernel block without overlaps, after the creation
     of the fresh aliases, whose formats are added to formats."""
@@ -94,16 +94,13 @@ def _rewrite_block(
 class RemoveReadWriteOverlapPass(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         cfg = context.cfg
-        formats = static_formats(program)
         rewritten = cfg.map_blocks(
             lambda block: (
-                _rewrite_block(tuple(block.statements), formats)
+                _rewrite_block(tuple(block.statements), context.formats)
                 if CoreCFGBuilder.is_kernel_block(block)
                 else block.statements
             )
         )
-        program = Function(
-            cfg.name, cfg.args, Body(rewritten.rebuild()), tuple(formats.items())
-        )
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)
         return program

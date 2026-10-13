@@ -17,23 +17,24 @@ from glam.ir.core_nodes import (
     Initialize,
     Literal,
     Return,
-    TensorFormat,
     While,
 )
 from finch.compile import dimension
+from glam.ir.formats import fiber_ftype, level_names
 
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
 
 
 def _parse(function: str, formats: dict[str, str]):
-    """Parse function followed by the declarations of formats."""
+    """Parse function followed by the declarations of formats, giving the
+    function and the format of each alias."""
     declarations = "\n".join(f"{name} = {fmt}" for name, fmt in formats.items())
     return GlamParser().parse_glam(f"{function}\n{declarations}")
 
 
 def test_parser_builds_control_flow_nodes():
-    program = _parse(
+    program, _ = _parse(
         """
         function relax(A, B, M, N)
             while M[] < N[]
@@ -65,7 +66,7 @@ def test_parser_builds_control_flow_nodes():
 
 
 def test_parser_builds_bellman_ford_ir():
-    program = GlamParser().parse_glam(
+    program, formats = GlamParser().parse_glam(
         """
         function bellman_ford(G, source, max_iter)
             D = Tensor(size(G, 0))
@@ -84,12 +85,12 @@ def test_parser_builds_bellman_ford_ir():
     )
 
     G, D, t, source = (Alias(name) for name in ("G", "D", "t", "source"))
-    inf = Literal(np.float64(np.inf))
+    inf = np.float64(np.inf)
     # The scalars source, max_iter and t take no format.
-    assert program.formats == (
-        (G, TensorFormat(("Dense", "SparseList"), inf)),
-        (D, TensorFormat(("Dense",), inf)),
-    )
+    assert formats == {
+        G: fiber_ftype(("Dense", "SparseList"), inf),
+        D: fiber_ftype(("Dense",), inf),
+    }
     create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
     assert create_d == Initialize(D, (Call(Literal(dimension), (G, Literal(0))),))
     assert seed_d == IndexAssign(D, (Access(source, ()),), Literal(0.0))
@@ -114,16 +115,18 @@ def test_formats_are_declared_apart_from_the_program():
         return B
     end
     """
-    dense = _parse(program, {"A": VECTOR, "B": VECTOR})
-    sparse = _parse(program, {"A": VECTOR, "B": "Tensor(SparseByteMap(Element(0.0)))"})
+    dense, dense_formats = _parse(program, {"A": VECTOR, "B": VECTOR})
+    sparse, sparse_formats = _parse(
+        program, {"A": VECTOR, "B": "Tensor(SparseByteMap(Element(0.0)))"}
+    )
 
     assert dense.body == sparse.body
-    assert dict(dense.formats)[Alias("B")].levels == ("Dense",)
-    assert dict(sparse.formats)[Alias("B")].levels == ("SparseByteMap",)
+    assert level_names(dense_formats[Alias("B")]) == ("Dense",)
+    assert level_names(sparse_formats[Alias("B")]) == ("SparseByteMap",)
 
 
 def test_parser_types_fills_by_their_literals():
-    program = _parse(
+    program, formats = _parse(
         """
         function f(n)
             a = Tensor(n[])
@@ -139,8 +142,7 @@ def test_parser_types_fills_by_their_literals():
         },
     )
 
-    formats = dict(program.formats)
-    fills = [formats[Alias(name)].fill.val for name in ("a", "b", "c")]
+    fills = [formats[Alias(name)].fill_value.value for name in ("a", "b", "c")]
     assert [type(fill) for fill in fills] == [np.bool_, np.int64, np.float64]
     assert fills == [False, 1, -np.inf]
     (shape,) = program.body.bodies[2].args
@@ -148,7 +150,7 @@ def test_parser_types_fills_by_their_literals():
 
 
 def test_parser_reads_scalar_accesses_and_literals_as_extents():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(n)
             D = Tensor(n[], 3)
@@ -163,7 +165,7 @@ def test_parser_reads_scalar_accesses_and_literals_as_extents():
 
 
 def test_parser_uses_finch_operators_for_equal_and_where_calls():
-    program = _parse(
+    program, _ = _parse(
         """
         function select(A, B)
             C = Tensor(size(A, 0))
@@ -184,7 +186,7 @@ def test_parser_uses_finch_operators_for_equal_and_where_calls():
 
 
 def test_parser_reads_true_and_false():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(A)
             C = Tensor(size(A, 0))
@@ -201,7 +203,7 @@ def test_parser_reads_true_and_false():
 
 
 def test_parser_builds_in_place_updates_over_the_same_indices():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(D, E, G)
             D[i, j] min= E[j, i]
@@ -244,7 +246,7 @@ def test_parser_rejects_mismatched_indices(statement):
 
 
 def test_parser_does_not_treat_assignments_as_in_place():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(D, E)
             D[i] = min(D[i], E[i])
@@ -258,7 +260,7 @@ def test_parser_does_not_treat_assignments_as_in_place():
 
 
 def test_parser_allows_creating_a_variable_again():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(E)
             D = Tensor(size(E, 0))
@@ -274,7 +276,7 @@ def test_parser_allows_creating_a_variable_again():
 
 def test_parser_warns_of_and_drops_formats_of_uncreated_tensors():
     with pytest.warns(SemanticWarning, match="D have formats but are never created"):
-        program = _parse(
+        _, formats = _parse(
             """
             function f(E)
                 return E
@@ -283,11 +285,11 @@ def test_parser_warns_of_and_drops_formats_of_uncreated_tensors():
             {"E": VECTOR, "D": VECTOR},
         )
 
-    assert Alias("D") not in dict(program.formats)
+    assert Alias("D") not in formats
 
 
 def test_parser_applies_size_like_any_other_op():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(E)
             D = Tensor(size(E, 0) + 1)
@@ -368,8 +370,9 @@ def test_parser_rejects_invalid_creations(statements, formats):
         "E = Scalar(0.0)",
         # A variable has one format.
         f"E = {VECTOR}\nE = {VECTOR}",
-        # Formats are Finch levels around an Element holding the fill.
+        # Formats are supported levels around an Element holding the fill.
         "E = Tensor(Compressed(Element(0.0)))",
+        "E = Tensor(SparseCOO(Element(0.0)))",
         "E = Tensor(Dense(0.0))",
         "E = Tensor(Element(Dense(Element(0.0))))",
         "E = Tensor(Sparse(Pattern(false)))",
@@ -400,7 +403,7 @@ def test_declarations_take_no_extents():
 
 
 def test_scalars_are_defined_by_writes_which_do_not_read_them():
-    program = _parse(
+    program, formats = _parse(
         """
         function f(A, n)
             s[] += A[i]
@@ -413,7 +416,7 @@ def test_scalars_are_defined_by_writes_which_do_not_read_them():
     )
 
     # The scalar argument n and the scalars s and t take no format.
-    assert [alias for alias, _ in program.formats] == [Alias("A")]
+    assert list(formats) == [Alias("A")]
     reduce, assign, update, _ = program.body.bodies
     assert not reduce.is_inplace
     assert not assign.is_inplace
@@ -421,7 +424,7 @@ def test_scalars_are_defined_by_writes_which_do_not_read_them():
 
 
 def test_index_assignments_take_scalar_expressions():
-    program = _parse(
+    program, _ = _parse(
         """
         function f(A, n, v)
             D = Tensor(size(A, 0))

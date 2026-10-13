@@ -18,12 +18,14 @@ from finch.compile import dimension
 
 
 def _hoist(program: str):
-    function = GlamParser().parse_glam(program)
-    return InitArgHoisting().run(function, GlamPassContext(function))
+    """The hoisted function of program, and the formats of its aliases."""
+    function, formats = GlamParser().parse_glam(program)
+    context = GlamPassContext(function, formats)
+    return InitArgHoisting().run(function, context), context.formats
 
 
 def test_init_arg_hoisting_materializes_if_and_while_conditions():
-    hoisted = _hoist(
+    hoisted, formats = _hoist(
         """
         function f(A, N)
             while A[] < N[]
@@ -50,7 +52,7 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
     assert isinstance(if_else, IfElse)
     assert isinstance(if_else.cond, Access)
     assert if_condition.tns == if_else.cond.tns
-    assert hoisted.formats == ()
+    assert formats == {}
 
     # Continue recomputes the loop condition.
     continue_condition, continue_ = if_else.if_bodies
@@ -61,7 +63,7 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
 
 
 def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
-    hoisted = _hoist(
+    hoisted, _ = _hoist(
         """
         function f(A, N)
             while A[] < N[]
@@ -81,7 +83,7 @@ def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
 
 
 def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
-    hoisted = _hoist(
+    hoisted, formats = _hoist(
         """
         function f(n, step)
             values = Tensor(n[] + step[])
@@ -95,7 +97,7 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
     assign_arg, initialize, _ = hoisted.body.bodies
     arg = assign_arg.tns
     # The new alias is a scalar, which takes no format.
-    assert arg not in dict(hoisted.formats)
+    assert arg not in formats
     assert assign_arg.op.val is ffuncs.overwrite
     assert assign_arg.idxs == ()
     assert isinstance(assign_arg.arg, Call)
@@ -112,16 +114,16 @@ def test_init_arg_hoisting_keeps_literal_and_scalar_args():
 
         A = Tensor(Dense(Dense(Element(0))))
         """
-    hoisted = _hoist(program)
+    hoisted, formats = _hoist(program)
 
     initialize, _ = hoisted.body.bodies
     assert initialize.args == (Literal(3), Access(Alias("n"), ()))
     # No aliases were added.
-    assert hoisted.formats == GlamParser().parse_glam(program).formats
+    assert formats == GlamParser().parse_glam(program)[1]
 
 
 def test_init_arg_hoisting_assigns_sizes_to_scalars():
-    hoisted = _hoist(
+    hoisted, _ = _hoist(
         """
         function f(G)
             A = Tensor(size(G, 1))

@@ -20,8 +20,9 @@ init of the reductions into them.
 from __future__ import annotations
 
 import numpy as np
-from finch.algebra import ffuncs, ftype, init_value, np_dtype
+from finch.algebra import ffuncs, init_value, np_dtype
 from finch.symbolic import gensym
+from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -31,23 +32,22 @@ from ...ir.core_nodes import (
     Function,
     Literal,
     Node,
-    TensorFormat,
 )
+from ...ir.formats import with_fill
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
-from ..utils import Statements, create_like, reduced_idxs, static_formats
+from ..utils import Statements, create_like, reduced_idxs
 
 
-def reduction_format(statement: Einsum, fmt: TensorFormat) -> TensorFormat:
+def reduction_format(statement: Einsum, fmt: FiberTensorFType) -> FiberTensorFType:
     """The format of the alias statement writes, with its fill replaced by
     the init of the reduction."""
-    element_type = ftype(fmt.fill.val)
-    init = init_value(statement.op.val.ftype, element_type)
-    return TensorFormat(fmt.levels, Literal(np_dtype(element_type).type(init)))
+    init = init_value(statement.op.val.ftype, fmt.element_type)
+    return with_fill(fmt, np_dtype(fmt.element_type).type(init))
 
 
 def add_reduction_accumulators(
-    bodies: Statements, formats: dict[Alias, TensorFormat]
+    bodies: Statements, formats: dict[Alias, FiberTensorFType]
 ) -> list[Node]:
     """The statements of a kernel block, with each reduction whose init is not
     the fill of its alias reducing into an accumulator. The formats of the
@@ -61,7 +61,7 @@ def add_reduction_accumulators(
             rewritten.append(body)
             continue
         acc_fmt = reduction_format(body, fmt)
-        if np.all(acc_fmt.fill.val == fmt.fill.val):
+        if np.all(acc_fmt.fill_value.value == fmt.fill_value.value):
             rewritten.append(body)
             continue
         acc = Alias(gensym(f"{body.tns.name}_acc"))
@@ -79,16 +79,13 @@ def add_reduction_accumulators(
 class ReductionAccumulatorsPass(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         cfg = context.cfg
-        formats = static_formats(program)
         rewritten = cfg.map_blocks(
             lambda block: (
-                add_reduction_accumulators(tuple(block.statements), formats)
+                add_reduction_accumulators(tuple(block.statements), context.formats)
                 if CoreCFGBuilder.is_kernel_block(block)
                 else block.statements
             )
         )
-        program = Function(
-            cfg.name, cfg.args, Body(rewritten.rebuild()), tuple(formats.items())
-        )
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
         context.rebuild_cfg(program)
         return program

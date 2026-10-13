@@ -132,6 +132,6 @@ class InitArgHoisting(Pass[Function]):
 
     def run(self, function: Function, context: GlamPassContext) -> Function:
         bodies, _ = self._rewrite(function.body.bodies)
-        function = Function(function.name, function.args, Body(bodies), function.formats)
+        function = Function(function.name, function.args, Body(bodies))
         context.rebuild_cfg(function)
         return function

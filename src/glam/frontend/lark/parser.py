@@ -11,10 +11,11 @@ from typing import Any
 import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
-from ...ir.formats import FINCH_LEVELS
+from ...ir.formats import LEVEL_FTYPES, fiber_ftype
 from finch.algebra import ffuncs
 from finch.compile import dimension
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
+from finch.tensor import FiberTensorFType
 
 
 class SemanticError(ValueError):
@@ -150,7 +151,7 @@ FILL_TYPES = {bool: np.bool_, int: np.int64, float: np.float64}
 class GlamParser:
     def __init__(self):
         # The declared format of each variable.
-        self.formats: dict[str, glm.TensorFormat] = {}
+        self.formats: dict[str, FiberTensorFType] = {}
         self.arguments: set[str] = set()
         # The arguments and the variables created so far.
         self.defined: set[str] = set()
@@ -230,39 +231,39 @@ class GlamParser:
         self.defined.add(tns.value)
         return einsum
 
-    def _parse_format_spec(self, tree: Tree) -> glm.TensorFormat:
-        """The format of Level(...(Element(fill))), checking each level is a
-        Finch level and that Element holds the fill."""
+    def _parse_format_spec(self, tree: Tree) -> tuple[tuple[str, ...], Any]:
+        """The levels and fill of Level(...(Element(fill))), checking each
+        level is supported and that Element holds the fill."""
         match tree:
             case Tree("format_spec", [Token("LEVEL", level), child]):
                 pass
             case _:
                 raise SyntaxError(f"Expected a format but got {tree}")
-        if level not in FINCH_LEVELS:
+        if level != "Element" and level not in LEVEL_FTYPES:
             raise SemanticError(f"Unknown level {level}")
         if child.data == "fill":
             if level != "Element":
                 raise SemanticError(f"The fill must be held by an Element, not {level}")
             val = self._parse_einsum_expr(child.children[0]).val
-            return glm.TensorFormat((), glm.Literal(FILL_TYPES[type(val)](val)))
+            return (), FILL_TYPES[type(val)](val)
         if level == "Element":
             raise SemanticError("Element must hold a fill, not another level")
-        inner = self._parse_format_spec(child)
-        return glm.TensorFormat((level, *inner.levels), inner.fill)
+        levels, fill = self._parse_format_spec(child)
+        return (level, *levels), fill
 
     def _parse_formats(self, decls: list[Tree]) -> None:
         """Record the format each declaration Tensor(spec) gives its tensor."""
         for decl in decls:
             match decl.children:
                 case [tns, Token("TENSOR", _), spec]:
-                    fmt = self._parse_format_spec(spec)
+                    levels, fill = self._parse_format_spec(spec)
                 case _:
                     raise SyntaxError(f"Expected a format but got {decl}")
             if tns.value in self.formats:
                 raise SemanticError(f"{tns.value} has more than one format")
-            if not fmt.levels:
+            if not levels:
                 raise SemanticError(f"{tns.value} is a scalar, which takes no format")
-            self.formats[tns.value] = fmt
+            self.formats[tns.value] = fiber_ftype(levels, fill)
 
     def _parse_attribute_getter(self, function: Token, args: list) -> glm.Call:
         """getter(tns, ...), an attribute of the tensor tns."""
@@ -436,9 +437,6 @@ class GlamParser:
                     name=glm.Literal(func_name),
                     args=tuple(glm.Alias(arg.value) for arg in args),
                     body=body,
-                    formats=tuple(
-                        (glm.Alias(name), fmt) for name, fmt in self.formats.items()
-                    ),
                 )
 
             case Tree("program", statements):
@@ -534,10 +532,16 @@ class GlamParser:
                     f"Expected a GLAM statement but got {tree.data}"
                 )
 
-    def parse_glam(self, program: str) -> glm.Function:
+    def parse_glam(
+        self, program: str
+    ) -> tuple[glm.Function, dict[glm.Alias, FiberTensorFType]]:
+        """The function of program, and the format of each of its tensor
+        arguments and of each tensor it creates."""
         self.formats = {}
         self.arguments = set()
         self.defined = set()
         self.loop_depth = 0
         tree = lark_parser.parse(program)
-        return self._parse_glam_body(tree)
+        function = self._parse_glam_body(tree)
+        formats = {glm.Alias(name): fmt for name, fmt in self.formats.items()}
+        return function, formats

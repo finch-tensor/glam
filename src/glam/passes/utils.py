@@ -1,4 +1,4 @@
-"""Helpers shared by the passes: indices, formats, reduction inits, and shapes
+"""Helpers shared by the passes: indices, reduction inits, and shapes
 of Einsums and their expressions, and helpers for rewriting kernel blocks."""
 
 from __future__ import annotations
@@ -25,12 +25,10 @@ from ..ir.core_nodes import (
     Call,
     Einsum,
     Expression,
-    Function,
     Index,
     Initialize,
     Literal,
     Node,
-    TensorFormat,
 )
 
 T = TypeVar("T")
@@ -134,11 +132,6 @@ def reduction_init(statement: Einsum, ftypes: Mapping[Alias, TensorFType]) -> An
     if statement.is_inplace or not reduced_idxs(statement):
         return None
     return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
-
-
-def static_formats(function: Function) -> dict[Alias, TensorFormat]:
-    """The format of each argument and created alias of function."""
-    return dict(function.formats)
 
 
 def create_like(tns: Alias, source: Alias, ndim: int) -> Initialize:

@@ -11,7 +11,7 @@ def _block(statements: str, *live_out: str):
     """The statements of a kernel block, which may read A, D, E, and G, and
     the aliases live at its end."""
     vector = "Tensor(Dense(Element(0.0)))"
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         "function f(A, D, E, G)\n"
         "F = Tensor(size(D, 0))\n"
         "X = Tensor(size(D, 0))\n"

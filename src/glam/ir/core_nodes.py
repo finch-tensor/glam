@@ -273,20 +273,6 @@ class Einsum(Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class TensorFormat(Node):
-    """A Finch tensor format: the names of its levels, outermost first and
-    without the Element level, and the fill of its Element level. A scalar has
-    no levels."""
-
-    levels: tuple[str, ...]
-    fill: Literal
-
-    @property
-    def ndim(self) -> int:
-        return len(self.levels)
-
-
-@dataclass(eq=True, frozen=True)
 class Initialize(Tree):
     """Create tns, filled with the fill of its format. args are the extents
     of its dimensions, one per level."""
@@ -327,26 +313,23 @@ class IndexAssign(Tree):
 
 @dataclass(eq=True, frozen=True)
 class Function(Tree):
-    """A function, and the format of each of its arguments and of each alias
-    it creates."""
+    """A function: its name, arguments, and body."""
 
     name: Literal
     args: tuple[Alias, ...]
     body: Body
-    formats: tuple[tuple[Alias, TensorFormat], ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
-        """Build a function from its name, arguments, body, and formats."""
+        """Build a function from its name, arguments, and body."""
         name = cast(Literal, children[0])
-        args = cast(tuple[Alias, ...], children[1:-2])
-        body = cast(Body, children[-2])
-        formats = cast(tuple[tuple[Alias, TensorFormat], ...], children[-1])
-        return cls(name, args, body, formats)
+        args = cast(tuple[Alias, ...], children[1:-1])
+        body = cast(Body, children[-1])
+        return cls(name, args, body)
 
     @property
     def children(self):
-        return [self.name, *self.args, self.body, self.formats]
+        return [self.name, *self.args, self.body]
 
 
 class CorePrinterContext:
@@ -373,19 +356,11 @@ class CorePrinterContext:
         blk.indent = self.indent + 1
         return blk
 
-    def format(self, fmt: TensorFormat) -> str:
-        spec = f"Element({self(fmt.fill)})"
-        for level in reversed(fmt.levels):
-            spec = f"{level}({spec})"
-        return f"Tensor({spec})"
-
     def __call__(self, prgm: Node):
         feed = self.feed
         match prgm:
             case Literal(value):
                 return str(value).replace("\n", "")
-            case TensorFormat():
-                return self.format(prgm)
             case Alias(name):
                 return str(name)
             case Index(name):
@@ -452,14 +427,11 @@ class CorePrinterContext:
             case Continue():
                 self.exec(f"{feed}continue")
                 return None
-            case Function(name, args, body, formats):
+            case Function(name, args, body):
                 args_str = ", ".join(self(arg) for arg in args)
                 self.exec(f"{feed}function {self(name)}({args_str})")
                 self(body)
                 self.exec(f"{feed}end")
-                self.exec("")
-                for alias, fmt in formats:
-                    self.exec(f"{feed}{self(alias)} = {self.format(fmt)}")
                 return None
             case _:
                 raise ValueError(f"Unknown expression type: {type(prgm)}")

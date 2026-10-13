@@ -8,8 +8,8 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 def _loop_dependence(source: str):
-    function = GlamParser().parse_glam(source)
-    context = GlamPassContext(function)
+    function, formats = GlamParser().parse_glam(source)
+    context = GlamPassContext(function, formats)
     pipeline = (LoopAnalysisPass(), LoopDependenceAnalysisPass())
     assert run_pipeline(pipeline, function, context) is function
     return function, context.get_result(LoopDependenceAnalysisPass)

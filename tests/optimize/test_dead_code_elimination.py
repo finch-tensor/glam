@@ -12,9 +12,9 @@ Y_ = "Y = Tensor(n[])"
 E_ = "E = Tensor(n[])"
 
 
-def _function(statements: str):
-    """A function of A, D, and the scalar n with the given statements. Each variable
-    statements creates is a dense vector."""
+def _parse(statements: str):
+    """A function of A, D, and the scalar n with the given statements, and
+    its formats. Each variable statements creates is a dense vector."""
     created = re.findall(r"(\w+) = Tensor", statements)
     formats = "".join(f"{name} = Tensor(Dense(Element(0.0)))\n" for name in created)
     return GlamParser().parse_glam(
@@ -47,13 +47,13 @@ def _strip(bodies, keep):
 def _without_creations(statements: str, keep: tuple[str, ...] = ()):
     """The function of statements, without the creations of the aliases not
     in keep, which are dead."""
-    function = _function(statements)
+    function, _ = _parse(statements)
     return replace(function, body=Body(_strip(function.body.bodies, keep)))
 
 
 def _eliminated(statements: str):
-    function = _function(statements)
-    return DeadCodeEliminationPass().run(function, GlamPassContext(function))
+    function, formats = _parse(statements)
+    return DeadCodeEliminationPass().run(function, GlamPassContext(function, formats))
 
 
 def test_removes_a_statement_never_read():
@@ -171,7 +171,7 @@ def test_keeps_a_creation_read_by_an_update():
         E[j] += D[j]
         return E
         """
-    assert _eliminated(statements) == _function(statements)
+    assert _eliminated(statements) == _parse(statements)[0]
 
 
 def test_keeps_a_creation_read_by_an_index_assignment():
@@ -180,11 +180,11 @@ def test_keeps_a_creation_read_by_an_index_assignment():
         E[0] = 1.0
         return E
         """
-    assert _eliminated(statements) == _function(statements)
+    assert _eliminated(statements) == _parse(statements)[0]
 
 
 def test_prunes_the_formats_of_removed_aliases():
-    eliminated = _eliminated(
+    function, formats = _parse(
         f"""
         {X_}
         {E_}
@@ -193,6 +193,8 @@ def test_prunes_the_formats_of_removed_aliases():
         return E
         """
     )
+    context = GlamPassContext(function, formats)
+    DeadCodeEliminationPass().run(function, context)
 
     # A is unused, but arguments keep their formats.
-    assert [alias.name for alias, _ in eliminated.formats] == ["A", "D", "E"]
+    assert [alias.name for alias in context.formats] == ["A", "D", "E"]

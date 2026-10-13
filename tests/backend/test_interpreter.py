@@ -19,8 +19,8 @@ from glam.ir.assembly_nodes import (
     Return,
     While,
 )
-from glam.ir.core_nodes import Alias, Literal, TensorFormat
-from glam.ir.formats import format_ftype
+from glam.ir.core_nodes import Alias, Literal
+from glam.ir.formats import fiber_ftype
 
 
 @pytest.fixture(autouse=True)
@@ -72,7 +72,7 @@ def test_interpreter_evaluates_control_flow():
 
 def test_interpreter_initializes_tensors_filled_with_their_fill():
     values = Alias("values")
-    ftype = format_ftype(TensorFormat(("Dense",), Literal(np.float64(2.0))))
+    ftype = fiber_ftype(("Dense",), np.float64(2.0))
     function = Function(
         Literal("f"),
         (),
@@ -88,7 +88,7 @@ def test_interpreter_initializes_tensors_filled_with_their_fill():
 
 def test_interpreter_initializes_scalars_to_their_fill():
     count = Alias("count")
-    ftype = format_ftype(TensorFormat((), Literal(np.int64(5))))
+    ftype = fiber_ftype((), np.int64(5))
     function = Function(
         Literal("f"), (), (Initialize(count, ftype, ()), Return((count,)))
     )
@@ -98,7 +98,7 @@ def test_interpreter_initializes_scalars_to_their_fill():
 
 def test_interpreter_initializes_with_literal_and_scalar_extents():
     n, B = Alias("n"), Alias("B")
-    ftype = format_ftype(TensorFormat(("Dense", "Dense"), Literal(np.float64(0.0))))
+    ftype = fiber_ftype(("Dense", "Dense"), np.float64(0.0))
     function = Function(
         Literal("f"),
         (n,),
@@ -113,7 +113,7 @@ def test_interpreter_initializes_with_literal_and_scalar_extents():
 
 def test_interpreter_assigns_zero_based_indices():
     D = Alias("D")
-    ftype = format_ftype(TensorFormat(("Dense",), Literal(np.float64(np.inf))))
+    ftype = fiber_ftype(("Dense",), np.float64(np.inf))
     function = Function(
         Literal("f"),
         (),
