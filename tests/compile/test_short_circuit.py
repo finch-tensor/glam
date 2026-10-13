@@ -85,15 +85,16 @@ def test_reduction_with_an_outer_reduced_loop_is_not_short_circuited():
 def test_short_circuited_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
-        function f(
-            X: Tensor(Dense(Element(false))),
-            A: Tensor(Dense(SparseList(Element(false)))),
-            V: Tensor(Dense(Element(false))),
-        )
-            Y = Tensor(Dense(Element(false)), size(X, 0))
+        function f(X, A, V)
+            Y = create(size(X, 0))
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
+
+        X = Tensor(Dense(Element(false)))
+        A = Tensor(Dense(SparseList(Element(false))))
+        V = Tensor(Dense(Element(false)))
+        Y = Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)

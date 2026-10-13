@@ -10,13 +10,16 @@ from glam.passes.core_optimize.inline_single_read_intermediates import (
 def _block(statements: str, *live_out: str):
     """The statements of a kernel block, which may read A, D, E, and G, and
     the aliases live at its end."""
+    vector = "Tensor(Dense(Element(0.0)))"
     function = GlamParser().parse_glam(
-        "function f(A: Tensor(Dense(Element(0.0))), D: Tensor(Dense(Element(0.0))),"
-        " E: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))\n"
-        "F = Tensor(Dense(Element(0.0)), size(D, 0))\n"
-        "X = Tensor(Dense(Element(0.0)), size(D, 0))\n"
-        "Y = Tensor(Dense(Element(0.0)), size(D, 0))\n"
-        f"{statements}\nend"
+        "function f(A, D, E, G)\n"
+        "F = create(size(D, 0))\n"
+        "X = create(size(D, 0))\n"
+        "Y = create(size(D, 0))\n"
+        f"{statements}\nend\n"
+        f"A = {vector}\nD = {vector}\nE = {vector}\n"
+        "G = Tensor(Dense(Dense(Element(0.0))))\n"
+        f"F = {vector}\nX = {vector}\nY = {vector}"
     )
     bodies = tuple(
         body for body in function.body.bodies if not isinstance(body, glm.Initialize)

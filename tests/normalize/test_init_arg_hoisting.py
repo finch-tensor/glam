@@ -1,4 +1,3 @@
-import numpy as np
 from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser
@@ -10,16 +9,12 @@ from glam.ir.core_nodes import (
     Continue,
     Einsum,
     IfElse,
-    Initialize,
     Literal,
     Size,
-    TensorFormat,
     While,
 )
 from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
 from glam.passes.passes import GlamPassContext
-
-BOOL_SCALAR = TensorFormat((), Literal(np.False_))
 
 
 def _hoist(program: str):
@@ -30,7 +25,7 @@ def _hoist(program: str):
 def test_init_arg_hoisting_materializes_if_and_while_conditions():
     hoisted = _hoist(
         """
-        function f(A: Scalar(0), N: Scalar(0))
+        function f(A, N)
             while A[] < N[]
                 if A[] < N[]
                     continue
@@ -40,23 +35,24 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
             end
             return A
         end
+
         """
     )
 
-    initialize, initial_condition, while_loop, _ = hoisted.body.bodies
+    # Conditions are scalars, which their assignments define.
+    initial_condition, while_loop, _ = hoisted.body.bodies
     assert isinstance(while_loop, While)
     assert isinstance(while_loop.cond, Access)
-    assert initialize == Initialize(while_loop.cond.tns, BOOL_SCALAR, ())
     assert isinstance(initial_condition, Einsum)
     assert initial_condition.tns == while_loop.cond.tns
 
-    if_initialize, if_condition, if_else = while_loop.bodies
+    if_condition, if_else = while_loop.bodies
     assert isinstance(if_else, IfElse)
     assert isinstance(if_else.cond, Access)
-    assert if_initialize == Initialize(if_else.cond.tns, BOOL_SCALAR, ())
     assert if_condition.tns == if_else.cond.tns
+    assert hoisted.formats == ()
 
-    # Continue recomputes the loop condition, without initializing it again.
+    # Continue recomputes the loop condition.
     continue_condition, continue_ = if_else.if_bodies
     assert isinstance(continue_condition, Einsum)
     assert isinstance(continue_, Continue)
@@ -67,16 +63,17 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
 def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
     hoisted = _hoist(
         """
-        function f(A: Scalar(0), N: Scalar(0))
+        function f(A, N)
             while A[] < N[]
                 A[] = A[] + 1
             end
             return A
         end
+
         """
     )
 
-    _, initial_condition, while_loop, _ = hoisted.body.bodies
+    initial_condition, while_loop, _ = hoisted.body.bodies
     increment, recompute = while_loop.bodies
     assert isinstance(increment, Einsum)
     assert recompute == initial_condition
@@ -86,18 +83,20 @@ def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
 def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
     hoisted = _hoist(
         """
-        function f(n: Scalar(0), step: Scalar(0))
-            values = Tensor(Dense(Element(0)), n[] + step[])
+        function f(n, step)
+            values = create(n[] + step[])
             return values
         end
+
+        values = Tensor(Dense(Element(0)))
         """
     )
 
-    initialize_arg, assign_arg, initialize, _ = hoisted.body.bodies
-    arg = initialize_arg.tns
-    assert initialize_arg == Initialize(arg, TensorFormat((), Literal(np.int64(0))), ())
+    assign_arg, initialize, _ = hoisted.body.bodies
+    arg = assign_arg.tns
+    # The new alias is a scalar, which takes no format.
+    assert arg not in dict(hoisted.formats)
     assert assign_arg.op.val is ffuncs.overwrite
-    assert assign_arg.tns == arg
     assert assign_arg.idxs == ()
     assert isinstance(assign_arg.arg, Call)
     assert initialize.tns == Alias("values")
@@ -106,10 +105,13 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
 
 def test_init_arg_hoisting_keeps_literal_scalar_and_size_args():
     program = """
-        function f(n: Scalar(0), G: Tensor(Dense(Dense(Element(0.0)))))
-            A = Tensor(Dense(Dense(Dense(Element(0)))), 3, n[], size(G, 1))
+        function f(n, G)
+            A = create(3, n[], size(G, 1))
             return A
         end
+
+        G = Tensor(Dense(Dense(Element(0.0))))
+        A = Tensor(Dense(Dense(Dense(Element(0)))))
         """
     hoisted = _hoist(program)
 
@@ -119,3 +121,5 @@ def test_init_arg_hoisting_keeps_literal_scalar_and_size_args():
         Access(Alias("n"), ()),
         Size(Alias("G"), Literal(1)),
     )
+    # No aliases were added.
+    assert hoisted.formats == GlamParser().parse_glam(program).formats

@@ -59,6 +59,6 @@ class IdentifyMasksPass(Pass[Function]):
                 else block.statements
             )
         )
-        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.arg_formats)
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.formats)
         context.rebuild_cfg(program)
         return program

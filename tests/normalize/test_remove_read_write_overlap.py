@@ -20,8 +20,10 @@ def _block(statements: str):
 
 def _function(statements: str):
     return GlamParser().parse_glam(
-        "function f(A: Tensor(Dense(Element(0.0))), D: Tensor(Dense(Element(Inf))),"
-        f" G: Tensor(Dense(SparseList(Element(Inf)))))\n{statements}\nend"
+        f"function f(A, D, G)\n{statements}\nend\n"
+        "A = Tensor(Dense(Element(0.0)))\n"
+        "D = Tensor(Dense(Element(Inf)))\n"
+        "G = Tensor(Dense(SparseList(Element(Inf))))"
     )
 
 
@@ -56,15 +58,14 @@ def test_statements_not_reading_their_alias_are_unchanged():
     assert remove_read_write_overlap(block) == block
 
 
-def test_pass_initializes_fresh_aliases_before_the_kernel_block():
+def test_pass_creates_fresh_aliases_before_the_kernel_block():
     function = _function("D[j] min= D[i] + G[i, j]\nreturn D")
     rewritten = RemoveReadWriteOverlapPass().run(function, GlamPassContext(function))
 
     initialize, relax, copy_back, _ = rewritten.body.bodies
     fresh = relax.tns
-    assert initialize == glm.Initialize(
-        fresh,
-        function.arg_formats[1],
-        (glm.Size(D, glm.Literal(0)),),
-    )
+    assert initialize == glm.Initialize(fresh, (glm.Size(D, glm.Literal(0)),))
+    # The fresh alias has the format of the alias it replaces.
+    formats = dict(rewritten.formats)
+    assert formats[fresh] == formats[D]
     assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))

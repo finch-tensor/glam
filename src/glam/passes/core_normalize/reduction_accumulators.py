@@ -1,19 +1,20 @@
 """Reduce into an accumulator when a reduction starts from a value other than
-the fill of the alias it writes.
+the fill of the tensor it writes.
 
 A reduction starts from the identity of its op, but Finch declares a tensor
-with the fill of its format, so with s = Scalar(1)
+with the fill of its format, so with D = Tensor(Dense(Element(0.0)))
 
-    s[] += A[i]
+    D[j] min= G[i, j]
 
 becomes
 
-    acc = Scalar(0)
-    acc[] += A[i]
-    s[] = acc[]
+    acc = create(size(D, 0))
+    acc[j] min= G[i, j]
+    D[j] = acc[j]
 
-where acc has the format of s with the identity as its fill. The accumulators
-are initialized before the kernel block.
+where acc has the format of D with the identity as its fill. The accumulators
+are created before the kernel block. Scalars need none, as their fill is the
+init of the reductions into them.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from ...ir.core_nodes import (
 )
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
-from ..utils import Statements, initialize_like, reduced_idxs, static_formats
+from ..utils import Statements, create_like, reduced_idxs, static_formats
 
 
 def reduction_format(statement: Einsum, fmt: TensorFormat) -> TensorFormat:
@@ -49,21 +50,23 @@ def add_reduction_accumulators(
     bodies: Statements, formats: dict[Alias, TensorFormat]
 ) -> list[Node]:
     """The statements of a kernel block, with each reduction whose init is not
-    the fill of its alias reducing into an accumulator."""
+    the fill of its alias reducing into an accumulator. The formats of the
+    accumulators are added to formats."""
     initializations: list[Node] = []
     rewritten: list[Node] = []
     for body in bodies:
-        if body.is_inplace or not reduced_idxs(body):
+        fmt = formats.get(body.tns)
+        # A scalar's fill is the init of the reductions into it.
+        if fmt is None or body.is_inplace or not reduced_idxs(body):
             rewritten.append(body)
             continue
-        fmt = formats[body.tns]
         acc_fmt = reduction_format(body, fmt)
         if np.all(acc_fmt.fill.val == fmt.fill.val):
             rewritten.append(body)
             continue
         acc = Alias(gensym(f"{body.tns.name}_acc"))
         formats[acc] = acc_fmt
-        initializations.append(initialize_like(acc, body.tns, acc_fmt))
+        initializations.append(create_like(acc, body.tns, fmt.ndim))
         rewritten.append(Einsum(body.op, acc, body.idxs, body.arg))
         rewritten.append(
             Einsum(
@@ -85,7 +88,7 @@ class ReductionAccumulatorsPass(Pass[Function]):
             )
         )
         program = Function(
-            cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.arg_formats
+            cfg.name, cfg.args, Body(rewritten.rebuild()), tuple(formats.items())
         )
         context.rebuild_cfg(program)
         return program

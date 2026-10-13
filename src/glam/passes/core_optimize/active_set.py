@@ -62,7 +62,7 @@ from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceInfo,
 )
 from ..passes import Pass, GlamPassContext
-from ..utils import initialize_like, static_formats
+from ..utils import create_like, static_formats
 
 
 @dataclass
@@ -115,7 +115,8 @@ class ActiveSetPass(Pass[Function]):
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
             return program
-        program = replace(program, body=Body(self._rewrite(program.body.bodies)))
+        body = Body(self._rewrite(program.body.bodies))
+        program = replace(program, body=body, formats=tuple(self.formats.items()))
         context.rebuild_cfg(program)
         return program
 
@@ -204,12 +205,8 @@ class ActiveSetPass(Pass[Function]):
                     )
                 case Einsum() if id(statement) in self.marked and peeled:
                     marked = self.marked[id(statement)]
-                    statements.extend(
-                        initialize_like(
-                            arg.prev, arg.access.tns, self.formats[arg.access.tns]
-                        )
-                        for arg in marked.dependent_args
-                    )
+                    for arg in marked.dependent_args:
+                        statements.extend(self._create(arg.prev, arg.access.tns))
                     statements.extend(
                         Einsum(
                             Literal(ffuncs.overwrite), arg.prev, arg.access.idxs, arg.access
@@ -225,13 +222,23 @@ class ActiveSetPass(Pass[Function]):
                     statements.append(statement)
         return tuple(statements)
 
-    def _initialize(self, tns: Alias, source: Alias, fill: Any = None) -> None:
-        """Initialize tns after the peeled iteration of the loop being
-        rewritten, in the format of source, with fill if given."""
-        fmt = self.formats[source]
+    def _create(
+        self, tns: Alias, source: Alias, fill: Any = None
+    ) -> tuple[Initialize, ...]:
+        """The creation of tns in the format of source, with fill if given.
+        When source is a scalar, so is tns, which needs no creation."""
+        fmt = self.formats.get(source)
+        if fmt is None:
+            return ()
         if fill is not None:
             fmt = TensorFormat(fmt.levels, Literal(np.asarray(fill)[()]))
-        self.initializations.append(initialize_like(tns, source, fmt))
+        self.formats[tns] = fmt
+        return (create_like(tns, source, fmt.ndim),)
+
+    def _initialize(self, tns: Alias, source: Alias, fill: Any = None) -> None:
+        """Create tns after the peeled iteration of the loop being rewritten,
+        in the format of source, with fill if given."""
+        self.initializations.extend(self._create(tns, source, fill))
 
     def _insert_active_set(
         self, statement: Einsum, marked: MarkedStatement

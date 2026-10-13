@@ -42,7 +42,7 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return {tns} | get_variables_in_expr(arg)
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)
-        case Initialize(_, _, args):
+        case Initialize(_, args):
             return {variable for arg in args for variable in get_variables_in_expr(arg)}
         case IndexAssign(tns, _, _):
             return {tns}
@@ -57,7 +57,7 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
 def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases defined by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, _) | Initialize(tns, _, _) | IndexAssign(tns, _, _):
+        case Einsum(_, tns, _, _) | Initialize(tns, _) | IndexAssign(tns, _, _):
             return {tns}
         case _:
             return set()

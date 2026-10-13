@@ -9,6 +9,8 @@ from typing import Any, TypeVar
 from finch.algebra import (
     FType,
     TensorFType,
+    ftype,
+    return_type,
     ffuncs,
     init_value,
     is_dynamic,
@@ -22,14 +24,12 @@ from ..ir.core_nodes import (
     Einsum,
     Expression,
     Function,
-    IfElse,
     Index,
     Initialize,
     Literal,
     Node,
     Size,
     TensorFormat,
-    While,
 )
 
 T = TypeVar("T")
@@ -107,6 +107,21 @@ def block_arguments(
     return tuple(arguments)
 
 
+def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
+    """The element type of expression, given the element types of aliases."""
+    match expression:
+        case Literal(value):
+            return ftype(value)
+        case Access(tns, _):
+            return types[tns]
+        case Call(Literal(op), args):
+            return return_type(op.ftype, *(element_type(arg, types) for arg in args))
+        case _:
+            raise NotImplementedError(
+                f"Cannot infer the type of {type(expression).__name__}"
+            )
+
+
 def reduction_init(statement: Einsum, ftypes: Mapping[Alias, TensorFType]) -> Any:
     """The init of a reducing Einsum, the identity of its op for the element
     type of the alias it writes, and None for the other Einsums."""
@@ -115,28 +130,14 @@ def reduction_init(statement: Einsum, ftypes: Mapping[Alias, TensorFType]) -> An
     return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
 
 
-def _collect_formats(bodies: Iterable[Node], formats: dict[Alias, TensorFormat]) -> None:
-    for body in bodies:
-        match body:
-            case Initialize(tns, fmt, _):
-                formats[tns] = fmt
-            case While(_, loop_bodies):
-                _collect_formats(loop_bodies, formats)
-            case IfElse(_, if_bodies, else_bodies):
-                _collect_formats(if_bodies, formats)
-                _collect_formats(else_bodies, formats)
-
-
 def static_formats(function: Function) -> dict[Alias, TensorFormat]:
-    """The format of each argument and initialized alias of function."""
-    formats = dict(zip(function.args, function.arg_formats, strict=True))
-    _collect_formats(function.body.bodies, formats)
-    return formats
+    """The format of each argument and created alias of function."""
+    return dict(function.formats)
 
 
-def initialize_like(tns: Alias, source: Alias, fmt: TensorFormat) -> Initialize:
-    """Initialize tns in format fmt with the shape of source."""
-    return Initialize(tns, fmt, tuple(Size(source, Literal(k)) for k in range(fmt.ndim)))
+def create_like(tns: Alias, source: Alias, ndim: int) -> Initialize:
+    """Create tns with the shape of source, which has ndim dimensions."""
+    return Initialize(tns, tuple(Size(source, Literal(k)) for k in range(ndim)))
 
 
 def get_op_from_einsum(

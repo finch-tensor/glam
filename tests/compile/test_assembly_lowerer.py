@@ -50,9 +50,9 @@ def _lower(program):
 def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
     program = GlamParser().parse_glam(
         """
-        function f(flag: Scalar(false), n: Scalar(0))
-            x = Scalar(0)
-            y = Scalar(0)
+        function f(flag, n)
+            x[] = 0
+            y[] = 0
             x[] = 1
             while flag[]
                 if flag[]
@@ -66,9 +66,11 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
                     break
                 end
             end
-            v = Tensor(Dense(Element(0)), n[])
+            v = create(n[])
             return v
         end
+
+        v = Tensor(Dense(Element(0)))
         """
     )
     _, _, assign, loop, _, _ = program.body.bodies
@@ -101,11 +103,14 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
 def test_lowering_keeps_initializations_whose_values_are_read():
     program = GlamParser().parse_glam(
         """
-        function f(A: Tensor(Dense(Element(0.0))))
-            D = Tensor(Dense(Element(Inf)), size(A, 0))
+        function f(A)
+            D = create(size(A, 0))
             D[i] min= A[i]
             return D
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        D = Tensor(Dense(Element(Inf)))
         """
     )
 
@@ -120,11 +125,14 @@ def test_lowering_keeps_initializations_whose_values_are_read():
 def test_lowering_keeps_sizes_and_index_assignments():
     program = GlamParser().parse_glam(
         """
-        function f(G: Tensor(Dense(Dense(Element(0.0)))))
-            D = Tensor(Dense(Element(Inf)), size(G, 1))
+        function f(G)
+            D = create(size(G, 1))
             D[2] = 0.0
             return D
         end
+
+        G = Tensor(Dense(Dense(Element(0.0))))
+        D = Tensor(Dense(Element(Inf)))
         """
     )
 

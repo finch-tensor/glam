@@ -55,7 +55,7 @@ class StructuredCFG(ControlFlowGraph):
         super().__init__()
         self.name: Literal = Literal("")
         self.args: tuple[Alias, ...] = ()
-        self.arg_formats: tuple[TensorFormat, ...] = ()
+        self.formats: tuple[tuple[Alias, TensorFormat], ...] = ()
         # The region each condition block heads, keyed by the block's id.
         self.regions: dict[str, LoopRegion | BranchRegion] = {}
         # The ids of the blocks which end with a break, continue or return.
@@ -69,7 +69,7 @@ class StructuredCFG(ControlFlowGraph):
         mapped.block_counter = self.block_counter
         mapped.name = self.name
         mapped.args = self.args
-        mapped.arg_formats = self.arg_formats
+        mapped.formats = self.formats
         mapped.regions = dict(self.regions)
         mapped.jumps = set(self.jumps)
         mapped.blocks = {block_id: BasicBlock(block_id) for block_id in self.blocks}
@@ -282,7 +282,7 @@ class CoreCFGBuilder:
         cfg = builder.cfg
         cfg.name = function.name
         cfg.args = function.args
-        cfg.arg_formats = function.arg_formats
+        cfg.formats = function.formats
         cfg.block_name = str(function.name.val)
         function_entry = cfg.new_block()
         function_exit = cfg.new_block()

@@ -38,7 +38,7 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
     vector = TensorFormat(("Dense",), Literal(np.float64(0.0)))
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
     program = Function(
-        Literal("f"), (A,), Body((*block, Return((B,)))), (vector,)
+        Literal("f"), (A,), Body((*block, Return((B,)))), ((A, vector), (B, vector))
     )
     (block_id,) = (
         cfg_block.id

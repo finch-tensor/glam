@@ -18,13 +18,13 @@ from glam.ir.assembly_nodes import kernels
 # boolean result, so the frontier is scaled by 1 to count it as integers.
 # Each program searches from node 0.
 BFS_PUSH_ONLY = """
-function bfs(G: Tensor(Dense(SparseList(Element(false)))))
-    visited = Tensor(Dense(Element(false)), size(G, 0))
-    frontier = Tensor(Dense(Element(false)), size(G, 0))
+function bfs(G)
+    visited = create(size(G, 0))
+    frontier = create(size(G, 0))
     frontier[0] = true
-    level = Tensor(Dense(Element(0)), size(G, 0))
-    level_idx = Scalar(1)
-    fnz_count = Scalar(1)
+    level = create(size(G, 0))
+    level_idx[] = 1
+    fnz_count[] = 1
     while fnz_count[] > 0
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
@@ -34,14 +34,19 @@ function bfs(G: Tensor(Dense(SparseList(Element(false)))))
     end
     return level
 end
+
+G = Tensor(Dense(SparseList(Element(false))))
+visited = Tensor(Dense(Element(false)))
+frontier = Tensor(Dense(Element(false)))
+level = Tensor(Dense(Element(0)))
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G: Tensor(Dense(SparseList(Element(false)))), G_T: Tensor(Dense(SparseList(Element(false)))), frontier: Tensor(SparseByteMap(Element(false))), n: Scalar(0))
-    visited = Tensor(Dense(Element(false)), size(G, 0))
-    level = Tensor(Dense(Element(0)), size(G, 0))
-    level_idx = Scalar(1)
-    fnz_count = Scalar(1)
+function bfs(G, G_T, frontier, n)
+    visited = create(size(G, 0))
+    level = create(size(G, 0))
+    level_idx[] = 1
+    fnz_count[] = 1
     while fnz_count[] > 0
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
@@ -55,6 +60,12 @@ function bfs(G: Tensor(Dense(SparseList(Element(false)))), G_T: Tensor(Dense(Spa
     end
     return level
 end
+
+G = Tensor(Dense(SparseList(Element(false))))
+G_T = Tensor(Dense(SparseList(Element(false))))
+frontier = Tensor(SparseByteMap(Element(false)))
+visited = Tensor(Dense(Element(false)))
+level = Tensor(Dense(Element(0)))
 """
 
 

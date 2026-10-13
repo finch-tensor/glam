@@ -4,41 +4,51 @@ GLAM is domain-specific language for representing graph algorithms using control
 
 ## Language
 
-A GLAM program is a function whose arguments declare their formats, built from
-`while` loops, `if`/`else` branches, `break`, `continue`, `return`,
-initializations, index assignments, and einsum statements.
+A GLAM program is a function followed by the format of each of its variables.
+The function says what is computed, built from `while` loops, `if`/`else`
+branches, `break`, `continue`, `return`, creations, index assignments, and
+einsum statements. The declarations after it say how each tensor is stored,
+so the same function can run with other formats by changing only them.
 
 ```
-function bellman_ford(G: Tensor(Dense(SparseList(Element(Inf)))), max_iter: Scalar(0))
-    D = Tensor(Dense(Element(Inf)), size(G, 0))
+function bellman_ford(G, max_iter)
+    D = create(size(G, 0))
     D[0] = 0.0
-    t = Scalar(0)
+    t[] = 0
     while t[] < max_iter[]
         D[j] min= D[i] + G[i, j]
         t[] = t[] + 1
     end
     return D
 end
+
+G = Tensor(Dense(SparseList(Element(Inf))))
+D = Tensor(Dense(Element(Inf)))
 ```
 
-### Formats and initialization
+### Formats
 
-Every variable has a Finch format. Arguments declare it in the function
-header, and every other variable is initialized with it before it is used:
-
-```
-D = Tensor(Dense(Element(Inf)), size(G, 0))   # a vector of size(G, 0) Infs
-t = Scalar(0)                                 # a scalar holding 0
-```
-
+Every tensor argument and every tensor the function creates has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`,
 ...) around an `Element` level holding the fill, which is a `true`/`false`,
-integer, float, or `Inf` literal. It takes one extent per level other than
-`Element`: a literal, a scalar such as `n[]`, an expression over scalars, or
-`size(T, k)`, the extent of axis `k` of `T`. Argument formats take no
-extents, as arguments come with a shape. The tensor starts filled with its
-fill, and a `Scalar(v)` starts holding `v`. A variable may be initialized again,
-which resets it, but always with the same format.
+integer, float, or `Inf` literal. The arguments a function is called with must
+have their declared formats.
+
+Scalars take no format. An argument without one is a scalar, and a scalar
+variable is defined by its first write which doesn't read it, such as
+`t[] = 0` or `s[] += A[i]`. Its type is that of the value written.
+
+### Creating tensors
+
+Tensors other than arguments are created before they are used:
+
+```
+D = create(size(G, 0))   # a vector of size(G, 0) fills
+```
+
+`create` takes one extent per level other than `Element`: a literal, a scalar
+such as `n[]`, an expression over scalars, or `size(T, k)`, the extent of axis
+`k` of `T`. Creating a tensor again resets it.
 
 An index assignment stores a literal at a literal, 0-based position:
 
@@ -92,13 +102,13 @@ the indices that appear on the right-hand side (`rhs_idxs`).
 
 Normalized GLAM programs satisfy the following properties
 1. Conditions of loops and branches are scalar aliases.
-2. The extents of an initialization are literals, scalars, or sizes.
-3. A reduction writes an alias whose fill is the identity of its op.
+2. The extents of a creation are literals, scalars, or sizes.
+3. A reduction writes a tensor whose fill is the identity of its op.
 4. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
 
 The `NORMALIZATION_PIPELINE` is responsible for normalizing the GLAM program.
-Every alias it introduces is initialized, in the format of the alias it
-stands in for.
+Every tensor it introduces is created, and its format is added to the
+function's formats.
 
 
 ## Benchmarks

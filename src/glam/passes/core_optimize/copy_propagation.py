@@ -138,7 +138,7 @@ class CopyPropagation(Pass[Function]):
             )
         )
         program = Function(
-            program.name, program.args, Body(propagated.rebuild()), program.arg_formats
+            program.name, program.args, Body(propagated.rebuild()), program.formats
         )
         context.rebuild_cfg(program)
         return program

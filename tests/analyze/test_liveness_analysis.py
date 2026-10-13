@@ -10,13 +10,14 @@ from glam.ir.core_nodes import Alias
 from glam.passes.passes import GlamPassContext
 
 PROGRAM = """
-function f(A: Scalar(0), B: Scalar(0))
-    C = Scalar(0)
-    D = Scalar(0)
+function f(A, B)
+    C[] = 0
+    D[] = 0
     C[] = A[]
     D[] = C[] + B[]
     return D
 end
+
 """
 
 
@@ -54,11 +55,14 @@ def test_liveness_pass_records_live_out_by_block():
 def test_initialize_defines_its_alias_and_reads_its_shape():
     function = GlamParser().parse_glam(
         """
-        function f(A: Tensor(Dense(Element(0.0))), n: Scalar(0))
-            B = Tensor(Dense(Dense(Element(0.0))), size(A, 0), n[])
+        function f(A, n)
+            B = create(size(A, 0), n[])
             B[0, 0] = 1.0
             return B
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        B = Tensor(Dense(Dense(Element(0.0))))
         """
     )
 

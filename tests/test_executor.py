@@ -4,7 +4,15 @@ import pytest
 
 import glam.executor as executor_module
 from glam.ir import assembly_nodes as asm
-from glam.ir.core_nodes import Access, Einsum, IndexAssign, Initialize, Return, While
+from glam.ir.core_nodes import (
+    Access,
+    Alias,
+    Einsum,
+    IndexAssign,
+    Initialize,
+    Return,
+    While,
+)
 from glam.executor import GlamExecutor
 from glam.interpreter import GlamInterpreter
 
@@ -13,16 +21,19 @@ INF = np.inf
 
 def bellman_ford(source: int) -> str:
     return f"""
-    function bellman_ford(G: Tensor(Dense(Dense(Element(0.0)))), max_iter: Scalar(0))
-        D = Tensor(Dense(Element(Inf)), size(G, 0))
+    function bellman_ford(G, max_iter)
+        D = create(size(G, 0))
         D[{source}] = 0.0
-        t = Scalar(0)
+        t[] = 0
         while t[] < max_iter[]
             D[j] min= D[i] + G[i, j]
             t[] = t[] + 1
         end
         return D
     end
+
+    G = Tensor(Dense(Dense(Element(0.0))))
+    D = Tensor(Dense(Element(Inf)))
     """
 
 
@@ -69,11 +80,13 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
 def test_executor_initializes_tensors_with_their_format():
     executor = GlamExecutor(
         """
-        function f(n: Scalar(0))
-            values = Tensor(Dense(Element(2.0)), n[] + 1)
+        function f(n)
+            values = create(n[] + 1)
             values[0] = 1.0
             return values
         end
+
+        values = Tensor(Dense(Element(2.0)))
         """
     )
 
@@ -85,11 +98,12 @@ def test_executor_initializes_tensors_with_their_format():
 def test_executor_reuses_the_program_across_calls():
     executor = GlamExecutor(
         """
-        function f(A: Scalar(0), B: Scalar(0))
-            C = Scalar(0)
+        function f(A, B)
+            C[] = 0
             C[] = A[] + B[]
             return C
         end
+
         """
     )
 
@@ -118,9 +132,9 @@ def test_executor_rejects_arguments_of_other_formats():
     G = finch.asarray(np.zeros((3, 3))).with_fill(INF)
     with pytest.raises(TypeError, match="G must be"):
         executor(G, finch.Scalar(3))
-    # max_iter is declared as an integer scalar.
-    with pytest.raises(TypeError, match="max_iter must be"):
-        executor(_graph(), finch.Scalar(3.0))
+    # max_iter takes no format, so it is a scalar.
+    with pytest.raises(TypeError, match="max_iter must be a scalar"):
+        executor(_graph(), finch.asarray(np.zeros(3)))
     with pytest.raises(TypeError, match="expects 2 arguments"):
         executor(_graph())
 
@@ -128,12 +142,16 @@ def test_executor_rejects_arguments_of_other_formats():
 def test_executor_runs_in_place_updates():
     executor = GlamExecutor(
         """
-        function f(D: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))
-            relaxed = Tensor(Dense(Element(Inf)), size(G, 1))
+        function f(D, G)
+            relaxed = create(size(G, 1))
             relaxed[j] min= D[i] + G[i, j]
             D[j] min= relaxed[j]
             return D
         end
+
+        D = Tensor(Dense(Element(0.0)))
+        G = Tensor(Dense(Dense(Element(0.0))))
+        relaxed = Tensor(Dense(Element(Inf)))
         """
     )
     D = finch.asarray(np.array([0.0, INF, INF]))
@@ -149,12 +167,42 @@ def test_executor_runs_in_place_updates():
 def test_executor_reduces_from_the_identity_of_the_op():
     executor = GlamExecutor(
         """
-        function f(A: Tensor(Dense(Element(0))))
-            s = Scalar(10)
+        function f(A)
+            s[] = 10
             s[] += A[i]
             return s
         end
+
+        A = Tensor(Dense(Element(0)))
         """
     )
     # s starts from 0, the identity of +, rather than its fill.
     assert executor(finch.asarray(np.array([1, 2, 3]))).item() == 6
+
+
+REACHABLE = """
+function reachable(G, steps)
+    reached = create(size(G, 0))
+    reached[0] = true
+    t[] = 0
+    while t[] < steps[]
+        reached[j] or= reached[i] and G[i, j]
+        t[] = t[] + 1
+    end
+    return reached
+end
+
+G = Tensor(Dense(Dense(Element(false))))
+"""
+
+
+@pytest.mark.parametrize("level", ("Dense", "SparseByteMap"))
+def test_executor_runs_a_program_under_different_formats(level):
+    # Only the declaration of reached changes.
+    executor = GlamExecutor(f"{REACHABLE}reached = Tensor({level}(Element(false)))\n")
+    G = finch.asarray(np.array([[False, True, False], [False, False, True], [False] * 3]))
+
+    result = executor(G, finch.Scalar(1))
+
+    assert finch.to_numpy(result).tolist() == [False, True, False]
+    assert dict(executor.core_program.formats)[Alias("reached")].levels == (level,)

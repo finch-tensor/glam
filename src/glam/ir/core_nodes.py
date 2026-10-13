@@ -288,23 +288,21 @@ class TensorFormat(Node):
 
 @dataclass(eq=True, frozen=True)
 class Initialize(Tree):
-    """Create tns in format, filled with the format's fill. args are the
-    extents of its dimensions, one per level."""
+    """Create tns, filled with the fill of its format. args are the extents
+    of its dimensions, one per level."""
 
     tns: Alias
-    format: TensorFormat
     args: tuple[Expression, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         tns = cast(Alias, children[0])
-        format = cast(TensorFormat, children[1])
-        args = cast(tuple[Expression, ...], children[2:])
-        return cls(tns, format, tuple(args))
+        args = cast(tuple[Expression, ...], children[1:])
+        return cls(tns, tuple(args))
 
     @property
     def children(self):
-        return [self.tns, self.format, *self.args]
+        return [self.tns, *self.args]
 
 
 @dataclass(eq=True, frozen=True)
@@ -344,26 +342,26 @@ class IndexAssign(Tree):
 
 @dataclass(eq=True, frozen=True)
 class Function(Tree):
-    """A function whose argument args[k] has the format arg_formats[k]."""
+    """A function, and the format of each of its arguments and of each alias
+    it creates."""
 
     name: Literal
     args: tuple[Alias, ...]
     body: Body
-    arg_formats: tuple[TensorFormat, ...]
+    formats: tuple[tuple[Alias, TensorFormat], ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
-        """Build a function from its name, arguments, body, and argument
-        formats."""
+        """Build a function from its name, arguments, body, and formats."""
         name = cast(Literal, children[0])
         args = cast(tuple[Alias, ...], children[1:-2])
         body = cast(Body, children[-2])
-        arg_formats = cast(tuple[TensorFormat, ...], children[-1])
-        return cls(name, args, body, arg_formats)
+        formats = cast(tuple[tuple[Alias, TensorFormat], ...], children[-1])
+        return cls(name, args, body, formats)
 
     @property
     def children(self):
-        return [self.name, *self.args, self.body, self.arg_formats]
+        return [self.name, *self.args, self.body, self.formats]
 
 
 class CorePrinterContext:
@@ -391,8 +389,6 @@ class CorePrinterContext:
         return blk
 
     def format(self, fmt: TensorFormat) -> str:
-        if not fmt.levels:
-            return f"Scalar({self(fmt.fill)})"
         spec = f"Element({self(fmt.fill)})"
         for level in reversed(fmt.levels):
             spec = f"{level}({spec})"
@@ -424,11 +420,10 @@ class CorePrinterContext:
                     f"{op_str} {self(arg)}"
                 )
                 return None
-            case Initialize(tns, fmt, args):
-                spec = self.format(fmt)
-                if args:
-                    spec = f"{spec[:-1]}, {', '.join(self(arg) for arg in args)})"
-                self.exec(f"{feed}{self(tns)} = {spec}")
+            case Initialize(tns, args):
+                self.exec(
+                    f"{feed}{self(tns)} = create({', '.join(self(arg) for arg in args)})"
+                )
                 return None
             case IndexAssign(tns, idxs, val):
                 self.exec(
@@ -474,14 +469,14 @@ class CorePrinterContext:
             case Continue():
                 self.exec(f"{feed}continue")
                 return None
-            case Function(name, args, body, arg_formats):
-                args_str = ", ".join(
-                    f"{self(arg)}: {self.format(fmt)}"
-                    for arg, fmt in zip(args, arg_formats, strict=True)
-                )
+            case Function(name, args, body, formats):
+                args_str = ", ".join(self(arg) for arg in args)
                 self.exec(f"{feed}function {self(name)}({args_str})")
                 self(body)
                 self.exec(f"{feed}end")
+                self.exec("")
+                for alias, fmt in formats:
+                    self.exec(f"{feed}{self(alias)} = {self.format(fmt)}")
                 return None
             case _:
                 raise ValueError(f"Unknown expression type: {type(prgm)}")

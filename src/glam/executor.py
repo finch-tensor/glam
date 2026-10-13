@@ -15,6 +15,7 @@ from .passes.core_analyze.format_resolution import (
 )
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
+from .passes.core_analyze.scalar_formats import ScalarFormatAnalysis
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.init_arg_hoisting import InitArgHoisting
@@ -65,8 +66,11 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     FormatResolutionPass(),
 )
 
-# Masks depend on the fills of the runtime arguments.
-CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (IdentifyMasksPass(),)
+# Scalar types and masks depend on the runtime arguments.
+CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    ScalarFormatAnalysis(),
+    IdentifyMasksPass(),
+)
 
 # Run on the Finch Notation function of each kernel block independently.
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
@@ -108,8 +112,14 @@ class GlamExecutor:
                 f"{program.name.val} expects {len(program.args)} arguments, "
                 f"got {len(args)}"
             )
-        for alias, fmt, arg in zip(program.args, program.arg_formats, args):
-            if not conforms(arg.ftype, fmt):
+        formats = dict(program.formats)
+        for alias, arg in zip(program.args, args):
+            fmt = formats.get(alias)
+            if fmt is None:
+                # Arguments without a format are scalars.
+                if len(arg.shape) != 0:
+                    raise TypeError(f"{alias.name} must be a scalar, got {arg.ftype}")
+            elif not conforms(arg.ftype, fmt):
                 raise TypeError(f"{alias.name} must be {fmt}, got {arg.ftype}")
 
     def _compile(self, args: tuple) -> asm.Function:

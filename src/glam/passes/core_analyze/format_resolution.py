@@ -1,7 +1,9 @@
-"""Find the format of each alias of a Glam IR function.
+"""Find the format of each tensor of a Glam IR function.
 
-Arguments declare their formats in the function header, and every other
-alias is initialized with its format, so each alias has a single format.
+The program declares the format of each tensor argument and each tensor it
+creates after the function, and passes record the formats of the tensors they
+add, so each tensor has a single format. Scalars are left to
+ScalarFormatAnalysis.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from ...ir.core_nodes import Alias, Function
 from ...ir.formats import format_ftype
 from ..passes import Pass, GlamPassContext
 from ..utils import static_formats
+from .scalar_formats import ScalarFormatAnalysis
 
 
 class FormatResolutionPass(Pass[Function]):
@@ -27,14 +30,19 @@ def runtime_ftypes(
 ) -> dict[Alias, TensorFType]:
     """The ftype of each alias of program. Arguments have the ftypes of the
     runtime arguments, which conform to their formats, and other aliases the
-    ftypes of their formats."""
+    ftypes of their formats, as found by FormatResolutionPass and
+    ScalarFormatAnalysis."""
     if context.args is None:
         raise ValueError("runtime_ftypes needs runtime arguments")
     ftypes = {
         alias: tensor.ftype
         for alias, tensor in zip(program.args, context.args, strict=True)
     }
-    for alias, fmt in context.get_result(FormatResolutionPass).items():
+    formats = {
+        **context.get_result(FormatResolutionPass),
+        **context.get_result(ScalarFormatAnalysis),
+    }
+    for alias, fmt in formats.items():
         if alias not in ftypes:
             ftypes[alias] = format_ftype(fmt)
     return ftypes

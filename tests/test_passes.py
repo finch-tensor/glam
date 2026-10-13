@@ -7,9 +7,10 @@ from glam.passes.passes import Pass, GlamPassContext, run_pipeline
 def _context():
     function = GlamParser().parse_glam(
         """
-        function f(a: Scalar(0))
+        function f(a)
             return a
         end
+
         """
     )
     return GlamPassContext(function)

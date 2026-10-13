@@ -33,20 +33,19 @@ lark_parser = Lark(
     %import common.NEWLINE
     %ignore " " | NEWLINE
 
-    start: "function" FUNC_NAME "(" func_args ")" program END
-    func_args: (func_arg ",")* func_arg?
-    func_arg: TNS ":" arg_format
-    arg_format: TENSOR "(" format_spec ")" | SCALAR "(" fill ")"
+    start: "function" FUNC_NAME "(" func_args ")" program END format_decls
+    func_args: (TNS ",")* TNS?
+    format_decls: format_decl*
+    format_decl: TNS "=" TENSOR "(" format_spec ")"
     program: statement*
     block: statement*
-    ?statement: while | if_else | break | continue | return | init | index_assign | einsum
+    ?statement: while | if_else | break | continue | return | create | index_assign | einsum
     while: WHILE expr block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
     continue: CONTINUE
     return: RETURN TNS
-    init: TNS "=" TENSOR "(" format_spec ("," expr)* ")"
-        | TNS "=" SCALAR "(" fill ")"
+    create: TNS "=" CREATE "(" (expr ("," expr)*)? ")"
     format_spec: LEVEL "(" (format_spec | fill) ")"
     fill: bool_literal | int_literal | float_literal | infinity_literal
     index_assign: TNS "[" SIGNED_INT ("," SIGNED_INT)* "]" "=" fill
@@ -114,8 +113,8 @@ lark_parser = Lark(
     END: "end"
     RETURN: "return"
                    
+    CREATE.2: "create"
     TENSOR.2: "Tensor"
-    SCALAR.2: "Scalar"
     BOOL: "true" | "false"
     COMPLEX: (SIGNED_FLOAT | SIGNED_INT) ("j" | "J")
     INF.2: "Inf"
@@ -134,9 +133,11 @@ FILL_TYPES = {bool: np.bool_, int: np.int64, float: np.float64}
 
 class GlamParser:
     def __init__(self):
-        # The format of each argument and initialized variable.
+        # The declared format of each variable.
         self.formats: dict[str, glm.TensorFormat] = {}
         self.arguments: set[str] = set()
+        # The arguments and the variables created so far.
+        self.defined: set[str] = set()
         self.loop_depth = 0
         # Whether the expression being parsed is a shape argument, the only
         # place size may appear.
@@ -184,18 +185,38 @@ class GlamParser:
             )
         return einsum
 
-    def _check_defined(self, tns: Token, where: str) -> glm.TensorFormat:
+    def _ndim(self, tns: Token) -> int:
+        """The dimensions of a variable. Variables without a format are
+        scalars."""
         fmt = self.formats.get(tns.value)
-        if fmt is None:
+        return 0 if fmt is None else fmt.ndim
+
+    def _check_defined(self, tns: Token, where: str) -> int:
+        if tns.value not in self.defined:
             raise SemanticError(f"Undefined variable {tns.value} in {where}")
-        return fmt
+        return self._ndim(tns)
 
     def _check_arity(self, tns: Token, idxs: list, where: str) -> None:
-        fmt = self._check_defined(tns, where)
-        if len(idxs) != fmt.ndim:
+        ndim = self._check_defined(tns, where)
+        if len(idxs) != ndim:
             raise SemanticError(
-                f"{tns.value} has {fmt.ndim} dimensions but is indexed with {len(idxs)}"
+                f"{tns.value} has {ndim} dimensions but is indexed with {len(idxs)}"
             )
+
+    def _write(
+        self, op: glm.Literal, tns: Token, idxs: list, expr_node: Tree, where: str
+    ) -> glm.Einsum:
+        """The Einsum writing expr_node to tns[idxs]. A tensor must be created
+        first, while a scalar is defined by a write which doesn't read it."""
+        if tns.value in self.formats:
+            self._check_arity(tns, idxs, where)
+        elif idxs:
+            raise SemanticError(f"{tns.value} is indexed but has no format")
+        einsum = self._make_einsum(op, tns, idxs, self._parse_einsum_expr(expr_node))
+        if einsum.is_inplace:
+            self._check_defined(tns, where)
+        self.defined.add(tns.value)
+        return einsum
 
     def _parse_fill(self, tree: Tree) -> glm.Literal:
         match tree:
@@ -224,23 +245,19 @@ class GlamParser:
         inner = self._parse_format_spec(child)
         return glm.TensorFormat((level, *inner.levels), inner.fill)
 
-    def _parse_format(
-        self, tns: Token, children: list, shaped: bool = True
-    ) -> tuple[glm.TensorFormat, tuple[glm.Expression, ...]]:
-        """The format of Tensor(spec, args...) or Scalar(fill) and its args.
-        Argument formats are not shaped, as arguments come with a shape."""
-        match children:
-            case [Token("SCALAR", _), fill]:
-                return glm.TensorFormat((), self._parse_fill(fill)), ()
-            case [Token("TENSOR", _), spec, *args]:
-                fmt = self._parse_format_spec(spec)
-                if shaped and len(args) != fmt.ndim:
-                    raise SemanticError(
-                        f"{tns.value} has {fmt.ndim} levels but {len(args)} dimensions"
-                    )
-                return fmt, tuple(self._parse_shape_arg(arg) for arg in args)
-            case _:
-                raise SyntaxError(f"Expected a format but got {children}")
+    def _parse_formats(self, decls: list[Tree]) -> None:
+        """Record the format each declaration Tensor(spec) gives its tensor."""
+        for decl in decls:
+            match decl.children:
+                case [tns, Token("TENSOR", _), spec]:
+                    fmt = self._parse_format_spec(spec)
+                case _:
+                    raise SyntaxError(f"Expected a format but got {decl}")
+            if tns.value in self.formats:
+                raise SemanticError(f"{tns.value} has more than one format")
+            if not fmt.levels:
+                raise SemanticError(f"{tns.value} is a scalar, which takes no format")
+            self.formats[tns.value] = fmt
 
     def _parse_shape_arg(self, tree: Tree) -> glm.Expression:
         # Kernels can't compute sizes, so size may only be a whole argument,
@@ -324,8 +341,8 @@ class GlamParser:
             case Tree("size", [tns, axis]):
                 if not self.in_shape_arg:
                     raise SemanticError("size may only be a dimension of a tensor")
-                fmt = self._check_defined(tns, "size")
-                if not 0 <= int(axis.value) < fmt.ndim:
+                ndim = self._check_defined(tns, "size")
+                if not 0 <= int(axis.value) < ndim:
                     raise SemanticError(f"{tns.value} has no axis {axis.value}")
                 return glm.Size(glm.Alias(tns.value), glm.Literal(int(axis.value)))
             case Tree("access", [tns, *idxs]):
@@ -369,24 +386,32 @@ class GlamParser:
                     Tree("func_args", args),
                     func_body_tree,
                     Token("END", _),
+                    Tree("format_decls", decls),
                 ],
             ):
-                formats = []
+                # The formats are parsed first, so the body can be checked
+                # against them.
+                self._parse_formats(decls)
+                # Arguments without a format are scalars.
                 for arg in args:
-                    tns, arg_format = arg.children
-                    children = arg_format.children
-                    if tns.value in self.formats:
-                        raise SemanticError(f"Duplicate argument {tns.value}")
-                    fmt, _ = self._parse_format(tns, children, shaped=False)
-                    self.formats[tns.value] = fmt
-                    self.arguments.add(tns.value)
-                    formats.append(fmt)
+                    if arg.value in self.arguments:
+                        raise SemanticError(f"Duplicate argument {arg.value}")
+                    self.arguments.add(arg.value)
+                self.defined = set(self.arguments)
+                body = self._parse_glam_body(func_body_tree)
+                uncreated = sorted(self.formats.keys() - self.defined)
+                if uncreated:
+                    raise SemanticError(
+                        f"{', '.join(uncreated)} have formats but are never created"
+                    )
 
                 return glm.Function(
                     name=glm.Literal(func_name),
-                    args=tuple(glm.Alias(arg.children[0].value) for arg in args),
-                    body=self._parse_glam_body(func_body_tree),
-                    arg_formats=tuple(formats),
+                    args=tuple(glm.Alias(arg.value) for arg in args),
+                    body=body,
+                    formats=tuple(
+                        (glm.Alias(name), fmt) for name, fmt in self.formats.items()
+                    ),
                 )
 
             case Tree("program", statements):
@@ -441,17 +466,20 @@ class GlamParser:
                 self._check_defined(tns, "return statement")
                 return glm.Return((glm.Alias(tns.value),))
 
-            case Tree("init", [tns, *children]):
+            case Tree("create", [tns, Token("CREATE", _), *args]):
                 if tns.value in self.arguments:
-                    raise SemanticError(f"Cannot initialize argument {tns.value}")
-                fmt, args = self._parse_format(tns, children)
-                previous = self.formats.setdefault(tns.value, fmt)
-                if previous != fmt:
+                    raise SemanticError(f"Cannot create argument {tns.value}")
+                fmt = self.formats.get(tns.value)
+                if fmt is None:
+                    raise SemanticError(f"{tns.value} has no format to create")
+                if len(args) != fmt.ndim:
                     raise SemanticError(
-                        f"{tns.value} is initialized with formats {previous}"
-                        f" and {fmt}"
+                        f"{tns.value} has {fmt.ndim} dimensions but is created"
+                        f" with {len(args)}"
                     )
-                return glm.Initialize(glm.Alias(tns.value), fmt, args)
+                shape = tuple(self._parse_shape_arg(arg) for arg in args)
+                self.defined.add(tns.value)
+                return glm.Initialize(glm.Alias(tns.value), shape)
 
             case Tree("index_assign", [tns, *idxs, fill]):
                 self._check_arity(tns, idxs, "index assignment")
@@ -464,18 +492,15 @@ class GlamParser:
             case Tree(
                 "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
             ):
-                self._check_arity(tns, idxs, "assignment")
-                arg = self._parse_einsum_expr(expr_node)
-                return self._make_einsum(glm.Literal(ffuncs.overwrite), tns, idxs, arg)
+                overwrite = glm.Literal(ffuncs.overwrite)
+                return self._write(overwrite, tns, idxs, expr_node, "assignment")
 
             case Tree(
                 "einsum",
                 [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
             ):
-                self._check_arity(tns, idxs, "update")
-                arg = self._parse_einsum_expr(expr_node)
                 op = self._make_operator(reduction_ops, op_token)
-                return self._make_einsum(op, tns, idxs, arg)
+                return self._write(op, tns, idxs, expr_node, "update")
 
             case _:
                 raise SyntaxError(
@@ -485,6 +510,7 @@ class GlamParser:
     def parse_glam(self, program: str) -> glm.Function:
         self.formats = {}
         self.arguments = set()
+        self.defined = set()
         self.loop_depth = 0
         tree = lark_parser.parse(program)
         return self._parse_glam_body(tree)

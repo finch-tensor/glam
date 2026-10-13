@@ -15,12 +15,7 @@ from glam.ir.core_nodes import (
 def test_cfg_builder_models_control_flow():
     function = GlamParser().parse_glam(
         """
-        function relax(
-            A: Tensor(Dense(Element(0.0))),
-            B: Tensor(Dense(Element(0.0))),
-            M: Scalar(0.0),
-            N: Scalar(0.0),
-        )
+        function relax(A, B, M, N)
             while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
@@ -31,6 +26,9 @@ def test_cfg_builder_models_control_flow():
             end
             return B
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        B = Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -72,14 +70,18 @@ def test_cfg_builder_models_control_flow():
 def test_cfg_builder_isolates_initializations_and_index_assignments():
     function = GlamParser().parse_glam(
         """
-        function f(A: Tensor(Dense(Element(0.0))))
-            before = Tensor(Dense(Element(0.0)), size(A, 0))
+        function f(A)
+            before = create(size(A, 0))
             before[i] = A[i]
-            after = Tensor(Dense(Element(0.0)), size(A, 0))
+            after = create(size(A, 0))
             after[0] = 1.0
             after[i] = before[i] + after[i]
             return after
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        before = Tensor(Dense(Element(0.0)))
+        after = Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -113,13 +115,18 @@ def _kernel_blocks(function):
 def test_einsums_of_a_basic_block_form_one_kernel_block():
     function = GlamParser().parse_glam(
         """
-        function f(A: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))
-            C = Tensor(Dense(Element(0.0)), size(A, 0))
-            D = Tensor(Dense(Element(Inf)), size(G, 1))
+        function f(A, G)
+            C = create(size(A, 0))
+            D = create(size(G, 1))
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        G = Tensor(Dense(Dense(Element(0.0))))
+        C = Tensor(Dense(Element(0.0)))
+        D = Tensor(Dense(Element(Inf)))
         """
     )
 
@@ -130,11 +137,14 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
 def test_initializations_are_not_in_kernel_blocks():
     function = GlamParser().parse_glam(
         """
-        function f(A: Tensor(Dense(Element(0.0))))
-            result = Tensor(Dense(Element(0.0)), size(A, 0))
+        function f(A)
+            result = create(size(A, 0))
             result[i] = A[i]
             return result
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        result = Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -145,8 +155,7 @@ def test_initializations_are_not_in_kernel_blocks():
 def test_control_flow_splits_kernel_blocks():
     function = GlamParser().parse_glam(
         """
-        function f(n: Scalar(0), flag: Scalar(false))
-            t = Scalar(0)
+        function f(n, flag)
             t[] = 0
             while flag[]
                 if flag[]
@@ -158,10 +167,11 @@ def test_control_flow_splits_kernel_blocks():
             end
             return t
         end
+
         """
     )
 
-    _, init, loop, _ = function.body.bodies
+    init, loop, _ = function.body.bodies
     (branch,) = loop.bodies
     increment, _ = branch.if_bodies
     assert _kernel_blocks(function) == [[init], [increment]]
@@ -170,8 +180,8 @@ def test_control_flow_splits_kernel_blocks():
 def test_rebuilding_the_program_from_its_cfg_gives_the_program():
     function = GlamParser().parse_glam(
         """
-        function f(n: Scalar(0), flag: Scalar(false))
-            t = Scalar(0)
+        function f(n, flag)
+            t[] = 0
             while flag[]
                 if flag[]
                     t[] = t[] + 1
@@ -183,14 +193,16 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
                     break
                 end
             end
-            values = Tensor(Dense(Element(0)), n[])
+            values = create(n[])
             values[0] = 1
             return t
         end
+
+        values = Tensor(Dense(Element(0)))
         """
     )
 
     cfg = CoreCFGBuilder.build(function)
-    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()), cfg.arg_formats)
+    rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()), cfg.formats)
 
     assert rebuilt == function

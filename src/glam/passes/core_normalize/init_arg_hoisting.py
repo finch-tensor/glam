@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-import numpy as np
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
@@ -22,7 +21,6 @@ from ...ir.core_nodes import (
     Node,
     Return,
     Size,
-    TensorFormat,
     While,
 )
 from ..passes import Pass, GlamPassContext
@@ -30,8 +28,6 @@ from ..passes import Pass, GlamPassContext
 INIT_ARG_ALIAS_PREFIX = "init_arg"
 
 
-def _scalar(value: object) -> TensorFormat:
-    return TensorFormat((), Literal(value))
 
 
 class InitArgHoisting(Pass[Function]):
@@ -40,15 +36,13 @@ class InitArgHoisting(Pass[Function]):
 
        1. Conditions for control flow nodes
        2. Arguments of Initialize which are not literals, scalars or sizes
+
+    The new aliases are scalars, which their assignments define.
     """
 
     @staticmethod
     def _evaluate_condition(alias: Alias, condition: Expression) -> Einsum:
         return Einsum(Literal(ffuncs.overwrite), alias, (), condition)
-
-    @staticmethod
-    def _initialize_condition(alias: Alias) -> Initialize:
-        return Initialize(alias, _scalar(np.False_), ())
 
     @staticmethod
     def _is_scalar(argument: Expression) -> bool:
@@ -64,7 +58,6 @@ class InitArgHoisting(Pass[Function]):
         for argument in statement.args:
             if not self._is_scalar(argument):
                 alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-                statements.append(Initialize(alias, _scalar(np.int64(0)), ()))
                 statements.append(Einsum(Literal(ffuncs.overwrite), alias, (), argument))
                 argument = Access(alias, ())
             args.append(argument)
@@ -88,7 +81,6 @@ class InitArgHoisting(Pass[Function]):
                     else_bodies, else_falls_through = self._rewrite(
                         else_bodies, loop_condition
                     )
-                    statements.append(self._initialize_condition(alias))
                     statements.append(self._evaluate_condition(alias, condition))
                     statements.append(
                         IfElse(Access(alias, ()), if_bodies, else_bodies)
@@ -107,7 +99,6 @@ class InitArgHoisting(Pass[Function]):
                             *loop_bodies,
                             self._evaluate_condition(alias, condition),
                         )
-                    statements.append(self._initialize_condition(alias))
                     statements.append(self._evaluate_condition(alias, condition))
                     statements.append(While(Access(alias, ()), loop_bodies))
 
@@ -138,8 +129,6 @@ class InitArgHoisting(Pass[Function]):
 
     def run(self, function: Function, context: GlamPassContext) -> Function:
         bodies, _ = self._rewrite(function.body.bodies)
-        function = Function(
-            function.name, function.args, Body(bodies), function.arg_formats
-        )
+        function = Function(function.name, function.args, Body(bodies), function.formats)
         context.rebuild_cfg(function)
         return function

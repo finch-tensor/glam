@@ -1,19 +1,54 @@
+import re
+from dataclasses import replace
+
 from glam.frontend.lark.parser import GlamParser
+from glam.ir.core_nodes import Body, IfElse, Initialize, While
 from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from glam.passes.passes import GlamPassContext
 
-# Declarations of the vectors X, Y, and E of length n.
-X_ = "X = Tensor(Dense(Element(0.0)), n[])"
-Y_ = "Y = Tensor(Dense(Element(0.0)), n[])"
-E_ = "E = Tensor(Dense(Element(0.0)), n[])"
+# Creations of the vectors X, Y, and E of length n.
+X_ = "X = create(n[])"
+Y_ = "Y = create(n[])"
+E_ = "E = create(n[])"
 
 
 def _function(statements: str):
-    """A function of A, D, and n with the given statements."""
+    """A function of A, D, and the scalar n with the given statements. Each variable
+    statements creates is a dense vector."""
+    created = re.findall(r"(\w+) = create", statements)
+    formats = "".join(f"{name} = Tensor(Dense(Element(0.0)))\n" for name in created)
     return GlamParser().parse_glam(
-        "function f(A: Tensor(Dense(Element(0.0))), D: Tensor(Dense(Element(0.0))),"
-        f" n: Scalar(0))\n{statements}\nend"
+        f"function f(A, D, n)\n{statements}\nend\n"
+        "A = Tensor(Dense(Element(0.0)))\n"
+        "D = Tensor(Dense(Element(0.0)))\n"
+        f"{formats}"
     )
+
+
+def _strip(bodies, keep):
+    """bodies without the creations of the aliases not in keep."""
+    stripped = []
+    for body in bodies:
+        match body:
+            case Initialize(tns, _) if tns.name not in keep:
+                continue
+            case While(_, loop_bodies):
+                body = replace(body, bodies=_strip(loop_bodies, keep))
+            case IfElse(_, if_bodies, else_bodies):
+                body = replace(
+                    body,
+                    if_bodies=_strip(if_bodies, keep),
+                    else_bodies=_strip(else_bodies, keep),
+                )
+        stripped.append(body)
+    return tuple(stripped)
+
+
+def _without_creations(statements: str, keep: tuple[str, ...] = ()):
+    """The function of statements, without the creations of the aliases not
+    in keep, which are dead."""
+    function = _function(statements)
+    return replace(function, body=Body(_strip(function.body.bodies, keep)))
 
 
 def _eliminated(statements: str):
@@ -30,7 +65,7 @@ def test_removes_a_statement_never_read():
         E[j] = D[j] * 2.0
         return E
         """
-    ) == _function(
+    ) == _without_creations(
         f"""
         {E_}
         E[j] = D[j] * 2.0
@@ -50,7 +85,7 @@ def test_removes_a_chain_of_dead_statements_in_a_block():
         E[j] = D[j]
         return E
         """
-    ) == _function(
+    ) == _without_creations(
         f"""
         {E_}
         E[j] = D[j]
@@ -67,7 +102,7 @@ def test_removes_a_definition_overwritten_before_it_is_read():
         E[j] = D[j] * 2.0
         return E
         """
-    ) == _function(
+    ) == _without_creations(
         f"""
         {E_}
         E[j] = D[j] * 2.0
@@ -89,7 +124,7 @@ def test_removes_a_chain_of_dead_statements_across_blocks():
         E[j] = D[j]
         return E
         """
-    ) == _function(
+    ) == _without_creations(
         f"""
         {E_}
         if n[] > 0
@@ -112,7 +147,7 @@ def test_keeps_statements_read_by_a_later_block():
         end
         return E
         """
-    assert _eliminated(statements) == _function(statements)
+    assert _eliminated(statements) == _without_creations(statements)
 
 
 def test_keeps_statements_read_around_a_loop():
@@ -126,22 +161,30 @@ def test_keeps_statements_read_around_a_loop():
         end
         return E
         """
-    assert _eliminated(statements) == _function(statements)
+    # The loop may not run, so the creation of E is returned.
+    assert _eliminated(statements) == _without_creations(statements, keep=("E",))
 
 
-def test_keeps_an_overwritten_initialize_of_a_used_alias():
-    # The Initialize declares the format of E, so it stays although the
-    # assignment after it overwrites E.
+def test_keeps_a_creation_read_by_an_update():
     statements = f"""
         {E_}
-        E[j] = D[j] * 2.0
+        E[j] += D[j]
         return E
         """
     assert _eliminated(statements) == _function(statements)
 
 
-def test_removes_the_initialize_of_an_unused_alias():
-    assert _eliminated(
+def test_keeps_a_creation_read_by_an_index_assignment():
+    statements = f"""
+        {E_}
+        E[0] = 1.0
+        return E
+        """
+    assert _eliminated(statements) == _function(statements)
+
+
+def test_prunes_the_formats_of_removed_aliases():
+    eliminated = _eliminated(
         f"""
         {X_}
         {E_}
@@ -149,10 +192,7 @@ def test_removes_the_initialize_of_an_unused_alias():
         E[j] = D[j]
         return E
         """
-    ) == _function(
-        f"""
-        {E_}
-        E[j] = D[j]
-        return E
-        """
     )
+
+    # A is unused, but arguments keep their formats.
+    assert [alias.name for alias, _ in eliminated.formats] == ["A", "D", "E"]

@@ -191,11 +191,15 @@ def test_short_circuit_scalar_does_not_block_a_mask():
 def test_masked_push_step_matches_numpy():
     executor = GlamExecutor(
         """
-        function f(X: Tensor(Dense(Element(false))), A: Tensor(Dense(Dense(Element(false)))))
-            Y = Tensor(Dense(Element(false)), size(A, 1))
+        function f(X, A)
+            Y = create(size(A, 1))
             Y[j] or= X[i] and A[i, j]
             return Y
         end
+
+        X = Tensor(Dense(Element(false)))
+        A = Tensor(Dense(Dense(Element(false))))
+        Y = Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)
@@ -210,15 +214,16 @@ def test_masked_push_step_matches_numpy():
 def test_masked_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
-        function f(
-            X: Tensor(Dense(Element(false))),
-            A: Tensor(Dense(Dense(Element(false)))),
-            V: Tensor(Dense(Element(false))),
-        )
-            Y = Tensor(Dense(Element(false)), size(A, 0))
+        function f(X, A, V)
+            Y = create(size(A, 0))
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
+
+        X = Tensor(Dense(Element(false)))
+        A = Tensor(Dense(Dense(Element(false))))
+        V = Tensor(Dense(Element(false)))
+        Y = Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)

@@ -16,8 +16,8 @@ def _statement(statement: str):
     matrices when statement writes A[i, j], and vectors otherwise."""
     tensor = MATRIX if statement.startswith("A[i, j]") else VECTOR
     function = GlamParser().parse_glam(
-        f"function f(A: {tensor}, B: {tensor}, C: {VECTOR}, G: {MATRIX})"
-        f"\n{statement}\nend"
+        f"function f(A, B, C, G)\n{statement}\nend\n"
+        f"A = {tensor}\nB = {tensor}\nC = {VECTOR}\nG = {MATRIX}"
     )
     return function.body.bodies[0]
 

@@ -42,7 +42,7 @@ from ...ir.core_nodes import (
 )
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
-from ..utils import Statements, expression_reads, initialize_like, static_formats
+from ..utils import Statements, create_like, expression_reads, static_formats
 
 
 def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
@@ -79,14 +79,16 @@ def remove_read_write_overlap(bodies: Statements) -> Statements:
 def _rewrite_block(
     bodies: Statements, formats: dict[Alias, TensorFormat]
 ) -> list[Node]:
+    """The statements of a kernel block without overlaps, after the creation
+    of the fresh aliases, whose formats are added to formats."""
     rewritten, fresh_aliases = _remove_read_write_overlap(bodies)
-    return [
-        *(
-            initialize_like(fresh, alias, formats[alias])
-            for fresh, alias in fresh_aliases.items()
-        ),
-        *rewritten,
-    ]
+    creations = []
+    for fresh, alias in fresh_aliases.items():
+        # The fresh alias of a scalar is a scalar, which needs no creation.
+        if alias in formats:
+            formats[fresh] = formats[alias]
+            creations.append(create_like(fresh, alias, formats[alias].ndim))
+    return [*creations, *rewritten]
 
 
 class RemoveReadWriteOverlapPass(Pass[Function]):
@@ -100,6 +102,8 @@ class RemoveReadWriteOverlapPass(Pass[Function]):
                 else block.statements
             )
         )
-        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.arg_formats)
+        program = Function(
+            cfg.name, cfg.args, Body(rewritten.rebuild()), tuple(formats.items())
+        )
         context.rebuild_cfg(program)
         return program

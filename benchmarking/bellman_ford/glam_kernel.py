@@ -15,30 +15,33 @@ from glam.ir.assembly_nodes import kernels
 
 # Each program finds the shortest paths from node 0.
 BELLMAN_FORD_STANDARD = """
-function bellman_ford_standard(G: Tensor(Dense(SparseList(Element(Inf)))), max_iter: Scalar(0))
-    D = Tensor(Dense(Element(Inf)), size(G, 0))
+function bellman_ford_standard(G, max_iter)
+    D = create(size(G, 0))
     D[0] = 0.0
-    t = Scalar(0)
+    t[] = 0
     while t[] < max_iter[]
         D[j] min= D[i] + G[i, j]
         t[] = t[] + 1
     end
     return D
 end
+
+G = Tensor(Dense(SparseList(Element(Inf))))
+D = Tensor(Dense(Element(Inf)))
 """
 
 
 # BELLMAN_FORD_STANDARD as rewritten by the active set pass, so it can run
 # through the default pipeline.
 BELLMAN_FORD_AUTOMATIC_ACTIVESET = """
-function bellman_ford_activeset_pass(G: Tensor(Dense(SparseList(Element(Inf)))), max_iter: Scalar(0))
-    D = Tensor(Dense(Element(Inf)), size(G, 0))
+function bellman_ford_activeset_pass(G, max_iter)
+    D = create(size(G, 0))
     D[0] = 0.0
-    t = Scalar(0)
-    D_prev = Tensor(Dense(Element(Inf)), size(G, 0))
-    active = Tensor(Dense(Element(Inf)), size(G, 0))
-    active_result = Tensor(Dense(Element(Inf)), size(G, 0))
-    D_new = Tensor(Dense(Element(Inf)), size(G, 0))
+    t[] = 0
+    D_prev = create(size(G, 0))
+    active = create(size(G, 0))
+    active_result = create(size(G, 0))
+    D_new = create(size(G, 0))
     if t[] < max_iter[]
         D_prev[i] = D[i]
         D[j] min= D[i] + G[i, j]
@@ -54,18 +57,25 @@ function bellman_ford_activeset_pass(G: Tensor(Dense(SparseList(Element(Inf)))),
     end
     return D
 end
+
+G = Tensor(Dense(SparseList(Element(Inf))))
+D = Tensor(Dense(Element(Inf)))
+D_prev = Tensor(Dense(Element(Inf)))
+active = Tensor(Dense(Element(Inf)))
+active_result = Tensor(Dense(Element(Inf)))
+D_new = Tensor(Dense(Element(Inf)))
 """
 
 BELLMAN_FORD_MANUAL_ACTIVESET = """
-function bellman_ford_activeset(G: Tensor(Dense(SparseList(Element(Inf)))), max_iter: Scalar(0))
-    D = Tensor(Dense(Element(Inf)), size(G, 0))
+function bellman_ford_activeset(G, max_iter)
+    D = create(size(G, 0))
     D[0] = 0.0
-    active_D = Tensor(Dense(Element(false)), size(G, 0))
+    active_D = create(size(G, 0))
     active_D[0] = true
-    active_sets_have_values = Scalar(true)
-    t = Scalar(0)
-    D_old = Tensor(Dense(Element(Inf)), size(G, 0))
-    D_mask = Tensor(Dense(Element(Inf)), size(G, 0))
+    active_sets_have_values[] = true
+    t[] = 0
+    D_old = create(size(G, 0))
+    D_mask = create(size(G, 0))
     while t[] < max_iter[] and active_sets_have_values[]
         D_old[i] = D[i]
         D_mask[j] min= where(active_D[i], D[i], Inf) + G[i, j]
@@ -77,6 +87,12 @@ function bellman_ford_activeset(G: Tensor(Dense(SparseList(Element(Inf)))), max_
     end
     return D
 end
+
+G = Tensor(Dense(SparseList(Element(Inf))))
+D = Tensor(Dense(Element(Inf)))
+active_D = Tensor(Dense(Element(false)))
+D_old = Tensor(Dense(Element(Inf)))
+D_mask = Tensor(Dense(Element(Inf)))
 """
 
 

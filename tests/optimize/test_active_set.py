@@ -27,24 +27,34 @@ from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.passes import GlamPassContext, run_pipeline
 
 BELLMAN_FORD = """
-function bellman_ford_standard(G: Tensor(Dense(Dense(Element(0.0)))), max_iter: Scalar(0))
-    D = Tensor(Dense(Element(Inf)), size(G, 0))
+function bellman_ford_standard(G, max_iter)
+    D = create(size(G, 0))
     D[0] = 0.0
-    t = Scalar(0)
+    t[] = 0
     while t[] < max_iter[]
         D[j] min= D[i] + G[i, j]
         t[] = t[] + 1
     end
     return D
 end
+
+G = Tensor(Dense(Dense(Element(0.0))))
+D = Tensor(Dense(Element(Inf)))
 """
 
-# The header of the functions of the other tests.
-HEADER = (
-    "function f(G: Tensor(Dense(Dense(Element(0.0)))), n: Scalar(0),"
-    " iters: Scalar(0))"
-)
 DENSE_INF = TensorFormat(("Dense",), Literal(math.inf))
+VECTOR_INF = "Tensor(Dense(Element(Inf)))"
+
+
+def _program(body: str, **formats: str) -> str:
+    """A function of the matrix G and the scalars n and iters, whose body
+    creates the aliases of formats."""
+    declarations = "".join(f"{name} = {fmt}\n" for name, fmt in formats.items())
+    return (
+        f"function f(G, n, iters)\n{body}\nend\n"
+        "G = Tensor(Dense(Dense(Element(0.0))))\n"
+        f"{declarations}"
+    )
 
 
 def _hoisted(source: str):
@@ -93,7 +103,9 @@ def test_active_set_masks_bellman_ford():
     initialize_prev, copy_before, *rest = peeled
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
-    assert initialize_prev == Initialize(prev, DENSE_INF, size_D)
+    assert initialize_prev == Initialize(prev, size_D)
+    formats = dict(rewritten.formats)
+    assert formats[prev] == DENSE_INF
     assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
     *statements, init_active, init_result, init_masked, init_merged = rest
     assert tuple(statements) == original.bodies
@@ -107,7 +119,8 @@ def test_active_set_masks_bellman_ford():
         (init_masked, masked.tns),
         (init_merged, merge.tns),
     ):
-        assert initialize == Initialize(alias, DENSE_INF, size_D)
+        assert initialize == Initialize(alias, size_D)
+        assert formats[alias] == DENSE_INF
     inf, zero = Literal(math.inf), Literal(0)
     assert active.idxs == (Index("i"),)
     assert active.arg == Call(
@@ -148,11 +161,11 @@ def test_active_set_masks_bellman_ford():
 def test_active_set_masks_every_loop_dependent_operand():
     function, rewritten = _active_set(
         """
-        function f(n: Scalar(0), iters: Scalar(0))
-            X = Tensor(Dense(Element(1.0)), n[])
-            Y = Tensor(Dense(Element(2.0)), n[])
-            Z = Scalar(0.0)
-            t = Scalar(0)
+        function f(n, iters)
+            X = create(n[])
+            Y = create(n[])
+            Z[] = 0.0
+            t[] = 0
             while t[] < iters[]
                 Z[] += X[i] * Y[i]
                 X[i] = min(X[i], 1.0)
@@ -161,6 +174,9 @@ def test_active_set_masks_every_loop_dependent_operand():
             end
             return Z
         end
+
+        X = Tensor(Dense(Element(1.0)))
+        Y = Tensor(Dense(Element(2.0)))
         """,
     )
 
@@ -187,73 +203,80 @@ def test_active_set_masks_every_loop_dependent_operand():
 
 def test_active_set_masks_matrix_operands():
     function, rewritten = _active_set(
-        f"""
-        {HEADER}
-            X = Tensor(Dense(Dense(Element(0.0))), size(G, 0), size(G, 1))
-            Z = Tensor(Dense(Element(0.0)), n[])
+        _program(
+            """
+            X = create(size(G, 0), size(G, 1))
+            Z = create(n[])
             X[i, j] = G[i, j]
-            t = Scalar(0)
+            t[] = 0
             while t[] < iters[]
                 Z[i] += X[i, j] * G[i, j]
                 X[i, j] = min(X[i, j], 1.0)
                 t[] = t[] + 1
             end
             return Z
-        end
-        """,
+            """,
+            X="Tensor(Dense(Dense(Element(0.0))))",
+            Z="Tensor(Dense(Element(0.0)))",
+        ),
     )
     peeled, loop = _peeled(rewritten.body.bodies)
     initialize, copy = peeled[:2]
     assert copy.idxs == (Index("i"), Index("j"))
     assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
     assert initialize == Initialize(
-        copy.tns,
-        TensorFormat(("Dense", "Dense"), Literal(0.0)),
-        (Size(Alias("X"), Literal(0)), Size(Alias("X"), Literal(1))),
+        copy.tns, (Size(Alias("X"), Literal(0)), Size(Alias("X"), Literal(1)))
+    )
+    assert dict(rewritten.formats)[copy.tns] == TensorFormat(
+        ("Dense", "Dense"), Literal(0.0)
     )
     assert loop.bodies[1].tns == copy.tns
 
 
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
-    source = f"""
-    {HEADER}
-        D = Tensor(Dense(Element(Inf)), n[])
-        E = Tensor(Dense(Element(Inf)), n[])
+    source = _program(
+        """
+        D = create(n[])
+        E = create(n[])
         E[j] min= D[i] + G[i, j]
-        t = Scalar(0)
+        t[] = 0
         while t[] < iters[]
             D[j] max= D[i] * G[i, j]
             t[] = t[] + 1
         end
         return D
-    end
-    """
+        """,
+        D=VECTOR_INF,
+        E=VECTOR_INF,
+    )
     function, rewritten = _active_set(source)
     assert rewritten is function
 
 
 def test_active_set_skips_in_place_updates():
-    source = f"""
-    {HEADER}
-        D = Tensor(Dense(Element(Inf)), n[])
-        E = Tensor(Dense(Element(1.0)), n[])
-        t = Scalar(0)
+    source = _program(
+        """
+        D = create(n[])
+        E = create(n[])
+        t[] = 0
         while t[] < iters[]
             D[i] min= D[i] + E[i]
             t[] = t[] + 1
         end
         return D
-    end
-    """
+        """,
+        D=VECTOR_INF,
+        E="Tensor(Dense(Element(1.0)))",
+    )
     function, rewritten = _active_set(source)
     assert rewritten is function
 
 
 def test_active_set_skips_statements_under_if_else():
-    source = f"""
-    {HEADER}
-        D = Tensor(Dense(Element(Inf)), n[])
-        t = Scalar(0)
+    source = _program(
+        """
+        D = create(n[])
+        t[] = 0
         while t[] < iters[]
             if t[] > 0
                 D[j] min= D[i] + G[i, j]
@@ -261,20 +284,21 @@ def test_active_set_skips_statements_under_if_else():
             t[] = t[] + 1
         end
         return D
-    end
-    """
+        """,
+        D=VECTOR_INF,
+    )
     function, rewritten = _active_set(source)
     assert rewritten is function
 
 
 def test_active_set_peels_the_innermost_loop():
     function, rewritten = _active_set(
-        f"""
-        {HEADER}
-            D = Tensor(Dense(Element(Inf)), n[])
-            s = Scalar(0)
+        _program(
+            """
+            D = create(n[])
+            s[] = 0
             while s[] < iters[]
-                t = Scalar(0)
+                t[] = 0
                 while t[] < iters[]
                     D[j] min= D[i] + G[i, j]
                     t[] = t[] + 1
@@ -282,8 +306,9 @@ def test_active_set_peels_the_innermost_loop():
                 s[] = s[] + 1
             end
             return D
-        end
-        """,
+            """,
+            D=VECTOR_INF,
+        ),
     )
 
     assert not any(isinstance(body, IfElse) for body in rewritten.body.bodies)
@@ -320,12 +345,12 @@ def _statements(bodies):
 
 def test_active_set_peeled_statements_are_distinct():
     _, rewritten = _active_set(
-        f"""
-        {HEADER}
-            D = Tensor(Dense(Element(Inf)), n[])
-            E = Tensor(Dense(Element(Inf)), n[])
-            s = Scalar(0)
-            t = Scalar(0)
+        _program(
+            """
+            D = create(n[])
+            E = create(n[])
+            s[] = 0
+            t[] = 0
             while s[] < iters[]
                 E[j] min= E[i] + G[i, j]
                 t[] = 0
@@ -336,8 +361,10 @@ def test_active_set_peeled_statements_are_distinct():
                 s[] = s[] + 1
             end
             return D
-        end
-        """
+            """,
+            D=VECTOR_INF,
+            E=VECTOR_INF,
+        )
     )
     statements = list(_statements(rewritten.body.bodies))
     # Both loops are peeled, so the inner loop appears in the outer peel too.

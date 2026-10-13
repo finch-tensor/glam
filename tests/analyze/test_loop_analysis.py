@@ -14,11 +14,12 @@ def _loop_info(source: str):
 def test_loop_info_without_loops():
     _, loop_info = _loop_info(
         """
-        function f(A: Scalar(0))
-            B = Scalar(0)
+        function f(A)
+            B[] = 0
             B[] = A[]
             return B
         end
+
         """
     )
 
@@ -28,7 +29,7 @@ def test_loop_info_without_loops():
 def test_loop_info_finds_nested_loops():
     function, loop_info = _loop_info(
         """
-        function f(A: Scalar(0), N: Scalar(0))
+        function f(A, N)
             while A[] < N[]
                 A[] = A[] + 1
                 while A[] < N[]
@@ -37,6 +38,7 @@ def test_loop_info_finds_nested_loops():
             end
             return A
         end
+
         """
     )
 
@@ -64,12 +66,7 @@ def test_loop_info_finds_nested_loops():
 def test_loop_info_tracks_break_and_continue():
     function, loop_info = _loop_info(
         """
-        function f(
-            A: Tensor(Dense(Element(0))),
-            B: Tensor(Dense(Element(0))),
-            M: Scalar(0),
-            N: Scalar(0),
-        )
+        function f(A, B, M, N)
             while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
@@ -80,6 +77,9 @@ def test_loop_info_tracks_break_and_continue():
             end
             return B
         end
+
+        A = Tensor(Dense(Element(0)))
+        B = Tensor(Dense(Element(0)))
         """
     )
 

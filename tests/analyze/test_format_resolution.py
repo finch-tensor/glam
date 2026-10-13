@@ -9,19 +9,33 @@ from glam.passes.core_analyze.format_resolution import (
     FormatResolutionPass,
     runtime_ftypes,
 )
+from glam.passes.core_analyze.scalar_formats import ScalarFormatAnalysis
 from glam.passes.passes import GlamPassContext
 
 PROGRAM = """
-function f(A: Tensor(Dense(Element(0.0))), n: Scalar(0))
-    D = Tensor(SparseList(Element(false)), n[])
-    t = Scalar(1)
+function f(A, n)
+    D = create(n[])
+    t[] = 1
     while t[] < n[]
-        E = Tensor(Dense(Element(Inf)), size(A, 0))
+        E = create(size(A, 0))
         t[] = t[] + 1
     end
     return D
 end
+
+A = Tensor(Dense(Element(0.0)))
+D = Tensor(SparseList(Element(false)))
+E = Tensor(Dense(Element(Inf)))
 """
+
+
+def _analyze(program: str, args: tuple):
+    """The function of program and a context with its formats found."""
+    function = GlamParser().parse_glam(program)
+    context = GlamPassContext(function, args)
+    FormatResolutionPass().run(function, context)
+    ScalarFormatAnalysis().run(function, context)
+    return function, context
 
 
 def test_format_resolution_records_declared_formats():
@@ -29,21 +43,17 @@ def test_format_resolution_records_declared_formats():
     context = GlamPassContext(function)
     assert FormatResolutionPass().run(function, context) is function
 
+    # Scalars take no declared format.
     assert context.get_result(FormatResolutionPass) == {
         Alias("A"): TensorFormat(("Dense",), Literal(np.float64(0.0))),
-        Alias("n"): TensorFormat((), Literal(np.int64(0))),
         Alias("D"): TensorFormat(("SparseList",), Literal(np.False_)),
-        Alias("t"): TensorFormat((), Literal(np.int64(1))),
         Alias("E"): TensorFormat(("Dense",), Literal(np.float64(np.inf))),
     }
 
 
 def test_runtime_ftypes_take_arguments_from_the_runtime():
-    function = GlamParser().parse_glam(PROGRAM)
-    context = GlamPassContext(function)
-    FormatResolutionPass().run(function, context)
     A, n = finch.asarray(np.zeros(3)), finch.Scalar(3)
-    context.set_runtime_args((A, n))
+    function, context = _analyze(PROGRAM, (A, n))
 
     ftypes = runtime_ftypes(function, context)
 
@@ -52,6 +62,7 @@ def test_runtime_ftypes_take_arguments_from_the_runtime():
     assert isinstance(ftypes[Alias("D")], FiberTensorFType)
     assert ftypes[Alias("D")].fill_value.value == np.False_
     assert ftypes[Alias("E")].fill_value.value == np.inf
+    assert ftypes[Alias("t")].ndim == 0
 
 
 def test_runtime_ftypes_need_runtime_arguments():
@@ -61,3 +72,30 @@ def test_runtime_ftypes_need_runtime_arguments():
 
     with pytest.raises(ValueError, match="runtime arguments"):
         runtime_ftypes(function, context)
+
+
+def test_scalar_formats_come_from_their_definitions():
+    _, context = _analyze(
+        """
+        function f(A, x)
+            t[] = 0
+            y[] = x[] * 2.0
+            m[] min= A[i]
+            any[] = false
+            any[] or= A[i] > 1.0
+            return m
+        end
+
+        A = Tensor(Dense(Element(0.0)))
+        """,
+        (finch.asarray(np.zeros(3)), finch.Scalar(1.5)),
+    )
+
+    formats = context.get_result(ScalarFormatAnalysis)
+    t, y, m, any_ = (formats[Alias(name)] for name in ("t", "y", "m", "any"))
+    # t is an integer from its literal, and y a float from the argument x.
+    assert t == TensorFormat((), Literal(np.int64(0)))
+    assert np.asarray(y.fill.val).dtype == np.float64
+    # A reduction starts from the fill of the scalar it writes.
+    assert m.fill.val == np.inf
+    assert any_ == TensorFormat((), Literal(np.False_))

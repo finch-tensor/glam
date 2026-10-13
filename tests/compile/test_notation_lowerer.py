@@ -116,11 +116,14 @@ def test_in_place_update_of_a_defined_tensor_is_not_copied():
 def test_executor_does_not_modify_its_arguments():
     executor = GlamExecutor(
         """
-        function f(A: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))
+        function f(A, G)
             A[i] = A[i] + 1
             A[j] += A[i] * G[i, j]
             return A
         end
+
+        A = Tensor(Dense(Element(0.0)))
+        G = Tensor(Dense(Dense(Element(0.0))))
         """
     )
     A_arg = finch.asarray(np.array([1.0, 2.0]))
@@ -135,11 +138,14 @@ def test_executor_does_not_modify_its_arguments():
 def test_executor_transposes_against_the_storage_order():
     executor = GlamExecutor(
         """
-        function f(G: Tensor(Dense(Dense(Element(0.0)))))
-            B = Tensor(Dense(Dense(Element(0.0))), size(G, 1), size(G, 0))
+        function f(G)
+            B = create(size(G, 1), size(G, 0))
             B[j, i] = G[i, j]
             return B
         end
+
+        G = Tensor(Dense(Dense(Element(0.0))))
+        B = Tensor(Dense(Dense(Element(0.0))))
         """
     )
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
