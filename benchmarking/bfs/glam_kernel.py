@@ -16,12 +16,11 @@ from glam.ir.assembly_nodes import kernels
 # is unreachable. GLAM has no choose reduction, so the frontier update uses
 # or, which matches choose(false) on booleans. Summing booleans infers a
 # boolean result, so the frontier is scaled by 1 to count it as integers.
-# Each program searches from node 0.
 BFS_PUSH_ONLY = """
-function bfs(G)
+function bfs(G, source)
     visited = create(size(G, 0))
     frontier = create(size(G, 0))
-    frontier[0] = true
+    frontier[source[]] = true
     level = create(size(G, 0))
     level_idx[] = 1
     fnz_count[] = 1
@@ -70,11 +69,9 @@ level = Tensor(Dense(Element(0)))
 
 
 def bfs_push_only(G, n, source=0):
-    """Run the parsed GLAM push-only BFS program, which searches from node 0."""
-    if source != 0:
-        raise ValueError("BFS_PUSH_ONLY searches from node 0")
+    """Run the parsed GLAM push-only BFS program."""
     executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
-    return executor(G)
+    return executor(G, ft.Scalar(source))
 
 
 def bfs_manual_push_pull(G, G_T, n, source=0):
@@ -212,7 +209,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_push_only,
             BFS_PUSH_ONLY,
             (G,),
-            lambda: (G,),
+            lambda: (G, ft.Scalar(source)),
         ),
         (
             "Manual push-pull",

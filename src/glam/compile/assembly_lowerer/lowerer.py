@@ -73,7 +73,11 @@ class AssemblyLowerer:
                     tuple(self._lower_scalar(arg) for arg in args),
                 )
             case glm.IndexAssign(alias, idxs, val):
-                return asm.IndexAssign(alias, idxs, val)
+                return asm.IndexAssign(
+                    alias,
+                    tuple(self._lower_scalar(idx) for idx in idxs),
+                    self._lower_scalar(val),
+                )
             case glm.Break():
                 return asm.Break()
             case glm.Continue():

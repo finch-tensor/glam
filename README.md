@@ -11,9 +11,9 @@ einsum statements. The declarations after it say how each tensor is stored,
 so the same function can run with other formats by changing only them.
 
 ```
-function bellman_ford(G, max_iter)
+function bellman_ford(G, source, max_iter)
     D = create(size(G, 0))
-    D[0] = 0.0
+    D[source[]] = 0.0
     t[] = 0
     while t[] < max_iter[]
         D[j] min= D[i] + G[i, j]
@@ -50,10 +50,13 @@ D = create(size(G, 0))   # a vector of size(G, 0) fills
 such as `n[]`, an expression over scalars, or `size(T, k)`, the extent of axis
 `k` of `T`. Creating a tensor again resets it.
 
-An index assignment stores a literal at a literal, 0-based position:
+An index assignment stores a scalar value at a 0-based position. The position
+and the value are literals, scalars, or expressions over them:
 
 ```
 D[0] = 0.0
+D[source[]] = 0.0
+D[n[] - 1] = v[] * 2.0
 ```
 
 ### Einsum statements

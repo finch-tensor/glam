@@ -85,8 +85,9 @@ class GlamInterpreter:
             node.ftype, shape, self.runtime.release, raw, False
         )
 
-    @staticmethod
-    def _index_assign(node: IndexAssign, bindings: dict[Alias, Tensor]) -> None:
+    def _index_assign(self, node: IndexAssign, bindings: dict[Alias, Tensor]) -> None:
+        idxs = tuple(int(self._value(idx, bindings)) for idx in node.idxs)
+        val = self._value(node.val, bindings)
         tensor = bindings[node.tns]
         if not isinstance(tensor, JuliaOwnedTensor):
             # Update a copy, as the runtime caches the translations of tensors.
@@ -98,8 +99,8 @@ class GlamInterpreter:
         # Julia indices start at 1.
         jl.setindex_b(
             tensor.raw_julia_obj,
-            _as_julia_scalar(node.val.val),
-            *(idx.val + 1 for idx in node.idxs),
+            _as_julia_scalar(val),
+            *(idx + 1 for idx in idxs),
         )
 
     @staticmethod

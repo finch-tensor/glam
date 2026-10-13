@@ -78,8 +78,8 @@ class IndexAssign(AssemblyNode):
     """Store val at the 0-based position idxs of tns."""
 
     tns: Alias
-    idxs: tuple[Literal, ...]
-    val: Literal
+    idxs: tuple[Scalar, ...]
+    val: Scalar
 
 
 @dataclass(frozen=True)

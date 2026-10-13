@@ -44,8 +44,10 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return get_variables_in_expr(arg)
         case Initialize(_, args):
             return {variable for arg in args for variable in get_variables_in_expr(arg)}
-        case IndexAssign(tns, _, _):
-            return {tns}
+        case IndexAssign(tns, idxs, val):
+            return {tns} | {
+                variable for arg in (*idxs, val) for variable in get_variables_in_expr(arg)
+            }
         case Return(args):
             return set(args)
         case Expression():

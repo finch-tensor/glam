@@ -322,17 +322,17 @@ class Size(Expression, Tree):
 
 @dataclass(eq=True, frozen=True)
 class IndexAssign(Tree):
-    """Store val at the literal position idxs of tns."""
+    """Store the scalar val at the 0-based position idxs of tns."""
 
     tns: Alias
-    idxs: tuple[Literal, ...]
-    val: Literal
+    idxs: tuple[Expression, ...]
+    val: Expression
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         tns = cast(Alias, children[0])
-        idxs = cast(tuple[Literal, ...], children[1:-1])
-        val = cast(Literal, children[-1])
+        idxs = cast(tuple[Expression, ...], children[1:-1])
+        val = cast(Expression, children[-1])
         return cls(tns, tuple(idxs), val)
 
     @property

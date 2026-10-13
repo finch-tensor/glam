@@ -48,7 +48,7 @@ lark_parser = Lark(
     create: TNS "=" CREATE "(" (expr ("," expr)*)? ")"
     format_spec: LEVEL "(" (format_spec | fill) ")"
     fill: bool_literal | int_literal | float_literal | infinity_literal
-    index_assign: TNS "[" SIGNED_INT ("," SIGNED_INT)* "]" "=" fill
+    index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
@@ -271,6 +271,13 @@ class GlamParser:
         finally:
             self.in_shape_arg = False
 
+    def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
+        """An expression of literals and scalars, without indices."""
+        expr = self._parse_einsum_expr(tree)
+        if expr.get_idxs():
+            raise SemanticError(f"Expected a scalar expression but got {expr}")
+        return expr
+
     def _parse_einsum_expr(self, tree: Tree) -> glm.Expression:
         """
         Recursively parse a GLAM einsum expression from the Lark parse tree.
@@ -481,12 +488,12 @@ class GlamParser:
                 self.defined.add(tns.value)
                 return glm.Initialize(glm.Alias(tns.value), shape)
 
-            case Tree("index_assign", [tns, *idxs, fill]):
+            case Tree("index_assign", [tns, *idxs, val]):
                 self._check_arity(tns, idxs, "index assignment")
                 return glm.IndexAssign(
                     glm.Alias(tns.value),
-                    tuple(glm.Literal(int(idx.value)) for idx in idxs),
-                    self._parse_fill(fill),
+                    tuple(self._parse_scalar_expr(idx) for idx in idxs),
+                    self._parse_scalar_expr(val),
                 )
 
             case Tree(

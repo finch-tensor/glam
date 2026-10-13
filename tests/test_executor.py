@@ -19,11 +19,10 @@ from glam.interpreter import GlamInterpreter
 INF = np.inf
 
 
-def bellman_ford(source: int) -> str:
-    return f"""
-    function bellman_ford(G, max_iter)
+BELLMAN_FORD = """
+    function bellman_ford(G, source, max_iter)
         D = create(size(G, 0))
-        D[{source}] = 0.0
+        D[source[]] = 0.0
         t[] = 0
         while t[] < max_iter[]
             D[j] min= D[i] + G[i, j]
@@ -54,8 +53,8 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
             return expected
 
     monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
-    executor = GlamExecutor(bellman_ford(0))
-    arguments = (_graph(), finch.Scalar(3))
+    executor = GlamExecutor(BELLMAN_FORD)
+    arguments = (_graph(), finch.Scalar(0), finch.Scalar(3))
 
     assert executor(*arguments) is expected
     assert received["args"] == arguments
@@ -119,23 +118,23 @@ def test_executor_reuses_the_program_across_calls():
     "source, expected", ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0]))
 )
 def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expected):
-    executor = GlamExecutor(bellman_ford(source), optimize=optimize)
+    executor = GlamExecutor(BELLMAN_FORD, optimize=optimize)
 
-    result = executor(_graph(), finch.ConstantScalar(3))
+    result = executor(_graph(), finch.Scalar(source), finch.ConstantScalar(3))
     assert finch.to_numpy(result).tolist() == expected
 
 
 def test_executor_rejects_arguments_of_other_formats():
-    executor = GlamExecutor(bellman_ford(0))
+    executor = GlamExecutor(BELLMAN_FORD)
 
     # G is declared with fill 0.0.
     G = finch.asarray(np.zeros((3, 3))).with_fill(INF)
     with pytest.raises(TypeError, match="G must be"):
-        executor(G, finch.Scalar(3))
+        executor(G, finch.Scalar(0), finch.Scalar(3))
     # max_iter takes no format, so it is a scalar.
     with pytest.raises(TypeError, match="max_iter must be a scalar"):
-        executor(_graph(), finch.asarray(np.zeros(3)))
-    with pytest.raises(TypeError, match="expects 2 arguments"):
+        executor(_graph(), finch.Scalar(0), finch.asarray(np.zeros(3)))
+    with pytest.raises(TypeError, match="expects 3 arguments"):
         executor(_graph())
 
 
@@ -206,3 +205,21 @@ def test_executor_runs_a_program_under_different_formats(level):
 
     assert finch.to_numpy(result).tolist() == [False, True, False]
     assert dict(executor.core_program.formats)[Alias("reached")].levels == (level,)
+
+
+def test_executor_assigns_scalar_expressions_at_scalar_positions():
+    executor = GlamExecutor(
+        """
+        function f(n, v)
+            values = create(n[])
+            values[n[] - 1] = v[] * 2.0
+            values[0] = v[]
+            return values
+        end
+
+        values = Tensor(Dense(Element(0.0)))
+        """
+    )
+
+    result = executor(finch.Scalar(3), finch.Scalar(1.5))
+    assert finch.to_numpy(result).tolist() == [1.5, 0.0, 3.0]

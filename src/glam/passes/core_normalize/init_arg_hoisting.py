@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
-
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
@@ -28,14 +26,13 @@ from ..passes import Pass, GlamPassContext
 INIT_ARG_ALIAS_PREFIX = "init_arg"
 
 
-
-
 class InitArgHoisting(Pass[Function]):
     """The pass assigns expressions the interpreter needs as scalars to new
     aliases. There exist two kinds of such expressions
 
        1. Conditions for control flow nodes
-       2. Arguments of Initialize which are not literals, scalars or sizes
+       2. Arguments of Initialize and IndexAssign which are not literals,
+          scalars or sizes
 
     The new aliases are scalars, which their assignments define.
     """
@@ -52,16 +49,23 @@ class InitArgHoisting(Pass[Function]):
             case _:
                 return False
 
-    def _hoist_init_args(self, statement: Initialize) -> list[Node]:
+    def _hoist(self, argument: Expression, statements: list[Node]) -> Expression:
+        if self._is_scalar(argument):
+            return argument
+        alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
+        statements.append(Einsum(Literal(ffuncs.overwrite), alias, (), argument))
+        return Access(alias, ())
+
+    def _hoist_init_args(self, statement: Initialize | IndexAssign) -> list[Node]:
         statements: list[Node] = []
-        args = []
-        for argument in statement.args:
-            if not self._is_scalar(argument):
-                alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-                statements.append(Einsum(Literal(ffuncs.overwrite), alias, (), argument))
-                argument = Access(alias, ())
-            args.append(argument)
-        statements.append(replace(statement, args=tuple(args)))
+        match statement:
+            case Initialize(tns, args):
+                args = tuple(self._hoist(arg, statements) for arg in args)
+                statements.append(Initialize(tns, args))
+            case IndexAssign(tns, idxs, val):
+                idxs = tuple(self._hoist(idx, statements) for idx in idxs)
+                val = self._hoist(val, statements)
+                statements.append(IndexAssign(tns, idxs, val))
         return statements
 
     def _rewrite(
@@ -115,10 +119,10 @@ class InitArgHoisting(Pass[Function]):
                     statements.append(statement)
                     falls_through = False
 
-                case Initialize():
+                case Initialize() | IndexAssign():
                     statements.extend(self._hoist_init_args(statement))
 
-                case Einsum() | IndexAssign():
+                case Einsum():
                     statements.append(statement)
 
                 case _:

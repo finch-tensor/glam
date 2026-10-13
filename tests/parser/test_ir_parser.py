@@ -67,9 +67,9 @@ def test_parser_builds_control_flow_nodes():
 def test_parser_builds_bellman_ford_ir():
     program = GlamParser().parse_glam(
         """
-        function bellman_ford(G, max_iter)
+        function bellman_ford(G, source, max_iter)
             D = create(size(G, 0))
-            D[0] = 0.0
+            D[source[]] = 0.0
             t[] = 0
             while t[] < max_iter[]
                 D[j] min= D[i] + G[i, j]
@@ -83,16 +83,16 @@ def test_parser_builds_bellman_ford_ir():
         """
     )
 
-    G, D, t = (Alias(name) for name in ("G", "D", "t"))
+    G, D, t, source = (Alias(name) for name in ("G", "D", "t", "source"))
     inf = Literal(np.float64(np.inf))
-    # The scalars max_iter and t take no format.
+    # The scalars source, max_iter and t take no format.
     assert program.formats == (
         (G, TensorFormat(("Dense", "SparseList"), inf)),
         (D, TensorFormat(("Dense",), inf)),
     )
     create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
     assert create_d == Initialize(D, (Size(G, Literal(0)),))
-    assert seed_d == IndexAssign(D, (Literal(0),), Literal(0.0))
+    assert seed_d == IndexAssign(D, (Access(source, ()),), Literal(0.0))
     assert define_t == Einsum(Literal(ffuncs.overwrite), t, (), Literal(0))
     assert isinstance(while_loop, While)
     assert isinstance(return_, Return)
@@ -294,6 +294,10 @@ def test_parser_allows_creating_a_variable_again():
         ("s[] = E[]", {}),
         ("s[] += E[i, j]", {}),
         ("s[] = 0.0\ns[0] = 1.0", {}),
+        # Index assignments take scalar positions and values.
+        ("D = create(size(E, 0))\nD[i] = 1.0", {"D": VECTOR}),
+        ("D = create(size(E, 0))\nD[0] = E[i]", {"D": VECTOR}),
+        ("D = create(size(E, 0))\nD[n[]] = 1.0", {"D": VECTOR}),
         # Variables indexed without a format are not scalars.
         ("s[i] = E[i]", {}),
         # Scalars are not created.
@@ -379,3 +383,23 @@ def test_scalars_are_defined_by_writes_which_do_not_read_them():
     assert not reduce.is_inplace
     assert not assign.is_inplace
     assert update.is_inplace
+
+
+def test_index_assignments_take_scalar_expressions():
+    program = _parse(
+        """
+        function f(A, n, v)
+            D = create(size(A, 0))
+            D[n[] - 1] = v[] * 2.0
+            return D
+        end
+        """,
+        {"A": VECTOR, "D": VECTOR},
+    )
+
+    _, assign, _ = program.body.bodies
+    assert isinstance(assign, IndexAssign)
+    (position,) = assign.idxs
+    assert isinstance(position, Call)
+    assert position.args == (Access(Alias("n"), ()), Literal(1))
+    assert isinstance(assign.val, Call)
