@@ -32,7 +32,7 @@ from ...passes.utils import (
     shape_vars,
 )
 from .short_circuit import (
-    reduce_through_scalar,
+    is_short_circuit_eligible,
     short_circuit_ftype,
     split_loop_order,
 )
@@ -189,21 +189,24 @@ class NotationLowerer:
         arg = self._pointwise(statement.arg, loops)
         masks = self._get_masks(statement, order, loops)
         scalar = self.scalars.get(id(statement))
+
+        # Build the body based on if shortcircuiting is eligiblee
         if scalar is None:
-            return self._loops(order, loops, dims, ntn.Increment(out, arg), masks)
-        outer, reduced = split_loop_order(statement)
-        (declare,) = self._declare(scalar, ntn.Literal(init), op)
-        (freeze,) = self._freeze(scalar)
-        body = reduce_through_scalar(
-            declare,
-            lambda reduce: self._loops(reduced, loops, dims, reduce, masks),
-            self.slots[scalar],
-            freeze,
-            out,
-            op,
-            arg,
-        )
-        return self._loops(outer, loops, dims, body, masks)
+            body = ntn.Increment(out, arg)
+        else:
+            order, reduced = split_loop_order(statement, order)
+            slot = self.slots[scalar]
+            reduce = ntn.Increment(ntn.Access(slot, ntn.Update(op), ()), arg)
+            result = ntn.Unwrap(ntn.Access(slot, ntn.Read(), ()))
+            body = ntn.Block(
+                (
+                    *self._declare(scalar, ntn.Literal(init), op),
+                    self._loops(reduced, loops, dims, reduce, masks),
+                    *self._freeze(scalar),
+                    ntn.Increment(out, result),
+                )
+            )
+        return self._loops(order, loops, dims, body, masks)
 
     def _lower_statement(
         self, statement: Einsum, init: Any
@@ -240,12 +243,12 @@ class NotationLowerer:
         self.modes = {}
         self.scalars = {}
         for statement, init in statements:
-            scalar_ftype = short_circuit_ftype(
-                statement, init, self.ftypes[statement.tns].element_type
-            )
-            if scalar_ftype is not None:
+            order = statement.get_metadata(LOOP_ORDER)
+            if order is not None and is_short_circuit_eligible(statement, init, order):
                 scalar = Alias(gensym("short_circuit"))
-                self.ftypes[scalar] = scalar_ftype
+                self.ftypes[scalar] = short_circuit_ftype(
+                    init, self.ftypes[statement.tns].element_type
+                )
                 self.scalars[id(statement)] = scalar
 
         args: dict[Alias, ntn.Variable] = {}
