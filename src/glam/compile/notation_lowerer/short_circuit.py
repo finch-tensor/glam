@@ -24,10 +24,10 @@ from finch import finch_notation as ntn
 from finch.algebra import FType, StaticFill, ffuncs
 from finch.tensor import ShortCircuitScalarFType
 
-from ..ir.core_nodes import Call, Einsum, Index
-from ..ir.semirings import SEMIRINGS
-from ..passes.core_optimize.loop_ordering import LOOP_ORDER
-from ..passes.utils import reduced_idxs
+from ...ir.core_nodes import Call, Einsum, Index
+from ...ir.semirings import SEMIRINGS
+from ...passes.core_optimize.loop_ordering import LOOP_ORDER
+from ...passes.utils import reduced_idxs
 
 
 def split_loop_order(
