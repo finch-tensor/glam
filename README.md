@@ -65,7 +65,6 @@ Each einsum statement is one of four kinds, decided by its assignment operator a
 Normalized GLAM programs satisfy the following properties
 1. Eager operations (those defined in `src/glam/ir/glam_op.py`) always assign to an alias.
 2. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
-3. In a reduction `A f= g(...)` where `f` and `g` form a semiring, the arguments of the top-level `g` call are reads, literals or nested `g` calls. Any other call is isolated into its own statement.
 
 The `NORMALIZATION_PIPELINE` is responsible for normalizing the GLAM program.
 
