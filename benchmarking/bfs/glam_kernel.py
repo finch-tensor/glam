@@ -41,8 +41,10 @@ level = Tensor(Dense(Element(0)))
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G, G_T, frontier, n)
+function bfs(G, G_T, source, n)
     visited = create(size(G, 0))
+    frontier = create(size(G, 0))
+    frontier[source[]] = true
     level = create(size(G, 0))
     level_idx[] = 1
     fnz_count[] = 1
@@ -77,22 +79,7 @@ def bfs_push_only(G, n, source=0):
 def bfs_manual_push_pull(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, G_T, sparse_frontier(n, source), ft.Scalar(n))
-
-
-def sparse_frontier(n, source):
-    """A SparseByteMap boolean vector of length n holding only source."""
-    val = np.zeros(n, dtype=np.bool_)
-    val[source] = True
-    elem = ft.element(np.False_, ft.ftype(np.bool_), ft.ftype(np.intp))
-    lvl = ft.SparseByteMapLevel(
-        ft.ElementLevel(elem, ft.NumpyBuffer(val)),
-        np.intp(n),
-        ft.NumpyBuffer(np.array([0, 1], dtype=np.intp)),
-        ft.NumpyBuffer(val.copy()),
-        ft.NumpyBuffer(np.array([source], dtype=np.intp)),
-    )
-    return ft.FiberTensor(lvl)
+    return executor(G, G_T, ft.Scalar(source), ft.Scalar(n))
 
 
 def load_soc_epinions1():
@@ -217,7 +204,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_manual_push_pull,
             BFS_MANUAL_PUSH_PULL,
             (G, G_T),
-            lambda: (G, G_T, sparse_frontier(n, source), ft.Scalar(n)),
+            lambda: (G, G_T, ft.Scalar(source), ft.Scalar(n)),
         ),
     ]
     results = []

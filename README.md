@@ -120,18 +120,25 @@ function's formats.
 
 `benchmarking/bellman_ford/glam_kernel.py` runs single-source Bellman-Ford on
 SuiteSparse HB/bcsstk15 (3948 nodes, 117816 non-zeros) from source 0 for the
-39 iterations it takes to converge. Times are the mean of 5 runs after warmup,
-and every variant matches SciPy's result.
+39 iterations it takes to converge. Times are over 5 runs after warmup, and
+every variant matches SciPy's result.
+`benchmarking/bellman_ford/handwritten_kernel.jl` holds standard and
+active-set Bellman-Ford written directly in Finch, run on the same graph.
 
-| Variant | Time |
-|---|---|
-| SciPy sparse BF | 374.94 ms |
-| Standard GLAM | 2.78 ms |
-| Standard GLAM + active set pass | 5.65 ms |
-| Active set pass output, written by hand | 5.06 ms |
-| Manual active-set GLAM | 1.98 ms |
+| Variant | Mean | Min |
+|---|---|---|
+| SciPy sparse BF | 396.76 ms | |
+| Standard GLAM | 2.72 ms | 2.68 ms |
+| Standard GLAM + active set pass | 10.06 ms | 5.71 ms |
+| Active set pass output, written by hand | 5.09 ms | 5.03 ms |
+| Manual active-set GLAM | 2.13 ms | 2.00 ms |
+| Handwritten standard Bellman-Ford (Finch) | 2.13 ms | 2.05 ms |
+| Handwritten active-set Bellman-Ford (Finch) | 1.56 ms | 1.39 ms |
 
-Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py`.
+The mean of the active set pass row is skewed by one slow run (±7.76 ms).
+
+Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
+`julia benchmarking/bellman_ford/handwritten_kernel.jl`.
 
 ### BFS
 
@@ -144,15 +151,12 @@ GlamBenchmarks, run on the same graph.
 
 | Variant | Mean | Min |
 |---|---|---|
-| SciPy BFS | 12.61 ms | |
-| GLAM push-only BFS | 6.37 ms | 2.09 ms |
-| GLAM manual push-pull BFS | 5.38 ms | 3.63 ms |
+| SciPy BFS | 10.06 ms | |
+| GLAM push-only BFS | 2.15 ms | 1.98 ms |
+| GLAM manual push-pull BFS | 1.74 ms | 1.64 ms |
 | Handwritten push-pull BFS (Finch) | 1.08 ms | 0.96 ms |
 
-The manual push-pull row is the average of 10 benchmark runs' means and the
-best of their minimums; each run's minimum fell between 3.63 ms and 3.87 ms.
-Both GLAM means are skewed by occasional slow runs which need to be debugged
-further.
+The handwritten Finch row is from an earlier run.
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.

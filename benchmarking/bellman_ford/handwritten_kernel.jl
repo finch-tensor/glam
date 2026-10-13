@@ -3,7 +3,7 @@ using SparseArrays
 using MatrixMarket
 using Printf
 if !haskey(ENV, "JULIA_PYTHONCALL_EXE")
-    ENV["JULIA_PYTHONCALL_EXE"] = normpath(joinpath(@__DIR__, "..", ".venv", "bin", "python"))
+    ENV["JULIA_PYTHONCALL_EXE"] = normpath(joinpath(@__DIR__, "..", "..", ".venv", "bin", "python"))
 end
 using PythonCall
 
