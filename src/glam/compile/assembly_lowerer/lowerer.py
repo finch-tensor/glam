@@ -24,7 +24,7 @@ from ...passes.cfg_builder import (
     StructuredCFG,
 )
 from ..notation_lowerer import NotationKernel
-from .follow import FollowJLCompiler
+from .finchjl_compiler import ExtendedFinchJLCompiler
 
 
 class AssemblyLowerer:
@@ -33,7 +33,7 @@ class AssemblyLowerer:
     EagerStatement."""
 
     def __init__(self):
-        self.compiler = FollowJLCompiler(JL_RUNTIME)
+        self.compiler = ExtendedFinchJLCompiler(JL_RUNTIME)
         self.kernels: dict[str, asm.OpaqueFinchKernel] = {}
         self.eager_fills: dict[str, AbstractFill] = {}
 

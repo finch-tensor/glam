@@ -1,11 +1,12 @@
-"""Emit Finch's follow protocol for SparseByteMap reads.
+"""Extended FinchJLCompiler
 
-A read of a SparseByteMap level in a loop that also steps through a SparseList
-level is emitted as A[follow(i)], so the sparse list drives the loop and the
-bytemap is looked up at random instead of being merged with it.
+We extend the FinchJLCompiler to support functionality needed by GLAM. The
+additional features are:
 
-This is a stopgap: Finch Notation has no access protocols, so the Julia
-generator is swapped out while GLAM compiles its kernels.
+    Follow Protocol: A read of a SparseByteMap level in a loop that also 
+    steps through a SparseList level is emitted as A[follow(i)], so the 
+    sparse list drives the loop and the bytemap is looked up at random 
+    instead of being merged with it.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ def _followed_reads(idx: ntn.Variable, body: ntn.NotationNode) -> list[ntn.Acces
     ]
 
 
-class FollowJLGenerator(FinchJLGenerator):
+class ExtendedFinchJLGenerator(FinchJLGenerator):
     """Julia generator that follows SparseByteMap reads along SparseList loops."""
 
     def __init__(self):
@@ -80,12 +81,12 @@ class FollowJLGenerator(FinchJLGenerator):
         return super().generate_julia(prgm, nestingLvl)
 
 
-class FollowJLCompiler(FinchJLCompiler):
-    """FinchJLCompiler that generates Julia with FollowJLGenerator."""
+class ExtendedFinchJLCompiler(FinchJLCompiler):
+    """FinchJLCompiler that generates Julia with ExtendedFinchJLGenerator."""
 
     def __call__(self, prgm: ntn.Module):
         original = jl_compiler.FinchJLGenerator
-        jl_compiler.FinchJLGenerator = FollowJLGenerator
+        jl_compiler.FinchJLGenerator = ExtendedFinchJLGenerator
         try:
             return super().__call__(prgm)
         finally:
