@@ -12,7 +12,7 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.core_optimize.active_set import ActiveSetPass
-from glam.passes.passes import PassContext, run_pipeline
+from glam.passes.passes import GlamPassContext, run_pipeline
 
 BELLMAN_FORD = """
 function bellman_ford_standard(G, n, max_iter, source)
@@ -30,12 +30,12 @@ end
 
 def _hoisted(source: str):
     function = GlamParser().parse_glam(source)
-    return EagerExprHoisting().run(function, PassContext(function))
+    return EagerExprHoisting().run(function, GlamPassContext(function))
 
 
 def _active_set(source: str):
     function = _hoisted(source)
-    context = PassContext(function)
+    context = GlamPassContext(function)
     return function, run_pipeline(
         (
             LoopAnalysisPass(),

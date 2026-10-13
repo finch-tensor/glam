@@ -10,21 +10,21 @@ from __future__ import annotations
 
 from finch import finch_notation as ntn
 from finch.algebra import AbstractFill
-from finch.compile_jl import FinchJLCompiler
 from finch.symbolic.dataflow import BasicBlock
 
-from ..backend.runtime import JL_RUNTIME
-from ..ir import assembly_nodes as asm
-from ..ir import core_nodes as glm
-from ..ir.core_nodes import Access, Call, Einsum, Expression, Literal
-from ..ir.glam_op import is_eager_einsum
-from ..passes.cfg_builder import (
+from ...backend.runtime import JL_RUNTIME
+from ...ir import assembly_nodes as asm
+from ...ir import core_nodes as glm
+from ...ir.core_nodes import Access, Call, Einsum, Expression, Literal
+from ...ir.glam_op import is_eager_einsum
+from ...passes.cfg_builder import (
     BranchRegion,
     CoreCFGBuilder,
     LoopRegion,
     StructuredCFG,
 )
-from .notation_lowerer import NotationKernel
+from ..notation_lowerer import NotationKernel
+from .finchjl_compiler import ExtendedFinchJLCompiler
 
 
 class AssemblyLowerer:
@@ -33,7 +33,7 @@ class AssemblyLowerer:
     EagerStatement."""
 
     def __init__(self):
-        self.compiler = FinchJLCompiler(JL_RUNTIME)
+        self.compiler = ExtendedFinchJLCompiler(JL_RUNTIME)
         self.kernels: dict[str, asm.OpaqueFinchKernel] = {}
         self.eager_fills: dict[str, AbstractFill] = {}
 

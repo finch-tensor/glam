@@ -11,7 +11,7 @@ from finch.compile.lower import make_extent
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
 
-from ..ir.core_nodes import (
+from ...ir.core_nodes import (
     Access,
     Alias,
     Call,
@@ -21,14 +21,22 @@ from ..ir.core_nodes import (
     Index,
     Literal,
 )
-from ..passes.cfg_builder import CoreCFGBuilder
-from ..passes.core_optimize.loop_ordering import LOOP_ORDER
-from ..passes.utils import (
+from ...passes.cfg_builder import CoreCFGBuilder
+from ...passes.core_analyze.identify_masks import MASKS
+from ...passes.core_optimize.loop_ordering import LOOP_ORDER
+from ...passes.utils import (
     block_arguments,
     expression_accesses,
     expression_reads,
+    get_op_from_einsum,
     shape_vars,
 )
+from .short_circuit import (
+    is_short_circuit_eligible,
+    short_circuit_ftype,
+    split_loop_order,
+)
+from .remove_trailing_copies import remove_trailing_copies
 
 # The name of the function each kernel block is lowered to.
 KERNEL_FUNCTION = "main"
@@ -58,6 +66,8 @@ class NotationLowerer:
         # The mode each tensor is in: frozen tensors are read, and thawed
         # tensors are updated with an op.
         self.modes: dict[Alias, ntn.AccessMode] = {}
+        # The short-circuit scalar each statement reduces through, by id.
+        self.scalars: dict[int, Alias] = {}
 
     def _freeze(self, alias: Alias) -> tuple[ntn.NotationStatement, ...]:
         match self.modes[alias]:
@@ -101,8 +111,58 @@ class NotationLowerer:
                     f"Cannot lower {type(ex).__name__} to a pointwise expression"
                 )
 
+    def _get_masks(
+        self,
+        statement: Einsum,
+        order: tuple[Index, ...],
+        loops: dict[Index, ntn.Variable],
+    ) -> dict[Index, list[ntn.NotationExpression]]:
+        """The conditions of the masks of statement, keyed by the innermost
+        loop binding the mask's indices. Masks bound by the innermost loop, or
+        by no loop, are not inserted."""
+        masks: dict[Index, list[ntn.NotationExpression]] = {}
+        for mask in statement.get_metadata(MASKS, ()):
+            bound = [idx for idx in order if idx in mask.access.idxs]
+            # We ignore the case when the mask is in the innermost loop
+            if not bound or bound[-1] == order[-1]:
+                continue
+            op = ffuncs.eq if mask.when_fill else ffuncs.ne
+            cond = ntn.Call(
+                ntn.Literal(op),
+                (self._pointwise(mask.access, loops), ntn.Literal(mask.fill)),
+            )
+
+            # We key the mask based on the loop-level at which it can be placed.
+            masks.setdefault(bound[-1], []).append(cond)
+        return masks
+
+    @staticmethod
+    def _insert_masks(
+        conds: list[ntn.NotationExpression], body: ntn.NotationStatement
+    ) -> ntn.NotationStatement:
+        for cond in reversed(conds):
+            body = ntn.If(cond, body)
+        return body
+
+    @staticmethod
+    def _loops(
+        order: tuple[Index, ...],
+        loops: dict[Index, ntn.Variable],
+        dims: dict[Index, ntn.Variable],
+        body: ntn.NotationStatement,
+        masks: dict[Index, list[ntn.NotationExpression]],
+    ) -> ntn.NotationStatement:
+        for idx in reversed(order):
+            body = NotationLowerer._insert_masks(masks.get(idx, []), body)
+            stop = dims[idx]
+            extent = ntn.Call(
+                ntn.Literal(make_extent), (ntn.Literal(stop.result_type(0)), stop)
+            )
+            body = ntn.Loop(loops[idx], extent, body)
+        return body
+
     def _loop_nest(
-        self, statement: Einsum, op: ntn.Literal
+        self, statement: Einsum, op: ntn.Literal, init: Any
     ) -> ntn.NotationStatement:
         """Loops over the indices of statement that fold its arg into the
         tensor it writes with op."""
@@ -121,50 +181,53 @@ class NotationLowerer:
         loops = {
             idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
         }
-        body: ntn.NotationStatement = ntn.Increment(
-            ntn.Access(
-                self.slots[statement.tns],
-                ntn.Update(op),
-                tuple(loops[idx] for idx in statement.idxs),
-            ),
-            self._pointwise(statement.arg, loops),
+        out = ntn.Access(
+            self.slots[statement.tns],
+            ntn.Update(op),
+            tuple(loops[idx] for idx in statement.idxs),
         )
-        for idx in reversed(order):
-            stop = dims[idx]
-            extent = ntn.Call(
-                ntn.Literal(make_extent), (ntn.Literal(stop.result_type(0)), stop)
+        arg = self._pointwise(statement.arg, loops)
+        masks = self._get_masks(statement, order, loops)
+        scalar = self.scalars.get(id(statement))
+
+        # Build the body based on if shortcircuiting is eligiblee
+        if scalar is None:
+            body = ntn.Increment(out, arg)
+        else:
+            order, reduced = split_loop_order(statement, order)
+            slot = self.slots[scalar]
+            reduce = ntn.Increment(ntn.Access(slot, ntn.Update(op), ()), arg)
+            result = ntn.Unwrap(ntn.Access(slot, ntn.Read(), ()))
+            body = ntn.Block(
+                (
+                    *self._declare(scalar, ntn.Literal(init), op),
+                    self._loops(reduced, loops, dims, reduce, masks),
+                    *self._freeze(scalar),
+                    ntn.Increment(out, result),
+                )
             )
-            body = ntn.Loop(loops[idx], extent, body)
-        return body
+        return self._loops(order, loops, dims, body, masks)
 
     def _lower_statement(
         self, statement: Einsum, init: Any
     ) -> tuple[ntn.NotationStatement, ...]:
-        match statement:
-            case Einsum(Literal(op), alias, _, _) if statement.is_inplace:
-                op = ntn.Literal(op)
-                prepare = self._thaw(alias, op)
-            case Einsum(Literal(op), alias, _, _) if init is not None:
-                op = ntn.Literal(op)
-                prepare = self._declare(alias, ntn.Literal(init), op)
-            case Einsum(_, alias, _, _):
-                fill = self.ftypes[alias].fill_value
-                if is_dynamic(fill):
-                    op = ntn.Literal(ffuncs.overwrite)
-                else:
-                    fill = fill.value
-                    op = ntn.Literal(ffuncs.init_write(fill))
-                prepare = self._declare(alias, ntn.Literal(fill), op)
-            case _:
-                raise NotImplementedError(
-                    f"Cannot lower {type(statement).__name__} to Finch Notation"
-                )
+        alias = statement.tns
+        op = ntn.Literal(get_op_from_einsum(statement, init, self.ftypes))
+        if statement.is_inplace:
+            prepare = self._thaw(alias, op)
+        elif init is not None:
+            prepare = self._declare(alias, ntn.Literal(init), op)
+        else:
+            fill = self.ftypes[alias].fill_value
+            if not is_dynamic(fill):
+                fill = fill.value
+            prepare = self._declare(alias, ntn.Literal(fill), op)
         freezes = tuple(
             stmt
             for read in expression_reads(statement.arg)
             for stmt in self._freeze(read)
         )
-        return (*freezes, *prepare, self._loop_nest(statement, op))
+        return (*freezes, *prepare, self._loop_nest(statement, op, init))
 
     def lower_block(
         self,
@@ -178,6 +241,15 @@ class NotationLowerer:
         self.slots = {}
         self.shapes = {}
         self.modes = {}
+        self.scalars = {}
+        for statement, init in statements:
+            order = statement.get_metadata(LOOP_ORDER)
+            if order is not None and is_short_circuit_eligible(statement, init, order):
+                scalar = Alias(gensym("short_circuit"))
+                self.ftypes[scalar] = short_circuit_ftype(
+                    init, self.ftypes[statement.tns].element_type
+                )
+                self.scalars[id(statement)] = scalar
 
         args: dict[Alias, ntn.Variable] = {}
         prologue: list[ntn.NotationStatement] = []
@@ -232,15 +304,19 @@ class NotationLowerer:
         for block in CoreCFGBuilder.build(program).blocks.values():
             if not CoreCFGBuilder.is_kernel_block(block):
                 continue
-            statements = tuple(block.statements)
             produces = tuple(sorted(live_out[block.id], key=lambda alias: alias.name))
             ftypes = block_ftypes[block.id]
-            live_args = block_arguments(statements, produces)
+            statements, inits, returns, ftypes = remove_trailing_copies(
+                tuple(block.statements), block_inits[block.id], produces, ftypes
+            )
+            live_args = block_arguments(statements, returns)
+            function = self.lower_block(statements, returns, ftypes, inits)
+            dims = shape_vars(
+                statements, {alias: ftypes[alias] for alias in live_args}
+            )
+            # Short-circuit scalars are kernel arguments the block never reads.
+            dims |= {alias: () for alias in self.ftypes.keys() - ftypes.keys()}
             kernels[block.id] = NotationKernel(
-                self.lower_block(statements, produces, ftypes, block_inits[block.id]),
-                dict(ftypes),
-                live_args,
-                produces,
-                shape_vars(statements, {alias: ftypes[alias] for alias in live_args}),
+                function, dict(self.ftypes), live_args, produces, dims
             )
         return kernels

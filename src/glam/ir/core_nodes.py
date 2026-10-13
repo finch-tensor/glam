@@ -3,8 +3,14 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Self, cast
-from finch.algebra import ffuncs
-from finch.symbolic.term import Term, TermTree
+from finch.algebra import FType, ffuncs, ftype
+from finch.symbolic.term import (
+    CallTerm,
+    ExpressionTerm,
+    LiteralTerm,
+    Term,
+    TermTree,
+)
 
 
 @dataclass(frozen=True)
@@ -66,10 +72,14 @@ class Body(Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class Literal(Expression):
+class Literal(Expression, LiteralTerm, ExpressionTerm):
     """A scalar literal."""
 
     val: Any
+
+    @property
+    def result_type(self) -> FType:
+        return ftype(self.val)
 
     def __hash__(self):
         return hash(self.val)
@@ -133,7 +143,7 @@ class Access(Expression, Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class Call(Expression, Tree):
+class Call(Expression, Tree, CallTerm):
     """An operator or function application over expressions."""
 
     op: Literal

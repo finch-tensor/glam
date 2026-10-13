@@ -14,7 +14,7 @@ from finch.autoschedule.loop_orderer import CycleInFields, toposort
 
 from ...ir.core_nodes import Body, Einsum, Function, Index
 from ..cfg_builder import CoreCFGBuilder
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 from ..utils import Statements, expression_accesses, expression_idxs
 
 LOOP_ORDER = "loop_order"
@@ -55,7 +55,7 @@ class LoopOrderingPass(Pass[Function]):
     """Pass that annotates each Einsum of each kernel block with the order of
     its loops. It must run after the passes which rewrite kernel blocks."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         cfg = context.cfg
         rewritten = cfg.map_blocks(
             lambda block: (

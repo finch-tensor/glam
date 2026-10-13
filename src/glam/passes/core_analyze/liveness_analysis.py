@@ -12,7 +12,7 @@ from ...ir.core_nodes import (
     Node,
     Return,
 )
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 
 
 def get_variables_in_expr(expression: Expression) -> set[Alias]:
@@ -84,7 +84,7 @@ class LivenessAnalysisPass(Pass[Function]):
     """Pass that computes the aliases live on exit from each basic block, keyed
     by the block's id."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         analysis = LivenessAnalysis(context.cfg)
         analysis.analyze()
 

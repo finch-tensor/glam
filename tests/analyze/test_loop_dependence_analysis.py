@@ -4,12 +4,12 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
 )
-from glam.passes.passes import PassContext, run_pipeline
+from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 def _loop_dependence(source: str):
     function = GlamParser().parse_glam(source)
-    context = PassContext(function)
+    context = GlamPassContext(function)
     pipeline = (LoopAnalysisPass(), LoopDependenceAnalysisPass())
     assert run_pipeline(pipeline, function, context) is function
     return function, context.get_result(LoopDependenceAnalysisPass)

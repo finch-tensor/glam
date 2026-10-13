@@ -36,7 +36,7 @@ from ...ir.core_nodes import (
     Literal,
 )
 from ..cfg_builder import CoreCFGBuilder
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 from ..utils import Statements, expression_reads
 
 
@@ -62,7 +62,7 @@ def remove_read_write_overlap(bodies: Statements) -> Statements:
 
 
 class RemoveReadWriteOverlapPass(Pass[Function]):
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         cfg = context.cfg
         rewritten = cfg.map_blocks(
             lambda block: (

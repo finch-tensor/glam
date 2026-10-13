@@ -11,17 +11,12 @@ P = TypeVar("P")
 
 
 class PassContext:
-    def __init__(self, program: Function, args: tuple[Any, ...] | None = None):
+    """The state shared by the passes of a pipeline: the runtime arguments
+    and the results of the passes that have run."""
+
+    def __init__(self, args: tuple[Any, ...] | None = None):
         self.args = args
         self._results: dict[type, Any] = {}
-        self._cfg = CoreCFGBuilder.build(program)
-
-    @property
-    def cfg(self) -> StructuredCFG:
-        return self._cfg
-
-    def rebuild_cfg(self, program: Function) -> None:
-        self._cfg = CoreCFGBuilder.build(program)
 
     def set_result(self, pass_: Pass, result: Any) -> None:
         self._results[type(pass_)] = result
@@ -33,6 +28,26 @@ class PassContext:
 
     def set_runtime_args(self, args: tuple[Any, ...]) -> None:
         self.args = args
+
+
+class GlamPassContext(PassContext):
+    """The context of a pipeline over a Glam IR program, which also holds
+    the program's CFG."""
+
+    def __init__(self, program: Function, args: tuple[Any, ...] | None = None):
+        super().__init__(args)
+        self._cfg = CoreCFGBuilder.build(program)
+
+    @property
+    def cfg(self) -> StructuredCFG:
+        return self._cfg
+
+    def rebuild_cfg(self, program: Function) -> None:
+        self._cfg = CoreCFGBuilder.build(program)
+
+
+class NotationPassContext(PassContext):
+    """The context of a pipeline over a Finch Notation kernel."""
 
 
 class Pass(ABC, Generic[P]):

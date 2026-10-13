@@ -29,7 +29,6 @@ Then in block B2 we actually introduce active sets:
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -48,18 +47,13 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
+from ...ir.semirings import SEMIRINGS
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 
-# (f, g) -> (val1, val2): identity of f / annihilator of g, identity of g.
-SEMIRINGS: dict[tuple[Any, Any], tuple[Any, Any]] = {
-    (ffuncs.add, ffuncs.mul): (0, 1),
-    (ffuncs.min, ffuncs.add): (math.inf, 0),
-    (ffuncs.max, ffuncs.add): (-math.inf, 0),
-}
 
 @dataclass
 class LoopDependentArg:
@@ -102,7 +96,7 @@ def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
 class ActiveSetPass(Pass[Function]):
     """Pass that masks semiring Einsums in loops with active sets."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)

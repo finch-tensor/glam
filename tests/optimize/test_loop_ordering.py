@@ -8,7 +8,7 @@ from glam.passes.core_optimize.loop_ordering import (
     LoopOrderingPass,
     order_loops,
 )
-from glam.passes.passes import PassContext
+from glam.passes.passes import GlamPassContext
 
 A, B, C = Alias("A"), Alias("B"), Alias("C")
 i, j, k = Index("i"), Index("j"), Index("k")
@@ -52,7 +52,7 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
         end
         """
     )
-    context = PassContext(function)
+    context = GlamPassContext(function)
     LoopOrderingPass().run(function, context)
 
     kernel_statements = [

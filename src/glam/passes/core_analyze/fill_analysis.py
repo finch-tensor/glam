@@ -26,7 +26,7 @@ from finch.symbolic.dataflow import DataFlowAnalysis
 from ...ir.core_nodes import Alias, Call, Einsum, Function, Literal, Node
 from ...ir.glam_op import is_eager_einsum
 from ..cfg_builder import StructuredCFG
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 from ..utils import block_arguments, statement_fill
 from .liveness_analysis import LivenessAnalysisPass
 from .reduction_init_analysis import ReductionInitAnalysis
@@ -187,7 +187,7 @@ class FillAnalysisPass(Pass[Function]):
     each eager Einsum's result. LivenessAnalysisPass and
     ReductionInitAnalysis must run first."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         if context.args is None:
             raise ValueError("FillAnalysisPass needs runtime arguments")
         analysis = FillAnalysis(

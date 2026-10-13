@@ -3,7 +3,7 @@ import numpy as np
 
 from glam.frontend.lark.parser import GlamParser
 from glam.passes.core_analyze.reduction_init_analysis import ReductionInitAnalysis
-from glam.passes.passes import PassContext
+from glam.passes.passes import GlamPassContext
 
 
 def test_reductions_start_from_the_init_of_their_element_type():
@@ -16,7 +16,7 @@ def test_reductions_start_from_the_init_of_their_element_type():
         end
         """
     )
-    context = PassContext(
+    context = GlamPassContext(
         function,
         (
             finch.asarray(np.array([1], dtype=np.int32)),

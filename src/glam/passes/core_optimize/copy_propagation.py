@@ -31,7 +31,7 @@ from ...ir.core_nodes import (
     Node,
 )
 from ..core_analyze.liveness_analysis import get_definitions_in_stmt
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 
 # The copies available at a statement, mapping each copy to its source.
 Copies = dict[Alias, Alias]
@@ -116,7 +116,7 @@ def _propagate_block(statements: list[Node], copies: Copies) -> list[Node]:
 
 
 class CopyPropagation(Pass[Function]):
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         analysis = AvailableCopiesAnalysis(context.cfg)
         analysis.analyze()
         propagated = context.cfg.map_blocks(

@@ -1,6 +1,6 @@
 from glam.frontend.lark.parser import GlamParser
 from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
-from glam.passes.passes import PassContext
+from glam.passes.passes import GlamPassContext
 
 
 def _function(statements: str):
@@ -10,7 +10,7 @@ def _function(statements: str):
 
 def _eliminated(statements: str):
     function = _function(statements)
-    return DeadCodeEliminationPass().run(function, PassContext(function))
+    return DeadCodeEliminationPass().run(function, GlamPassContext(function))
 
 
 def test_removes_a_statement_never_read():

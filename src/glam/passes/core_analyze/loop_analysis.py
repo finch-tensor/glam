@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
 from ...ir.core_nodes import Function, Node
-from ..passes import Pass, PassContext
+from ..passes import Pass, GlamPassContext
 
 
 def reverse_post_order(cfg: ControlFlowGraph) -> list[BasicBlock]:
@@ -135,6 +135,6 @@ def compute_loop_info(cfg: ControlFlowGraph) -> LoopInfo:
 class LoopAnalysisPass(Pass[Function]):
     """Pass that records the natural loops of a function."""
 
-    def run(self, program: Function, context: PassContext) -> Function:
+    def run(self, program: Function, context: GlamPassContext) -> Function:
         context.set_result(self, compute_loop_info(context.cfg))
         return program
