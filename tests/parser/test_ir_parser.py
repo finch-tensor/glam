@@ -3,7 +3,7 @@ import pytest
 from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
-from glam.frontend.lark.parser import GlamParser, SemanticError
+from glam.frontend.lark.parser import GlamParser, SemanticError, SemanticWarning
 from glam.ir.core_nodes import (
     Access,
     Alias,
@@ -272,6 +272,20 @@ def test_parser_allows_creating_a_variable_again():
     assert program.body.bodies[0] == program.body.bodies[1]
 
 
+def test_parser_warns_of_and_drops_formats_of_uncreated_tensors():
+    with pytest.warns(SemanticWarning, match="D have formats but are never created"):
+        program = _parse(
+            """
+            function f(E)
+                return E
+            end
+            """,
+            {"E": VECTOR, "D": VECTOR},
+        )
+
+    assert Alias("D") not in dict(program.formats)
+
+
 def test_parser_applies_size_like_any_other_op():
     program = _parse(
         """
@@ -305,8 +319,6 @@ def test_parser_applies_size_like_any_other_op():
         ("E = create(size(E, 0))", {}),
         # Every created variable has a format.
         ("D = create(size(E, 0))", {}),
-        # Every declared variable is created.
-        ("", {"D": VECTOR}),
         # One extent per level.
         ("D = create()", {"D": VECTOR}),
         ("D = create(size(E, 0), size(E, 0))", {"D": VECTOR}),

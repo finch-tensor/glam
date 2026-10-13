@@ -4,6 +4,7 @@ Ref: https://github.com/finch-tensor/finch-tensor/blob/main/src/finch/finch_eins
 """
 
 import math
+import warnings
 from collections.abc import Mapping
 from typing import Any
 
@@ -18,6 +19,10 @@ from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
 class SemanticError(ValueError):
     """Raised when a program refers to an undefined variable."""
+
+
+class SemanticWarning(UserWarning):
+    """Warned of when a program is valid but likely not what was meant."""
 
 
 # Operators apply to values.
@@ -436,9 +441,15 @@ class GlamParser:
                 body = self._parse_glam_body(func_body_tree)
                 uncreated = sorted(self.formats.keys() - self.defined)
                 if uncreated:
-                    raise SemanticError(
-                        f"{', '.join(uncreated)} have formats but are never created"
+                    warnings.warn(
+                        f"{', '.join(uncreated)} have formats but are never"
+                        " created, so their formats are ignored",
+                        SemanticWarning,
+                        # Warn at the caller of parse_glam.
+                        stacklevel=3,
                     )
+                    for name in uncreated:
+                        del self.formats[name]
 
                 return glm.Function(
                     name=glm.Literal(func_name),
@@ -503,7 +514,7 @@ class GlamParser:
 
             case Tree("create", [tns, Token("CREATE", _), *args]):
                 if tns.value in self.arguments:
-                    raise SemanticError(f"Cannot create argument {tns.value}")
+                    raise SemanticError(f"Cannot recreate argument {tns.value}")
                 fmt = self.formats.get(tns.value)
                 if fmt is None:
                     raise SemanticError(f"{tns.value} has no format to create")

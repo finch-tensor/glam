@@ -32,7 +32,8 @@ Every tensor argument and every tensor the function creates has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`,
 ...) around an `Element` level holding the fill, which is a `true`/`false`,
 integer, float, or `Inf` literal. The arguments a function is called with must
-have their declared formats.
+have their declared formats. A format declared for a tensor which is neither an
+argument nor created raises a warning, and is ignored.
 
 Scalars take no format. An argument without one is a scalar, and a scalar
 variable is defined by its first write which doesn't read it, such as
