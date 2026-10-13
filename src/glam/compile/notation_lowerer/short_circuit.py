@@ -1,18 +1,16 @@
 """Lower semiring reductions through a short-circuit scalar.
 
-A reduction A[out] f= g(...) where f and g form a semiring, whose reduced
-indices are its innermost loops, accumulates each output entry in a
-Finch.ShortCircuitScalar initialized to the identity of f. Finch exits the
-reduced loops early once the scalar holds an annihilator of f:
+A reduction A[out] f= g(...) where <f,g,val1,val2> form a semiring.
+Since val1 is the annihlator for g, we can lower semiring loops
+efficiently using Finch.ShortCircuitScalar initialized to val1.
 
-    for out...
+This allows Finch to exit the reduced loops early once the scalar 
+holds an annihilator of f. The rewrite will produce:
+
         s .= val1
-        for reduced...
+        for ...
             s[] f= g(...)
         A[out] f= s[]
-
-Finch only checks for the annihilator while stepping through sparse levels,
-so dense reduced loops still run in full.
 """
 
 from __future__ import annotations
