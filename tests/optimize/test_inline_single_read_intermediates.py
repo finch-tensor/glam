@@ -10,8 +10,18 @@ from glam.passes.core_optimize.inline_single_read_intermediates import (
 def _block(statements: str, *live_out: str):
     """The statements of a kernel block, which may read A, D, E, and G, and
     the aliases live at its end."""
-    function = GlamParser().parse_glam(f"function f(A, D, E, G)\n{statements}\nend")
-    return function.body.bodies, frozenset(glm.Alias(name) for name in live_out)
+    function = GlamParser().parse_glam(
+        "function f(A: Tensor(Dense(Element(0.0))), D: Tensor(Dense(Element(0.0))),"
+        " E: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))\n"
+        "F = Tensor(Dense(Element(0.0)), size(D, 0))\n"
+        "X = Tensor(Dense(Element(0.0)), size(D, 0))\n"
+        "Y = Tensor(Dense(Element(0.0)), size(D, 0))\n"
+        f"{statements}\nend"
+    )
+    bodies = tuple(
+        body for body in function.body.bodies if not isinstance(body, glm.Initialize)
+    )
+    return bodies, frozenset(glm.Alias(name) for name in live_out)
 
 
 def test_inlines_an_intermediate_read_once():

@@ -8,23 +8,21 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
 
 from finch.algebra import TensorFType
 
 from ...ir.core_nodes import Alias, Body, Function
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import GlamPassContext, Pass
-from ..utils import Statements, get_op_from_einsum
+from ..utils import Statements, get_op_from_einsum, reduction_init
 from .einsum_interpreter import einsum_masks
-from .ftype_analysis import FTypeAnalysisPass
-from .reduction_init_analysis import ReductionInitAnalysis
+from .format_resolution import runtime_ftypes
 
 MASKS = "masks"
 
 
 def identify_masks(
-    bodies: Statements, inits: tuple[Any, ...], ftypes: Mapping[Alias, TensorFType]
+    bodies: Statements, ftypes: Mapping[Alias, TensorFType]
 ) -> Statements:
     """The statements of a kernel block, each annotated with its masks."""
     return tuple(
@@ -35,37 +33,32 @@ def identify_masks(
                 (
                     MASKS,
                     einsum_masks(
-                        body, get_op_from_einsum(body, init, ftypes), ftypes
+                        body,
+                        get_op_from_einsum(body, reduction_init(body, ftypes), ftypes),
+                        ftypes,
                     ),
                 ),
             ),
         )
-        for body, init in zip(bodies, inits, strict=True)
+        for body in bodies
     )
 
 
 class IdentifyMasksPass(Pass[Function]):
     """Pass that annotates each Einsum of each kernel block with its masks.
-    Masks depend on fills, so ReductionInitAnalysis and FTypeAnalysisPass must
-    run first."""
+    Masks depend on fills, so it needs the runtime arguments and the result
+    of FormatResolutionPass."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
-        block_inits = context.get_result(ReductionInitAnalysis)
-        block_ftypes = context.get_result(FTypeAnalysisPass)
+        ftypes = runtime_ftypes(program, context)
         cfg = context.cfg
         rewritten = cfg.map_blocks(
             lambda block: (
-                list(
-                    identify_masks(
-                        tuple(block.statements),
-                        block_inits[block.id],
-                        block_ftypes[block.id],
-                    )
-                )
+                list(identify_masks(tuple(block.statements), ftypes))
                 if CoreCFGBuilder.is_kernel_block(block)
                 else block.statements
             )
         )
-        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.arg_formats)
         context.rebuild_cfg(program)
         return program

@@ -64,6 +64,6 @@ class LoopOrderingPass(Pass[Function]):
                 else block.statements
             )
         )
-        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()))
+        program = Function(cfg.name, cfg.args, Body(rewritten.rebuild()), cfg.arg_formats)
         context.rebuild_cfg(program)
         return program

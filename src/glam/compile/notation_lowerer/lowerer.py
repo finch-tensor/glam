@@ -29,6 +29,7 @@ from ...passes.utils import (
     expression_accesses,
     expression_reads,
     get_op_from_einsum,
+    reduction_init,
     shape_vars,
 )
 from .short_circuit import (
@@ -297,25 +298,33 @@ class NotationLowerer:
         self,
         program: Function,
         live_out: dict[str, frozenset[Alias]],
-        block_ftypes: dict[str, dict[Alias, TensorFType]],
-        block_inits: dict[str, tuple[Any, ...]],
+        ftypes: dict[Alias, TensorFType],
     ) -> dict[str, NotationKernel]:
+        """Lower each kernel block, given the aliases live at its end and the
+        ftype of each alias."""
         kernels: dict[str, NotationKernel] = {}
         for block in CoreCFGBuilder.build(program).blocks.values():
             if not CoreCFGBuilder.is_kernel_block(block):
                 continue
             produces = tuple(sorted(live_out[block.id], key=lambda alias: alias.name))
-            ftypes = block_ftypes[block.id]
-            statements, inits, returns, ftypes = remove_trailing_copies(
-                tuple(block.statements), block_inits[block.id], produces, ftypes
+            statements = tuple(block.statements)
+            # The block's arguments come first, then the aliases it defines.
+            aliases = dict.fromkeys(
+                (*block_arguments(statements, produces), *(s.tns for s in statements))
+            )
+            statements, inits, returns, block_ftypes = remove_trailing_copies(
+                statements,
+                tuple(reduction_init(s, ftypes) for s in statements),
+                produces,
+                {alias: ftypes[alias] for alias in aliases},
             )
             live_args = block_arguments(statements, returns)
-            function = self.lower_block(statements, returns, ftypes, inits)
+            function = self.lower_block(statements, returns, block_ftypes, inits)
             dims = shape_vars(
-                statements, {alias: ftypes[alias] for alias in live_args}
+                statements, {alias: block_ftypes[alias] for alias in live_args}
             )
             # Short-circuit scalars are kernel arguments the block never reads.
-            dims |= {alias: () for alias in self.ftypes.keys() - ftypes.keys()}
+            dims |= {alias: () for alias in self.ftypes.keys() - block_ftypes.keys()}
             kernels[block.id] = NotationKernel(
                 function, dict(self.ftypes), live_args, produces, dims
             )

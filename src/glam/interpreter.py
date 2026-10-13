@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import Tensor
+from finch.compile_jl.interop import _as_julia_scalar, tensor_to_jl
+from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
 from .backend.runtime import JL_RUNTIME
@@ -13,15 +15,30 @@ from .ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
-    EagerStatement,
     Function,
     IfElse,
+    IndexAssign,
+    Initialize,
     OpaqueFinchKernel,
     Return,
     Scalar,
     While,
 )
-from .ir.core_nodes import Alias, Index, Literal
+from .ir.core_nodes import Alias, Index, Literal, Size
+
+# Set every stored value of a Finch tensor to v.
+jl.seval(
+    """
+    function glam_fill_values!(tns, v)
+        lvl = tns.lvl
+        while !(lvl isa Finch.ElementLevel)
+            lvl = lvl.lvl
+        end
+        fill!(lvl.val, v)
+        return tns
+    end
+    """
+)
 
 
 @dataclass
@@ -38,23 +55,52 @@ class _Continue:
 
 
 class GlamInterpreter:
-    """Evaluate Glam Assembly: control flow, eager statements, and compiled
-    kernels."""
+    """Evaluate Glam Assembly: control flow, initializations, index
+    assignments, and compiled kernels."""
 
     def __init__(self, runtime: DefaultFinchJLRuntime = JL_RUNTIME):
-        # The runtime eager results are released to.
+        # The runtime initialized tensors are released to.
         self.runtime = runtime
 
     @staticmethod
     def _value(scalar: Scalar, bindings: dict[Alias, Tensor]) -> Any:
-        """Value of a literal or a scalar alias."""
+        """Value of a literal, a size, or a scalar alias."""
         match scalar:
             case Literal(value):
                 return value
+            case Size(tns, Literal(axis)):
+                if tns not in bindings:
+                    raise ValueError(f"{tns.name} must be bound to take its size")
+                return bindings[tns].shape[axis]
             case Alias(name):
                 if scalar not in bindings:
                     raise ValueError(f"{name} must be a bound scalar")
                 return bindings[scalar].item()
+
+    def _initialize(self, node: Initialize, bindings: dict[Alias, Tensor]) -> None:
+        shape = tuple(int(self._value(arg, bindings)) for arg in node.args)
+        raw = tensor_to_jl(node.ftype.construct(shape))
+        jl.glam_fill_values_b(raw, _as_julia_scalar(node.ftype.fill_value.value))
+        bindings[node.tns] = JuliaOwnedTensor(
+            node.ftype, shape, self.runtime.release, raw, False
+        )
+
+    @staticmethod
+    def _index_assign(node: IndexAssign, bindings: dict[Alias, Tensor]) -> None:
+        tensor = bindings[node.tns]
+        if not isinstance(tensor, JuliaOwnedTensor):
+            # Update a copy, as the runtime caches the translations of tensors.
+            tensor = JuliaOwnedTensor(
+                tensor.ftype, tuple(tensor.shape), lambda _: None,
+                tensor_to_jl(tensor), False,
+            )
+            bindings[node.tns] = tensor
+        # Julia indices start at 1.
+        jl.setindex_b(
+            tensor.raw_julia_obj,
+            _as_julia_scalar(node.val.val),
+            *(idx.val + 1 for idx in node.idxs),
+        )
 
     @staticmethod
     def _materialize_unallocated_tensors(
@@ -130,9 +176,10 @@ class GlamInterpreter:
                         break
             case OpaqueFinchKernel():
                 self._evaluate_kernel(node, bindings)
-            case EagerStatement(alias, op, args, expected_fill):
-                arguments = tuple(self._value(arg, bindings) for arg in args)
-                bindings[alias] = op.evaluate(arguments, expected_fill, self.runtime)
+            case Initialize():
+                self._initialize(node, bindings)
+            case IndexAssign():
+                self._index_assign(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:

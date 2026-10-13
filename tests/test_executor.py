@@ -1,12 +1,35 @@
 import finch
 import numpy as np
-from finch.algebra import StaticFill
+import pytest
 
 import glam.executor as executor_module
 from glam.ir import assembly_nodes as asm
-from glam.ir.core_nodes import Access, Einsum, Return, While
+from glam.ir.core_nodes import Access, Einsum, IndexAssign, Initialize, Return, While
 from glam.executor import GlamExecutor
 from glam.interpreter import GlamInterpreter
+
+INF = np.inf
+
+
+def bellman_ford(source: int) -> str:
+    return f"""
+    function bellman_ford(G: Tensor(Dense(Dense(Element(0.0)))), max_iter: Scalar(0))
+        D = Tensor(Dense(Element(Inf)), size(G, 0))
+        D[{source}] = 0.0
+        t = Scalar(0)
+        while t[] < max_iter[]
+            D[j] min= D[i] + G[i, j]
+            t[] = t[] + 1
+        end
+        return D
+    end
+    """
+
+
+def _graph():
+    return finch.asarray(
+        np.array([[0.0, 1.0, 4.0], [INF, 0.0, 2.0], [INF, INF, 0.0]])
+    )
 
 
 def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
@@ -20,81 +43,50 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
             return expected
 
     monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
-    executor = GlamExecutor(
-        """
-        function bellman_ford_standard(G, n, max_iter, source)
-            D[i] = full(n[], Inf)
-            D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
-            t[] = 0
-            while t[] < max_iter[]
-                D[j] min= D[i] + G[i, j]
-                t[] = t[] + 1
-            end
-            return D
-        end
-        """
-    )
-
-    # Blocks are compiled before they are interpreted, so G must be a matrix.
-    arguments = (
-        finch.asarray(np.zeros((3, 3))),
-        *(finch.Scalar(value) for value in range(1, 4)),
-    )
+    executor = GlamExecutor(bellman_ford(0))
+    arguments = (_graph(), finch.Scalar(3))
 
     assert executor(*arguments) is expected
     assert received["args"] == arguments
 
-    full_initialization, source_shape_initialization, *initialization, loop, return_ = (
-        executor.core_program.body.bodies
-    )
-    assert isinstance(full_initialization, Einsum)
-    assert isinstance(source_shape_initialization, Einsum)
+    *initialization, loop, return_ = executor.core_program.body.bodies
+    assert isinstance(initialization[0], Initialize)
+    assert isinstance(initialization[1], IndexAssign)
     assert isinstance(loop, While)
     assert isinstance(loop.cond, Access)
     assert isinstance(return_, Return)
-    # The Einsums before the loop and those in it are each compiled to a
-    # kernel before the program is interpreted.
-    full, source_shape, before, assembly_loop, assembly_return = received[
-        "program"
-    ].bodies
-    assert isinstance(full, asm.EagerStatement)
-    assert isinstance(source_shape, asm.EagerStatement)
-    assert isinstance(before, asm.OpaqueFinchKernel)
+    # Initializations and index assignments are interpreted, while the
+    # Einsums before the loop and those in it are each compiled to a kernel.
+    *before, assembly_loop, assembly_return = received["program"].bodies
+    assert isinstance(before[0], asm.Initialize)
+    assert isinstance(before[1], asm.IndexAssign)
+    assert isinstance(before[-1], asm.OpaqueFinchKernel)
     assert assembly_loop.cond == loop.cond.tns
-    (kernel,) = assembly_loop.bodies
-    assert isinstance(kernel, asm.OpaqueFinchKernel)
+    assert any(isinstance(body, asm.OpaqueFinchKernel) for body in assembly_loop.bodies)
     assert assembly_return == asm.Return(return_.args)
 
 
-def test_executor_evaluates_eager_only_operations():
-    arange_executor = GlamExecutor(
+def test_executor_initializes_tensors_with_their_format():
+    executor = GlamExecutor(
         """
-        function arange_program(n)
-            values[i] = arange(n[])
-            return values
-        end
-        """
-    )
-    full_executor = GlamExecutor(
-        """
-        function full_program(n)
-            values[i] = full(n[], 2.0)
+        function f(n: Scalar(0))
+            values = Tensor(Dense(Element(2.0)), n[] + 1)
+            values[0] = 1.0
             return values
         end
         """
     )
 
-    n = finch.Scalar(3)
-    assert finch.to_numpy(arange_executor(n)).tolist() == [0, 1, 2]
-    full_result = full_executor(n)
-    assert finch.to_numpy(full_result).tolist() == [2.0, 2.0, 2.0]
-    assert full_result.ftype.fill_value == StaticFill(2.0)
+    result = executor(finch.Scalar(3))
+    assert finch.to_numpy(result).tolist() == [1.0, 2.0, 2.0, 2.0]
+    assert result.ftype.fill_value.value == 2.0
 
 
 def test_executor_reuses_the_program_across_calls():
     executor = GlamExecutor(
         """
-        function f(A, B)
+        function f(A: Scalar(0), B: Scalar(0))
+            C = Scalar(0)
             C[] = A[] + B[]
             return C
         end
@@ -108,48 +100,61 @@ def test_executor_reuses_the_program_across_calls():
     assert tuple(executor.compiled_cache.values()) == (compiled,)
 
 
-def test_executor_runs_bellman_ford_with_compiled_blocks():
-    executor = GlamExecutor(
-        """
-        function bellman_ford_standard(G, n, max_iter, source)
-            D[i] = full(n[], Inf)
-            D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
-            t[] = 0
-            while t[] < max_iter[]
-                D[j] min= D[i] + G[i, j]
-                t[] = t[] + 1
-            end
-            return D
-        end
-        """
-    )
-    inf = np.inf
-    G = finch.asarray(np.array([[0.0, 1.0, 4.0], [inf, 0.0, 2.0], [inf, inf, 0.0]]))
+@pytest.mark.parametrize("optimize", (False, True))
+@pytest.mark.parametrize(
+    "source, expected", ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0]))
+)
+def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expected):
+    executor = GlamExecutor(bellman_ford(source), optimize=optimize)
 
-    for source, expected in ((0, [0.0, 1.0, 3.0]), (1, [inf, 0.0, 2.0])):
-        result = executor(
-            G, finch.Scalar(3), finch.ConstantScalar(3), finch.ConstantScalar(source)
-        )
-        assert finch.to_numpy(result).tolist() == expected
+    result = executor(_graph(), finch.ConstantScalar(3))
+    assert finch.to_numpy(result).tolist() == expected
+
+
+def test_executor_rejects_arguments_of_other_formats():
+    executor = GlamExecutor(bellman_ford(0))
+
+    # G is declared with fill 0.0.
+    G = finch.asarray(np.zeros((3, 3))).with_fill(INF)
+    with pytest.raises(TypeError, match="G must be"):
+        executor(G, finch.Scalar(3))
+    # max_iter is declared as an integer scalar.
+    with pytest.raises(TypeError, match="max_iter must be"):
+        executor(_graph(), finch.Scalar(3.0))
+    with pytest.raises(TypeError, match="expects 2 arguments"):
+        executor(_graph())
 
 
 def test_executor_runs_in_place_updates():
     executor = GlamExecutor(
         """
-        function f(D, G)
+        function f(D: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))
+            relaxed = Tensor(Dense(Element(Inf)), size(G, 1))
             relaxed[j] min= D[i] + G[i, j]
             D[j] min= relaxed[j]
             return D
         end
         """
     )
-    inf = np.inf
-    D = finch.asarray(np.array([0.0, inf, inf]))
-    G = finch.asarray(np.array([[0.0, 1.0, 4.0], [inf, 0.0, 2.0], [inf, inf, 0.0]]))
+    D = finch.asarray(np.array([0.0, INF, INF]))
 
-    assert finch.to_numpy(executor(D, G)).tolist() == [0.0, 1.0, 4.0]
+    assert finch.to_numpy(executor(D, _graph())).tolist() == [0.0, 1.0, 4.0]
     assert any(
         isinstance(body, Einsum) and body.is_inplace
         for body in executor.core_program.body.bodies
     )
-    assert finch.to_numpy(D).tolist() == [0.0, inf, inf]
+    assert finch.to_numpy(D).tolist() == [0.0, INF, INF]
+
+
+def test_executor_reduces_from_the_identity_of_the_op():
+    executor = GlamExecutor(
+        """
+        function f(A: Tensor(Dense(Element(0))))
+            s = Scalar(10)
+            s[] += A[i]
+            return s
+        end
+        """
+    )
+    # s starts from 0, the identity of +, rather than its fill.
+    assert executor(finch.asarray(np.array([1, 2, 3]))).item() == 6

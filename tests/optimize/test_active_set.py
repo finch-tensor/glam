@@ -7,18 +7,30 @@ from scipy.sparse.csgraph import shortest_path
 
 from glam.executor import GlamExecutor
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, IfElse, Index, Literal, While
+from glam.ir.core_nodes import (
+    Access,
+    Alias,
+    Call,
+    Einsum,
+    IfElse,
+    Index,
+    Initialize,
+    Literal,
+    Size,
+    TensorFormat,
+    While,
+)
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
 from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.passes import GlamPassContext, run_pipeline
 
 BELLMAN_FORD = """
-function bellman_ford_standard(G, n, max_iter, source)
-    D[i] = full(n[], Inf)
-    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
-    t[] = 0
+function bellman_ford_standard(G: Tensor(Dense(Dense(Element(0.0)))), max_iter: Scalar(0))
+    D = Tensor(Dense(Element(Inf)), size(G, 0))
+    D[0] = 0.0
+    t = Scalar(0)
     while t[] < max_iter[]
         D[j] min= D[i] + G[i, j]
         t[] = t[] + 1
@@ -27,10 +39,17 @@ function bellman_ford_standard(G, n, max_iter, source)
 end
 """
 
+# The header of the functions of the other tests.
+HEADER = (
+    "function f(G: Tensor(Dense(Dense(Element(0.0)))), n: Scalar(0),"
+    " iters: Scalar(0))"
+)
+DENSE_INF = TensorFormat(("Dense",), Literal(math.inf))
+
 
 def _hoisted(source: str):
     function = GlamParser().parse_glam(source)
-    return EagerExprHoisting().run(function, GlamPassContext(function))
+    return InitArgHoisting().run(function, GlamPassContext(function))
 
 
 def _active_set(source: str):
@@ -68,14 +87,27 @@ def test_active_set_masks_bellman_ford():
     D_j = Access(Alias("D"), (Index("j"),))
     G_ij = Access(Alias("G"), (Index("i"), Index("j")))
 
-    # The peeled iteration copies D right before the unchanged statement.
-    copy_before, statement, *rest = peeled
+    # The peeled iteration initializes and copies D right before the unchanged
+    # statement, and then initializes the other aliases of the rewrite.
+    size_D = (Size(Alias("D"), Literal(0)),)
+    initialize_prev, copy_before, *rest = peeled
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
+    assert initialize_prev == Initialize(prev, DENSE_INF, size_D)
     assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
-    assert (statement, *rest) == original.bodies
+    *statements, init_active, init_result, init_masked, init_merged = rest
+    assert tuple(statements) == original.bodies
 
+    # The loop doesn't initialize D, as it reads D from the previous iteration.
+    assert not any(isinstance(body, Initialize) for body in loop.bodies)
     active, copy, active_result, masked, merge, copy_back, *_ = loop.bodies
+    for initialize, alias in (
+        (init_active, active.tns),
+        (init_result, active_result.tns),
+        (init_masked, masked.tns),
+        (init_merged, merge.tns),
+    ):
+        assert initialize == Initialize(alias, DENSE_INF, size_D)
     inf, zero = Literal(math.inf), Literal(0)
     assert active.idxs == (Index("i"),)
     assert active.arg == Call(
@@ -116,11 +148,11 @@ def test_active_set_masks_bellman_ford():
 def test_active_set_masks_every_loop_dependent_operand():
     function, rewritten = _active_set(
         """
-        function f(n, iters)
-            X[i] = full(n[], 1.0)
-            Y[i] = full(n[], 2.0)
-            Z[] = 0.0
-            t[] = 0
+        function f(n: Scalar(0), iters: Scalar(0))
+            X = Tensor(Dense(Element(1.0)), n[])
+            Y = Tensor(Dense(Element(2.0)), n[])
+            Z = Scalar(0.0)
+            t = Scalar(0)
             while t[] < iters[]
                 Z[] += X[i] * Y[i]
                 X[i] = min(X[i], 1.0)
@@ -133,7 +165,7 @@ def test_active_set_masks_every_loop_dependent_operand():
     )
 
     peeled, loop = _peeled(rewritten.body.bodies)
-    copy_x0, copy_y0, *_ = peeled
+    _, _, copy_x0, copy_y0, *_ = peeled
     assert [copy.arg for copy in (copy_x0, copy_y0)] == [
         Access(Alias("X"), (Index("i"),)),
         Access(Alias("Y"), (Index("i"),)),
@@ -155,11 +187,12 @@ def test_active_set_masks_every_loop_dependent_operand():
 
 def test_active_set_masks_matrix_operands():
     function, rewritten = _active_set(
-        """
-        function f(G, n, iters)
+        f"""
+        {HEADER}
+            X = Tensor(Dense(Dense(Element(0.0))), size(G, 0), size(G, 1))
+            Z = Tensor(Dense(Element(0.0)), n[])
             X[i, j] = G[i, j]
-            Z[i] = full(n[], 0.0)
-            t[] = 0
+            t = Scalar(0)
             while t[] < iters[]
                 Z[i] += X[i, j] * G[i, j]
                 X[i, j] = min(X[i, j], 1.0)
@@ -170,18 +203,24 @@ def test_active_set_masks_matrix_operands():
         """,
     )
     peeled, loop = _peeled(rewritten.body.bodies)
-    copy = peeled[0]
+    initialize, copy = peeled[:2]
     assert copy.idxs == (Index("i"), Index("j"))
     assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
+    assert initialize == Initialize(
+        copy.tns,
+        TensorFormat(("Dense", "Dense"), Literal(0.0)),
+        (Size(Alias("X"), Literal(0)), Size(Alias("X"), Literal(1))),
+    )
     assert loop.bodies[1].tns == copy.tns
 
 
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
-    source = """
-    function f(G, n, iters)
-        D[i] = full(n[], Inf)
+    source = f"""
+    {HEADER}
+        D = Tensor(Dense(Element(Inf)), n[])
+        E = Tensor(Dense(Element(Inf)), n[])
         E[j] min= D[i] + G[i, j]
-        t[] = 0
+        t = Scalar(0)
         while t[] < iters[]
             D[j] max= D[i] * G[i, j]
             t[] = t[] + 1
@@ -194,11 +233,11 @@ def test_active_set_skips_non_semirings_and_statements_outside_loops():
 
 
 def test_active_set_skips_in_place_updates():
-    source = """
-    function f(G, n, iters)
-        D[i] = full(n[], Inf)
-        E[i] = full(n[], 1.0)
-        t[] = 0
+    source = f"""
+    {HEADER}
+        D = Tensor(Dense(Element(Inf)), n[])
+        E = Tensor(Dense(Element(1.0)), n[])
+        t = Scalar(0)
         while t[] < iters[]
             D[i] min= D[i] + E[i]
             t[] = t[] + 1
@@ -211,10 +250,10 @@ def test_active_set_skips_in_place_updates():
 
 
 def test_active_set_skips_statements_under_if_else():
-    source = """
-    function f(G, n, iters)
-        D[i] = full(n[], Inf)
-        t[] = 0
+    source = f"""
+    {HEADER}
+        D = Tensor(Dense(Element(Inf)), n[])
+        t = Scalar(0)
         while t[] < iters[]
             if t[] > 0
                 D[j] min= D[i] + G[i, j]
@@ -230,12 +269,12 @@ def test_active_set_skips_statements_under_if_else():
 
 def test_active_set_peels_the_innermost_loop():
     function, rewritten = _active_set(
-        """
-        function f(G, n, iters)
-            D[i] = full(n[], Inf)
-            s[] = 0
+        f"""
+        {HEADER}
+            D = Tensor(Dense(Element(Inf)), n[])
+            s = Scalar(0)
             while s[] < iters[]
-                t[] = 0
+                t = Scalar(0)
                 while t[] < iters[]
                     D[j] min= D[i] + G[i, j]
                     t[] = t[] + 1
@@ -249,7 +288,7 @@ def test_active_set_peels_the_innermost_loop():
 
     assert not any(isinstance(body, IfElse) for body in rewritten.body.bodies)
     peeled, _ = _peeled(_loop(rewritten).bodies)
-    assert peeled[0].tns.name.startswith("#D_prev")
+    assert peeled[1].tns.name.startswith("#D_prev")
 
 
 def test_executor_runs_active_set_bellman_ford():
@@ -261,16 +300,11 @@ def test_executor_runs_active_set_bellman_ford():
 
     executor = GlamExecutor(BELLMAN_FORD, optimize=True)
     G = finch.asarray(weights)
-    for source in (0, 5):
-        result = executor(
-            G, finch.Scalar(n), finch.ConstantScalar(n), finch.ConstantScalar(source)
-        )
-        # The rewrite ran, since the lowered program reads the active result.
-        assert "active_result" in str(executor.core_program)
-        expected = shortest_path(
-            np.where(np.isinf(weights), 0.0, weights), indices=source
-        )
-        np.testing.assert_allclose(finch.to_numpy(result), expected)
+    result = executor(G, finch.ConstantScalar(n))
+    # The rewrite ran, since the lowered program reads the active result.
+    assert "active_result" in str(executor.core_program)
+    expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
+    np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
 def _statements(bodies):
@@ -286,11 +320,12 @@ def _statements(bodies):
 
 def test_active_set_peeled_statements_are_distinct():
     _, rewritten = _active_set(
-        """
-        function f(G, n, iters)
-            D[i] = full(n[], Inf)
-            E[i] = full(n[], Inf)
-            s[] = 0
+        f"""
+        {HEADER}
+            D = Tensor(Dense(Element(Inf)), n[])
+            E = Tensor(Dense(Element(Inf)), n[])
+            s = Scalar(0)
+            t = Scalar(0)
             while s[] < iters[]
                 E[j] min= E[i] + G[i, j]
                 t[] = 0

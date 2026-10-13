@@ -1,5 +1,5 @@
-"""Glam Assembly: control flow around compiled Finch kernels and eager
-operations, which the interpreter evaluates.
+"""Glam Assembly: control flow around compiled Finch kernels, tensor
+initializations and index assignments, which the interpreter evaluates.
 """
 
 from __future__ import annotations
@@ -9,14 +9,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Self, cast
 
-from finch.algebra import AbstractFill, TensorFType
+from finch.algebra import TensorFType
 from finch.compile_jl.compiler import FinchJLKernel
 from finch.symbolic.term import Term, TermTree
 
-from .core_nodes import Alias, Index, Literal
-from .glam_op import EagerGlamOp
+from .core_nodes import Alias, Index, Literal, Size
 
-Scalar = Literal | Alias
+Scalar = Literal | Alias | Size
 
 
 @dataclass(frozen=True)
@@ -65,14 +64,22 @@ class OpaqueFinchKernel(AssemblyNode):
 
 
 @dataclass(frozen=True)
-class EagerStatement(AssemblyNode):
-    """tns = op(args...), where expected_fill is the fill that fill analysis
-    expects the result to have."""
+class Initialize(AssemblyNode):
+    """Bind tns to a new tensor of ftype filled with its fill, whose
+    dimensions have the extents args."""
 
     tns: Alias
-    op: EagerGlamOp
+    ftype: TensorFType
     args: tuple[Scalar, ...]
-    expected_fill: AbstractFill
+
+
+@dataclass(frozen=True)
+class IndexAssign(AssemblyNode):
+    """Store val at the 0-based position idxs of tns."""
+
+    tns: Alias
+    idxs: tuple[Literal, ...]
+    val: Literal
 
 
 @dataclass(frozen=True)
@@ -223,8 +230,13 @@ class AssemblyPrinterContext:
                     f"{kernel.func_name}({self._names(arguments)})"
                 )
                 return None
-            case EagerStatement(tns, op, args, _):
-                self.exec(f"{feed}{self(tns)} = {op}({self._names(args)})")
+            case Size(tns, axis):
+                return f"size({self(tns)}, {self(axis)})"
+            case Initialize(tns, ftype, args):
+                self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
+                return None
+            case IndexAssign(tns, idxs, val):
+                self.exec(f"{feed}{self(tns)}[{self._names(idxs)}] = {self(val)}")
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")

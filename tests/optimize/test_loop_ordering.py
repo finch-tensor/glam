@@ -45,7 +45,9 @@ def test_transposed_write_keeps_the_read_concordant():
 def test_pass_annotates_every_einsum_of_kernel_blocks():
     function = GlamParser().parse_glam(
         """
-        function f(A, G)
+        function f(A: Tensor(Dense(Element(0.0))), G: Tensor(Dense(Dense(Element(0.0)))))
+            C = Tensor(Dense(Element(0.0)), size(A, 0))
+            D = Tensor(Dense(Element(Inf)), size(G, 1))
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D

@@ -3,8 +3,10 @@ from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
 from glam.passes.core_normalize.remove_read_write_overlap import (
+    RemoveReadWriteOverlapPass,
     remove_read_write_overlap,
 )
+from glam.passes.passes import GlamPassContext
 
 i, j = glm.Index("i"), glm.Index("j")
 A, D, X = glm.Alias("A"), glm.Alias("D"), glm.Alias("X")
@@ -13,8 +15,14 @@ OVERWRITE = glm.Literal(ffuncs.overwrite)
 
 def _block(statements: str):
     """The statements of a kernel block, which may read A, D, and G."""
-    function = GlamParser().parse_glam(f"function f(A, D, G)\n{statements}\nend")
-    return function.body.bodies
+    return _function(statements).body.bodies
+
+
+def _function(statements: str):
+    return GlamParser().parse_glam(
+        "function f(A: Tensor(Dense(Element(0.0))), D: Tensor(Dense(Element(Inf))),"
+        f" G: Tensor(Dense(SparseList(Element(Inf)))))\n{statements}\nend"
+    )
 
 
 def test_einsum_reading_its_alias_writes_a_fresh_alias():
@@ -46,3 +54,17 @@ def test_statements_not_reading_their_alias_are_unchanged():
         glm.Einsum(OVERWRITE, D, (i,), glm.Access(X, (i,))),
     )
     assert remove_read_write_overlap(block) == block
+
+
+def test_pass_initializes_fresh_aliases_before_the_kernel_block():
+    function = _function("D[j] min= D[i] + G[i, j]\nreturn D")
+    rewritten = RemoveReadWriteOverlapPass().run(function, GlamPassContext(function))
+
+    initialize, relax, copy_back, _ = rewritten.body.bodies
+    fresh = relax.tns
+    assert initialize == glm.Initialize(
+        fresh,
+        function.arg_formats[1],
+        (glm.Size(D, glm.Literal(0)),),
+    )
+    assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))

@@ -273,23 +273,97 @@ class Einsum(Tree):
 
 
 @dataclass(eq=True, frozen=True)
+class TensorFormat(Node):
+    """A Finch tensor format: the names of its levels, outermost first and
+    without the Element level, and the fill of its Element level. A scalar has
+    no levels."""
+
+    levels: tuple[str, ...]
+    fill: Literal
+
+    @property
+    def ndim(self) -> int:
+        return len(self.levels)
+
+
+@dataclass(eq=True, frozen=True)
+class Initialize(Tree):
+    """Create tns in format, filled with the format's fill. args are the
+    extents of its dimensions, one per level."""
+
+    tns: Alias
+    format: TensorFormat
+    args: tuple[Expression, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        tns = cast(Alias, children[0])
+        format = cast(TensorFormat, children[1])
+        args = cast(tuple[Expression, ...], children[2:])
+        return cls(tns, format, tuple(args))
+
+    @property
+    def children(self):
+        return [self.tns, self.format, *self.args]
+
+
+@dataclass(eq=True, frozen=True)
+class Size(Expression, Tree):
+    """The extent of axis of tns."""
+
+    tns: Alias
+    axis: Literal
+
+    @property
+    def children(self):
+        return [self.tns, self.axis]
+
+    def get_idxs(self) -> set["Index"]:
+        return set()
+
+
+@dataclass(eq=True, frozen=True)
+class IndexAssign(Tree):
+    """Store val at the literal position idxs of tns."""
+
+    tns: Alias
+    idxs: tuple[Literal, ...]
+    val: Literal
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        tns = cast(Alias, children[0])
+        idxs = cast(tuple[Literal, ...], children[1:-1])
+        val = cast(Literal, children[-1])
+        return cls(tns, tuple(idxs), val)
+
+    @property
+    def children(self):
+        return [self.tns, *self.idxs, self.val]
+
+
+@dataclass(eq=True, frozen=True)
 class Function(Tree):
+    """A function whose argument args[k] has the format arg_formats[k]."""
 
     name: Literal
     args: tuple[Alias, ...]
     body: Body
+    arg_formats: tuple[TensorFormat, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
-        """Build a function from its name, arguments, and body."""
+        """Build a function from its name, arguments, body, and argument
+        formats."""
         name = cast(Literal, children[0])
-        args = cast(tuple[Alias, ...], children[1:-1])
-        body = cast(Body, children[-1])
-        return cls(name, args, body)
+        args = cast(tuple[Alias, ...], children[1:-2])
+        body = cast(Body, children[-2])
+        arg_formats = cast(tuple[TensorFormat, ...], children[-1])
+        return cls(name, args, body, arg_formats)
 
     @property
     def children(self):
-        return [self.name, *self.args, self.body]
+        return [self.name, *self.args, self.body, self.arg_formats]
 
 
 class CorePrinterContext:
@@ -316,11 +390,23 @@ class CorePrinterContext:
         blk.indent = self.indent + 1
         return blk
 
+    def format(self, fmt: TensorFormat) -> str:
+        if not fmt.levels:
+            return f"Scalar({self(fmt.fill)})"
+        spec = f"Element({self(fmt.fill)})"
+        for level in reversed(fmt.levels):
+            spec = f"{level}({spec})"
+        return f"Tensor({spec})"
+
     def __call__(self, prgm: Node):
         feed = self.feed
         match prgm:
             case Literal(value):
                 return str(value).replace("\n", "")
+            case TensorFormat():
+                return self.format(prgm)
+            case Size(tns, axis):
+                return f"size({self(tns)}, {self(axis)})"
             case Alias(name):
                 return str(name)
             case Index(name):
@@ -336,6 +422,18 @@ class CorePrinterContext:
                     f"{self.feed}{self(tns)}["
                     f"{', '.join(self(idx) for idx in idxs)}] "
                     f"{op_str} {self(arg)}"
+                )
+                return None
+            case Initialize(tns, fmt, args):
+                spec = self.format(fmt)
+                if args:
+                    spec = f"{spec[:-1]}, {', '.join(self(arg) for arg in args)})"
+                self.exec(f"{feed}{self(tns)} = {spec}")
+                return None
+            case IndexAssign(tns, idxs, val):
+                self.exec(
+                    f"{feed}{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
+                    f" = {self(val)}"
                 )
                 return None
             case Body(bodies):
@@ -376,8 +474,11 @@ class CorePrinterContext:
             case Continue():
                 self.exec(f"{feed}continue")
                 return None
-            case Function(name, args, body):
-                args_str = ", ".join(self(arg) for arg in args)
+            case Function(name, args, body, arg_formats):
+                args_str = ", ".join(
+                    f"{self(arg)}: {self.format(fmt)}"
+                    for arg, fmt in zip(args, arg_formats, strict=True)
+                )
                 self.exec(f"{feed}function {self(name)}({args_str})")
                 self(body)
                 self.exec(f"{feed}end")

@@ -15,12 +15,14 @@ from ..ir.core_nodes import (
     Einsum,
     Function,
     IfElse,
+    IndexAssign,
+    Initialize,
     Literal,
     Node,
     Return,
+    TensorFormat,
     While,
 )
-from ..ir.glam_op import is_eager_einsum
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ class StructuredCFG(ControlFlowGraph):
         super().__init__()
         self.name: Literal = Literal("")
         self.args: tuple[Alias, ...] = ()
+        self.arg_formats: tuple[TensorFormat, ...] = ()
         # The region each condition block heads, keyed by the block's id.
         self.regions: dict[str, LoopRegion | BranchRegion] = {}
         # The ids of the blocks which end with a break, continue or return.
@@ -66,6 +69,7 @@ class StructuredCFG(ControlFlowGraph):
         mapped.block_counter = self.block_counter
         mapped.name = self.name
         mapped.args = self.args
+        mapped.arg_formats = self.arg_formats
         mapped.regions = dict(self.regions)
         mapped.jumps = set(self.jumps)
         mapped.blocks = {block_id: BasicBlock(block_id) for block_id in self.blocks}
@@ -252,7 +256,7 @@ class CoreCFGBuilder:
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, continue_block, return_block)
-            case Einsum() if is_eager_einsum(node):
+            case Initialize() | IndexAssign():
                 self._emit_isolated(node)
             case Einsum():
                 self._emit(node)
@@ -278,6 +282,7 @@ class CoreCFGBuilder:
         cfg = builder.cfg
         cfg.name = function.name
         cfg.args = function.args
+        cfg.arg_formats = function.arg_formats
         cfg.block_name = str(function.name.val)
         function_entry = cfg.new_block()
         function_exit = cfg.new_block()
@@ -294,11 +299,12 @@ class CoreCFGBuilder:
     def is_kernel_block(block: BasicBlock) -> bool:
         """Whether block is a run of Einsums which is compiled to one kernel.
 
-        The builder puts eager Einsums, conditions and terminators in blocks of
-        their own, so the Einsums of a block are either all compiled or none are.
+        The builder puts initializations, index assignments, conditions and
+        terminators in blocks of their own, so a block whose first statement is
+        an Einsum holds only Einsums.
         """
         match block.statements:
-            case [Einsum() as first, *_]:
-                return not is_eager_einsum(first)
+            case [Einsum(), *_]:
+                return True
             case _:
                 return False

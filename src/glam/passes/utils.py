@@ -1,5 +1,5 @@
-"""Helpers shared by the passes: indices, element types, fills, and shapes of
-Einsums and their expressions, and helpers for rewriting kernel blocks."""
+"""Helpers shared by the passes: indices, formats, reduction inits, and shapes
+of Einsums and their expressions, and helpers for rewriting kernel blocks."""
 
 from __future__ import annotations
 
@@ -7,16 +7,12 @@ from collections.abc import Callable, Iterable, Mapping, Set
 from typing import Any, TypeVar
 
 from finch.algebra import (
-    AbstractFill,
     FType,
     TensorFType,
-    apply_fill,
-    as_fill,
     ffuncs,
-    ftype,
+    init_value,
     is_dynamic,
     promote_type,
-    return_type,
 )
 
 from ..ir.core_nodes import (
@@ -25,10 +21,16 @@ from ..ir.core_nodes import (
     Call,
     Einsum,
     Expression,
+    Function,
+    IfElse,
     Index,
+    Initialize,
     Literal,
+    Node,
+    Size,
+    TensorFormat,
+    While,
 )
-from ..ir.glam_op import EagerGlamOp
 
 T = TypeVar("T")
 
@@ -105,61 +107,36 @@ def block_arguments(
     return tuple(arguments)
 
 
-def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
-    """The element type of expression, given the element types of aliases."""
-    match expression:
-        case Literal(value):
-            return ftype(value)
-        case Access(tns, _):
-            return types[tns]
-        case Call(Literal(op), args):
-            arg_types = tuple(element_type(arg, types) for arg in args)
-            if isinstance(op, EagerGlamOp):
-                return op.element_type(arg_types)
-            return return_type(op.ftype, *arg_types)
-        case _:
-            raise NotImplementedError(
-                f"Cannot infer the type of {type(expression).__name__}"
-            )
+def reduction_init(statement: Einsum, ftypes: Mapping[Alias, TensorFType]) -> Any:
+    """The init of a reducing Einsum, the identity of its op for the element
+    type of the alias it writes, and None for the other Einsums."""
+    if statement.is_inplace or not reduced_idxs(statement):
+        return None
+    return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
 
 
-def _reduce_fill(op: Any, init: Any, arg_fill: Any) -> Any:
-    init = as_fill(init)
-    # An overwrite reduction's background is the argument's background when
-    # the init is not compile-time data.
-    if is_dynamic(init) and op is ffuncs.overwrite:
-        return arg_fill
-    return init
+def _collect_formats(bodies: Iterable[Node], formats: dict[Alias, TensorFormat]) -> None:
+    for body in bodies:
+        match body:
+            case Initialize(tns, fmt, _):
+                formats[tns] = fmt
+            case While(_, loop_bodies):
+                _collect_formats(loop_bodies, formats)
+            case IfElse(_, if_bodies, else_bodies):
+                _collect_formats(if_bodies, formats)
+                _collect_formats(else_bodies, formats)
 
 
-def _expression_fill(expression: Expression, fills: Mapping[Alias, Any]) -> Any:
-    """The fill of expression, given the fills of aliases."""
-    match expression:
-        case Literal(value):
-            return value
-        case Access(tns, _):
-            return fills[tns]
-        case Call(Literal(op), args):
-            return apply_fill(op, *(_expression_fill(arg, fills) for arg in args))
-        case _:
-            raise NotImplementedError(
-                f"Cannot infer the fill of {type(expression).__name__}"
-            )
+def static_formats(function: Function) -> dict[Alias, TensorFormat]:
+    """The format of each argument and initialized alias of function."""
+    formats = dict(zip(function.args, function.arg_formats, strict=True))
+    _collect_formats(function.body.bodies, formats)
+    return formats
 
 
-def statement_fill(
-    statement: Einsum, init: Any, fills: Mapping[Alias, Any]
-) -> AbstractFill:
-    """The fill of the alias statement writes; init is the init of a reducing
-    Einsum."""
-    arg_fill = _expression_fill(statement.arg, fills)
-    match statement:
-        case Einsum(Literal(op), tns, _, _) if statement.is_inplace:
-            return as_fill(_reduce_fill(op, fills[tns], arg_fill))
-        case Einsum(Literal(op), _, _, _) if init is not None:
-            return as_fill(_reduce_fill(op, init, arg_fill))
-        case _:
-            return as_fill(arg_fill)
+def initialize_like(tns: Alias, source: Alias, fmt: TensorFormat) -> Initialize:
+    """Initialize tns in format fmt with the shape of source."""
+    return Initialize(tns, fmt, tuple(Size(source, Literal(k)) for k in range(fmt.ndim)))
 
 
 def get_op_from_einsum(

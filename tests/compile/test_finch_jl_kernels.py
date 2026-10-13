@@ -1,6 +1,6 @@
 import finch
 import numpy as np
-from finch.algebra import DynamicFill, ffuncs, is_dynamic
+from finch.algebra import DynamicFill, ffuncs
 
 from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.compile.notation_lowerer import NotationLowerer
@@ -15,8 +15,9 @@ from glam.ir.core_nodes import (
     Index,
     Literal,
     Return,
+    TensorFormat,
 )
-from glam.passes.core_analyze.ftype_analysis import block_ftypes
+from glam.ir.formats import format_ftype
 from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_optimize.loop_ordering import order_loops
 
@@ -34,23 +35,24 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
             ),
         )
     )
+    vector = TensorFormat(("Dense",), Literal(np.float64(0.0)))
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
-    program = Function(Literal("f"), (A,), Body((*block, Return((B,)))))
+    program = Function(
+        Literal("f"), (A,), Body((*block, Return((B,)))), (vector,)
+    )
     (block_id,) = (
         cfg_block.id
         for cfg_block in CoreCFGBuilder.build(program).blocks.values()
         if CoreCFGBuilder.is_kernel_block(cfg_block)
     )
-    kernels = NotationLowerer()(
-        program,
-        {block_id: frozenset({B})},
-        {block_id: block_ftypes(block, (None,), {A: argument.ftype})},
-        {block_id: (None,)},
-    )
-    compiled, _ = AssemblyLowerer()(program, kernels, {}).bodies
+    ftypes = {A: argument.ftype, B: format_ftype(vector)}
+    live_out = {block_id: frozenset({B})}
+    kernels = NotationLowerer()(program, live_out, ftypes)
+    compiled, _ = AssemblyLowerer()(program, kernels, ftypes, live_out).bodies
 
-    # A fill computed from a dynamic fill is dynamic.
-    assert is_dynamic(compiled.arguments[B].fill_value)
+    # The argument's fill is bound when the kernel is called.
+    assert tuple(compiled.arguments) == (A, B)
+    assert 0 in compiled.kernel.dynamic_args
     bound = {A: argument}
     bound |= GlamInterpreter._materialize_unallocated_tensors(compiled, bound)
     (result,) = compiled.kernel(argument, bound[B])

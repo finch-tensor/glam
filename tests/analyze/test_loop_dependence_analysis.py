@@ -18,7 +18,9 @@ def _loop_dependence(source: str):
 def test_loop_dependent_args_of_nested_loops():
     function, info = _loop_dependence(
         """
-        function f(A, B, N)
+        function f(A: Scalar(0), B: Scalar(0), N: Scalar(0))
+            C = Scalar(0)
+            D = Scalar(0)
             C[] = A[]
             while C[] < N[]
                 D[] = C[] + B[]
@@ -31,7 +33,7 @@ def test_loop_dependent_args_of_nested_loops():
         end
         """
     )
-    before, outer = function.body.bodies[:2]
+    before, outer = function.body.bodies[2:4]
     assert isinstance(before, Einsum) and isinstance(outer, While)
     outer_stmt, inner, _ = outer.bodies
     assert isinstance(inner, While)

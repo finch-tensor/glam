@@ -7,9 +7,10 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
-from ...ir.glam_op import arange, full, is_eager_einsum
+from ...ir.formats import FINCH_LEVELS
 from finch.algebra import ffuncs
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
@@ -24,12 +25,6 @@ finch_call_operators = {
     "min": ffuncs.min,
 }
 
-glam_operations = {
-    "arange": arange,
-    "full": full,
-}
-
-
 lark_parser = Lark(
     """
     %import common.CNAME
@@ -39,15 +34,22 @@ lark_parser = Lark(
     %ignore " " | NEWLINE
 
     start: "function" FUNC_NAME "(" func_args ")" program END
-    func_args: (TNS ",")* TNS?
+    func_args: (func_arg ",")* func_arg?
+    func_arg: TNS ":" arg_format
+    arg_format: TENSOR "(" format_spec ")" | SCALAR "(" fill ")"
     program: statement*
     block: statement*
-    ?statement: while | if_else | break | continue | return | einsum
+    ?statement: while | if_else | break | continue | return | init | index_assign | einsum
     while: WHILE expr block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
     continue: CONTINUE
     return: RETURN TNS
+    init: TNS "=" TENSOR "(" format_spec ("," expr)* ")"
+        | TNS "=" SCALAR "(" fill ")"
+    format_spec: LEVEL "(" (format_spec | fill) ")"
+    fill: bool_literal | int_literal | float_literal | infinity_literal
+    index_assign: TNS "[" SIGNED_INT ("," SIGNED_INT)* "]" "=" fill
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
@@ -66,7 +68,8 @@ lark_parser = Lark(
     mul_expr: unary_expr ((MUL | DIV | FLOORDIV | MOD) unary_expr)*
     unary_expr: (PLUS | MINUS | TILDE) unary_expr | power_expr
     power_expr: primary (POW unary_expr)?
-    primary: call | access | literal | "(" expr ")"
+    primary: size | call | access | literal | "(" expr ")"
+    size: "size" "(" TNS "," SIGNED_INT ")"
     call: FUNC_NAME "(" [expr ("," expr)*] ")"
 
     OR: "or"
@@ -111,21 +114,33 @@ lark_parser = Lark(
     END: "end"
     RETURN: "return"
                    
-    BOOL: "True" | "False"
+    TENSOR.2: "Tensor"
+    SCALAR.2: "Scalar"
+    BOOL: "true" | "false"
     COMPLEX: (SIGNED_FLOAT | SIGNED_INT) ("j" | "J")
     INF.2: "Inf"
     NEG_INF.2: "-Inf"
     IDX: CNAME
     TNS: CNAME
     FUNC_NAME: CNAME
+    LEVEL: CNAME
 """
 )
 
 
+# Fill literals are stored with the numpy type of their elements.
+FILL_TYPES = {bool: np.bool_, int: np.int64, float: np.float64}
+
+
 class GlamParser:
     def __init__(self):
-        self.defined_variables: set[str] = set()
+        # The format of each argument and initialized variable.
+        self.formats: dict[str, glm.TensorFormat] = {}
+        self.arguments: set[str] = set()
         self.loop_depth = 0
+        # Whether the expression being parsed is a shape argument, the only
+        # place size may appear.
+        self.in_shape_arg = False
 
     def _parse_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
         return tuple(self._parse_glam_body(statement) for statement in statements)
@@ -153,10 +168,8 @@ class GlamParser:
             tuple(glm.Index(index.value) for index in indices),
             arg,
         )
-        # Eager operations construct tensors, so their shape comes from their
-        # arguments rather than from indices.
         missing = set(einsum.idxs) - arg.get_idxs()
-        if missing and not is_eager_einsum(einsum):
+        if missing:
             names = ", ".join(sorted(idx.name for idx in missing))
             raise SemanticError(
                 f"Indices {names} of {tensor.value} do not appear on the right-hand side"
@@ -170,6 +183,76 @@ class GlamParser:
                 " use op= to reduce"
             )
         return einsum
+
+    def _check_defined(self, tns: Token, where: str) -> glm.TensorFormat:
+        fmt = self.formats.get(tns.value)
+        if fmt is None:
+            raise SemanticError(f"Undefined variable {tns.value} in {where}")
+        return fmt
+
+    def _check_arity(self, tns: Token, idxs: list, where: str) -> None:
+        fmt = self._check_defined(tns, where)
+        if len(idxs) != fmt.ndim:
+            raise SemanticError(
+                f"{tns.value} has {fmt.ndim} dimensions but is indexed with {len(idxs)}"
+            )
+
+    def _parse_fill(self, tree: Tree) -> glm.Literal:
+        match tree:
+            case Tree("fill", [literal]):
+                val = self._parse_einsum_expr(literal).val
+                return glm.Literal(FILL_TYPES[type(val)](val))
+            case _:
+                raise SyntaxError(f"Expected a fill but got {tree}")
+
+    def _parse_format_spec(self, tree: Tree) -> glm.TensorFormat:
+        """The format of Level(...(Element(fill))), checking each level is a
+        Finch level and that Element holds the fill."""
+        match tree:
+            case Tree("format_spec", [Token("LEVEL", level), child]):
+                pass
+            case _:
+                raise SyntaxError(f"Expected a format but got {tree}")
+        if level not in FINCH_LEVELS:
+            raise SemanticError(f"Unknown level {level}")
+        if child.data == "fill":
+            if level != "Element":
+                raise SemanticError(f"The fill must be held by an Element, not {level}")
+            return glm.TensorFormat((), self._parse_fill(child))
+        if level == "Element":
+            raise SemanticError("Element must hold a fill, not another level")
+        inner = self._parse_format_spec(child)
+        return glm.TensorFormat((level, *inner.levels), inner.fill)
+
+    def _parse_format(
+        self, tns: Token, children: list, shaped: bool = True
+    ) -> tuple[glm.TensorFormat, tuple[glm.Expression, ...]]:
+        """The format of Tensor(spec, args...) or Scalar(fill) and its args.
+        Argument formats are not shaped, as arguments come with a shape."""
+        match children:
+            case [Token("SCALAR", _), fill]:
+                return glm.TensorFormat((), self._parse_fill(fill)), ()
+            case [Token("TENSOR", _), spec, *args]:
+                fmt = self._parse_format_spec(spec)
+                if shaped and len(args) != fmt.ndim:
+                    raise SemanticError(
+                        f"{tns.value} has {fmt.ndim} levels but {len(args)} dimensions"
+                    )
+                return fmt, tuple(self._parse_shape_arg(arg) for arg in args)
+            case _:
+                raise SyntaxError(f"Expected a format but got {children}")
+
+    def _parse_shape_arg(self, tree: Tree) -> glm.Expression:
+        # Kernels can't compute sizes, so size may only be a whole argument,
+        # which the interpreter evaluates.
+        node = tree
+        while isinstance(node, Tree) and len(node.children) == 1:
+            node = node.children[0]
+        self.in_shape_arg = isinstance(node, Tree) and node.data == "size"
+        try:
+            return self._parse_einsum_expr(tree)
+        finally:
+            self.in_shape_arg = False
 
     def _parse_einsum_expr(self, tree: Tree) -> glm.Expression:
         """
@@ -238,9 +321,15 @@ class GlamParser:
                     return glm.Literal(-math.inf)
                 op = self._make_operator(unary_ops, op)
                 return glm.Call(op, (arg,))
+            case Tree("size", [tns, axis]):
+                if not self.in_shape_arg:
+                    raise SemanticError("size may only be a dimension of a tensor")
+                fmt = self._check_defined(tns, "size")
+                if not 0 <= int(axis.value) < fmt.ndim:
+                    raise SemanticError(f"{tns.value} has no axis {axis.value}")
+                return glm.Size(glm.Alias(tns.value), glm.Literal(int(axis.value)))
             case Tree("access", [tns, *idxs]):
-                if tns.value not in self.defined_variables:
-                    raise SemanticError(f"Undefined variable {tns.value} in expression")
+                self._check_arity(tns, idxs, "expression")
 
                 return glm.Access(
                     glm.Alias(tns.value),
@@ -248,16 +337,13 @@ class GlamParser:
                 )
             case Tree("call", [function, *args]):
                 parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
-                operator = glam_operations.get(
-                    function.value,
-                    finch_call_operators.get(function.value, function.value),
-                )
+                operator = finch_call_operators.get(function.value, function.value)
                 return glm.Call(
                     glm.Literal(operator),
                     parsed_args,
                 )
             case Tree("bool_literal", (val,)):
-                return glm.Literal(val.value == "True")
+                return glm.Literal(val.value == "true")
             case Tree("int_literal", (val,)):
                 return glm.Literal(int(val.value))
             case Tree("float_literal", (val,)):
@@ -285,12 +371,22 @@ class GlamParser:
                     Token("END", _),
                 ],
             ):
-                self.defined_variables.update(arg.value for arg in args)
+                formats = []
+                for arg in args:
+                    tns, arg_format = arg.children
+                    children = arg_format.children
+                    if tns.value in self.formats:
+                        raise SemanticError(f"Duplicate argument {tns.value}")
+                    fmt, _ = self._parse_format(tns, children, shaped=False)
+                    self.formats[tns.value] = fmt
+                    self.arguments.add(tns.value)
+                    formats.append(fmt)
 
                 return glm.Function(
                     name=glm.Literal(func_name),
-                    args=tuple([glm.Alias(arg.value) for arg in args]),
+                    args=tuple(glm.Alias(arg.children[0].value) for arg in args),
                     body=self._parse_glam_body(func_body_tree),
+                    arg_formats=tuple(formats),
                 )
 
             case Tree("program", statements):
@@ -342,31 +438,44 @@ class GlamParser:
                 return glm.Continue()
 
             case Tree("return", [Token("RETURN", _), tns]):
-                if tns.value not in self.defined_variables:
-                    raise SemanticError(f"Undefined variable {tns.value} in return statement")
+                self._check_defined(tns, "return statement")
                 return glm.Return((glm.Alias(tns.value),))
+
+            case Tree("init", [tns, *children]):
+                if tns.value in self.arguments:
+                    raise SemanticError(f"Cannot initialize argument {tns.value}")
+                fmt, args = self._parse_format(tns, children)
+                previous = self.formats.setdefault(tns.value, fmt)
+                if previous != fmt:
+                    raise SemanticError(
+                        f"{tns.value} is initialized with formats {previous}"
+                        f" and {fmt}"
+                    )
+                return glm.Initialize(glm.Alias(tns.value), fmt, args)
+
+            case Tree("index_assign", [tns, *idxs, fill]):
+                self._check_arity(tns, idxs, "index assignment")
+                return glm.IndexAssign(
+                    glm.Alias(tns.value),
+                    tuple(glm.Literal(int(idx.value)) for idx in idxs),
+                    self._parse_fill(fill),
+                )
 
             case Tree(
                 "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
             ):
+                self._check_arity(tns, idxs, "assignment")
                 arg = self._parse_einsum_expr(expr_node)
-                self.defined_variables.add(tns.value)
                 return self._make_einsum(glm.Literal(ffuncs.overwrite), tns, idxs, arg)
 
             case Tree(
                 "einsum",
                 [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
             ):
+                self._check_arity(tns, idxs, "update")
                 arg = self._parse_einsum_expr(expr_node)
                 op = self._make_operator(reduction_ops, op_token)
-                einsum = self._make_einsum(op, tns, idxs, arg)
-                # An in-place update reads the tensor it updates.
-                if einsum.is_inplace and tns.value not in self.defined_variables:
-                    raise SemanticError(
-                        f"Undefined variable {tns.value} in in-place update"
-                    )
-                self.defined_variables.add(tns.value)
-                return einsum
+                return self._make_einsum(op, tns, idxs, arg)
 
             case _:
                 raise SyntaxError(
@@ -374,7 +483,8 @@ class GlamParser:
                 )
 
     def parse_glam(self, program: str) -> glm.Function:
-        self.defined_variables = set()
+        self.formats = {}
+        self.arguments = set()
         self.loop_depth = 0
         tree = lark_parser.parse(program)
         return self._parse_glam_body(tree)

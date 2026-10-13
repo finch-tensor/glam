@@ -16,14 +16,15 @@ from glam.ir.assembly_nodes import kernels
 # is unreachable. GLAM has no choose reduction, so the frontier update uses
 # or, which matches choose(false) on booleans. Summing booleans infers a
 # boolean result, so the frontier is scaled by 1 to count it as integers.
+# Each program searches from node 0.
 BFS_PUSH_ONLY = """
-function bfs(G, n, source)
-    visited[i] = full(n[], False)
-    frontier[i] = full(n[], False)
-    frontier[i] = where(equal(arange(n[]), source[]), True, frontier[i])
-    level[i] = full(n[], 0)
-    level_idx[] = 1
-    fnz_count[] = 1
+function bfs(G: Tensor(Dense(SparseList(Element(false)))))
+    visited = Tensor(Dense(Element(false)), size(G, 0))
+    frontier = Tensor(Dense(Element(false)), size(G, 0))
+    frontier[0] = true
+    level = Tensor(Dense(Element(0)), size(G, 0))
+    level_idx = Scalar(1)
+    fnz_count = Scalar(1)
     while fnz_count[] > 0
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
@@ -36,11 +37,11 @@ end
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G, G_T, frontier, n)
-    visited[i] = full(n[], False)
-    level[i] = full(n[], 0)
-    level_idx[] = 1
-    fnz_count[] = 1
+function bfs(G: Tensor(Dense(SparseList(Element(false)))), G_T: Tensor(Dense(SparseList(Element(false)))), frontier: Tensor(SparseByteMap(Element(false))), n: Scalar(0))
+    visited = Tensor(Dense(Element(false)), size(G, 0))
+    level = Tensor(Dense(Element(0)), size(G, 0))
+    level_idx = Scalar(1)
+    fnz_count = Scalar(1)
     while fnz_count[] > 0
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
@@ -58,9 +59,11 @@ end
 
 
 def bfs_push_only(G, n, source=0):
-    """Run the parsed GLAM push-only BFS program."""
+    """Run the parsed GLAM push-only BFS program, which searches from node 0."""
+    if source != 0:
+        raise ValueError("BFS_PUSH_ONLY searches from node 0")
     executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
-    return executor(G, ft.Scalar(n), ft.ConstantScalar(source))
+    return executor(G)
 
 
 def bfs_manual_push_pull(G, G_T, n, source=0):
@@ -198,7 +201,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_push_only,
             BFS_PUSH_ONLY,
             (G,),
-            lambda: (G, ft.Scalar(n), ft.ConstantScalar(source)),
+            lambda: (G,),
         ),
         (
             "Manual push-pull",

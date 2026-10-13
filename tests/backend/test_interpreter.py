@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from unittest.mock import Mock
 
 import finch
+import numpy as np
 import pytest
 from finch.algebra import StaticFill
 from finch.compile_jl.runtime import JuliaOwnedTensor
@@ -10,15 +11,16 @@ from glam.interpreter import GlamInterpreter
 from glam.ir.assembly_nodes import (
     Break,
     Continue,
-    EagerStatement,
     Function,
     IfElse,
+    IndexAssign,
+    Initialize,
     OpaqueFinchKernel,
     Return,
     While,
 )
-from glam.ir.core_nodes import Alias, Literal
-from glam.ir.glam_op import full
+from glam.ir.core_nodes import Alias, Literal, Size, TensorFormat
+from glam.ir.formats import format_ftype
 
 
 @pytest.fixture(autouse=True)
@@ -68,15 +70,13 @@ def test_interpreter_evaluates_control_flow():
     assert result.item() is False
 
 
-def test_interpreter_evaluates_eager_operations_to_julia_tensors():
+def test_interpreter_initializes_tensors_filled_with_their_fill():
     values = Alias("values")
+    ftype = format_ftype(TensorFormat(("Dense",), Literal(np.float64(2.0))))
     function = Function(
         Literal("f"),
         (),
-        (
-            EagerStatement(values, full, (Literal(3), Literal(2.0)), StaticFill(2.0)),
-            Return((values,)),
-        ),
+        (Initialize(values, ftype, (Literal(3),)), Return((values,))),
     )
 
     result = GlamInterpreter()(function)
@@ -84,6 +84,64 @@ def test_interpreter_evaluates_eager_operations_to_julia_tensors():
     assert isinstance(result, JuliaOwnedTensor)
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
     assert result.ftype.fill_value == StaticFill(2.0)
+
+
+def test_interpreter_initializes_scalars_to_their_fill():
+    count = Alias("count")
+    ftype = format_ftype(TensorFormat((), Literal(np.int64(5))))
+    function = Function(
+        Literal("f"), (), (Initialize(count, ftype, ()), Return((count,)))
+    )
+
+    assert GlamInterpreter()(function).item() == 5
+
+
+def test_interpreter_initializes_with_the_sizes_of_other_tensors():
+    A, n, B = Alias("A"), Alias("n"), Alias("B")
+    ftype = format_ftype(TensorFormat(("Dense", "Dense"), Literal(np.float64(0.0))))
+    function = Function(
+        Literal("f"),
+        (A, n),
+        (Initialize(B, ftype, (Size(A, Literal(0)), n)), Return((B,))),
+    )
+
+    result = GlamInterpreter()(function, finch.asarray(np.ones(4)), finch.Scalar(2))
+
+    assert tuple(result.shape) == (4, 2)
+    assert finch.to_numpy(result).tolist() == [[0.0, 0.0]] * 4
+
+
+def test_interpreter_assigns_zero_based_indices():
+    D = Alias("D")
+    ftype = format_ftype(TensorFormat(("Dense",), Literal(np.float64(np.inf))))
+    function = Function(
+        Literal("f"),
+        (),
+        (
+            Initialize(D, ftype, (Literal(3),)),
+            IndexAssign(D, (Literal(1),), Literal(np.float64(0.0))),
+            Return((D,)),
+        ),
+    )
+
+    result = GlamInterpreter()(function)
+
+    assert finch.to_numpy(result).tolist() == [np.inf, 0.0, np.inf]
+
+
+def test_interpreter_assigns_into_a_copy_of_an_argument():
+    A = Alias("A")
+    argument = finch.asarray(np.zeros(3))
+    function = Function(
+        Literal("f"),
+        (A,),
+        (IndexAssign(A, (Literal(2),), Literal(np.float64(1.0))), Return((A,))),
+    )
+
+    result = GlamInterpreter()(function, argument)
+
+    assert finch.to_numpy(result).tolist() == [0.0, 0.0, 1.0]
+    assert finch.to_numpy(argument).tolist() == [0.0, 0.0, 0.0]
 
 
 def test_interpreter_leases_unbound_arguments_on_every_evaluation():
