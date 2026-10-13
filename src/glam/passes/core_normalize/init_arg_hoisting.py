@@ -18,7 +18,6 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     Return,
-    Size,
     While,
 )
 from ..passes import Pass, GlamPassContext
@@ -31,8 +30,8 @@ class InitArgHoisting(Pass[Function]):
     aliases. There exist two kinds of such expressions
 
        1. Conditions for control flow nodes
-       2. Arguments of Initialize and IndexAssign which are not literals,
-          scalars or sizes
+       2. Arguments of Initialize and IndexAssign which are not literals
+          or scalars
 
     The new aliases are scalars, which their assignments define.
     """
@@ -44,7 +43,7 @@ class InitArgHoisting(Pass[Function]):
     @staticmethod
     def _is_scalar(argument: Expression) -> bool:
         match argument:
-            case Literal() | Size() | Access(_, ()):
+            case Literal() | Access(_, ()):
                 return True
             case _:
                 return False

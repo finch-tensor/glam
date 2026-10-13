@@ -37,10 +37,12 @@ from .passes.passes import (
 
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    InitArgHoisting(),
     InferInplaceOps(),
     ReductionAccumulatorsPass(),
     RemoveReadWriteOverlapPass(),
+    # After the passes which create tensors, so the sizes they create with
+    # are hoisted too.
+    InitArgHoisting(),
 )
 
 

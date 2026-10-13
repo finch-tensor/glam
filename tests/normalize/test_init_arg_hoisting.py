@@ -10,11 +10,11 @@ from glam.ir.core_nodes import (
     Einsum,
     IfElse,
     Literal,
-    Size,
     While,
 )
 from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
 from glam.passes.passes import GlamPassContext
+from glam.ir.ops import size
 
 
 def _hoist(program: str):
@@ -103,23 +103,36 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
     assert initialize.args == (Access(arg, ()),)
 
 
-def test_init_arg_hoisting_keeps_literal_scalar_and_size_args():
+def test_init_arg_hoisting_keeps_literal_and_scalar_args():
     program = """
-        function f(n, G)
-            A = create(3, n[], size(G, 1))
+        function f(n)
+            A = create(3, n[])
             return A
         end
 
-        G = Tensor(Dense(Dense(Element(0.0))))
-        A = Tensor(Dense(Dense(Dense(Element(0)))))
+        A = Tensor(Dense(Dense(Element(0))))
         """
     hoisted = _hoist(program)
 
     initialize, _ = hoisted.body.bodies
-    assert initialize.args == (
-        Literal(3),
-        Access(Alias("n"), ()),
-        Size(Alias("G"), Literal(1)),
-    )
+    assert initialize.args == (Literal(3), Access(Alias("n"), ()))
     # No aliases were added.
     assert hoisted.formats == GlamParser().parse_glam(program).formats
+
+
+def test_init_arg_hoisting_assigns_sizes_to_scalars():
+    hoisted = _hoist(
+        """
+        function f(G)
+            A = create(size(G, 1))
+            return A
+        end
+
+        G = Tensor(Dense(Dense(Element(0.0))))
+        A = Tensor(Dense(Element(0)))
+        """
+    )
+
+    assign_arg, initialize, _ = hoisted.body.bodies
+    assert assign_arg.arg == Call(Literal(size), (Alias("G"), Literal(1)))
+    assert initialize.args == (Access(assign_arg.tns, ()),)

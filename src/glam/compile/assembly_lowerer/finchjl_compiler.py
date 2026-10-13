@@ -7,6 +7,9 @@ additional features are:
     steps through a SparseList level is emitted as A[follow(i)], so the 
     sparse list drives the loop and the bytemap is looked up at random 
     instead of being merged with it.
+
+    Sizes as Values: A dimension of an argument may be read as a value, such
+    as by size, and not only bound a loop, so it is passed to the kernel too.
 """
 
 from __future__ import annotations
@@ -52,7 +55,8 @@ def _followed_reads(idx: ntn.Variable, body: ntn.NotationNode) -> list[ntn.Acces
 
 
 class ExtendedFinchJLGenerator(FinchJLGenerator):
-    """Julia generator that follows SparseByteMap reads along SparseList loops."""
+    """Julia generator that follows SparseByteMap reads along SparseList loops,
+    and passes the dimensions the kernel reads as values."""
 
     def __init__(self):
         super().__init__()
@@ -68,6 +72,11 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
             case ntn.Loop(idx, _, body):
                 for read in _followed_reads(idx, body):
                     self.followed[id(read)] = idx
+            case ntn.Variable():
+                name = super().generate_julia(prgm, nestingLvl)
+                if any(extent == name for extent, _, _ in self.extents):
+                    self.used_extents.add(name)
+                return name
             case ntn.Access(tns, _, idxs) if id(prgm) in self.followed:
                 followed = self.followed[id(prgm)]
                 idx_strs = [

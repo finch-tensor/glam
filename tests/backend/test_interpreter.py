@@ -19,7 +19,7 @@ from glam.ir.assembly_nodes import (
     Return,
     While,
 )
-from glam.ir.core_nodes import Alias, Literal, Size, TensorFormat
+from glam.ir.core_nodes import Alias, Literal, TensorFormat
 from glam.ir.formats import format_ftype
 
 
@@ -96,16 +96,16 @@ def test_interpreter_initializes_scalars_to_their_fill():
     assert GlamInterpreter()(function).item() == 5
 
 
-def test_interpreter_initializes_with_the_sizes_of_other_tensors():
-    A, n, B = Alias("A"), Alias("n"), Alias("B")
+def test_interpreter_initializes_with_literal_and_scalar_extents():
+    n, B = Alias("n"), Alias("B")
     ftype = format_ftype(TensorFormat(("Dense", "Dense"), Literal(np.float64(0.0))))
     function = Function(
         Literal("f"),
-        (A, n),
-        (Initialize(B, ftype, (Size(A, Literal(0)), n)), Return((B,))),
+        (n,),
+        (Initialize(B, ftype, (Literal(4), n)), Return((B,))),
     )
 
-    result = GlamInterpreter()(function, finch.asarray(np.ones(4)), finch.Scalar(2))
+    result = GlamInterpreter()(function, finch.Scalar(2))
 
     assert tuple(result.shape) == (4, 2)
     assert finch.to_numpy(result).tolist() == [[0.0, 0.0]] * 4

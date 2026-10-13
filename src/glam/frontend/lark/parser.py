@@ -11,6 +11,7 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import FINCH_LEVELS
+from ...ir.ops import size
 from finch.algebra import ffuncs
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
@@ -19,10 +20,11 @@ class SemanticError(ValueError):
     """Raised when a program refers to an undefined variable."""
 
 
-finch_call_operators = {
+call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
     "min": ffuncs.min,
+    "size": size,
 }
 
 lark_parser = Lark(
@@ -67,9 +69,9 @@ lark_parser = Lark(
     mul_expr: unary_expr ((MUL | DIV | FLOORDIV | MOD) unary_expr)*
     unary_expr: (PLUS | MINUS | TILDE) unary_expr | power_expr
     power_expr: primary (POW unary_expr)?
-    primary: size | call | access | literal | "(" expr ")"
-    size: "size" "(" TNS "," SIGNED_INT ")"
-    call: FUNC_NAME "(" [expr ("," expr)*] ")"
+    primary: call | access | literal | "(" expr ")"
+    call: FUNC_NAME "(" [call_arg ("," call_arg)*] ")"
+    ?call_arg: expr | TNS
 
     OR: "or"
     AND: "and"
@@ -139,9 +141,6 @@ class GlamParser:
         # The arguments and the variables created so far.
         self.defined: set[str] = set()
         self.loop_depth = 0
-        # Whether the expression being parsed is a shape argument, the only
-        # place size may appear.
-        self.in_shape_arg = False
 
     def _parse_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
         return tuple(self._parse_glam_body(statement) for statement in statements)
@@ -259,17 +258,24 @@ class GlamParser:
                 raise SemanticError(f"{tns.value} is a scalar, which takes no format")
             self.formats[tns.value] = fmt
 
-    def _parse_shape_arg(self, tree: Tree) -> glm.Expression:
-        # Kernels can't compute sizes, so size may only be a whole argument,
-        # which the interpreter evaluates.
-        node = tree
-        while isinstance(node, Tree) and len(node.children) == 1:
-            node = node.children[0]
-        self.in_shape_arg = isinstance(node, Tree) and node.data == "size"
-        try:
-            return self._parse_einsum_expr(tree)
-        finally:
-            self.in_shape_arg = False
+    def _parse_call_arg(self, arg: Tree | Token) -> glm.Expression:
+        if isinstance(arg, Token):
+            raise SemanticError(f"Tensor {arg.value} must be indexed in an expression")
+        return self._parse_einsum_expr(arg)
+
+    def _parse_size(self, args: list) -> glm.Call:
+        """size(tns, axis), the extent of axis of the tensor tns."""
+        match args:
+            case [Token("TNS", _) as tns, axis_tree]:
+                axis = self._parse_einsum_expr(axis_tree)
+            case _:
+                raise SemanticError("size takes a tensor and an axis")
+        if not isinstance(axis, glm.Literal) or type(axis.val) is not int:
+            raise SemanticError(f"The axis of size must be an integer, not {axis}")
+        ndim = self._check_defined(tns, "size")
+        if not 0 <= axis.val < ndim:
+            raise SemanticError(f"{tns.value} has no axis {axis.val}")
+        return glm.Call(glm.Literal(size), (glm.Alias(tns.value), axis))
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""
@@ -345,13 +351,6 @@ class GlamParser:
                     return glm.Literal(-math.inf)
                 op = self._make_operator(unary_ops, op)
                 return glm.Call(op, (arg,))
-            case Tree("size", [tns, axis]):
-                if not self.in_shape_arg:
-                    raise SemanticError("size may only be a dimension of a tensor")
-                ndim = self._check_defined(tns, "size")
-                if not 0 <= int(axis.value) < ndim:
-                    raise SemanticError(f"{tns.value} has no axis {axis.value}")
-                return glm.Size(glm.Alias(tns.value), glm.Literal(int(axis.value)))
             case Tree("access", [tns, *idxs]):
                 self._check_arity(tns, idxs, "expression")
 
@@ -360,8 +359,10 @@ class GlamParser:
                     tuple(glm.Index(idx.value) for idx in idxs),
                 )
             case Tree("call", [function, *args]):
-                parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
-                operator = finch_call_operators.get(function.value, function.value)
+                operator = call_operators.get(function.value, function.value)
+                if operator is size:
+                    return self._parse_size(args)
+                parsed_args = tuple(self._parse_call_arg(arg) for arg in args)
                 return glm.Call(
                     glm.Literal(operator),
                     parsed_args,
@@ -484,7 +485,7 @@ class GlamParser:
                         f"{tns.value} has {fmt.ndim} dimensions but is created"
                         f" with {len(args)}"
                     )
-                shape = tuple(self._parse_shape_arg(arg) for arg in args)
+                shape = tuple(self._parse_scalar_expr(arg) for arg in args)
                 self.defined.add(tns.value)
                 return glm.Initialize(glm.Alias(tns.value), shape)
 

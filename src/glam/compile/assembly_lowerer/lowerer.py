@@ -15,7 +15,7 @@ from finch.symbolic.dataflow import BasicBlock
 from ...backend.runtime import JL_RUNTIME
 from ...ir import assembly_nodes as asm
 from ...ir import core_nodes as glm
-from ...ir.core_nodes import Access, Expression, Literal, Size
+from ...ir.core_nodes import Access, Expression, Literal
 from ...passes.cfg_builder import (
     BranchRegion,
     CoreCFGBuilder,
@@ -49,13 +49,13 @@ class AssemblyLowerer:
     @staticmethod
     def _lower_scalar(expression: Expression) -> asm.Scalar:
         match expression:
-            case Literal() | Size():
+            case Literal():
                 return expression
             case Access(alias, ()):
                 return alias
             case _:
                 raise ValueError(
-                    f"Expected a literal, size or scalar access, got {expression}"
+                    f"Expected a literal or scalar access, got {expression}"
                 )
 
     def _lower_statement(

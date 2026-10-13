@@ -306,21 +306,6 @@ class Initialize(Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class Size(Expression, Tree):
-    """The extent of axis of tns."""
-
-    tns: Alias
-    axis: Literal
-
-    @property
-    def children(self):
-        return [self.tns, self.axis]
-
-    def get_idxs(self) -> set["Index"]:
-        return set()
-
-
-@dataclass(eq=True, frozen=True)
 class IndexAssign(Tree):
     """Store the scalar val at the 0-based position idxs of tns."""
 
@@ -401,8 +386,6 @@ class CorePrinterContext:
                 return str(value).replace("\n", "")
             case TensorFormat():
                 return self.format(prgm)
-            case Size(tns, axis):
-                return f"size({self(tns)}, {self(axis)})"
             case Alias(name):
                 return str(name)
             case Index(name):

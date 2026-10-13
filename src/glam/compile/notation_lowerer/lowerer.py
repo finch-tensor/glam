@@ -21,6 +21,7 @@ from ...ir.core_nodes import (
     Index,
     Literal,
 )
+from ...ir.ops import size
 from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
@@ -95,6 +96,9 @@ class NotationLowerer:
         self, ex: Expression, loops: dict[Index, ntn.Variable]
     ) -> ntn.NotationExpression:
         match ex:
+            case Call(Literal(op), (Alias() as tns, Literal(axis))) if op is size:
+                # The kernel measures the dimensions of its arguments up front.
+                return self.shapes[tns][axis]
             case Call(Literal(op), args):
                 return ntn.Call(
                     ntn.Literal(op), tuple(self._pointwise(arg, loops) for arg in args)

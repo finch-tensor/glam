@@ -28,9 +28,9 @@ from ..ir.core_nodes import (
     Initialize,
     Literal,
     Node,
-    Size,
     TensorFormat,
 )
+from ..ir.ops import size
 
 T = TypeVar("T")
 
@@ -38,7 +38,7 @@ T = TypeVar("T")
 def expression_idxs(expression: Expression) -> tuple[Index, ...]:
     """The indices of expression, in order of first appearance."""
     match expression:
-        case Literal():
+        case Literal() | Alias():
             return ()
         case Access(_, idxs):
             if not all(isinstance(idx, Index) for idx in idxs):
@@ -66,6 +66,8 @@ def expression_reads(expression: Expression) -> tuple[Alias, ...]:
     match expression:
         case Access(tns, _):
             return (tns,)
+        case Alias():
+            return (expression,)
         case Call(_, args):
             return tuple(
                 dict.fromkeys(alias for arg in args for alias in expression_reads(arg))
@@ -114,6 +116,8 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             return ftype(value)
         case Access(tns, _):
             return types[tns]
+        case Alias():
+            return types[expression]
         case Call(Literal(op), args):
             return return_type(op.ftype, *(element_type(arg, types) for arg in args))
         case _:
@@ -137,7 +141,9 @@ def static_formats(function: Function) -> dict[Alias, TensorFormat]:
 
 def create_like(tns: Alias, source: Alias, ndim: int) -> Initialize:
     """Create tns with the shape of source, which has ndim dimensions."""
-    return Initialize(tns, tuple(Size(source, Literal(k)) for k in range(ndim)))
+    return Initialize(
+        tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
+    )
 
 
 def get_op_from_einsum(

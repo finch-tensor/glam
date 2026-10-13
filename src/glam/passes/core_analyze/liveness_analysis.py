@@ -13,7 +13,6 @@ from ...ir.core_nodes import (
     Initialize,
     Node,
     Return,
-    Size,
 )
 from ..passes import Pass, GlamPassContext
 
@@ -29,8 +28,8 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
             return {
                 variable for arg in args for variable in get_variables_in_expr(arg)
             }
-        case Size(tns, _):
-            return {tns}
+        case Alias():
+            return {expression}
         case _:
             return set()
 

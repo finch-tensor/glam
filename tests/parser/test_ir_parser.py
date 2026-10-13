@@ -17,10 +17,10 @@ from glam.ir.core_nodes import (
     Initialize,
     Literal,
     Return,
-    Size,
     TensorFormat,
     While,
 )
+from glam.ir.ops import size
 
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
@@ -91,7 +91,7 @@ def test_parser_builds_bellman_ford_ir():
         (D, TensorFormat(("Dense",), inf)),
     )
     create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
-    assert create_d == Initialize(D, (Size(G, Literal(0)),))
+    assert create_d == Initialize(D, (Call(Literal(size), (G, Literal(0))),))
     assert seed_d == IndexAssign(D, (Access(source, ()),), Literal(0.0))
     assert define_t == Einsum(Literal(ffuncs.overwrite), t, (), Literal(0))
     assert isinstance(while_loop, While)
@@ -272,6 +272,27 @@ def test_parser_allows_creating_a_variable_again():
     assert program.body.bodies[0] == program.body.bodies[1]
 
 
+def test_parser_applies_size_like_any_other_op():
+    program = _parse(
+        """
+        function f(E)
+            D = create(size(E, 0) + 1)
+            s[] = size(E, 0)
+            return D
+        end
+        """,
+        {"E": VECTOR, "D": VECTOR},
+    )
+
+    E = Alias("E")
+    size_e = Call(Literal(size), (E, Literal(0)))
+    create_d, define_s, _ = program.body.bodies
+    assert create_d == Initialize(
+        Alias("D"), (Call(Literal(ffuncs.add), (size_e, Literal(1))),)
+    )
+    assert define_s.arg == size_e
+
+
 @pytest.mark.parametrize(
     "statements, formats",
     [
@@ -307,9 +328,12 @@ def test_parser_allows_creating_a_variable_again():
         ("s[] = s[] + 1.0", {}),
         # E has no second axis.
         ("D = create(size(E, 1))", {"D": VECTOR}),
-        # size may only be a whole extent.
-        ("D = create(size(E, 0) + 1)", {"D": VECTOR}),
-        ("s[] = size(E, 0)", {}),
+        # size takes a tensor and an integer axis.
+        ("D = create(size(E[i], 0))", {"D": VECTOR}),
+        ("D = create(size(E, 0.0))", {"D": VECTOR}),
+        ("D = create(size(E))", {"D": VECTOR}),
+        # Only size takes an unindexed tensor.
+        ("s[] = min(E, 0)", {}),
     ],
 )
 def test_parser_rejects_invalid_creations(statements, formats):

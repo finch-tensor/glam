@@ -13,9 +13,9 @@ from finch.algebra import TensorFType
 from finch.compile_jl.compiler import FinchJLKernel
 from finch.symbolic.term import Term, TermTree
 
-from .core_nodes import Alias, Index, Literal, Size
+from .core_nodes import Alias, Index, Literal
 
-Scalar = Literal | Alias | Size
+Scalar = Literal | Alias
 
 
 @dataclass(frozen=True)
@@ -230,8 +230,6 @@ class AssemblyPrinterContext:
                     f"{kernel.func_name}({self._names(arguments)})"
                 )
                 return None
-            case Size(tns, axis):
-                return f"size({self(tns)}, {self(axis)})"
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
                 return None

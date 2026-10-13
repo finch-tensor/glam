@@ -24,7 +24,7 @@ from .ir.assembly_nodes import (
     Scalar,
     While,
 )
-from .ir.core_nodes import Alias, Index, Literal, Size
+from .ir.core_nodes import Alias, Index, Literal
 
 # Set every stored value of a Finch tensor to v.
 jl.seval(
@@ -64,14 +64,10 @@ class GlamInterpreter:
 
     @staticmethod
     def _value(scalar: Scalar, bindings: dict[Alias, Tensor]) -> Any:
-        """Value of a literal, a size, or a scalar alias."""
+        """Value of a literal or a scalar alias."""
         match scalar:
             case Literal(value):
                 return value
-            case Size(tns, Literal(axis)):
-                if tns not in bindings:
-                    raise ValueError(f"{tns.name} must be bound to take its size")
-                return bindings[tns].shape[axis]
             case Alias(name):
                 if scalar not in bindings:
                     raise ValueError(f"{name} must be a bound scalar")

@@ -60,16 +60,19 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
     assert received["args"] == arguments
 
     *initialization, loop, return_ = executor.core_program.body.bodies
-    assert isinstance(initialization[0], Initialize)
-    assert isinstance(initialization[1], IndexAssign)
+    assert isinstance(initialization[0], Einsum)
+    assert isinstance(initialization[1], Initialize)
+    assert isinstance(initialization[2], IndexAssign)
     assert isinstance(loop, While)
     assert isinstance(loop.cond, Access)
     assert isinstance(return_, Return)
     # Initializations and index assignments are interpreted, while the
     # Einsums before the loop and those in it are each compiled to a kernel.
+    # The size the first initialization takes is computed by a kernel.
     *before, assembly_loop, assembly_return = received["program"].bodies
-    assert isinstance(before[0], asm.Initialize)
-    assert isinstance(before[1], asm.IndexAssign)
+    assert isinstance(before[0], asm.OpaqueFinchKernel)
+    assert isinstance(before[1], asm.Initialize)
+    assert isinstance(before[2], asm.IndexAssign)
     assert isinstance(before[-1], asm.OpaqueFinchKernel)
     assert assembly_loop.cond == loop.cond.tns
     assert any(isinstance(body, asm.OpaqueFinchKernel) for body in assembly_loop.bodies)

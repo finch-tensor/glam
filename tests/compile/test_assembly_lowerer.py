@@ -4,7 +4,7 @@ from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.compile.notation_lowerer import NotationKernel
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import assembly_nodes as asm
-from glam.ir.core_nodes import Alias, Literal, Size
+from glam.ir.core_nodes import Alias, Literal
 from glam.ir.formats import format_ftype
 from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_analyze.liveness_analysis import LivenessAnalysisPass
@@ -103,8 +103,8 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
 def test_lowering_keeps_initializations_whose_values_are_read():
     program = GlamParser().parse_glam(
         """
-        function f(A)
-            D = create(size(A, 0))
+        function f(A, n)
+            D = create(n[])
             D[i] min= A[i]
             return D
         end
@@ -116,17 +116,17 @@ def test_lowering_keeps_initializations_whose_values_are_read():
 
     function, _, _, ftypes = _lower(program)
 
-    A, D = Alias("A"), Alias("D")
+    n, D = Alias("n"), Alias("D")
     init, update, _ = function.bodies
-    assert init == asm.Initialize(D, ftypes[D], (Size(A, Literal(0)),))
+    assert init == asm.Initialize(D, ftypes[D], (n,))
     assert isinstance(update, asm.OpaqueFinchKernel)
 
 
-def test_lowering_keeps_sizes_and_index_assignments():
+def test_lowering_keeps_scalar_extents_and_index_assignments():
     program = GlamParser().parse_glam(
         """
-        function f(G)
-            D = create(size(G, 1))
+        function f(G, n)
+            D = create(n[])
             D[2] = 0.0
             return D
         end
@@ -138,7 +138,7 @@ def test_lowering_keeps_sizes_and_index_assignments():
 
     function, _, _, ftypes = _lower(program)
 
-    G, D = Alias("G"), Alias("D")
+    n, D = Alias("n"), Alias("D")
     init, assign, _ = function.bodies
-    assert init == asm.Initialize(D, ftypes[D], (Size(G, Literal(1)),))
+    assert init == asm.Initialize(D, ftypes[D], (n,))
     assert assign == asm.IndexAssign(D, (Literal(2),), Literal(np.float64(0.0)))
