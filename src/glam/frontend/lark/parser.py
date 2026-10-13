@@ -201,19 +201,16 @@ class GlamParser:
             )
         return einsum
 
-    def _ndim(self, tns: Token) -> int:
-        """The dimensions of a variable. Variables without a format are
-        scalars."""
+    def get_ndim(self, tns: Token, where: str) -> int:
+        """The dimensions of a defined variable. Variables without a format
+        are scalars."""
+        if tns.value not in self.defined:
+            raise SemanticError(f"Undefined variable {tns.value} in {where}")
         fmt = self.formats.get(tns.value)
         return 0 if fmt is None else fmt.ndim
 
-    def _check_defined(self, tns: Token, where: str) -> int:
-        if tns.value not in self.defined:
-            raise SemanticError(f"Undefined variable {tns.value} in {where}")
-        return self._ndim(tns)
-
     def _check_arity(self, tns: Token, idxs: list, where: str) -> None:
-        ndim = self._check_defined(tns, where)
+        ndim = self.get_ndim(tns, where)
         if len(idxs) != ndim:
             raise SemanticError(
                 f"{tns.value} has {ndim} dimensions but is indexed with {len(idxs)}"
@@ -229,8 +226,8 @@ class GlamParser:
         elif idxs:
             raise SemanticError(f"{tns.value} is indexed but has no format")
         einsum = self._make_einsum(op, tns, idxs, self._parse_einsum_expr(expr_node))
-        if einsum.is_inplace:
-            self._check_defined(tns, where)
+        if einsum.is_inplace and tns.value not in self.defined:
+            raise SemanticError(f"Undefined variable {tns.value} in {where}")
         self.defined.add(tns.value)
         return einsum
 
@@ -290,7 +287,7 @@ class GlamParser:
                 params = tuple(self._parse_call_arg(function, arg) for arg in rest)
             case _:
                 raise SemanticError(f"{function.value} takes a tensor first")
-        ndim = self._check_defined(tns, function.value)
+        ndim = self.get_ndim(tns, function.value)
         getter = attribute_getters[function.value]
         if getter is dimension:
             self._check_axis(tns, ndim, params)
@@ -509,7 +506,7 @@ class GlamParser:
                 return glm.Continue()
 
             case Tree("return", [Token("RETURN", _), tns]):
-                self._check_defined(tns, "return statement")
+                self.get_ndim(tns, "return statement")
                 return glm.Return((glm.Alias(tns.value),))
 
             case Tree("create", [tns, Token("CREATE", _), *args]):
