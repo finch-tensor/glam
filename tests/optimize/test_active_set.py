@@ -24,7 +24,7 @@ from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnal
 from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
 from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.passes import GlamPassContext, run_pipeline
-from glam.ir.ops import size
+from finch.compile import dimension
 
 BELLMAN_FORD = """
 function bellman_ford_standard(G, max_iter)
@@ -99,7 +99,7 @@ def test_active_set_masks_bellman_ford():
 
     # The peeled iteration initializes and copies D right before the unchanged
     # statement, and then initializes the other aliases of the rewrite.
-    size_D = (Call(Literal(size), (Alias("D"), Literal(0))),)
+    size_D = (Call(Literal(dimension), (Alias("D"), Literal(0))),)
     initialize_prev, copy_before, *rest = peeled
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
@@ -225,7 +225,7 @@ def test_active_set_masks_matrix_operands():
     assert copy.idxs == (Index("i"), Index("j"))
     assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
     assert initialize == Initialize(
-        copy.tns, (Call(Literal(size), (Alias("X"), Literal(0))), Call(Literal(size), (Alias("X"), Literal(1))))
+        copy.tns, (Call(Literal(dimension), (Alias("X"), Literal(0))), Call(Literal(dimension), (Alias("X"), Literal(1))))
     )
     assert dict(rewritten.formats)[copy.tns] == TensorFormat(
         ("Dense", "Dense"), Literal(0.0)

@@ -11,8 +11,8 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import FINCH_LEVELS
-from ...ir.ops import size
 from finch.algebra import ffuncs
+from finch.compile import dimension
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 
 
@@ -24,7 +24,7 @@ call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
     "min": ffuncs.min,
-    "size": size,
+    "size": dimension,
 }
 
 lark_parser = Lark(
@@ -36,24 +36,28 @@ lark_parser = Lark(
     %ignore " " | NEWLINE
 
     start: "function" FUNC_NAME "(" func_args ")" program END format_decls
+
+    // Mechanism Block
     func_args: (TNS ",")* TNS?
-    format_decls: format_decl*
-    format_decl: TNS "=" TENSOR "(" format_spec ")"
     program: statement*
     block: statement*
-    ?statement: while | if_else | break | continue | return | create | index_assign | einsum
+    statement: while | if_else | break | continue | return | create | index_assign | einsum
     while: WHILE expr block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
     continue: CONTINUE
     return: RETURN TNS
     create: TNS "=" CREATE "(" (expr ("," expr)*)? ")"
-    format_spec: LEVEL "(" (format_spec | fill) ")"
-    fill: bool_literal | int_literal | float_literal | infinity_literal
     index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
+
+    // Policy Block
+    format_decls: format_decl*
+    format_decl: TNS "=" TENSOR "(" format_spec ")"
+    format_spec: LEVEL "(" (format_spec | fill) ")"
+    fill: bool_literal | int_literal | float_literal | infinity_literal
 
     // Python operator precedence (lowest to highest)
     expr: or_expr
@@ -71,7 +75,7 @@ lark_parser = Lark(
     power_expr: primary (POW unary_expr)?
     primary: call | access | literal | "(" expr ")"
     call: FUNC_NAME "(" [call_arg ("," call_arg)*] ")"
-    ?call_arg: expr | TNS
+    call_arg: expr | TNS
 
     OR: "or"
     AND: "and"
@@ -113,10 +117,10 @@ lark_parser = Lark(
     BREAK: "break"
     CONTINUE: "continue"
     END: "end"
-    RETURN: "return"
-                   
+    RETURN: "return"               
     CREATE.2: "create"
     TENSOR.2: "Tensor"
+
     BOOL: "true" | "false"
     COMPLEX: (SIGNED_FLOAT | SIGNED_INT) ("j" | "J")
     INF.2: "Inf"
@@ -143,7 +147,9 @@ class GlamParser:
         self.loop_depth = 0
 
     def _parse_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
-        return tuple(self._parse_glam_body(statement) for statement in statements)
+        return tuple(
+            self._parse_glam_body(statement.children[0]) for statement in statements
+        )
 
     def _parse_loop_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
         self.loop_depth += 1
@@ -275,7 +281,7 @@ class GlamParser:
         ndim = self._check_defined(tns, "size")
         if not 0 <= axis.val < ndim:
             raise SemanticError(f"{tns.value} has no axis {axis.val}")
-        return glm.Call(glm.Literal(size), (glm.Alias(tns.value), axis))
+        return glm.Call(glm.Literal(dimension), (glm.Alias(tns.value), axis))
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""
@@ -358,9 +364,11 @@ class GlamParser:
                     glm.Alias(tns.value),
                     tuple(glm.Index(idx.value) for idx in idxs),
                 )
-            case Tree("call", [function, *args]):
+            case Tree("call", [function, *call_args]):
+                # Each call_arg holds an expression or a bare tensor.
+                args = [arg.children[0] for arg in call_args]
                 operator = call_operators.get(function.value, function.value)
-                if operator is size:
+                if operator is dimension:
                     return self._parse_size(args)
                 parsed_args = tuple(self._parse_call_arg(arg) for arg in args)
                 return glm.Call(

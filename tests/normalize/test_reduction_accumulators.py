@@ -7,7 +7,7 @@ from glam.passes.core_normalize.reduction_accumulators import (
     add_reduction_accumulators,
 )
 from glam.passes.utils import static_formats
-from glam.ir.ops import size
+from finch.compile import dimension
 
 i, j = glm.Index("i"), glm.Index("j")
 s, D = glm.Alias("s"), glm.Alias("D")
@@ -32,7 +32,7 @@ def test_reduction_from_another_fill_reduces_into_an_accumulator():
     initialize, reduce, copy = add_reduction_accumulators(block, formats)
 
     acc = reduce.tns
-    assert initialize == glm.Initialize(acc, (glm.Call(glm.Literal(size), (D, glm.Literal(0))),))
+    assert initialize == glm.Initialize(acc, (glm.Call(glm.Literal(dimension), (D, glm.Literal(0))),))
     assert formats[acc] == glm.TensorFormat(("Dense",), glm.Literal(np.float64(0.0)))
     assert reduce == glm.Einsum(glm.Literal(ffuncs.add), acc, (j,), block[0].arg)
     assert copy == glm.Einsum(
@@ -49,7 +49,7 @@ def test_accumulators_have_the_shape_of_the_alias():
     assert formats[reduce.tns] == glm.TensorFormat(
         ("Dense",), glm.Literal(np.float64(np.inf))
     )
-    assert initialize.args == (glm.Call(glm.Literal(size), (D, glm.Literal(0))),)
+    assert initialize.args == (glm.Call(glm.Literal(dimension), (D, glm.Literal(0))),)
 
 
 def test_reduction_from_the_fill_is_unchanged():
