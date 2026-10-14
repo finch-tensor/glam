@@ -15,8 +15,8 @@ from glam.ir.formats import scalar
 
 # Level-synchronous BFS. level[i] is 1 + the BFS depth of node i, or 0 if i
 # is unreachable. GLAM has no choose reduction, so the frontier update uses
-# or, which matches choose(false) on booleans. The frontier is scaled by 1 to
-# count it as integers.
+# or, which matches choose(false) on booleans. fnz_count is an integer scalar,
+# so summing the bool frontier into it counts its nonzeros.
 BFS_PUSH_ONLY = """
 function bfs(G, source)
     visited = Tensor(size(G, 0))
@@ -29,7 +29,7 @@ function bfs(G, source)
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
         frontier[j] or= frontier[i] and G[i, j] and not visited[j]
-        fnz_count[] += frontier[i] * 1
+        fnz_count[] += frontier[i]
         level_idx[] = level_idx[] + 1
     end
     return level
@@ -60,7 +60,7 @@ function bfs(G, G_T, source, n)
         else
             frontier[j] or= frontier[i] and G[i, j] and not visited[j]
         end
-        fnz_count[] += frontier[i] * 1
+        fnz_count[] += frontier[i]
         level_idx[] = level_idx[] + 1
     end
     return level
