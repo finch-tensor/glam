@@ -28,10 +28,10 @@ def test_cfg_builder_models_control_flow():
             return B
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        B = Tensor(Dense(Element(0.0)))
-        M = Scalar(0)
-        N = Scalar(0)
+        A: Tensor(Dense(Element(0.0)))
+        B: Tensor(Dense(Element(0.0)))
+        M: Scalar(0)
+        N: Scalar(0)
         """
     )
 
@@ -82,9 +82,9 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
             return after
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        before = Tensor(Dense(Element(0.0)))
-        after = Tensor(Dense(Element(0.0)))
+        A: Tensor(Dense(Element(0.0)))
+        before: Tensor(Dense(Element(0.0)))
+        after: Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -135,10 +135,10 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
             return D
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        G = Tensor(Dense(Dense(Element(0.0))))
-        C = Tensor(Dense(Element(0.0)))
-        D = Tensor(Dense(Element(Inf)))
+        A: Tensor(Dense(Element(0.0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
+        C: Tensor(Dense(Element(0.0)))
+        D: Tensor(Dense(Element(Inf)))
         """
     )
 
@@ -155,8 +155,8 @@ def test_initializations_are_not_in_kernel_blocks():
             return result
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        result = Tensor(Dense(Element(0.0)))
+        A: Tensor(Dense(Element(0.0)))
+        result: Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -180,9 +180,9 @@ def test_control_flow_splits_kernel_blocks():
             return t
         end
 
-        n = Scalar(0)
-        flag = Scalar(false)
-        t = Scalar(0)
+        n: Scalar(0)
+        flag: Scalar(false)
+        t: Scalar(0)
         """
     )
 
@@ -213,10 +213,10 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
             return t
         end
 
-        n = Scalar(0)
-        flag = Scalar(false)
-        t = Scalar(0)
-        values = Tensor(Dense(Element(0)))
+        n: Scalar(0)
+        flag: Scalar(false)
+        t: Scalar(0)
+        values: Tensor(Dense(Element(0)))
         """
     )
 

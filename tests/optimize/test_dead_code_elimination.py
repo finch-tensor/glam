@@ -16,12 +16,12 @@ def _parse(statements: str):
     """A function of A, D, and the scalar n with the given statements, and
     its formats. Each variable statements creates is a dense vector."""
     created = re.findall(r"(\w+) = Tensor", statements)
-    formats = "".join(f"{name} = Tensor(Dense(Element(0.0)))\n" for name in created)
+    formats = "".join(f"{name}: Tensor(Dense(Element(0.0)))\n" for name in created)
     return GlamParser().parse_glam(
         f"function f(A, D, n)\n{statements}\nend\n"
-        "A = Tensor(Dense(Element(0.0)))\n"
-        "D = Tensor(Dense(Element(0.0)))\n"
-        "n = Scalar(0)\n"
+        "A: Tensor(Dense(Element(0.0)))\n"
+        "D: Tensor(Dense(Element(0.0)))\n"
+        "n: Scalar(0)\n"
         f"{formats}"
     )
 

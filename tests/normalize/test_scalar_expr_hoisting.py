@@ -40,8 +40,8 @@ def test_scalar_expr_hoisting_materializes_if_and_while_conditions():
             return A
         end
 
-        A = Scalar(0)
-        N = Scalar(0)
+        A: Scalar(0)
+        N: Scalar(0)
         """
     )
 
@@ -75,8 +75,8 @@ def test_scalar_expr_hoisting_refreshes_while_condition_on_back_edges():
             return A
         end
 
-        A = Scalar(0)
-        N = Scalar(0)
+        A: Scalar(0)
+        N: Scalar(0)
         """
     )
 
@@ -95,9 +95,9 @@ def test_scalar_expr_hoisting_assigns_expression_shape_args_to_scalars():
             return values
         end
 
-        n = Scalar(0)
-        step = Scalar(0)
-        values = Tensor(Dense(Element(0)))
+        n: Scalar(0)
+        step: Scalar(0)
+        values: Tensor(Dense(Element(0)))
         """
     )
 
@@ -117,8 +117,8 @@ def test_scalar_expr_hoisting_keeps_literal_and_scalar_args():
             return A
         end
 
-        n = Scalar(0)
-        A = Tensor(Dense(Dense(Element(0))))
+        n: Scalar(0)
+        A: Tensor(Dense(Dense(Element(0))))
         """
     hoisted, formats = _hoist(program)
 
@@ -136,8 +136,8 @@ def test_scalar_expr_hoisting_assigns_sizes_to_scalars():
             return A
         end
 
-        G = Tensor(Dense(Dense(Element(0.0))))
-        A = Tensor(Dense(Element(0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
+        A: Tensor(Dense(Element(0)))
         """
     )
 
@@ -157,9 +157,9 @@ def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
             return values
         end
 
-        n = Scalar(0)
-        x = Scalar(0.0)
-        values = Tensor(Dense(Element(0)))
+        n: Scalar(0)
+        x: Scalar(0.0)
+        values: Tensor(Dense(Element(0)))
         """
     )
 

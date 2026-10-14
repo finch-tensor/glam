@@ -31,7 +31,7 @@ FLOAT = "Scalar(0.0)"
 def _parse(function: str, formats: dict[str, str]):
     """Parse function followed by the declarations of formats, giving the
     function and the format of each alias."""
-    declarations = "\n".join(f"{name} = {fmt}" for name, fmt in formats.items())
+    declarations = "\n".join(f"{name}: {fmt}" for name, fmt in formats.items())
     return GlamParser().parse_glam(f"{function}\n{declarations}")
 
 
@@ -81,11 +81,11 @@ def test_parser_builds_bellman_ford_ir():
             return D
         end
 
-        G = Tensor(Dense(SparseList(Element(Inf))))
-        source = Scalar(0)
-        max_iter = Scalar(0)
-        D = Tensor(Dense(Element(Inf)))
-        t = Scalar(0)
+        G: Tensor(Dense(SparseList(Element(Inf))))
+        source: Scalar(0)
+        max_iter: Scalar(0)
+        D: Tensor(Dense(Element(Inf)))
+        t: Scalar(0)
         """
     )
 
@@ -376,16 +376,16 @@ def test_parser_rejects_invalid_creations(statements, formats):
     "declarations",
     [
         # Scalars are declared as a Scalar, not a Tensor of an Element.
-        "E = Tensor(Element(0.0))",
-        "E = Scalar(Element(0.0))",
+        "E: Tensor(Element(0.0))",
+        "E: Scalar(Element(0.0))",
         # A variable has one format.
-        f"E = {VECTOR}\nE = {VECTOR}",
+        f"E: {VECTOR}\nE: {VECTOR}",
         # Formats are supported levels around an Element holding the fill.
-        "E = Tensor(Compressed(Element(0.0)))",
-        "E = Tensor(SparseCOO(Element(0.0)))",
-        "E = Tensor(Dense(0.0))",
-        "E = Tensor(Element(Dense(Element(0.0))))",
-        "E = Tensor(Sparse(Pattern(false)))",
+        "E: Tensor(Compressed(Element(0.0)))",
+        "E: Tensor(SparseCOO(Element(0.0)))",
+        "E: Tensor(Dense(0.0))",
+        "E: Tensor(Element(Dense(Element(0.0))))",
+        "E: Tensor(Sparse(Pattern(false)))",
     ],
 )
 def test_parser_rejects_invalid_declarations(declarations):
@@ -407,7 +407,7 @@ def test_declarations_take_no_extents():
             function f(E)
                 return E
             end
-            E = Tensor(Dense(Element(0.0)), 3)
+            E: Tensor(Dense(Element(0.0)), 3)
             """
         )
 

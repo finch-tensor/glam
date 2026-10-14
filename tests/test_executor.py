@@ -32,11 +32,11 @@ BELLMAN_FORD = """
         return D
     end
 
-    G = Tensor(Dense(Dense(Element(0.0))))
-    source = Scalar(0)
-    max_iter = Scalar(0)
-    D = Tensor(Dense(Element(Inf)))
-    t = Scalar(0)
+    G: Tensor(Dense(Dense(Element(0.0))))
+    source: Scalar(0)
+    max_iter: Scalar(0)
+    D: Tensor(Dense(Element(Inf)))
+    t: Scalar(0)
     """
 
 
@@ -93,8 +93,8 @@ def test_executor_initializes_tensors_with_their_format():
             return values
         end
 
-        n = Scalar(0)
-        values = Tensor(Dense(Element(2.0)))
+        n: Scalar(0)
+        values: Tensor(Dense(Element(2.0)))
         """
     )
 
@@ -113,9 +113,9 @@ def test_executor_assigns_at_computed_positions():
             return B
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        k = Scalar(0)
-        B = Tensor(Dense(Element(0.0)))
+        A: Tensor(Dense(Element(0.0)))
+        k: Scalar(0)
+        B: Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -131,7 +131,7 @@ def test_executor_leaves_assigned_arguments_unchanged():
             return A
         end
 
-        A = Tensor(Dense(Element(0.0)))
+        A: Tensor(Dense(Element(0.0)))
         """
     )
     argument = finch.asarray(np.zeros(3))
@@ -150,9 +150,9 @@ def test_executor_compiles_the_program_once():
             return C
         end
 
-        A = Scalar(0)
-        B = Scalar(0)
-        C = Scalar(0)
+        A: Scalar(0)
+        B: Scalar(0)
+        C: Scalar(0)
         """
     )
 
@@ -207,9 +207,9 @@ def test_executor_runs_in_place_updates():
             return D
         end
 
-        D = Tensor(Dense(Element(0.0)))
-        G = Tensor(Dense(Dense(Element(0.0))))
-        relaxed = Tensor(Dense(Element(Inf)))
+        D: Tensor(Dense(Element(0.0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
+        relaxed: Tensor(Dense(Element(Inf)))
         """
     )
     D = finch.asarray(np.array([0.0, INF, INF]))
@@ -231,8 +231,8 @@ def test_executor_reduces_from_the_identity_of_the_op():
             return s
         end
 
-        A = Tensor(Dense(Element(0)))
-        s = Scalar(0)
+        A: Tensor(Dense(Element(0)))
+        s: Scalar(0)
         """
     )
     # s starts from 0, the identity of +, rather than its fill.
@@ -251,16 +251,16 @@ function reachable(G, steps)
     return reached
 end
 
-G = Tensor(Dense(Dense(Element(false))))
-steps = Scalar(0)
-t = Scalar(0)
+G: Tensor(Dense(Dense(Element(false))))
+steps: Scalar(0)
+t: Scalar(0)
 """
 
 
 @pytest.mark.parametrize("level", ("Dense", "SparseByteMap"))
 def test_executor_runs_a_program_under_different_formats(level):
     # Only the declaration of reached changes.
-    executor = GlamExecutor(f"{REACHABLE}reached = Tensor({level}(Element(false)))\n")
+    executor = GlamExecutor(f"{REACHABLE}reached: Tensor({level}(Element(false)))\n")
     G = finch.asarray(np.array([[False, True, False], [False, False, True], [False] * 3]))
 
     result = executor(G, scalar(1))
@@ -279,9 +279,9 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions():
             return values
         end
 
-        n = Scalar(0)
-        v = Scalar(0.0)
-        values = Tensor(Dense(Element(0.0)))
+        n: Scalar(0)
+        v: Scalar(0.0)
+        values: Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -298,8 +298,8 @@ def test_executor_reads_sizes_as_values_in_kernels():
             return B
         end
 
-        A = Tensor(Dense(Dense(Element(0.0))))
-        B = Tensor(Dense(Dense(Element(0.0))))
+        A: Tensor(Dense(Dense(Element(0.0))))
+        B: Tensor(Dense(Dense(Element(0.0))))
         """
     )
     # A is not square, so sizes read from the wrong mode give other values.
@@ -316,8 +316,8 @@ def test_executor_assigns_sizes_to_scalars():
             return s
         end
 
-        A = Tensor(Dense(Dense(Element(0.0))))
-        s = Scalar(0)
+        A: Tensor(Dense(Dense(Element(0.0))))
+        s: Scalar(0)
         """
     )
 

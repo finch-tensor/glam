@@ -53,10 +53,10 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
             return D
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        G = Tensor(Dense(Dense(Element(0.0))))
-        C = Tensor(Dense(Element(0.0)))
-        D = Tensor(Dense(Element(Inf)))
+        A: Tensor(Dense(Element(0.0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
+        C: Tensor(Dense(Element(0.0)))
+        D: Tensor(Dense(Element(Inf)))
         """
     )
     context = GlamPassContext(function, formats)

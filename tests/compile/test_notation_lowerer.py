@@ -129,8 +129,8 @@ def test_executor_does_not_modify_its_arguments():
             return A
         end
 
-        A = Tensor(Dense(Element(0.0)))
-        G = Tensor(Dense(Dense(Element(0.0))))
+        A: Tensor(Dense(Element(0.0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
         """
     )
     A_arg = finch.asarray(np.array([1.0, 2.0]))
@@ -151,8 +151,8 @@ def test_executor_transposes_against_the_storage_order():
             return B
         end
 
-        G = Tensor(Dense(Dense(Element(0.0))))
-        B = Tensor(Dense(Dense(Element(0.0))))
+        G: Tensor(Dense(Dense(Element(0.0))))
+        B: Tensor(Dense(Dense(Element(0.0))))
         """
     )
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))

@@ -99,10 +99,10 @@ def test_short_circuited_pull_step_matches_numpy():
             return Y
         end
 
-        X = Tensor(Dense(Element(false)))
-        A = Tensor(Dense(SparseList(Element(false))))
-        V = Tensor(Dense(Element(false)))
-        Y = Tensor(Dense(Element(false)))
+        X: Tensor(Dense(Element(false)))
+        A: Tensor(Dense(SparseList(Element(false))))
+        V: Tensor(Dense(Element(false)))
+        Y: Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)

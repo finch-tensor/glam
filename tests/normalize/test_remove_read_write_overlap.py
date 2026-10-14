@@ -25,10 +25,10 @@ def _function(statements: str):
     """The function of statements, and its formats."""
     return GlamParser().parse_glam(
         f"function f(A, D, G)\n{statements}\nend\n"
-        "A = Tensor(Dense(Element(0.0)))\n"
-        "D = Tensor(Dense(Element(Inf)))\n"
-        "G = Tensor(Dense(SparseList(Element(Inf))))\n"
-        "t = Scalar(0)"
+        "A: Tensor(Dense(Element(0.0)))\n"
+        "D: Tensor(Dense(Element(Inf)))\n"
+        "G: Tensor(Dense(SparseList(Element(Inf))))\n"
+        "t: Scalar(0)"
     )
 
 

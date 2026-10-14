@@ -35,13 +35,13 @@ function bfs(G, source)
     return level
 end
 
-G = Tensor(Dense(SparseList(Element(false))))
-visited = Tensor(Dense(Element(false)))
-frontier = Tensor(Dense(Element(false)))
-level = Tensor(Dense(Element(0)))
-source = Scalar(0)
-level_idx = Scalar(0)
-fnz_count = Scalar(0)
+G: Tensor(Dense(SparseList(Element(false))))
+visited: Tensor(Dense(Element(false)))
+frontier: Tensor(Dense(Element(false)))
+level: Tensor(Dense(Element(0)))
+source: Scalar(0)
+level_idx: Scalar(0)
+fnz_count: Scalar(0)
 """
 
 BFS_MANUAL_PUSH_PULL = """
@@ -66,15 +66,15 @@ function bfs(G, G_T, source, n)
     return level
 end
 
-G = Tensor(Dense(SparseList(Element(false))))
-G_T = Tensor(Dense(SparseList(Element(false))))
-frontier = Tensor(SparseByteMap(Element(false)))
-visited = Tensor(Dense(Element(false)))
-level = Tensor(Dense(Element(0)))
-source = Scalar(0)
-n = Scalar(0)
-level_idx = Scalar(0)
-fnz_count = Scalar(0)
+G: Tensor(Dense(SparseList(Element(false))))
+G_T: Tensor(Dense(SparseList(Element(false))))
+frontier: Tensor(SparseByteMap(Element(false)))
+visited: Tensor(Dense(Element(false)))
+level: Tensor(Dense(Element(0)))
+source: Scalar(0)
+n: Scalar(0)
+level_idx: Scalar(0)
+fnz_count: Scalar(0)
 """
 
 

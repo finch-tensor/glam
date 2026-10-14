@@ -41,10 +41,10 @@ function bellman_ford_standard(G, max_iter)
     return D
 end
 
-G = Tensor(Dense(Dense(Element(0.0))))
-D = Tensor(Dense(Element(Inf)))
-max_iter = Scalar(0)
-t = Scalar(0)
+G: Tensor(Dense(Dense(Element(0.0))))
+D: Tensor(Dense(Element(Inf)))
+max_iter: Scalar(0)
+t: Scalar(0)
 """
 
 DENSE_INF = fiber_ftype(("Dense",), np.float64(math.inf))
@@ -55,11 +55,11 @@ SCALAR = "Scalar(0)"
 def _program(body: str, **formats: str) -> str:
     """A function of the matrix G and the scalars n and iters, whose body
     defines the counter t and the aliases of formats."""
-    declarations = "".join(f"{name} = {fmt}\n" for name, fmt in formats.items())
+    declarations = "".join(f"{name}: {fmt}\n" for name, fmt in formats.items())
     return (
         f"function f(G, n, iters)\n{body}\nend\n"
-        "G = Tensor(Dense(Dense(Element(0.0))))\n"
-        f"n = {SCALAR}\niters = {SCALAR}\nt = {SCALAR}\n"
+        "G: Tensor(Dense(Dense(Element(0.0))))\n"
+        f"n: {SCALAR}\niters: {SCALAR}\nt: {SCALAR}\n"
         f"{declarations}"
     )
 
@@ -176,12 +176,12 @@ def test_active_set_masks_every_loop_dependent_operand():
             return Z
         end
 
-        X = Tensor(Dense(Element(1.0)))
-        Y = Tensor(Dense(Element(2.0)))
-        Z = Scalar(0.0)
-        n = Scalar(0)
-        iters = Scalar(0)
-        t = Scalar(0)
+        X: Tensor(Dense(Element(1.0)))
+        Y: Tensor(Dense(Element(2.0)))
+        Z: Scalar(0.0)
+        n: Scalar(0)
+        iters: Scalar(0)
+        t: Scalar(0)
         """,
     )
 

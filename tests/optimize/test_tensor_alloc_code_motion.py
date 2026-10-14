@@ -12,8 +12,8 @@ def _move(body: str):
     vectors B and X and the scalars m, s and t."""
     function, formats = GlamParser().parse_glam(
         f"function f(A, n)\n{body}\nend\n"
-        f"A = {VECTOR}\nB = {VECTOR}\nX = {VECTOR}\n"
-        "n = Scalar(0)\nm = Scalar(0)\ns = Scalar(0)\nt = Scalar(0)\n"
+        f"A: {VECTOR}\nB: {VECTOR}\nX: {VECTOR}\n"
+        "n: Scalar(0)\nm: Scalar(0)\ns: Scalar(0)\nt: Scalar(0)\n"
     )
     context = GlamPassContext(function, formats)
     return function, TensorAllocCodeMotion().run(function, context)

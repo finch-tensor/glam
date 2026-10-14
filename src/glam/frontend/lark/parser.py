@@ -67,7 +67,7 @@ lark_parser = Lark(
 
     // Policy Block
     format_decls: format_decl*
-    format_decl: TNS "=" (TENSOR "(" format_spec ")" | SCALAR "(" fill ")")
+    format_decl: TNS ":" (TENSOR "(" format_spec ")" | SCALAR "(" fill ")")
     format_spec: LEVEL "(" (format_spec | fill) ")"
     fill: bool_literal | int_literal | float_literal | infinity_literal
 

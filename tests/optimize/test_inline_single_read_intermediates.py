@@ -17,9 +17,9 @@ def _block(statements: str, *live_out: str):
         "X = Tensor(size(D, 0))\n"
         "Y = Tensor(size(D, 0))\n"
         f"{statements}\nend\n"
-        f"A = {vector}\nD = {vector}\nE = {vector}\n"
-        "G = Tensor(Dense(Dense(Element(0.0))))\n"
-        f"F = {vector}\nX = {vector}\nY = {vector}"
+        f"A: {vector}\nD: {vector}\nE: {vector}\n"
+        "G: Tensor(Dense(Dense(Element(0.0))))\n"
+        f"F: {vector}\nX: {vector}\nY: {vector}"
     )
     bodies = tuple(
         body for body in function.body.bodies if not isinstance(body, glm.Allocation)

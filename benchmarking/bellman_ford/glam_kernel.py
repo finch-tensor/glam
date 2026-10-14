@@ -27,11 +27,11 @@ function bellman_ford_standard(G, source, max_iter)
     return D
 end
 
-G = Tensor(Dense(SparseList(Element(Inf))))
-source = Scalar(0)
-max_iter = Scalar(0)
-t = Scalar(0)
-D = Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+max_iter: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
 """
 
 
@@ -62,15 +62,15 @@ function bellman_ford_activeset_pass(G, source, max_iter)
     return D
 end
 
-G = Tensor(Dense(SparseList(Element(Inf))))
-source = Scalar(0)
-max_iter = Scalar(0)
-t = Scalar(0)
-D = Tensor(Dense(Element(Inf)))
-D_prev = Tensor(Dense(Element(Inf)))
-active = Tensor(Dense(Element(Inf)))
-active_result = Tensor(Dense(Element(Inf)))
-D_new = Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+max_iter: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+D_prev: Tensor(Dense(Element(Inf)))
+active: Tensor(Dense(Element(Inf)))
+active_result: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
 """
 
 BELLMAN_FORD_MANUAL_ACTIVESET = """
@@ -95,15 +95,15 @@ function bellman_ford_activeset(G, source, max_iter)
     return D
 end
 
-G = Tensor(Dense(SparseList(Element(Inf))))
-source = Scalar(0)
-max_iter = Scalar(0)
-t = Scalar(0)
-D = Tensor(Dense(Element(Inf)))
-active_D = Tensor(Dense(Element(false)))
-D_old = Tensor(Dense(Element(Inf)))
-D_mask = Tensor(Dense(Element(Inf)))
-active_sets_have_values = Scalar(false)
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+max_iter: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+active_D: Tensor(Dense(Element(false)))
+D_old: Tensor(Dense(Element(Inf)))
+D_mask: Tensor(Dense(Element(Inf)))
+active_sets_have_values: Scalar(false)
 """
 
 

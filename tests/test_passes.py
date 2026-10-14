@@ -11,7 +11,7 @@ def _context():
             return a
         end
 
-        a = Scalar(0)
+        a: Scalar(0)
         """
     )
     return GlamPassContext(function, formats)

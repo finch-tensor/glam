@@ -22,11 +22,11 @@ def _function(statements: str, formats: dict[str, str] = {}):
     formats gives its format."""
     created = re.findall(r"(\w+) = Tensor", statements)
     declarations = "".join(
-        f"{name} = {formats.get(name, VECTOR)}\n" for name in created
+        f"{name}: {formats.get(name, VECTOR)}\n" for name in created
     )
     return GlamParser().parse_glam(
         f"function f(A, D, n)\n{statements}\nend\n"
-        f"A = {MATRIX}\nD = {VECTOR}\nn = Scalar(0)\n{declarations}"
+        f"A: {MATRIX}\nD: {VECTOR}\nn: Scalar(0)\n{declarations}"
     )
 
 
