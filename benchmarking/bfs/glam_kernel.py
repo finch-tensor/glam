@@ -80,6 +80,43 @@ fnz_count: Scalar(0)
 """
 
 
+BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT = """
+function bfs(G, G_T, source, n)
+    not_visited = Tensor(size(G, 0))
+    frontier = Tensor(size(G, 0))
+    frontier[source[]] = true
+    level = Tensor(size(G, 0))
+    level_idx[] = 1
+    fnz_count[] = 1
+    not_visited_count[] = n[]
+    while fnz_count[] > 0
+        level[i] = level[i] | (frontier[i] * level_idx[])
+        not_visited[i] = not_visited[i] and not frontier[i]
+        not_visited_count[] = not_visited_count[] - fnz_count[]
+        if fnz_count[] > not_visited_count[] or fnz_count[]/n[] > 0.1
+            frontier[j] or= frontier[i] and G_T[j, i] and not_visited[j]
+        else
+            frontier[j] or= frontier[i] and G[i, j] and not_visited[j]
+        end
+        fnz_count[] += frontier[i]
+        level_idx[] = level_idx[] + 1
+    end
+    return level
+end
+
+G: Tensor(Dense(SparseList(Element(false))))
+G_T: Tensor(Dense(SparseList(Element(false))))
+frontier: Tensor(SparseByteMap(Element(false)))
+not_visited: Tensor(Dense(Element(true)))
+level: Tensor(Dense(Element(0)))
+source: Scalar(0)
+n: Scalar(0)
+level_idx: Scalar(0)
+fnz_count: Scalar(0)
+not_visited_count: Scalar(0)
+"""
+
+
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
     executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
@@ -92,6 +129,12 @@ def bfs_manual_push_pull(G, n, source=0):
     return executor(G, scalar(source), scalar(n))
 
 
+def bfs_manual_push_pull_with_transpose_input(G, G_T, n, source=0):
+    """Run the parsed GLAM manual push-pull BFS program with G_T as an input."""
+    executor = GlamExecutor(BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT, optimize=False)
+    return executor(G, G_T, scalar(source), scalar(n))
+
+
 def load_soc_epinions1():
     mtx_path = "/Users/joelmathew/core/projects/thesis/benchmark-graphs/soc-Epinions1.mtx"
     mat = sio.mmread(mtx_path).tocsr()
@@ -99,7 +142,8 @@ def load_soc_epinions1():
     mat = (mat + mat.T).astype(bool).tocsr()
     n = mat.shape[0]
     G = to_julia_tensor(mat)
-    return G, mat, n
+    G_T = to_julia_tensor(mat.T.tocsr())
+    return G, G_T, mat, n
 
 
 def to_julia_tensor(mat):
@@ -180,7 +224,7 @@ def run_benchmark(kernel_dump_dir=None):
     print("Benchmarking GLAM BFS on SuiteSparse SNAP/soc-Epinions1")
     print("=" * 70)
 
-    G, mat_sp, n = load_soc_epinions1()
+    G, G_T, mat_sp, n = load_soc_epinions1()
     print(f"Matrix: SNAP/soc-Epinions1 | Nodes (n): {n} | Non-zeros: {mat_sp.nnz}")
     source = 0
 
@@ -213,6 +257,14 @@ def run_benchmark(kernel_dump_dir=None):
             BFS_MANUAL_PUSH_PULL,
             (G,),
             lambda: (G, scalar(source), scalar(n)),
+        ),
+        (
+            "Manual push-pull with transpose input",
+            "manual_push_pull_with_transpose_input",
+            bfs_manual_push_pull_with_transpose_input,
+            BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT,
+            (G, G_T),
+            lambda: (G, G_T, scalar(source), scalar(n)),
         ),
     ]
     results = []

@@ -7,10 +7,11 @@ efficiently using Finch.ShortCircuitScalar initialized to val1.
 This allows Finch to exit the reduced loops early once the scalar 
 holds an annihilator of f. The rewrite will produce:
 
+    for ...
         s .= val1
         for ...
             s[] f= g(...)
-        A[out] f= s[]
+        A[...] = s[]
 """
 
 from __future__ import annotations
