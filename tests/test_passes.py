@@ -5,14 +5,16 @@ from glam.passes.passes import Pass, GlamPassContext, run_pipeline
 
 
 def _context():
-    function = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(a)
             return a
         end
+
+        a: Scalar(0)
         """
     )
-    return GlamPassContext(function)
+    return GlamPassContext(function, formats)
 
 
 class Append(Pass[tuple]):

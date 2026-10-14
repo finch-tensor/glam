@@ -5,8 +5,8 @@ from glam.passes.passes import GlamPassContext
 
 
 def _loop_info(source: str):
-    function = GlamParser().parse_glam(source)
-    context = GlamPassContext(function)
+    function, formats = GlamParser().parse_glam(source)
+    context = GlamPassContext(function, formats)
     assert LoopAnalysisPass().run(function, context) is function
     return function, context.get_result(LoopAnalysisPass)
 
@@ -15,9 +15,13 @@ def test_loop_info_without_loops():
     _, loop_info = _loop_info(
         """
         function f(A)
+            B[] = 0
             B[] = A[]
             return B
         end
+
+        A: Scalar(0)
+        B: Scalar(0)
         """
     )
 
@@ -36,6 +40,9 @@ def test_loop_info_finds_nested_loops():
             end
             return A
         end
+
+        A: Scalar(0)
+        N: Scalar(0)
         """
     )
 
@@ -63,8 +70,8 @@ def test_loop_info_finds_nested_loops():
 def test_loop_info_tracks_break_and_continue():
     function, loop_info = _loop_info(
         """
-        function f(A, B, N)
-            while A[] < N[]
+        function f(A, B, M, N)
+            while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
                     continue
@@ -74,6 +81,11 @@ def test_loop_info_tracks_break_and_continue():
             end
             return B
         end
+
+        A: Tensor(Dense(Element(0)))
+        B: Tensor(Dense(Element(0)))
+        M: Scalar(0)
+        N: Scalar(0)
         """
     )
 

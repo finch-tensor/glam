@@ -6,12 +6,11 @@ from finch.symbolic import PostOrderDFS
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Literal
-from glam.passes.core_analyze.ftype_analysis import block_ftypes
+from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
 from glam.passes.core_analyze.identify_masks import identify_masks
-from glam.passes.core_analyze.reduction_init_analysis import statement_inits
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 from glam.passes.core_optimize.loop_ordering import order_loops
+from glam.passes.utils import reduction_init
 
 A, S, V, X, Y = Alias("A"), Alias("S"), Alias("V"), Alias("X"), Alias("Y")
 i, j = Index("i"), Index("j")
@@ -22,12 +21,18 @@ FLOAT_VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
 FLOAT_MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
-def _lower(*bodies, produces, arguments):
-    bodies = order_loops(remove_read_write_overlap(bodies))
-    types = {alias: ftype.element_type for alias, ftype in arguments.items()}
-    inits = statement_inits(bodies, types)
-    ftypes = block_ftypes(bodies, inits, arguments)
-    bodies = identify_masks(bodies, inits, ftypes)
+def _lower(*bodies, produces, ftypes):
+    # The creations of fresh aliases are not part of the kernel block.
+    ftypes = dict(ftypes)
+    bodies = order_loops(
+        tuple(
+            body
+            for body in remove_read_write_overlap(bodies, ftypes)
+            if not isinstance(body, Allocation)
+        )
+    )
+    inits = tuple(reduction_init(body, ftypes) for body in bodies)
+    bodies = identify_masks(bodies, ftypes)
     function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
     slots = {
         stmt.rhs: stmt.lhs
@@ -71,7 +76,7 @@ def test_mask_is_inserted_below_the_loop_the_read_depends_on():
     function, slots = _lower(
         _push(Access(X, (i,))),
         produces=(Y,),
-        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     assert _outer_mask(function) == (ffuncs.ne, slots[X], False)
@@ -81,7 +86,7 @@ def test_no_mask_inside_the_innermost_loop():
     function, _ = _lower(
         _push(Access(X, (i,))),
         produces=(Y,),
-        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     assert len(_masks(function)) == 1
@@ -92,7 +97,7 @@ def test_boolean_read_masks_on_the_fill_when_its_negation_is_a_noop():
     function, slots = _lower(
         _push(negated),
         produces=(Y,),
-        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     assert _outer_mask(function) == (ffuncs.eq, slots[X], False)
@@ -108,7 +113,9 @@ def test_comparison_with_the_fill_masks_on_the_fill():
         Call(Literal(ffuncs.where), (nonzero, Literal(False), Access(A, (i, j)))),
     )
     function, slots = _lower(
-        update, produces=(Y,), arguments={X: FLOAT_VECTOR, A: BOOL_MATRIX}
+        update,
+        produces=(Y,),
+        ftypes={X: FLOAT_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     assert _outer_mask(function) == (ffuncs.eq, slots[X], 0.0)
@@ -125,7 +132,9 @@ def test_no_mask_when_neither_the_fill_nor_its_negation_is_a_noop():
         Call(Literal(ffuncs.mul), (scale, Access(A, (i, j)))),
     )
     function, _ = _lower(
-        update, produces=(Y,), arguments={X: FLOAT_VECTOR, A: FLOAT_MATRIX}
+        update,
+        produces=(Y,),
+        ftypes={X: FLOAT_VECTOR, A: FLOAT_MATRIX, Y: FLOAT_VECTOR},
     )
 
     assert _masks(function) == []
@@ -139,7 +148,9 @@ def test_no_mask_on_a_read_without_loop_indices():
         Call(Literal(ffuncs.logical_and), (Access(S, ()), Access(X, (i,)))),
     )
     function, _ = _lower(
-        update, produces=(Y,), arguments={X: BOOL_VECTOR, S: BOOL_SCALAR}
+        update,
+        produces=(Y,),
+        ftypes={X: BOOL_VECTOR, S: BOOL_SCALAR, Y: BOOL_VECTOR},
     )
 
     assert _masks(function) == []
@@ -150,7 +161,7 @@ def test_no_mask_on_a_dynamic_fill():
     function, _ = _lower(
         _push(Access(X, (i,))),
         produces=(Y,),
-        arguments={X: dynamic.ftype, A: BOOL_MATRIX},
+        ftypes={X: dynamic.ftype, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     assert _masks(function) == []
@@ -171,7 +182,7 @@ def test_short_circuit_scalar_does_not_block_a_mask():
     function, slots = _lower(
         pull,
         produces=(Y,),
-        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX, V: BOOL_VECTOR},
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, V: BOOL_VECTOR, Y: BOOL_VECTOR},
     )
 
     (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
@@ -189,9 +200,14 @@ def test_masked_push_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A)
+            Y = Tensor(size(A, 1))
             Y[j] or= X[i] and A[i, j]
             return Y
         end
+
+        X: Tensor(Dense(Element(false)))
+        A: Tensor(Dense(Dense(Element(false))))
+        Y: Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)
@@ -207,9 +223,15 @@ def test_masked_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A, V)
+            Y = Tensor(size(A, 0))
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
+
+        X: Tensor(Dense(Element(false)))
+        A: Tensor(Dense(Dense(Element(false))))
+        V: Tensor(Dense(Element(false)))
+        Y: Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)

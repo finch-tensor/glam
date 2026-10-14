@@ -9,14 +9,13 @@ reaches it, and builds the structured Glam Assembly program.
 from __future__ import annotations
 
 from finch import finch_notation as ntn
-from finch.algebra import AbstractFill
+from finch.algebra import TensorFType
 from finch.symbolic.dataflow import BasicBlock
 
 from ...backend.runtime import JL_RUNTIME
 from ...ir import assembly_nodes as asm
 from ...ir import core_nodes as glm
-from ...ir.core_nodes import Access, Call, Einsum, Expression, Literal
-from ...ir.glam_op import is_eager_einsum
+from ...ir.core_nodes import Access, Expression, Literal
 from ...passes.cfg_builder import (
     BranchRegion,
     CoreCFGBuilder,
@@ -29,13 +28,13 @@ from .finchjl_compiler import ExtendedFinchJLCompiler
 
 class AssemblyLowerer:
     """Lower a Glam IR function to Glam Assembly. Each kernel block is
-    replaced by its compiled kernel, and each eager Einsum by an
-    EagerStatement."""
+    replaced by its compiled kernel."""
 
     def __init__(self):
         self.compiler = ExtendedFinchJLCompiler(JL_RUNTIME)
         self.kernels: dict[str, asm.OpaqueFinchKernel] = {}
-        self.eager_fills: dict[str, AbstractFill] = {}
+        self.ftypes: dict[glm.Alias, TensorFType] = {}
+        self.live_out: dict[str, frozenset[glm.Alias]] = {}
 
     def _compile_kernel(self, kernel: NotationKernel) -> asm.OpaqueFinchKernel:
         lib = self.compiler(ntn.Module((kernel.function,)))
@@ -61,17 +60,17 @@ class AssemblyLowerer:
 
     def _lower_statement(
         self, block: BasicBlock, statement: glm.Node
-    ) -> asm.AssemblyNode:
+    ) -> asm.AssemblyNode | None:
         match statement:
-            case Einsum(_, alias, _, Call(Literal(op), args)) if is_eager_einsum(
-                statement
-            ):
-                # An eager Einsum is the only statement of its block.
-                return asm.EagerStatement(
+            case glm.Allocation(alias, _) if alias not in self.live_out[block.id]:
+                # Nothing reads the initial value, so the kernel which writes
+                # the alias allocates its storage.
+                return None
+            case glm.Allocation(alias, args):
+                return asm.Initialize(
                     alias,
-                    op,
+                    self.ftypes[alias],
                     tuple(self._lower_scalar(arg) for arg in args),
-                    self.eager_fills[block.id],
                 )
             case glm.Break():
                 return asm.Break()
@@ -115,10 +114,11 @@ class AssemblyLowerer:
                     if CoreCFGBuilder.is_kernel_block(block):
                         bodies.append(self.kernels[block.id])
                     else:
-                        bodies.extend(
+                        lowered = (
                             self._lower_statement(block, statement)
                             for statement in block.statements
                         )
+                        bodies.extend(node for node in lowered if node is not None)
                     if block.id in cfg.jumps or not block.successors:
                         break
                     (block,) = block.successors
@@ -128,21 +128,24 @@ class AssemblyLowerer:
         self,
         program: glm.Function,
         kernels: dict[str, NotationKernel],
-        eager_fills: dict[str, AbstractFill],
+        ftypes: dict[glm.Alias, TensorFType],
+        live_out: dict[str, frozenset[glm.Alias]],
     ) -> asm.Function:
         """Lower program to Glam Assembly
 
         program: program to lower
         kernels: result of NotationLowerer after NOTATION_PIPELINE, mapping
                  each kernel block to its Finch Notation kernel
-        eager_fills: result of FillAnalysisPass, mapping the block of each
-                     eager Einsum to the fill of its result
+        ftypes: the ftype of each alias, which initializations create
+        live_out: result of LivenessAnalysisPass, the aliases live at the
+                  end of each block
         """
         self.kernels = {
             block_id: self._compile_kernel(kernel)
             for block_id, kernel in kernels.items()
         }
-        self.eager_fills = eager_fills
+        self.ftypes = ftypes
+        self.live_out = live_out
         cfg = CoreCFGBuilder.build(program)
         bodies = self._rebuild_bodies(cfg, cfg.entry_block, cfg.exit_block)
         return asm.Function(program.name, program.args, bodies)

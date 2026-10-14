@@ -273,7 +273,47 @@ class Einsum(Tree):
 
 
 @dataclass(eq=True, frozen=True)
+class Allocation(Tree):
+    """Create tns, filled with the fill of its format. args are the extents
+    of its dimensions, one per level."""
+
+    tns: Alias
+    args: tuple[Expression, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        tns = cast(Alias, children[0])
+        args = cast(tuple[Expression, ...], children[1:])
+        return cls(tns, tuple(args))
+
+    @property
+    def children(self):
+        return [self.tns, *self.args]
+
+
+@dataclass(eq=True, frozen=True)
+class IndexAssign(Tree):
+    """Store the scalar val at the 0-based position idxs of tns."""
+
+    tns: Alias
+    idxs: tuple[Expression, ...]
+    val: Expression
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        tns = cast(Alias, children[0])
+        idxs = cast(tuple[Expression, ...], children[1:-1])
+        val = cast(Expression, children[-1])
+        return cls(tns, tuple(idxs), val)
+
+    @property
+    def children(self):
+        return [self.tns, *self.idxs, self.val]
+
+
+@dataclass(eq=True, frozen=True)
 class Function(Tree):
+    """A function: its name, arguments, and body."""
 
     name: Literal
     args: tuple[Alias, ...]
@@ -336,6 +376,17 @@ class CorePrinterContext:
                     f"{self.feed}{self(tns)}["
                     f"{', '.join(self(idx) for idx in idxs)}] "
                     f"{op_str} {self(arg)}"
+                )
+                return None
+            case Allocation(tns, args):
+                self.exec(
+                    f"{feed}{self(tns)} = Tensor({', '.join(self(arg) for arg in args)})"
+                )
+                return None
+            case IndexAssign(tns, idxs, val):
+                self.exec(
+                    f"{feed}{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
+                    f" = {self(val)}"
                 )
                 return None
             case Body(bodies):

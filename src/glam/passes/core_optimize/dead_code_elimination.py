@@ -1,4 +1,4 @@
-"""Remove Einsums whose result is never read, e.g. the copy left by
+"""Remove statements whose result is never read, e.g. the copy left by
 CopyPropagation in
 
     X[j] = D[j]
@@ -7,14 +7,23 @@ CopyPropagation in
 
 A statement is dead when the alias it writes is not live after it. Liveness
 is recomputed until nothing more is removed, so chains of dead statements
-spanning blocks are removed too.
+spanning blocks are removed too. The formats of the aliases no statement
+uses anymore are removed with them.
 """
 
 from __future__ import annotations
 
 from collections.abc import Set
 
-from ...ir.core_nodes import Alias, Body, Einsum, Function, Node
+from ...ir.core_nodes import (
+    Alias,
+    Body,
+    Einsum,
+    Function,
+    IndexAssign,
+    Allocation,
+    Node,
+)
 from ..core_analyze.liveness_analysis import (
     LivenessAnalysis,
     get_definitions_in_stmt,
@@ -24,17 +33,30 @@ from ..passes import Pass, GlamPassContext
 
 
 def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list[Node]:
-    """Remove the Einsums of a block whose result is not live, given the
+    """Remove the statements of a block whose result is not live, given the
     aliases live at the end of the block."""
     live = set(live_out)
     kept = []
     for statement in reversed(statements):
-        if isinstance(statement, Einsum) and statement.tns not in live:
+        if (
+            isinstance(statement, Einsum | IndexAssign | Allocation)
+            and statement.tns not in live
+        ):
             continue
         live -= get_definitions_in_stmt(statement)
         live |= get_variables_in_stmt(statement)
         kept.append(statement)
     return kept[::-1]
+
+
+def _used_aliases(program: Function, context: GlamPassContext) -> set[Alias]:
+    """program's arguments and the aliases it uses."""
+    used = set(program.args)
+    for block in context.cfg.blocks.values():
+        for statement in block.statements:
+            used |= get_variables_in_stmt(statement)
+            used |= get_definitions_in_stmt(statement)
+    return used
 
 
 class DeadCodeEliminationPass(Pass[Function]):
@@ -50,6 +72,11 @@ class DeadCodeEliminationPass(Pass[Function]):
             )
             body = Body(cleaned.rebuild())
             if body == program.body:
-                return program
+                break
             program = Function(program.name, program.args, body)
             context.rebuild_cfg(program)
+        used = _used_aliases(program, context)
+        context.formats = {
+            alias: fmt for alias, fmt in context.formats.items() if alias in used
+        }
+        return program

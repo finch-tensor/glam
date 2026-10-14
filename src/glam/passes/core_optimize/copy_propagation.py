@@ -9,7 +9,8 @@ A forward dataflow analysis finds the copies available at each statement:
 those which reach it along every path, with neither alias redefined since.
 Reads of the copy are then rewritten to read its source, unless the statement
 writes the source, which would make it read the alias it writes. Returned
-aliases are not rewritten. Copies left dead are removed by
+aliases are not rewritten. A copy between aliases of different formats
+converts the format, so it is not propagated. Copies left dead are removed by
 DeadCodeEliminationPass.
 """
 
@@ -19,6 +20,7 @@ from collections.abc import Mapping
 
 from finch.algebra import ffuncs
 from finch.symbolic.dataflow import DataFlowAnalysis
+from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -62,7 +64,9 @@ def propagate(statement: Node, copies: Copies) -> Node:
             return statement
 
 
-def transfer_copies(statement: Node, copies: Copies) -> Copies:
+def transfer_copies(
+    statement: Node, copies: Copies, formats: Mapping[Alias, FiberTensorFType]
+) -> Copies:
     """The copies available after statement, given those available before."""
     defined = get_definitions_in_stmt(statement)
     copies = {
@@ -77,6 +81,7 @@ def transfer_copies(statement: Node, copies: Copies) -> Copies:
             and source != tns
             and source_idxs == idxs
             and len(set(idxs)) == len(idxs)
+            and formats[tns] == formats[source]
         ):
             copies[tns] = source
     return copies
@@ -86,6 +91,10 @@ class AvailableCopiesAnalysis(DataFlowAnalysis):
     """Forward dataflow analysis that computes the copies available on entry
     to each basic block."""
 
+    def __init__(self, cfg, formats: Mapping[Alias, FiberTensorFType]):
+        self.formats = formats
+        super().__init__(cfg)
+
     def stmt_str(self, stmt: Node, state: Copies) -> str:
         copies = ", ".join(f"{dst} = {src}" for dst, src in state.items())
         return f"Copies: {{{copies}}} | Stmt: {stmt}"
@@ -94,7 +103,7 @@ class AvailableCopiesAnalysis(DataFlowAnalysis):
         for statement in stmts:
             # Statements are rewritten before they are analyzed, so copies
             # of copies record the original source.
-            state = transfer_copies(propagate(statement, state), state)
+            state = transfer_copies(propagate(statement, state), state, self.formats)
         return state
 
     def join(self, state_1: Copies, state_2: Copies) -> Copies:
@@ -106,24 +115,28 @@ class AvailableCopiesAnalysis(DataFlowAnalysis):
         return "forward"
 
 
-def _propagate_block(statements: list[Node], copies: Copies) -> list[Node]:
+def _propagate_block(
+    statements: list[Node], copies: Copies, formats: Mapping[Alias, FiberTensorFType]
+) -> list[Node]:
     rewritten = []
     for statement in statements:
         statement = propagate(statement, copies)
-        copies = transfer_copies(statement, copies)
+        copies = transfer_copies(statement, copies, formats)
         rewritten.append(statement)
     return rewritten
 
 
 class CopyPropagation(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
-        analysis = AvailableCopiesAnalysis(context.cfg)
+        formats = context.formats
+        analysis = AvailableCopiesAnalysis(context.cfg, formats)
         analysis.analyze()
         propagated = context.cfg.map_blocks(
             lambda block: _propagate_block(
-                block.statements, analysis.input_states[block.id]
+                block.statements, analysis.input_states[block.id], formats
             )
         )
-        program = Function(program.name, program.args, Body(propagated.rebuild()))
+        program = Function(
+            program.name, program.args, Body(propagated.rebuild()))
         context.rebuild_cfg(program)
         return program

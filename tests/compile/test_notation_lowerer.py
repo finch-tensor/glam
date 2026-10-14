@@ -12,12 +12,14 @@ from glam.ir.core_nodes import (
     Call,
     Einsum,
     Index,
+    Allocation,
     Literal,
 )
-from glam.passes.core_analyze.ftype_analysis import block_ftypes
-from glam.passes.core_analyze.reduction_init_analysis import statement_inits
-from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
+from glam.passes.core_normalize.remove_read_write_overlap import (
+    remove_read_write_overlap,
+)
 from glam.passes.core_optimize.loop_ordering import order_loops
+from glam.passes.utils import reduction_init
 
 A, D, G, X = Alias("A"), Alias("D"), Alias("G"), Alias("X")
 i, j = Index("i"), Index("j")
@@ -25,11 +27,18 @@ VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
 MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
-def _lower(*bodies, produces, arguments):
-    bodies = order_loops(remove_read_write_overlap(bodies))
-    types = {alias: ftype.element_type for alias, ftype in arguments.items()}
-    inits = statement_inits(bodies, types)
-    ftypes = block_ftypes(bodies, inits, arguments)
+def _lower(*bodies, produces, ftypes):
+    # A fresh alias has the ftype of the alias it replaces, and its creation
+    # is not part of the kernel block.
+    ftypes = dict(ftypes)
+    bodies = order_loops(
+        tuple(
+            body
+            for body in remove_read_write_overlap(bodies, ftypes)
+            if not isinstance(body, Allocation)
+        )
+    )
+    inits = tuple(reduction_init(body, ftypes) for body in bodies)
     function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
     slots = {
         stmt.rhs: stmt.lhs
@@ -63,7 +72,7 @@ def test_einsum_reading_its_alias_writes_a_fresh_tensor():
         Call(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
     )
     ftypes, function, alias_slots = _lower(
-        relax, produces=(D,), arguments={D: VECTOR, G: MATRIX}
+        relax, produces=(D,), ftypes={D: VECTOR, G: MATRIX}
     )
 
     (renamed,) = ftypes.keys() - {D, G}
@@ -86,7 +95,7 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
         Call(Literal(ffuncs.mul), (Access(D, (j,)), Access(A, (j,)))),
     )
     ftypes, function, alias_slots = _lower(
-        update, produces=(D,), arguments={D: VECTOR, A: VECTOR}
+        update, produces=(D,), ftypes={D: VECTOR, A: VECTOR}
     )
 
     (copy,) = ftypes.keys() - {D, A}
@@ -103,7 +112,7 @@ def test_in_place_update_of_a_defined_tensor_is_not_copied():
         Einsum(Literal(ffuncs.overwrite), X, (i,), Access(A, (i,))),
         Einsum(Literal(ffuncs.add), X, (i,), Access(A, (i,))),
         produces=(X,),
-        arguments={A: VECTOR},
+        ftypes={A: VECTOR, X: VECTOR},
     )
 
     assert ftypes.keys() == {A, X}
@@ -119,6 +128,9 @@ def test_executor_does_not_modify_its_arguments():
             A[j] += A[i] * G[i, j]
             return A
         end
+
+        A: Tensor(Dense(Element(0.0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
         """
     )
     A_arg = finch.asarray(np.array([1.0, 2.0]))
@@ -134,9 +146,13 @@ def test_executor_transposes_against_the_storage_order():
     executor = GlamExecutor(
         """
         function f(G)
+            B = Tensor(size(G, 1), size(G, 0))
             B[j, i] = G[i, j]
             return B
         end
+
+        G: Tensor(Dense(Dense(Element(0.0))))
+        B: Tensor(Dense(Dense(Element(0.0))))
         """
     )
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))

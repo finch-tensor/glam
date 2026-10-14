@@ -11,12 +11,14 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
+from glam.ir.formats import scalar
 
 
+# Each program finds the shortest paths from the node source.
 BELLMAN_FORD_STANDARD = """
-function bellman_ford_standard(G, n, max_iter, source)
-    D[i] = full(n[], Inf)
-    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+function bellman_ford_standard(G, source, max_iter)
+    D = Tensor(size(G, 0))
+    D[source[]] = 0.0
     t[] = 0
     while t[] < max_iter[]
         D[j] min= D[i] + G[i, j]
@@ -24,16 +26,26 @@ function bellman_ford_standard(G, n, max_iter, source)
     end
     return D
 end
+
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+max_iter: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
 """
 
 
 # BELLMAN_FORD_STANDARD as rewritten by the active set pass, so it can run
 # through the default pipeline.
 BELLMAN_FORD_AUTOMATIC_ACTIVESET = """
-function bellman_ford_activeset_pass(G, n, max_iter, source)
-    D[i] = full(n[], Inf)
-    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
+function bellman_ford_activeset_pass(G, source, max_iter)
+    D = Tensor(size(G, 0))
+    D[source[]] = 0.0
     t[] = 0
+    D_prev = Tensor(size(G, 0))
+    active = Tensor(size(G, 0))
+    active_result = Tensor(size(G, 0))
+    D_new = Tensor(size(G, 0))
     if t[] < max_iter[]
         D_prev[i] = D[i]
         D[j] min= D[i] + G[i, j]
@@ -49,60 +61,74 @@ function bellman_ford_activeset_pass(G, n, max_iter, source)
     end
     return D
 end
+
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+max_iter: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+D_prev: Tensor(Dense(Element(Inf)))
+active: Tensor(Dense(Element(Inf)))
+active_result: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
 """
 
 BELLMAN_FORD_MANUAL_ACTIVESET = """
-function bellman_ford_activeset(G, n, max_iter, source)
-    D[i] = full(n[], Inf)
-    D[i] = where(equal(arange(n[]), source[]), 0.0, D[i])
-    active_D[i] = full(n[], False)
-    active_D[i] = where(equal(arange(n[]), source[]), True, active_D[i])
-    active_sets_have_values[] = True
+function bellman_ford_activeset(G, source, max_iter)
+    D = Tensor(size(G, 0))
+    D[source[]] = 0.0
+    active_D = Tensor(size(G, 0))
+    active_D[source[]] = true
+    active_sets_have_values[] = true
     t[] = 0
+    D_old = Tensor(size(G, 0))
+    D_mask = Tensor(size(G, 0))
     while t[] < max_iter[] and active_sets_have_values[]
         D_old[i] = D[i]
         D_mask[j] min= where(active_D[i], D[i], Inf) + G[i, j]
         D[j] = min(D[j], D_mask[j])
         t[] = t[] + 1
         active_D[i] = D[i] != D_old[i]
-        active_sets_have_values[] = False
+        active_sets_have_values[] = false
         active_sets_have_values[] or= active_D[i]
     end
     return D
 end
+
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+max_iter: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+active_D: Tensor(Dense(Element(false)))
+D_old: Tensor(Dense(Element(Inf)))
+D_mask: Tensor(Dense(Element(Inf)))
+active_sets_have_values: Scalar(false)
 """
 
 
-def bellman_ford_standard(G, n, max_iter, source=0):
+def bellman_ford_standard(G, source, max_iter):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD)
-    return executor(
-        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
-    )
+    return executor(G, scalar(source), scalar(max_iter))
 
 
-def bellman_ford_standard_opt(G, n, max_iter, source=0):
+def bellman_ford_standard_opt(G, source, max_iter):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD, optimize=True)
-    return executor(
-        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
-    )
+    return executor(G, scalar(source), scalar(max_iter))
 
 
-def bellman_ford_activeset_pass(G, n, max_iter, source=0):
+def bellman_ford_activeset_pass(G, source, max_iter):
     """Run the GLAM program the active set pass produces for Bellman-Ford."""
     executor = GlamExecutor(BELLMAN_FORD_AUTOMATIC_ACTIVESET)
-    return executor(
-        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
-    )
+    return executor(G, scalar(source), scalar(max_iter))
 
 
-def bellman_ford_activeset(G, n, max_iter, source=0):
+def bellman_ford_activeset(G, source, max_iter):
     """Run the parsed GLAM active-set Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_MANUAL_ACTIVESET)
-    return executor(
-        G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source)
-    )
+    return executor(G, scalar(source), scalar(max_iter))
 
 
 def load_bcsstk15():
@@ -140,19 +166,18 @@ def dump_kernels(executor, out_dir):
     """Write the Finch Julia kernel of every kernel block the executor compiled."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for c, compiled in enumerate(executor.compiled_cache.values()):
-        for k, block in enumerate(kernels(compiled)):
-            arguments = ", ".join(
-                f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
-            )
-            produced = ", ".join(str(alias) for alias in block.produced)
-            header = (
-                f"# compiled program {c}, block kernel {k}\n"
-                f"# arguments: {arguments}\n"
-                f"# produces: {produced}\n\n"
-            )
-            path = out_dir / f"program{c}_block{k:02d}.jl"
-            path.write_text(header + block.kernel.jl_code)
+    for k, block in enumerate(kernels(executor.compiled)):
+        arguments = ", ".join(
+            f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
+        )
+        produced = ", ".join(str(alias) for alias in block.produced)
+        header = (
+            f"# block kernel {k}\n"
+            f"# arguments: {arguments}\n"
+            f"# produces: {produced}\n\n"
+        )
+        path = out_dir / f"block{k:02d}.jl"
+        path.write_text(header + block.kernel.jl_code)
     print(f"  Dumped Finch Julia kernels to {out_dir}")
 
 
@@ -161,9 +186,8 @@ def benchmark_variant(
     kernel,
     program,
     G,
-    n,
-    max_iter,
     source,
+    max_iter,
     kernel_dump_dir=None,
     optimize=False,
 ):
@@ -174,14 +198,14 @@ def benchmark_variant(
 
     # Warmup / JIT compilation.
     t0 = time.perf_counter()
-    result = ft.to_numpy(kernel(G, n, max_iter, source=source))
+    result = ft.to_numpy(kernel(G, source, max_iter))
     jit_time = (time.perf_counter() - t0) * 1000.0
     print(f"  First run (parse + JIT + execution): {jit_time:.2f} ms")
 
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    args = (G, ft.Scalar(n), ft.ConstantScalar(max_iter), ft.ConstantScalar(source))
+    args = (G, scalar(source), scalar(max_iter))
     executor(*args)
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
@@ -228,9 +252,8 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_standard,
         BELLMAN_FORD_STANDARD,
         G,
-        n,
-        converge_iters,
         source,
+        converge_iters,
         kernel_dump_dir=dump_dir("standard"),
     )
     arr_glam_opt, mean_opt = benchmark_variant(
@@ -238,9 +261,8 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_standard_opt,
         BELLMAN_FORD_STANDARD,
         G,
-        n,
-        converge_iters,
         source,
+        converge_iters,
         optimize=True,
         kernel_dump_dir=dump_dir("standard_opt"),
     )
@@ -249,9 +271,8 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_activeset_pass,
         BELLMAN_FORD_AUTOMATIC_ACTIVESET,
         G,
-        n,
-        converge_iters,
         source,
+        converge_iters,
         kernel_dump_dir=dump_dir("activeset_pass"),
     )
     arr_glam_active, mean_active = benchmark_variant(
@@ -259,9 +280,8 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_activeset,
         BELLMAN_FORD_MANUAL_ACTIVESET,
         G,
-        n,
-        converge_iters,
         source,
+        converge_iters,
         kernel_dump_dir=dump_dir("activeset"),
     )
 

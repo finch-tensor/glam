@@ -6,23 +6,21 @@ from typing import Any
 
 from finch.algebra import TensorFType, ffuncs
 
-from ...ir.core_nodes import Access, Alias, Einsum, Literal
-from ...passes.utils import block_arguments, expression_reads
+from ...ir.core_nodes import Access, Alias, Einsum, IndexAssign, Literal
+from ...passes.utils import Statements, block_arguments, statement_reads
 
 
-def aliases(statement: Einsum) -> set[Alias]:
+def aliases(statement: Einsum | IndexAssign) -> set[Alias]:
     """The aliases statement writes or reads."""
-    return {statement.tns, *expression_reads(statement.arg)}
+    return {statement.tns, *statement_reads(statement)}
 
 
 def remove_trailing_copies(
-    statements: tuple[Einsum, ...],
+    statements: Statements,
     inits: tuple[Any, ...],
     produces: tuple[Alias, ...],
     ftypes: dict[Alias, TensorFType],
-) -> tuple[
-    tuple[Einsum, ...], tuple[Any, ...], tuple[Alias, ...], dict[Alias, TensorFType]
-]:
+) -> tuple[Statements, tuple[Any, ...], tuple[Alias, ...], dict[Alias, TensorFType]]:
     """Drop the copies X[i...] = Y[i...] into produced aliases X after which
     neither X nor Y is touched, and return Y in place of X. This specifically
     happens as a result of the RemoveReadWriteOverlapPass. We choose to perform
@@ -51,9 +49,7 @@ def remove_trailing_copies(
                 dropped.add(k)
                 continue
         written.add(statement.tns)
-        read.update(aliases(statement) - {statement.tns})
-        if statement.is_inplace:
-            read.add(statement.tns)
+        read.update(statement_reads(statement))
     kept = [k for k in range(len(statements)) if k not in dropped]
     statements = tuple(statements[k] for k in kept)
     # A forwarded copy's destination the block no longer uses is not an

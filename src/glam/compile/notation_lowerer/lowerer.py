@@ -19,17 +19,21 @@ from ...ir.core_nodes import (
     Expression,
     Function,
     Index,
+    IndexAssign,
     Literal,
 )
 from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
 from ...passes.utils import (
+    Statements,
     block_arguments,
     expression_accesses,
     expression_reads,
     get_op_from_einsum,
+    reduction_init,
     shape_vars,
+    statement_reads,
 )
 from .short_circuit import (
     is_short_circuit_eligible,
@@ -106,6 +110,9 @@ class NotationLowerer:
                 )
             case Literal(val):
                 return ntn.Literal(val)
+            case Alias():
+                # A tensor passed whole to a call, such as size.
+                return self.slots[ex]
             case _:
                 raise NotImplementedError(
                     f"Cannot lower {type(ex).__name__} to a pointwise expression"
@@ -208,9 +215,32 @@ class NotationLowerer:
             )
         return self._loops(order, loops, dims, body, masks)
 
-    def _lower_statement(
-        self, statement: Einsum, init: Any
+    def _lower_index_assign(
+        self, statement: IndexAssign
     ) -> tuple[ntn.NotationStatement, ...]:
+        """Overwrite the tensor at the position of statement, outside of any
+        loop."""
+        alias = statement.tns
+        op = ntn.Literal(ffuncs.overwrite)
+        freezes = tuple(
+            stmt
+            for read in statement_reads(statement)
+            if read != alias
+            for stmt in self._freeze(read)
+        )
+        out = ntn.Access(
+            self.slots[alias],
+            ntn.Update(op),
+            tuple(self._pointwise(idx, {}) for idx in statement.idxs),
+        )
+        val = self._pointwise(statement.val, {})
+        return (*freezes, *self._thaw(alias, op), ntn.Increment(out, val))
+
+    def _lower_statement(
+        self, statement: Einsum | IndexAssign, init: Any
+    ) -> tuple[ntn.NotationStatement, ...]:
+        if isinstance(statement, IndexAssign):
+            return self._lower_index_assign(statement)
         alias = statement.tns
         op = ntn.Literal(get_op_from_einsum(statement, init, self.ftypes))
         if statement.is_inplace:
@@ -231,7 +261,7 @@ class NotationLowerer:
 
     def lower_block(
         self,
-        block: tuple[Einsum, ...],
+        block: Statements,
         produces: tuple[Alias, ...],
         ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],
@@ -297,25 +327,33 @@ class NotationLowerer:
         self,
         program: Function,
         live_out: dict[str, frozenset[Alias]],
-        block_ftypes: dict[str, dict[Alias, TensorFType]],
-        block_inits: dict[str, tuple[Any, ...]],
+        ftypes: dict[Alias, TensorFType],
     ) -> dict[str, NotationKernel]:
+        """Lower each kernel block, given the aliases live at its end and the
+        ftype of each alias."""
         kernels: dict[str, NotationKernel] = {}
         for block in CoreCFGBuilder.build(program).blocks.values():
             if not CoreCFGBuilder.is_kernel_block(block):
                 continue
             produces = tuple(sorted(live_out[block.id], key=lambda alias: alias.name))
-            ftypes = block_ftypes[block.id]
-            statements, inits, returns, ftypes = remove_trailing_copies(
-                tuple(block.statements), block_inits[block.id], produces, ftypes
+            statements = tuple(block.statements)
+            # The block's arguments come first, then the aliases it defines.
+            aliases = dict.fromkeys(
+                (*block_arguments(statements, produces), *(s.tns for s in statements))
+            )
+            statements, inits, returns, block_ftypes = remove_trailing_copies(
+                statements,
+                tuple(reduction_init(s, ftypes) for s in statements),
+                produces,
+                {alias: ftypes[alias] for alias in aliases},
             )
             live_args = block_arguments(statements, returns)
-            function = self.lower_block(statements, returns, ftypes, inits)
+            function = self.lower_block(statements, returns, block_ftypes, inits)
             dims = shape_vars(
-                statements, {alias: ftypes[alias] for alias in live_args}
+                statements, {alias: block_ftypes[alias] for alias in live_args}
             )
             # Short-circuit scalars are kernel arguments the block never reads.
-            dims |= {alias: () for alias in self.ftypes.keys() - ftypes.keys()}
+            dims |= {alias: () for alias in self.ftypes.keys() - block_ftypes.keys()}
             kernels[block.id] = NotationKernel(
                 function, dict(self.ftypes), live_args, produces, dims
             )

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Generic, TypeVar
 
-from ..ir.core_nodes import Function
+from finch.tensor import FiberTensorFType
+
+from ..ir.core_nodes import Alias, Function
 from .cfg_builder import CoreCFGBuilder, StructuredCFG
 
 P = TypeVar("P")
@@ -32,11 +34,18 @@ class PassContext:
 
 class GlamPassContext(PassContext):
     """The context of a pipeline over a Glam IR program, which also holds
-    the program's CFG."""
+    the program's CFG and the format of each tensor argument and created
+    tensor. Passes which add tensors record their formats."""
 
-    def __init__(self, program: Function, args: tuple[Any, ...] | None = None):
+    def __init__(
+        self,
+        program: Function,
+        formats: Mapping[Alias, FiberTensorFType],
+        args: tuple[Any, ...] | None = None,
+    ):
         super().__init__(args)
         self._cfg = CoreCFGBuilder.build(program)
+        self.formats = dict(formats)
 
     @property
     def cfg(self) -> StructuredCFG:

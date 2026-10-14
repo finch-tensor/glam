@@ -1,5 +1,5 @@
 from glam.passes.cfg_builder import CoreCFGBuilder
-from glam.frontend.lark.parser import GlamParser, glam_operations
+from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Body,
     Break,
@@ -7,15 +7,17 @@ from glam.ir.core_nodes import (
     Continue,
     Einsum,
     Function,
+    IndexAssign,
+    Allocation,
     Return,
 )
 
 
 def test_cfg_builder_models_control_flow():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
-        function relax(A, B, N)
-            while A[] < N[]
+        function relax(A, B, M, N)
+            while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
                     continue
@@ -25,6 +27,11 @@ def test_cfg_builder_models_control_flow():
             end
             return B
         end
+
+        A: Tensor(Dense(Element(0.0)))
+        B: Tensor(Dense(Element(0.0)))
+        M: Scalar(0)
+        N: Scalar(0)
         """
     )
 
@@ -63,39 +70,49 @@ def test_cfg_builder_models_control_flow():
     assert all(len(block.statements) == 1 for block in condition_blocks)
 
 
-def test_cfg_builder_isolates_eager_only_einsums():
-    function = GlamParser().parse_glam(
+def test_cfg_builder_isolates_initializations_but_not_index_assignments():
+    function, _ = GlamParser().parse_glam(
         """
-        function f(A, n)
+        function f(A)
+            before = Tensor(size(A, 0))
             before[i] = A[i]
-            indices[i] = arange(n[])
-            after[i] = before[i] + indices[i]
+            after = Tensor(size(A, 0))
+            after[0] = 1.0
+            after[i] = before[i] + after[i]
             return after
         end
+
+        A: Tensor(Dense(Element(0.0)))
+        before: Tensor(Dense(Element(0.0)))
+        after: Tensor(Dense(Element(0.0)))
         """
     )
 
     cfg = CoreCFGBuilder.build(function)
-    eager_block = next(
+    isolated = [
         block
         for block in cfg.blocks.values()
-        if len(block.statements) == 1
-        and isinstance(block.statements[0], Einsum)
-        and isinstance(block.statements[0].arg, Call)
-        and block.statements[0].arg.op.val is glam_operations["arange"]
-    )
+        if any(isinstance(statement, Allocation) for statement in block.statements)
+    ]
 
-    assert eager_block.predecessors
-    assert eager_block.successors
-    assert all(
-        not any(
-            isinstance(statement, Einsum)
-            and isinstance(statement.arg, Call)
-            and statement.arg.op.val is glam_operations["arange"]
-            for statement in block.statements
-        )
-        for block in (*eager_block.predecessors, *eager_block.successors)
-    )
+    assert len(isolated) == 2
+    for block in isolated:
+        assert len(block.statements) == 1
+        assert block.predecessors
+        assert block.successors
+        assert not CoreCFGBuilder.is_kernel_block(block)
+
+    # The index assignment joins the Einsum after it in one kernel block.
+    (assign_block,) = [
+        block
+        for block in cfg.blocks.values()
+        if any(isinstance(statement, IndexAssign) for statement in block.statements)
+    ]
+    assert [type(statement) for statement in assign_block.statements] == [
+        IndexAssign,
+        Einsum,
+    ]
+    assert CoreCFGBuilder.is_kernel_block(assign_block)
 
 
 def _kernel_blocks(function):
@@ -108,28 +125,38 @@ def _kernel_blocks(function):
 
 
 def test_einsums_of_a_basic_block_form_one_kernel_block():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(A, G)
+            C = Tensor(size(A, 0))
+            D = Tensor(size(G, 1))
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D
         end
+
+        A: Tensor(Dense(Element(0.0)))
+        G: Tensor(Dense(Dense(Element(0.0))))
+        C: Tensor(Dense(Element(0.0)))
+        D: Tensor(Dense(Element(Inf)))
         """
     )
 
-    define_c, define_d, _ = function.body.bodies
+    _, _, define_c, define_d, _ = function.body.bodies
     assert _kernel_blocks(function) == [[define_c, define_d]]
 
 
-def test_eager_einsums_are_not_in_kernel_blocks():
-    function = GlamParser().parse_glam(
+def test_initializations_are_not_in_kernel_blocks():
+    function, _ = GlamParser().parse_glam(
         """
-        function f(A, n)
-            values[i] = arange(n[])
-            result[i] = values[i] + A[i]
+        function f(A)
+            result = Tensor(size(A, 0))
+            result[i] = A[i]
             return result
         end
+
+        A: Tensor(Dense(Element(0.0)))
+        result: Tensor(Dense(Element(0.0)))
         """
     )
 
@@ -138,7 +165,7 @@ def test_eager_einsums_are_not_in_kernel_blocks():
 
 
 def test_control_flow_splits_kernel_blocks():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(n, flag)
             t[] = 0
@@ -152,6 +179,10 @@ def test_control_flow_splits_kernel_blocks():
             end
             return t
         end
+
+        n: Scalar(0)
+        flag: Scalar(false)
+        t: Scalar(0)
         """
     )
 
@@ -162,7 +193,7 @@ def test_control_flow_splits_kernel_blocks():
 
 
 def test_rebuilding_the_program_from_its_cfg_gives_the_program():
-    function = GlamParser().parse_glam(
+    function, _ = GlamParser().parse_glam(
         """
         function f(n, flag)
             t[] = 0
@@ -177,9 +208,15 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
                     break
                 end
             end
-            values[i] = arange(n[])
+            values = Tensor(n[])
+            values[0] = 1
             return t
         end
+
+        n: Scalar(0)
+        flag: Scalar(false)
+        t: Scalar(0)
+        values: Tensor(Dense(Element(0)))
         """
     )
 

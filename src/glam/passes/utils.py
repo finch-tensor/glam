@@ -1,5 +1,5 @@
-"""Helpers shared by the passes: indices, element types, fills, and shapes of
-Einsums and their expressions, and helpers for rewriting kernel blocks."""
+"""Helpers shared by the passes: indices, reduction inits, and shapes
+of Einsums and their expressions, and helpers for rewriting kernel blocks."""
 
 from __future__ import annotations
 
@@ -7,17 +7,18 @@ from collections.abc import Callable, Iterable, Mapping, Set
 from typing import Any, TypeVar
 
 from finch.algebra import (
-    AbstractFill,
     FType,
     TensorFType,
-    apply_fill,
-    as_fill,
-    ffuncs,
     ftype,
-    is_dynamic,
-    promote_type,
     return_type,
+    ffuncs,
+    init_value,
+    is_dynamic,
+    np_dtype,
+    promote_type,
 )
+from finch.compile import size
+from finch.tensor import FiberTensorFType
 
 from ..ir.core_nodes import (
     Access,
@@ -26,9 +27,12 @@ from ..ir.core_nodes import (
     Einsum,
     Expression,
     Index,
+    IndexAssign,
+    Allocation,
     Literal,
+    Node,
 )
-from ..ir.glam_op import EagerGlamOp
+from ..ir.formats import fiber_ftype
 
 T = TypeVar("T")
 
@@ -36,7 +40,7 @@ T = TypeVar("T")
 def expression_idxs(expression: Expression) -> tuple[Index, ...]:
     """The indices of expression, in order of first appearance."""
     match expression:
-        case Literal():
+        case Literal() | Alias():
             return ()
         case Access(_, idxs):
             if not all(isinstance(idx, Index) for idx in idxs):
@@ -64,6 +68,8 @@ def expression_reads(expression: Expression) -> tuple[Alias, ...]:
     match expression:
         case Access(tns, _):
             return (tns,)
+        case Alias():
+            return (expression,)
         case Call(_, args):
             return tuple(
                 dict.fromkeys(alias for arg in args for alias in expression_reads(arg))
@@ -83,19 +89,28 @@ def expression_accesses(expression: Expression) -> list[Access]:
             return []
 
 
+def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
+    """The aliases statement reads, in order of first appearance. In-place
+    updates and index assignments read the alias they write."""
+    match statement:
+        case IndexAssign(tns, idxs, val):
+            reads = (alias for arg in (*idxs, val) for alias in expression_reads(arg))
+            return tuple(dict.fromkeys((tns, *reads)))
+        case Einsum(_, tns, _, arg) if statement.is_inplace:
+            return tuple(dict.fromkeys((tns, *expression_reads(arg))))
+        case Einsum(_, _, _, arg):
+            return expression_reads(arg)
+
+
 def block_arguments(
-    statements: Iterable[Einsum], produces: Iterable[Alias]
+    statements: Iterable[Einsum | IndexAssign], produces: Iterable[Alias]
 ) -> tuple[Alias, ...]:
     """The aliases statements read before defining them, followed by the
     aliases in produces which they don't define."""
     defined: set[Alias] = set()
     arguments: dict[Alias, None] = {}
     for body in statements:
-        # An in-place update reads the alias it updates.
-        reads = expression_reads(body.arg)
-        if body.is_inplace:
-            reads = (body.tns, *reads)
-        for alias in reads:
+        for alias in statement_reads(body):
             if alias not in defined:
                 arguments.setdefault(alias)
         defined.add(body.tns)
@@ -112,54 +127,44 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             return ftype(value)
         case Access(tns, _):
             return types[tns]
+        case Alias():
+            return types[expression]
         case Call(Literal(op), args):
-            arg_types = tuple(element_type(arg, types) for arg in args)
-            if isinstance(op, EagerGlamOp):
-                return op.element_type(arg_types)
-            return return_type(op.ftype, *arg_types)
+            return return_type(op.ftype, *(element_type(arg, types) for arg in args))
         case _:
             raise NotImplementedError(
                 f"Cannot infer the type of {type(expression).__name__}"
             )
 
 
-def _reduce_fill(op: Any, init: Any, arg_fill: Any) -> Any:
-    init = as_fill(init)
-    # An overwrite reduction's background is the argument's background when
-    # the init is not compile-time data.
-    if is_dynamic(init) and op is ffuncs.overwrite:
-        return arg_fill
-    return init
+def scalar_format(
+    expression: Expression, formats: Mapping[Alias, TensorFType]
+) -> FiberTensorFType:
+    """The format of a scalar which expression defines, filled with zero of
+    the element type of expression."""
+    types = {alias: fmt.element_type for alias, fmt in formats.items()}
+    return fiber_ftype((), np_dtype(element_type(expression, types)).type(0))
 
 
-def _expression_fill(expression: Expression, fills: Mapping[Alias, Any]) -> Any:
-    """The fill of expression, given the fills of aliases."""
-    match expression:
-        case Literal(value):
-            return value
-        case Access(tns, _):
-            return fills[tns]
-        case Call(Literal(op), args):
-            return apply_fill(op, *(_expression_fill(arg, fills) for arg in args))
-        case _:
-            raise NotImplementedError(
-                f"Cannot infer the fill of {type(expression).__name__}"
-            )
+def reduction_init(
+    statement: Einsum | IndexAssign, ftypes: Mapping[Alias, TensorFType]
+) -> Any:
+    """The init of a reducing Einsum, the identity of its op for the element
+    type of the alias it writes, and None for the other statements."""
+    if (
+        isinstance(statement, IndexAssign)
+        or statement.is_inplace
+        or not reduced_idxs(statement)
+    ):
+        return None
+    return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
 
 
-def statement_fill(
-    statement: Einsum, init: Any, fills: Mapping[Alias, Any]
-) -> AbstractFill:
-    """The fill of the alias statement writes; init is the init of a reducing
-    Einsum."""
-    arg_fill = _expression_fill(statement.arg, fills)
-    match statement:
-        case Einsum(Literal(op), tns, _, _) if statement.is_inplace:
-            return as_fill(_reduce_fill(op, fills[tns], arg_fill))
-        case Einsum(Literal(op), _, _, _) if init is not None:
-            return as_fill(_reduce_fill(op, init, arg_fill))
-        case _:
-            return as_fill(arg_fill)
+def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
+    """Create tns with the shape of source, which has ndim dimensions."""
+    return Allocation(
+        tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
+    )
 
 
 def get_op_from_einsum(
@@ -216,7 +221,7 @@ def merge_dim_type(d1: FType | None, d2: FType | None) -> FType | None:
 
 
 def shape_vars(
-    bodies: Iterable[Einsum], arguments: Mapping[Alias, TensorFType]
+    bodies: Iterable[Einsum | IndexAssign], arguments: Mapping[Alias, TensorFType]
 ) -> dict[Alias, tuple[Index | None, ...]]:
     """Name the dimensions of the arguments and of the aliases bodies define,
     so dimensions which must be equal share a name. Dimensions which may be
@@ -244,6 +249,9 @@ def shape_vars(
         return dim1
 
     for body in bodies:
+        # An index assignment writes a tensor whose shape is already known.
+        if isinstance(body, IndexAssign):
+            continue
         dims = statement_dims(body, merge, dim_bindings)
         if body.tns in dim_bindings:
             for dim1, dim2 in zip(dims, dim_bindings[body.tns], strict=True):
@@ -267,7 +275,7 @@ def shape_vars(
 
 
 # The statements of a kernel block.
-Statements = tuple[Einsum, ...]
+Statements = tuple[Einsum | IndexAssign, ...]
 
 
 def _accesses(expression: Expression, alias: Alias) -> list[Access]:
@@ -292,8 +300,15 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
         return None
     uses: list[int] = []
     for m, body in enumerate(bodies):
-        if m != k:
-            uses += [m] * (len(_accesses(body.arg, alias)) + (body.tns == alias))
+        if m == k:
+            continue
+        if isinstance(body, IndexAssign):
+            # An index assignment reads only scalars, so nothing is inlined
+            # into it.
+            if alias in statement_reads(body):
+                return None
+            continue
+        uses += [m] * (len(_accesses(body.arg, alias)) + (body.tns == alias))
     match uses:
         case [m] if m > k and bodies[m].tns != alias:
             pass

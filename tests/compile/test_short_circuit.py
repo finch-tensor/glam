@@ -8,11 +8,10 @@ from finch.tensor import ShortCircuitScalarFType
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Literal
-from glam.passes.core_analyze.ftype_analysis import block_ftypes
-from glam.passes.core_analyze.reduction_init_analysis import statement_inits
+from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 from glam.passes.core_optimize.loop_ordering import order_loops
+from glam.passes.utils import reduction_init
 
 A, X, Y = Alias("A"), Alias("X"), Alias("Y")
 i, j = Index("i"), Index("j")
@@ -20,11 +19,17 @@ BOOL_VECTOR = finch.asarray(np.array([True, False])).ftype
 BOOL_MATRIX = finch.asarray(np.ones((2, 2), dtype=bool)).ftype
 
 
-def _lower(*bodies, produces, arguments):
-    bodies = order_loops(remove_read_write_overlap(bodies))
-    types = {alias: ftype.element_type for alias, ftype in arguments.items()}
-    inits = statement_inits(bodies, types)
-    ftypes = block_ftypes(bodies, inits, arguments)
+def _lower(*bodies, produces, ftypes):
+    # The creations of fresh aliases are not part of the kernel block.
+    ftypes = dict(ftypes)
+    bodies = order_loops(
+        tuple(
+            body
+            for body in remove_read_write_overlap(bodies, ftypes)
+            if not isinstance(body, Allocation)
+        )
+    )
+    inits = tuple(reduction_init(body, ftypes) for body in bodies)
     return NotationLowerer().lower_block(bodies, produces, ftypes, inits)
 
 
@@ -48,7 +53,7 @@ def test_reduction_accumulates_in_a_scalar_reset_inside_the_output_loop():
     function = _lower(
         _reduce(j, i),
         produces=(Y,),
-        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     (scalar,) = _scalars(function)
@@ -75,7 +80,7 @@ def test_reduction_with_an_outer_reduced_loop_is_not_short_circuited():
     function = _lower(
         _reduce(i, j),
         produces=(Y,),
-        arguments={X: BOOL_VECTOR, A: BOOL_MATRIX},
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
     assert _scalars(function) == []
@@ -89,9 +94,15 @@ def test_short_circuited_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A, V)
+            Y = Tensor(size(X, 0))
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
+
+        X: Tensor(Dense(Element(false)))
+        A: Tensor(Dense(SparseList(Element(false))))
+        V: Tensor(Dense(Element(false)))
+        Y: Tensor(Dense(Element(false)))
         """
     )
     rng = np.random.default_rng(0)

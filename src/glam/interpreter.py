@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import Tensor
+from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
 from .backend.runtime import JL_RUNTIME
@@ -13,9 +14,9 @@ from .ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
-    EagerStatement,
     Function,
     IfElse,
+    Initialize,
     OpaqueFinchKernel,
     Return,
     Scalar,
@@ -38,11 +39,11 @@ class _Continue:
 
 
 class GlamInterpreter:
-    """Evaluate Glam Assembly: control flow, eager statements, and compiled
+    """Evaluate Glam Assembly: control flow, initializations, and compiled
     kernels."""
 
     def __init__(self, runtime: DefaultFinchJLRuntime = JL_RUNTIME):
-        # The runtime eager results are released to.
+        # The runtime initialized tensors are released to.
         self.runtime = runtime
 
     @staticmethod
@@ -55,6 +56,13 @@ class GlamInterpreter:
                 if scalar not in bindings:
                     raise ValueError(f"{name} must be a bound scalar")
                 return bindings[scalar].item()
+
+    def _initialize(self, node: Initialize, bindings: dict[Alias, Tensor]) -> None:
+        shape = tuple(int(self._value(arg, bindings)) for arg in node.args)
+        raw = tensor_to_jl(node.ftype.construct(shape))
+        bindings[node.tns] = JuliaOwnedTensor(
+            node.ftype, shape, self.runtime.release, raw, False
+        )
 
     @staticmethod
     def _materialize_unallocated_tensors(
@@ -130,9 +138,8 @@ class GlamInterpreter:
                         break
             case OpaqueFinchKernel():
                 self._evaluate_kernel(node, bindings)
-            case EagerStatement(alias, op, args, expected_fill):
-                arguments = tuple(self._value(arg, bindings) for arg in args)
-                bindings[alias] = op.evaluate(arguments, expected_fill, self.runtime)
+            case Initialize():
+                self._initialize(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:

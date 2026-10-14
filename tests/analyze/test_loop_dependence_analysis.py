@@ -8,8 +8,8 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 def _loop_dependence(source: str):
-    function = GlamParser().parse_glam(source)
-    context = GlamPassContext(function)
+    function, formats = GlamParser().parse_glam(source)
+    context = GlamPassContext(function, formats)
     pipeline = (LoopAnalysisPass(), LoopDependenceAnalysisPass())
     assert run_pipeline(pipeline, function, context) is function
     return function, context.get_result(LoopDependenceAnalysisPass)
@@ -19,6 +19,8 @@ def test_loop_dependent_args_of_nested_loops():
     function, info = _loop_dependence(
         """
         function f(A, B, N)
+            C[] = 0
+            D[] = 0
             C[] = A[]
             while C[] < N[]
                 D[] = C[] + B[]
@@ -29,9 +31,15 @@ def test_loop_dependent_args_of_nested_loops():
             end
             return C
         end
+
+        A: Scalar(0)
+        B: Scalar(0)
+        N: Scalar(0)
+        C: Scalar(0)
+        D: Scalar(0)
         """
     )
-    before, outer = function.body.bodies[:2]
+    before, outer = function.body.bodies[2:4]
     assert isinstance(before, Einsum) and isinstance(outer, While)
     outer_stmt, inner, _ = outer.bodies
     assert isinstance(inner, While)

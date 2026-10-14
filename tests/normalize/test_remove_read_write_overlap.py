@@ -3,8 +3,11 @@ from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser
 from glam.ir import core_nodes as glm
 from glam.passes.core_normalize.remove_read_write_overlap import (
+    RemoveReadWriteOverlapPass,
     remove_read_write_overlap,
 )
+from glam.passes.passes import GlamPassContext
+from finch.compile import size
 
 i, j = glm.Index("i"), glm.Index("j")
 A, D, X = glm.Alias("A"), glm.Alias("D"), glm.Alias("X")
@@ -12,17 +15,32 @@ OVERWRITE = glm.Literal(ffuncs.overwrite)
 
 
 def _block(statements: str):
-    """The statements of a kernel block, which may read A, D, and G."""
-    function = GlamParser().parse_glam(f"function f(A, D, G)\n{statements}\nend")
-    return function.body.bodies
+    """The statements of a kernel block, which may read A, D, G and t, and the
+    formats of the function."""
+    function, formats = _function(statements)
+    return function.body.bodies, formats
+
+
+def _function(statements: str):
+    """The function of statements, and its formats."""
+    return GlamParser().parse_glam(
+        f"function f(A, D, G)\n{statements}\nend\n"
+        "A: Tensor(Dense(Element(0.0)))\n"
+        "D: Tensor(Dense(Element(Inf)))\n"
+        "G: Tensor(Dense(SparseList(Element(Inf))))\n"
+        "t: Scalar(0)"
+    )
 
 
 def test_einsum_reading_its_alias_writes_a_fresh_alias():
-    (relax,) = _block("D[j] min= D[i] + G[i, j]")
-    renamed_relax, copy_back = remove_read_write_overlap((relax,))
+    (relax,), formats = _block("D[j] min= D[i] + G[i, j]")
+    create, renamed_relax, copy_back = remove_read_write_overlap((relax,), formats)
 
     fresh = renamed_relax.tns
     assert fresh != D
+    # The fresh alias is created in the format of D right above its write.
+    assert create == glm.Allocation(fresh, (glm.Call(glm.Literal(size), (D, glm.Literal(0))),))
+    assert formats[fresh] == formats[D]
     assert renamed_relax == glm.Einsum(relax.op, fresh, (j,), relax.arg)
     assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))
 
@@ -31,9 +49,13 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
     update = glm.Einsum(
         glm.Literal(ffuncs.add), D, (i,), glm.Access(D, (i,))
     )
-    copy, renamed_update, copy_back = remove_read_write_overlap((update,))
+    _, formats = _block("")
+    create, copy, renamed_update, copy_back = remove_read_write_overlap(
+        (update,), formats
+    )
 
     fresh = copy.tns
+    assert create.tns == fresh
     assert copy == glm.Einsum(OVERWRITE, fresh, (i,), glm.Access(D, (i,)))
     assert renamed_update == glm.Einsum(update.op, fresh, (i,), update.arg)
     assert copy_back == glm.Einsum(OVERWRITE, D, (i,), glm.Access(fresh, (i,)))
@@ -45,4 +67,30 @@ def test_statements_not_reading_their_alias_are_unchanged():
         glm.Einsum(glm.Literal(ffuncs.add), X, (i,), glm.Access(A, (i,))),
         glm.Einsum(OVERWRITE, D, (i,), glm.Access(X, (i,))),
     )
-    assert remove_read_write_overlap(block) == block
+    _, formats = _block("")
+    assert remove_read_write_overlap(block, formats) == list(block)
+
+
+def test_pass_creates_fresh_aliases_right_above_their_writes():
+    function, formats = _function("D[j] min= D[i] + G[i, j]\nreturn D")
+    context = GlamPassContext(function, formats)
+    rewritten = RemoveReadWriteOverlapPass().run(function, context)
+
+    initialize, relax, copy_back, _ = rewritten.body.bodies
+    fresh = relax.tns
+    assert initialize == glm.Allocation(fresh, (glm.Call(glm.Literal(size), (D, glm.Literal(0))),))
+    # The fresh alias has the format of the alias it replaces.
+    assert context.formats[fresh] == context.formats[D]
+    assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))
+
+
+def test_pass_creates_fresh_aliases_inside_loops():
+    function, formats = _function(
+        "t[] = 0\nwhile t[] < 3\nD[j] min= D[i] + G[i, j]\nt[] = t[] + 1\nend\nreturn D"
+    )
+    context = GlamPassContext(function, formats)
+    rewritten = RemoveReadWriteOverlapPass().run(function, context)
+
+    loop = next(b for b in rewritten.body.bodies if isinstance(b, glm.While))
+    initialize, relax, *_ = loop.bodies
+    assert isinstance(initialize, glm.Allocation) and initialize.tns == relax.tns

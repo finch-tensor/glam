@@ -9,6 +9,8 @@ from ...ir.core_nodes import (
     Einsum,
     Expression,
     Function,
+    IndexAssign,
+    Allocation,
     Node,
     Return,
 )
@@ -26,6 +28,8 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
             return {
                 variable for arg in args for variable in get_variables_in_expr(arg)
             }
+        case Alias():
+            return {expression}
         case _:
             return set()
 
@@ -37,6 +41,12 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return {tns} | get_variables_in_expr(arg)
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)
+        case Allocation(_, args):
+            return {variable for arg in args for variable in get_variables_in_expr(arg)}
+        case IndexAssign(tns, idxs, val):
+            return {tns} | {
+                variable for arg in (*idxs, val) for variable in get_variables_in_expr(arg)
+            }
         case Return(args):
             return set(args)
         case Expression():
@@ -48,7 +58,7 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
 def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases defined by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, _):
+        case Einsum(_, tns, _, _) | Allocation(tns, _) | IndexAssign(tns, _, _):
             return {tns}
         case _:
             return set()

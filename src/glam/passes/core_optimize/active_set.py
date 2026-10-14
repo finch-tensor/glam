@@ -25,6 +25,11 @@ Then in block B2 we actually introduce active sets:
     A_new[out] f= g(where(active_result[out] != val1, val2, val1), args...)
     A_merged[out] = where(active_result[out] != val1, A_new[out], A[out])
     A[out] = A_merged[out]
+
+The aliases the rewrite introduces are created right above the statements
+which write them: X_prev in the format of X in B1, active in the format of X
+filled with val1, and active_result, A_new and A_merged in the format of A
+in B2. TensorAllocCodeMotion moves the allocations in B2 out of the loop.
 """
 
 from __future__ import annotations
@@ -32,6 +37,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
+import numpy as np
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
@@ -43,16 +49,19 @@ from ...ir.core_nodes import (
     Einsum,
     Function,
     IfElse,
+    Allocation,
     Literal,
     Node,
     While,
 )
+from ...ir.formats import with_fill
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
 from ..passes import Pass, GlamPassContext
+from ..utils import create_like
 
 
 @dataclass
@@ -98,6 +107,7 @@ class ActiveSetPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
+        self.formats = context.formats
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -170,6 +180,8 @@ class ActiveSetPass(Pass[Function]):
                     )
                 case Einsum() if id(statement) in self.marked and peeled:
                     marked = self.marked[id(statement)]
+                    for arg in marked.dependent_args:
+                        statements.extend(self._create(arg.prev, arg.access.tns))
                     statements.extend(
                         Einsum(
                             Literal(ffuncs.overwrite), arg.prev, arg.access.idxs, arg.access
@@ -185,10 +197,22 @@ class ActiveSetPass(Pass[Function]):
                     statements.append(statement)
         return tuple(statements)
 
-    @staticmethod
+    def _create(
+        self, tns: Alias, source: Alias, fill: Any = None
+    ) -> tuple[Allocation, ...]:
+        """The creation of tns in the format of source, with fill if given.
+        When source is a scalar, so is tns, which needs no creation."""
+        fmt = self.formats[source]
+        if fill is not None:
+            fmt = with_fill(fmt, np.asarray(fill)[()])
+        self.formats[tns] = fmt
+        if fmt.ndim == 0:
+            return ()
+        return (create_like(tns, source, fmt.ndim),)
+
     def _insert_active_set(
-        statement: Einsum, marked: MarkedStatement
-    ) -> list[Einsum]:
+        self, statement: Einsum, marked: MarkedStatement
+    ) -> list[Node]:
         call = statement.arg
         assert isinstance(call, Call)
         f_op, g_op = statement.op, call.op
@@ -196,11 +220,12 @@ class ActiveSetPass(Pass[Function]):
         val1, val2 = Literal(marked.val1), Literal(marked.val2)
 
         # Initialize active sets and set prev aliases to equal the current value
-        statements: list[Einsum] = []
+        statements: list[Node] = []
         swapped_args = list(call.args)
         for arg in marked.dependent_args:
             idxs = arg.access.idxs
             active = Alias(gensym("active"))
+            statements.extend(self._create(active, arg.access.tns, marked.val1))
             changed = Call(Literal(ffuncs.ne), (Access(arg.prev, idxs), arg.access))
             statements.append(
                 Einsum(
@@ -214,6 +239,7 @@ class ActiveSetPass(Pass[Function]):
         # Compute output active set
         out = statement.idxs
         active_result = Alias(gensym("active_result"))
+        statements.extend(self._create(active_result, statement.tns))
         statements.append(
             Einsum(f_op, active_result, out, Call(g_op, tuple(swapped_args)))
         )
@@ -221,12 +247,14 @@ class ActiveSetPass(Pass[Function]):
 
         # Compute result using active set
         new = Alias(gensym(f"{statement.tns.name}_new"))
+        statements.extend(self._create(new, statement.tns))
         mask = Call(Literal(ffuncs.where), (is_output_active, val2, val1))
         statements.append(
             Einsum(f_op, new, out, Call(g_op, (mask, *call.args)))
         )
         # The merge reads A, so it writes a fresh alias which is copied back.
         merged = Alias(gensym(f"{statement.tns.name}_merged"))
+        statements.extend(self._create(merged, statement.tns))
         statements.append(
             Einsum(
                 overwrite,

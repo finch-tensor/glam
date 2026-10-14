@@ -7,11 +7,18 @@ from glam.passes.core_normalize.infer_inplace_ops import infer_inplace_op
 
 i, j = glm.Index("i"), glm.Index("j")
 A, B, C = glm.Alias("A"), glm.Alias("B"), glm.Alias("C")
+VECTOR = "Tensor(Dense(Element(0.0)))"
+MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
 
 
 def _statement(statement: str):
-    """A statement which may read A, B, C, and G."""
-    function = GlamParser().parse_glam(f"function f(A, B, C, G)\n{statement}\nend")
+    """A statement which may read A, B, C, and the matrix G. A and B are
+    matrices when statement writes A[i, j], and vectors otherwise."""
+    tensor = MATRIX if statement.startswith("A[i, j]") else VECTOR
+    function, _ = GlamParser().parse_glam(
+        f"function f(A, B, C, G)\n{statement}\nend\n"
+        f"A: {tensor}\nB: {tensor}\nC: {VECTOR}\nG: {MATRIX}"
+    )
     return function.body.bodies[0]
 
 

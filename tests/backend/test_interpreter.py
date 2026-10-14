@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from unittest.mock import Mock
 
 import finch
+import numpy as np
 import pytest
 from finch.algebra import StaticFill
 from finch.compile_jl.runtime import JuliaOwnedTensor
@@ -10,15 +11,15 @@ from glam.interpreter import GlamInterpreter
 from glam.ir.assembly_nodes import (
     Break,
     Continue,
-    EagerStatement,
     Function,
     IfElse,
+    Initialize,
     OpaqueFinchKernel,
     Return,
     While,
 )
 from glam.ir.core_nodes import Alias, Literal
-from glam.ir.glam_op import full
+from glam.ir.formats import fiber_ftype
 
 
 @pytest.fixture(autouse=True)
@@ -68,15 +69,13 @@ def test_interpreter_evaluates_control_flow():
     assert result.item() is False
 
 
-def test_interpreter_evaluates_eager_operations_to_julia_tensors():
+def test_interpreter_initializes_tensors_filled_with_their_fill():
     values = Alias("values")
+    ftype = fiber_ftype(("Dense",), np.float64(2.0))
     function = Function(
         Literal("f"),
         (),
-        (
-            EagerStatement(values, full, (Literal(3), Literal(2.0)), StaticFill(2.0)),
-            Return((values,)),
-        ),
+        (Initialize(values, ftype, (Literal(3),)), Return((values,))),
     )
 
     result = GlamInterpreter()(function)
@@ -84,6 +83,31 @@ def test_interpreter_evaluates_eager_operations_to_julia_tensors():
     assert isinstance(result, JuliaOwnedTensor)
     assert finch.to_numpy(result).tolist() == [2.0, 2.0, 2.0]
     assert result.ftype.fill_value == StaticFill(2.0)
+
+
+def test_interpreter_initializes_scalars_to_their_fill():
+    count = Alias("count")
+    ftype = fiber_ftype((), np.int64(5))
+    function = Function(
+        Literal("f"), (), (Initialize(count, ftype, ()), Return((count,)))
+    )
+
+    assert GlamInterpreter()(function).item() == 5
+
+
+def test_interpreter_initializes_with_literal_and_scalar_extents():
+    n, B = Alias("n"), Alias("B")
+    ftype = fiber_ftype(("Dense", "Dense"), np.float64(0.0))
+    function = Function(
+        Literal("f"),
+        (n,),
+        (Initialize(B, ftype, (Literal(4), n)), Return((B,))),
+    )
+
+    result = GlamInterpreter()(function, finch.Scalar(2))
+
+    assert tuple(result.shape) == (4, 2)
+    assert finch.to_numpy(result).tolist() == [[0.0, 0.0]] * 4
 
 
 def test_interpreter_leases_unbound_arguments_on_every_evaluation():
