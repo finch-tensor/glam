@@ -6,7 +6,6 @@ from finch.tensor import FiberTensorFType
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import Alias
 from glam.ir.formats import fiber_ftype
-from glam.passes.core_analyze.format_resolution import runtime_ftypes
 from glam.passes.core_analyze.scalar_formats import ScalarFormatAnalysis
 from glam.passes.passes import GlamPassContext
 
@@ -35,13 +34,13 @@ def _analyze(program: str, args: tuple):
     return function, context
 
 
-def test_runtime_ftypes_take_arguments_from_the_runtime():
+def test_tensor_formats_come_from_their_declarations():
     A, n = finch.asarray(np.zeros(3)), finch.Scalar(3)
-    function, context = _analyze(PROGRAM, (A, n))
+    _, context = _analyze(PROGRAM, (A, n))
 
-    ftypes = runtime_ftypes(function, context)
+    ftypes = context.get_result(ScalarFormatAnalysis)
 
-    assert ftypes[Alias("A")] == A.ftype
+    assert ftypes[Alias("A")] == context.formats[Alias("A")]
     assert ftypes[Alias("n")] == n.ftype
     assert isinstance(ftypes[Alias("D")], FiberTensorFType)
     assert ftypes[Alias("D")].fill_value.value == np.False_
@@ -49,12 +48,12 @@ def test_runtime_ftypes_take_arguments_from_the_runtime():
     assert ftypes[Alias("t")].ndim == 0
 
 
-def test_runtime_ftypes_need_runtime_arguments():
+def test_formats_need_runtime_arguments():
     function, formats = GlamParser().parse_glam(PROGRAM)
     context = GlamPassContext(function, formats)
 
     with pytest.raises(ValueError, match="runtime arguments"):
-        runtime_ftypes(function, context)
+        ScalarFormatAnalysis().run(function, context)
 
 
 def test_scalar_formats_come_from_their_definitions():

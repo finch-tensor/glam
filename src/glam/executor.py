@@ -8,7 +8,6 @@ from .frontend.lark.parser import GlamParser
 from .interpreter import GlamInterpreter
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
-from .passes.core_analyze.format_resolution import runtime_ftypes
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.scalar_formats import ScalarFormatAnalysis
@@ -122,7 +121,7 @@ class GlamExecutor:
     def _compile(self, args: tuple) -> asm.Function:
         self.context.set_runtime_args(args)
         program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
-        ftypes = runtime_ftypes(program, self.context)
+        ftypes = self.context.get_result(ScalarFormatAnalysis)
         live_out = self.context.get_result(LivenessAnalysisPass)
         kernels = NotationLowerer()(program, live_out, ftypes)
         kernels = {
