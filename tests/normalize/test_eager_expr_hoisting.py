@@ -14,7 +14,7 @@ from glam.ir.core_nodes import (
     Literal,
     While,
 )
-from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
+from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
 from glam.passes.passes import GlamPassContext
 from finch.compile import size
 
@@ -23,10 +23,10 @@ def _hoist(program: str):
     """The hoisted function of program, and the formats of its aliases."""
     function, formats = GlamParser().parse_glam(program)
     context = GlamPassContext(function, formats)
-    return InitArgHoisting().run(function, context), context.formats
+    return EagerExprHoisting().run(function, context), context.formats
 
 
-def test_init_arg_hoisting_materializes_if_and_while_conditions():
+def test_eager_expr_hoisting_materializes_if_and_while_conditions():
     hoisted, formats = _hoist(
         """
         function f(A, N)
@@ -65,7 +65,7 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
     assert isinstance(if_else.else_bodies[0], Break)
 
 
-def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
+def test_eager_expr_hoisting_refreshes_while_condition_on_back_edges():
     hoisted, _ = _hoist(
         """
         function f(A, N)
@@ -87,7 +87,7 @@ def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
     assert recompute is not initial_condition
 
 
-def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
+def test_eager_expr_hoisting_assigns_expression_shape_args_to_scalars():
     hoisted, formats = _hoist(
         """
         function f(n, step)
@@ -110,7 +110,7 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
     assert initialize.args == (Access(arg, ()),)
 
 
-def test_init_arg_hoisting_keeps_literal_and_scalar_args():
+def test_eager_expr_hoisting_keeps_literal_and_scalar_args():
     program = """
         function f(n)
             A = Tensor(3, n[])
@@ -128,7 +128,7 @@ def test_init_arg_hoisting_keeps_literal_and_scalar_args():
     assert formats == GlamParser().parse_glam(program)[1]
 
 
-def test_init_arg_hoisting_assigns_sizes_to_scalars():
+def test_eager_expr_hoisting_assigns_sizes_to_scalars():
     hoisted, _ = _hoist(
         """
         function f(G)
@@ -146,7 +146,7 @@ def test_init_arg_hoisting_assigns_sizes_to_scalars():
     assert initialize.args == (Access(assign_arg.tns, ()),)
 
 
-def test_init_arg_hoisting_records_the_formats_of_new_scalars():
+def test_eager_expr_hoisting_records_the_formats_of_new_scalars():
     hoisted, formats = _hoist(
         """
         function f(n, x)
