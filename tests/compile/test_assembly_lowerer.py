@@ -19,13 +19,13 @@ class StubAssemblyLowerer(AssemblyLowerer):
 
 
 def _lower(program, formats):
-    cfg = CoreCFGBuilder.build(program)
+    cfg = CoreCFGBuilder.build(program, formats)
     # A stand-in kernel for each kernel block, which produces the alias its
     # first statement defines.
     kernels = {
         block.id: NotationKernel(None, {}, (), (block.statements[0].tns,), {})
         for block in cfg.blocks.values()
-        if CoreCFGBuilder.is_kernel_block(block)
+        if cfg.is_kernel_block(block)
     }
     ftypes = {
         alias: fmt for alias, fmt in formats.items() if alias not in program.args

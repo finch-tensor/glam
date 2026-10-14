@@ -14,7 +14,7 @@ from glam.ir.core_nodes import (
 
 
 def test_cfg_builder_models_control_flow():
-    function, _ = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function relax(A, B, M, N)
             while M[] < N[]
@@ -35,7 +35,7 @@ def test_cfg_builder_models_control_flow():
         """
     )
 
-    cfg = CoreCFGBuilder.build(function)
+    cfg = CoreCFGBuilder.build(function, formats)
 
     assert len(cfg.entry_block.successors) == 1
     assert cfg.exit_block.predecessors
@@ -71,7 +71,7 @@ def test_cfg_builder_models_control_flow():
 
 
 def test_cfg_builder_isolates_initializations_but_not_index_assignments():
-    function, _ = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(A)
             before = Tensor(size(A, 0))
@@ -88,7 +88,7 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         """
     )
 
-    cfg = CoreCFGBuilder.build(function)
+    cfg = CoreCFGBuilder.build(function, formats)
     isolated = [
         block
         for block in cfg.blocks.values()
@@ -100,7 +100,7 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         assert len(block.statements) == 1
         assert block.predecessors
         assert block.successors
-        assert not CoreCFGBuilder.is_kernel_block(block)
+        assert not cfg.is_kernel_block(block)
 
     # The index assignment joins the Einsum after it in one kernel block.
     (assign_block,) = [
@@ -112,20 +112,21 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         IndexAssign,
         Einsum,
     ]
-    assert CoreCFGBuilder.is_kernel_block(assign_block)
+    assert cfg.is_kernel_block(assign_block)
 
 
-def _kernel_blocks(function):
+def _kernel_blocks(function, formats):
     """The statements of each kernel block of function, in reverse postorder."""
+    cfg = CoreCFGBuilder.build(function, formats)
     return [
         block.statements
-        for block in CoreCFGBuilder.build(function).reverse_postorder()
-        if CoreCFGBuilder.is_kernel_block(block)
+        for block in cfg.reverse_postorder()
+        if cfg.is_kernel_block(block)
     ]
 
 
 def test_einsums_of_a_basic_block_form_one_kernel_block():
-    function, _ = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(A, G)
             C = Tensor(size(A, 0))
@@ -143,11 +144,11 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
     )
 
     _, _, define_c, define_d, _ = function.body.bodies
-    assert _kernel_blocks(function) == [[define_c, define_d]]
+    assert _kernel_blocks(function, formats) == [[define_c, define_d]]
 
 
 def test_initializations_are_not_in_kernel_blocks():
-    function, _ = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(A)
             result = Tensor(size(A, 0))
@@ -161,11 +162,11 @@ def test_initializations_are_not_in_kernel_blocks():
     )
 
     _, result, _ = function.body.bodies
-    assert _kernel_blocks(function) == [[result]]
+    assert _kernel_blocks(function, formats) == [[result]]
 
 
 def test_control_flow_splits_kernel_blocks():
-    function, _ = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(n, flag)
             t[] = 0
@@ -189,11 +190,11 @@ def test_control_flow_splits_kernel_blocks():
     init, loop, _ = function.body.bodies
     (branch,) = loop.bodies
     increment, _ = branch.if_bodies
-    assert _kernel_blocks(function) == [[init], [increment]]
+    assert _kernel_blocks(function, formats) == [[init], [increment]]
 
 
 def test_rebuilding_the_program_from_its_cfg_gives_the_program():
-    function, _ = GlamParser().parse_glam(
+    function, formats = GlamParser().parse_glam(
         """
         function f(n, flag)
             t[] = 0
@@ -220,7 +221,57 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
         """
     )
 
-    cfg = CoreCFGBuilder.build(function)
+    cfg = CoreCFGBuilder.build(function, formats)
     rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()))
 
     assert rebuilt == function
+
+
+TRANSPOSE_FORMATS = """
+G: Tensor(Dense(SparseList(Element(0.0))))
+G_T: Tensor(Dense(SparseList(Element(0.0))))
+H: Tensor(Dense(SparseList(Element(1.0))))
+"""
+
+
+def test_transposes_are_in_blocks_of_their_own():
+    function, formats = GlamParser().parse_glam(
+        """
+        function f(G, G_T, H)
+            G_T[i, j] = G[j, i]
+            H[i, j] = G_T[i, j] * 2.0
+            return H
+        end
+        """
+        + TRANSPOSE_FORMATS
+    )
+    transpose, scale, _ = function.body.bodies
+
+    cfg = CoreCFGBuilder.build(function, formats)
+    (transpose_block,) = [
+        block for block in cfg.blocks.values() if transpose in block.statements
+    ]
+    assert transpose_block.statements == [transpose]
+    assert not cfg.is_kernel_block(transpose_block)
+    assert _kernel_blocks(function, formats) == [[scale]]
+
+
+def test_other_copies_are_in_kernel_blocks():
+    function, formats = GlamParser().parse_glam(
+        """
+        function f(G, G_T, H, D, D_T)
+            G_T[i, j] = G[i, j]
+            H[i, j] = G[j, i]
+            D_T[i, j] = D[j, i]
+            return G_T
+        end
+        D: Tensor(Dense(Dense(Element(0.0))))
+        D_T: Tensor(Dense(Dense(Element(0.0))))
+        """
+        + TRANSPOSE_FORMATS
+    )
+    copy, between_formats, dense, _ = function.body.bodies
+
+    # A copy in storage order, a transpose between formats, and a transpose
+    # of a format transposed by Finch are all compiled to kernels.
+    assert _kernel_blocks(function, formats) == [[copy, between_formats, dense]]

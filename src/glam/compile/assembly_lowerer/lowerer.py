@@ -22,6 +22,7 @@ from ...passes.cfg_builder import (
     LoopRegion,
     StructuredCFG,
 )
+from ...passes.utils import is_eager_transpose
 from ..notation_lowerer import NotationKernel
 from .finchjl_compiler import ExtendedFinchJLCompiler
 
@@ -72,6 +73,10 @@ class AssemblyLowerer:
                     self.ftypes[alias],
                     tuple(self._lower_scalar(arg) for arg in args),
                 )
+            case glm.Einsum(_, alias, _, Access(source, _)) if is_eager_transpose(
+                statement, self.ftypes
+            ):
+                return asm.Transpose(alias, source, self.ftypes[alias])
             case glm.Break():
                 return asm.Break()
             case glm.Continue():
@@ -111,7 +116,7 @@ class AssemblyLowerer:
                     )
                     block = join_block
                 case None:
-                    if CoreCFGBuilder.is_kernel_block(block):
+                    if cfg.is_kernel_block(block):
                         bodies.append(self.kernels[block.id])
                     else:
                         lowered = (
@@ -146,6 +151,6 @@ class AssemblyLowerer:
         }
         self.ftypes = ftypes
         self.live_out = live_out
-        cfg = CoreCFGBuilder.build(program)
+        cfg = CoreCFGBuilder.build(program, ftypes)
         bodies = self._rebuild_bodies(cfg, cfg.entry_block, cfg.exit_block)
         return asm.Function(program.name, program.args, bodies)

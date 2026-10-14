@@ -36,12 +36,13 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
     )
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
     program = Function(Literal("f"), (A,), Body((*block, Return((B,)))))
+    ftypes = {A: argument.ftype, B: fiber_ftype(("Dense",), np.float64(0.0))}
+    cfg = CoreCFGBuilder.build(program, ftypes)
     (block_id,) = (
         cfg_block.id
-        for cfg_block in CoreCFGBuilder.build(program).blocks.values()
-        if CoreCFGBuilder.is_kernel_block(cfg_block)
+        for cfg_block in cfg.blocks.values()
+        if cfg.is_kernel_block(cfg_block)
     )
-    ftypes = {A: argument.ftype, B: fiber_ftype(("Dense",), np.float64(0.0))}
     live_out = {block_id: frozenset({B})}
     kernels = NotationLowerer()(program, live_out, ftypes)
     compiled, _ = AssemblyLowerer()(program, kernels, ftypes, live_out).bodies

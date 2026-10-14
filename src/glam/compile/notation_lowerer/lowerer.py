@@ -332,8 +332,9 @@ class NotationLowerer:
         """Lower each kernel block, given the aliases live at its end and the
         ftype of each alias."""
         kernels: dict[str, NotationKernel] = {}
-        for block in CoreCFGBuilder.build(program).blocks.values():
-            if not CoreCFGBuilder.is_kernel_block(block):
+        cfg = CoreCFGBuilder.build(program, ftypes)
+        for block in cfg.blocks.values():
+            if not cfg.is_kernel_block(block):
                 continue
             produces = tuple(sorted(live_out[block.id], key=lambda alias: alias.name))
             statements = tuple(block.statements)

@@ -45,7 +45,9 @@ fnz_count: Scalar(0)
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G, G_T, source, n)
+function bfs(G, source, n)
+    G_T = Tensor(size(G, 1), size(G, 0))
+    G_T[i, j] = G[j, i]
     visited = Tensor(size(G, 0))
     frontier = Tensor(size(G, 0))
     frontier[source[]] = true
@@ -84,10 +86,10 @@ def bfs_push_only(G, n, source=0):
     return executor(G, scalar(source))
 
 
-def bfs_manual_push_pull(G, G_T, n, source=0):
+def bfs_manual_push_pull(G, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, G_T, scalar(source), scalar(n))
+    return executor(G, scalar(source), scalar(n))
 
 
 def load_soc_epinions1():
@@ -97,8 +99,7 @@ def load_soc_epinions1():
     mat = (mat + mat.T).astype(bool).tocsr()
     n = mat.shape[0]
     G = to_julia_tensor(mat)
-    G_T = to_julia_tensor(mat.T.tocsr())
-    return G, G_T, mat, n
+    return G, mat, n
 
 
 def to_julia_tensor(mat):
@@ -179,7 +180,7 @@ def run_benchmark(kernel_dump_dir=None):
     print("Benchmarking GLAM BFS on SuiteSparse SNAP/soc-Epinions1")
     print("=" * 70)
 
-    G, G_T, mat_sp, n = load_soc_epinions1()
+    G, mat_sp, n = load_soc_epinions1()
     print(f"Matrix: SNAP/soc-Epinions1 | Nodes (n): {n} | Non-zeros: {mat_sp.nnz}")
     source = 0
 
@@ -210,8 +211,8 @@ def run_benchmark(kernel_dump_dir=None):
             "manual_push_pull",
             bfs_manual_push_pull,
             BFS_MANUAL_PUSH_PULL,
-            (G, G_T),
-            lambda: (G, G_T, scalar(source), scalar(n)),
+            (G,),
+            lambda: (G, scalar(source), scalar(n)),
         ),
     ]
     results = []

@@ -14,6 +14,7 @@ from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
+from .passes.core_normalize.isolate_transposes import IsolateTransposes
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -34,6 +35,7 @@ from .passes.passes import (
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InferInplaceOps(),
+    IsolateTransposes(),
     RemoveReadWriteOverlapPass(),
     TensorAllocCodeMotion(),
     # After the passes which create tensors, so the sizes they create with

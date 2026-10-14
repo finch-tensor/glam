@@ -65,7 +65,7 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
     kernel_statements = [
         statement
         for block in context.cfg.blocks.values()
-        if CoreCFGBuilder.is_kernel_block(block)
+        if context.cfg.is_kernel_block(block)
         for statement in block.statements
     ]
     assert len(kernel_statements) == 2

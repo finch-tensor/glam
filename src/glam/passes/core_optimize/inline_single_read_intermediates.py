@@ -18,7 +18,6 @@ from collections.abc import Set
 from dataclasses import replace
 
 from ...ir.core_nodes import Access, Alias, Body, Einsum, Function
-from ..cfg_builder import CoreCFGBuilder
 from ..core_analyze.liveness_analysis import LivenessAnalysisPass
 from ..passes import Pass, GlamPassContext
 from ..utils import Statements, expression_idxs, single_reader, substitute
@@ -62,7 +61,7 @@ class InlineSingleReadIntermediatesPass(Pass[Function]):
                         tuple(block.statements), live_out[block.id]
                     )
                 )
-                if CoreCFGBuilder.is_kernel_block(block)
+                if cfg.is_kernel_block(block)
                 else block.statements
             )
         )

@@ -13,7 +13,6 @@ from dataclasses import replace
 from finch.autoschedule.loop_orderer import CycleInFields, toposort
 
 from ...ir.core_nodes import Body, Einsum, Function, Index
-from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
 from ..utils import Statements, expression_accesses, expression_idxs
 
@@ -63,7 +62,7 @@ class LoopOrderingPass(Pass[Function]):
         rewritten = cfg.map_blocks(
             lambda block: (
                 list(order_loops(tuple(block.statements)))
-                if CoreCFGBuilder.is_kernel_block(block)
+                if cfg.is_kernel_block(block)
                 else block.statements
             )
         )
