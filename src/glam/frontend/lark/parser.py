@@ -13,7 +13,7 @@ from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import LEVEL_FTYPES, fiber_ftype
 from finch.algebra import ffuncs
-from finch.compile import dimension
+from finch.compile import size
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 from finch.tensor import FiberTensorFType
 
@@ -36,7 +36,7 @@ call_operators = {
 # Attribute getters read an attribute of the tensor passed as their first
 # argument, the only place a tensor may appear without being indexed.
 attribute_getters = {
-    "size": dimension,
+    "size": size,
 }
 
 lark_parser = Lark(

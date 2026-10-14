@@ -7,7 +7,6 @@ from typing import Any
 
 from finch import finch_notation as ntn
 from finch.algebra import TensorFType, ffuncs, is_dynamic
-from finch.compile import dimension
 from finch.compile.lower import make_extent
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
@@ -99,14 +98,6 @@ class NotationLowerer:
         self, ex: Expression, loops: dict[Index, ntn.Variable]
     ) -> ntn.NotationExpression:
         match ex:
-            case Call(Literal(op), (Alias() as tns, Literal(axis))) if op is dimension:
-                # dimension(tns, axis) is the size of an axis of tns. The
-                # dimension operator itself returns an Extent, which notation
-                # cannot unpack to an integer, so we never lower it as a Call.
-                # Instead, the prologue measures every axis of every argument
-                # once with ntn.Dimension, which gives the size as an integer,
-                # and we reuse that variable here.
-                return self.shapes[tns][axis]
             case Call(Literal(op), args):
                 return ntn.Call(
                     ntn.Literal(op), tuple(self._pointwise(arg, loops) for arg in args)
@@ -119,6 +110,9 @@ class NotationLowerer:
                 )
             case Literal(val):
                 return ntn.Literal(val)
+            case Alias():
+                # A tensor passed whole to a call, such as size.
+                return self.slots[ex]
             case _:
                 raise NotImplementedError(
                     f"Cannot lower {type(ex).__name__} to a pointwise expression"

@@ -8,9 +8,6 @@ additional features are:
     sparse list drives the loop and the bytemap is looked up at random 
     instead of being merged with it.
 
-    Sizes as Values: A dimension of an argument may be read as a value, such
-    as by size, and not only bound a loop, so it is passed to the kernel too.
-
     Positions as Indices: A tensor may be written at a position, such as by
     an index assignment, and not only at loop indices. Positions are 0-based,
     so each is shifted to Julia's 1-based indices as identity(position + 1),
@@ -61,7 +58,7 @@ def _followed_reads(idx: ntn.Variable, body: ntn.NotationNode) -> list[ntn.Acces
 
 class ExtendedFinchJLGenerator(FinchJLGenerator):
     """Julia generator that follows SparseByteMap reads along SparseList loops,
-    and passes the dimensions the kernel reads as values."""
+    and writes tensors at positions."""
 
     def __init__(self):
         super().__init__()
@@ -81,11 +78,6 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
                 self.loop_idxs.add(idx)
                 for read in _followed_reads(idx, body):
                     self.followed[id(read)] = idx
-            case ntn.Variable():
-                name = super().generate_julia(prgm, nestingLvl)
-                if any(extent == name for extent, _, _ in self.extents):
-                    self.used_extents.add(name)
-                return name
             case ntn.Access(tns, _, idxs) if id(prgm) in self.followed:
                 followed = self.followed[id(prgm)]
                 idx_strs = [

@@ -14,7 +14,7 @@ from glam.ir.core_nodes import (
 )
 from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
 from glam.passes.passes import GlamPassContext
-from finch.compile import dimension
+from finch.compile import size
 
 
 def _hoist(program: str):
@@ -136,5 +136,5 @@ def test_init_arg_hoisting_assigns_sizes_to_scalars():
     )
 
     assign_arg, initialize, _ = hoisted.body.bodies
-    assert assign_arg.arg == Call(Literal(dimension), (Alias("G"), Literal(1)))
+    assert assign_arg.arg == Call(Literal(size), (Alias("G"), Literal(1)))
     assert initialize.args == (Access(assign_arg.tns, ()),)

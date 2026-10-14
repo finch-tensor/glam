@@ -19,7 +19,7 @@ from glam.ir.core_nodes import (
     Return,
     While,
 )
-from finch.compile import dimension
+from finch.compile import size
 from glam.ir.formats import fiber_ftype, level_names
 
 VECTOR = "Tensor(Dense(Element(0.0)))"
@@ -92,7 +92,7 @@ def test_parser_builds_bellman_ford_ir():
         D: fiber_ftype(("Dense",), inf),
     }
     create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
-    assert create_d == Initialize(D, (Call(Literal(dimension), (G, Literal(0))),))
+    assert create_d == Initialize(D, (Call(Literal(size), (G, Literal(0))),))
     assert seed_d == IndexAssign(D, (Access(source, ()),), Literal(0.0))
     assert define_t == Einsum(Literal(ffuncs.overwrite), t, (), Literal(0))
     assert isinstance(while_loop, While)
@@ -301,7 +301,7 @@ def test_parser_applies_size_like_any_other_op():
     )
 
     E = Alias("E")
-    size_e = Call(Literal(dimension), (E, Literal(0)))
+    size_e = Call(Literal(size), (E, Literal(0)))
     create_d, define_s, _ = program.body.bodies
     assert create_d == Initialize(
         Alias("D"), (Call(Literal(ffuncs.add), (size_e, Literal(1))),)

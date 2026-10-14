@@ -7,7 +7,7 @@ from glam.passes.core_normalize.remove_read_write_overlap import (
     remove_read_write_overlap,
 )
 from glam.passes.passes import GlamPassContext
-from finch.compile import dimension
+from finch.compile import size
 
 i, j = glm.Index("i"), glm.Index("j")
 A, D, X = glm.Alias("A"), glm.Alias("D"), glm.Alias("X")
@@ -68,7 +68,7 @@ def test_pass_creates_fresh_aliases_before_the_kernel_block():
 
     initialize, relax, copy_back, _ = rewritten.body.bodies
     fresh = relax.tns
-    assert initialize == glm.Initialize(fresh, (glm.Call(glm.Literal(dimension), (D, glm.Literal(0))),))
+    assert initialize == glm.Initialize(fresh, (glm.Call(glm.Literal(size), (D, glm.Literal(0))),))
     # The fresh alias has the format of the alias it replaces.
     assert context.formats[fresh] == context.formats[D]
     assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))

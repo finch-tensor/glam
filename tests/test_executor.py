@@ -264,3 +264,37 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions():
 
     result = executor(finch.Scalar(3), finch.Scalar(1.5))
     assert finch.to_numpy(result).tolist() == [1.5, 0.0, 3.0]
+
+
+def test_executor_reads_sizes_as_values_in_kernels():
+    executor = GlamExecutor(
+        """
+        function f(A)
+            B = Tensor(size(A, 0), size(A, 1))
+            B[i, j] = A[i, j] * size(A, 1) + size(A, 0)
+            return B
+        end
+
+        A = Tensor(Dense(Dense(Element(0.0))))
+        B = Tensor(Dense(Dense(Element(0.0))))
+        """
+    )
+    # A is not square, so sizes read from the wrong mode give other values.
+    A = np.arange(12, dtype=np.float64).reshape(3, 4)
+
+    assert finch.to_numpy(executor(finch.asarray(A))).tolist() == (A * 4 + 3).tolist()
+
+
+def test_executor_assigns_sizes_to_scalars():
+    executor = GlamExecutor(
+        """
+        function f(A)
+            s[] = size(A, 0) * 10 + size(A, 1)
+            return s
+        end
+
+        A = Tensor(Dense(Dense(Element(0.0))))
+        """
+    )
+
+    assert executor(finch.asarray(np.zeros((3, 4)))).item() == 34

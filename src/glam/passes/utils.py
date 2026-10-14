@@ -6,7 +6,6 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Set
 from typing import Any, TypeVar
 
-import numpy as np
 from finch.algebra import (
     FType,
     TensorFType,
@@ -17,7 +16,7 @@ from finch.algebra import (
     is_dynamic,
     promote_type,
 )
-from finch.compile import dimension
+from finch.compile import size
 
 from ..ir.core_nodes import (
     Access,
@@ -125,9 +124,8 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             return ftype(value)
         case Access(tns, _):
             return types[tns]
-        case Call(Literal(op), _) if op is dimension:
-            # Kernels measure a dimension as its extent, not as an Extent.
-            return ftype(np.intp)
+        case Alias():
+            return types[expression]
         case Call(Literal(op), args):
             return return_type(op.ftype, *(element_type(arg, types) for arg in args))
         case _:
@@ -153,7 +151,7 @@ def reduction_init(
 def create_like(tns: Alias, source: Alias, ndim: int) -> Initialize:
     """Create tns with the shape of source, which has ndim dimensions."""
     return Initialize(
-        tns, tuple(Call(Literal(dimension), (source, Literal(k))) for k in range(ndim))
+        tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
     )
 
 
