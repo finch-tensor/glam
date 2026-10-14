@@ -140,20 +140,20 @@ scalar it introduces is added to the function's formats.
 
 `benchmarking/bellman_ford/glam_kernel.py` runs single-source Bellman-Ford on
 SuiteSparse HB/bcsstk15 (3948 nodes, 117816 non-zeros) from source 0 for the
-39 iterations it takes to converge. Times are over 5 runs after warmup, and
-every variant matches SciPy's result.
+39 iterations it takes to converge. Times are the minimum over 5 runs after
+warmup (SciPy is a single run), and every variant matches SciPy's result.
 `benchmarking/bellman_ford/handwritten_kernel.jl` holds standard and
 active-set Bellman-Ford written directly in Finch, run on the same graph.
 
-| Variant | Mean | Min |
-|---|---|---|
-| SciPy sparse BF | 396.76 ms | |
-| Standard GLAM | 2.72 ms | 2.68 ms |
-| Standard GLAM + active set pass | 10.06 ms | 5.71 ms |
-| Active set pass output, written by hand | 5.09 ms | 5.03 ms |
-| Manual active-set GLAM | 2.13 ms | 2.00 ms |
-| Handwritten standard Bellman-Ford (Finch) | 2.13 ms | 2.05 ms |
-| Handwritten active-set Bellman-Ford (Finch) | 1.56 ms | 1.39 ms |
+| Variant | Time |
+|---|---|
+| SciPy sparse BF | 362.32 ms |
+| Standard GLAM | 2.65 ms |
+| Standard GLAM + active set pass | 5.64 ms |
+| Active set pass output, written by hand | 4.98 ms |
+| Manual active-set GLAM | 1.93 ms |
+| Handwritten standard Bellman-Ford (Finch) | 2.01 ms |
+| Handwritten active-set Bellman-Ford (Finch) | 1.36 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 `julia benchmarking/bellman_ford/handwritten_kernel.jl`.
@@ -162,17 +162,17 @@ Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 
 `benchmarking/bfs/glam_kernel.py` runs a level-synchronous BFS on SuiteSparse
 SNAP/soc-Epinions1, made undirected (75888 nodes, 811480 non-zeros), from
-source 0. The search takes 9 iterations. Times are over 5 runs after warmup,
-and every version matches SciPy's result.
+source 0. The search takes 9 iterations. Times are the minimum over 5 runs
+after warmup (SciPy is a single run), and every version matches SciPy's result.
 `benchmarking/bfs/handwritten_kernel.jl` is the push-pull Finch BFS from
 GlamBenchmarks, run on the same graph.
 
-| Variant | Mean | Min |
-|---|---|---|
-| SciPy BFS | 10.06 ms | |
-| GLAM push-only BFS | 2.15 ms | 1.98 ms |
-| GLAM manual push-pull BFS | 1.74 ms | 1.64 ms |
-| Handwritten push-pull BFS (Finch) | 1.08 ms | 0.96 ms |
+| Variant | Time |
+|---|---|
+| SciPy BFS | 9.98 ms |
+| GLAM push-only BFS | 1.89 ms |
+| GLAM manual push-pull BFS | 1.70 ms |
+| Handwritten push-pull BFS (Finch) | 0.94 ms |
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.
