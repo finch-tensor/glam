@@ -100,7 +100,12 @@ class NotationLowerer:
     ) -> ntn.NotationExpression:
         match ex:
             case Call(Literal(op), (Alias() as tns, Literal(axis))) if op is dimension:
-                # The kernel measures the dimensions of its arguments up front.
+                # dimension(tns, axis) is the size of an axis of tns. The
+                # dimension operator itself returns an Extent, which notation
+                # cannot unpack to an integer, so we never lower it as a Call.
+                # Instead, the prologue measures every axis of every argument
+                # once with ntn.Dimension, which gives the size as an integer,
+                # and we reuse that variable here.
                 return self.shapes[tns][axis]
             case Call(Literal(op), args):
                 return ntn.Call(
