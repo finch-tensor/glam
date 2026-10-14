@@ -18,10 +18,10 @@ function f(A, B)
     return D
 end
 
-A = Tensor(Element(0))
-B = Tensor(Element(0))
-C = Tensor(Element(0))
-D = Tensor(Element(0))
+A = Scalar(0)
+B = Scalar(0)
+C = Scalar(0)
+D = Scalar(0)
 """
 
 
@@ -66,7 +66,7 @@ def test_initialize_defines_its_alias_and_reads_its_shape():
         end
 
         A = Tensor(Dense(Element(0.0)))
-        n = Tensor(Element(0))
+        n = Scalar(0)
         B = Tensor(Dense(Dense(Element(0.0))))
         """
     )

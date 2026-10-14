@@ -40,8 +40,8 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
             return A
         end
 
-        A = Tensor(Element(0))
-        N = Tensor(Element(0))
+        A = Scalar(0)
+        N = Scalar(0)
         """
     )
 
@@ -75,8 +75,8 @@ def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
             return A
         end
 
-        A = Tensor(Element(0))
-        N = Tensor(Element(0))
+        A = Scalar(0)
+        N = Scalar(0)
         """
     )
 
@@ -95,8 +95,8 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
             return values
         end
 
-        n = Tensor(Element(0))
-        step = Tensor(Element(0))
+        n = Scalar(0)
+        step = Scalar(0)
         values = Tensor(Dense(Element(0)))
         """
     )
@@ -117,7 +117,7 @@ def test_init_arg_hoisting_keeps_literal_and_scalar_args():
             return A
         end
 
-        n = Tensor(Element(0))
+        n = Scalar(0)
         A = Tensor(Dense(Dense(Element(0))))
         """
     hoisted, formats = _hoist(program)
@@ -157,8 +157,8 @@ def test_init_arg_hoisting_records_the_formats_of_new_scalars():
             return values
         end
 
-        n = Tensor(Element(0))
-        x = Tensor(Element(0.0))
+        n = Scalar(0)
+        x = Scalar(0.0)
         values = Tensor(Dense(Element(0)))
         """
     )

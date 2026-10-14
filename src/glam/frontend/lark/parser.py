@@ -67,7 +67,7 @@ lark_parser = Lark(
 
     // Policy Block
     format_decls: format_decl*
-    format_decl: TNS "=" TENSOR "(" format_spec ")"
+    format_decl: TNS "=" (TENSOR "(" format_spec ")" | SCALAR "(" fill ")")
     format_spec: LEVEL "(" (format_spec | fill) ")"
     fill: bool_literal | int_literal | float_literal | infinity_literal
 
@@ -131,6 +131,7 @@ lark_parser = Lark(
     END: "end"
     RETURN: "return"               
     TENSOR.2: "Tensor"
+    SCALAR.2: "Scalar"
 
     BOOL: "true" | "false"
     COMPLEX: (SIGNED_FLOAT | SIGNED_INT) ("j" | "J")
@@ -247,20 +248,31 @@ class GlamParser:
         if child.data == "fill":
             if level != "Element":
                 raise SemanticError(f"The fill must be held by an Element, not {level}")
-            val = self._parse_einsum_expr(child.children[0]).val
-            return (), FILL_TYPES[type(val)](val)
+            return (), self._parse_fill(child)
         if level == "Element":
             raise SemanticError("Element must hold a fill, not another level")
         levels, fill = self._parse_format_spec(child)
         return (level, *levels), fill
 
+    def _parse_fill(self, tree: Tree) -> Any:
+        """The fill literal of tree, of the numpy type of its elements."""
+        val = self._parse_einsum_expr(tree.children[0]).val
+        return FILL_TYPES[type(val)](val)
+
     def _parse_formats(self, decls: list[Tree]) -> None:
-        """Record the format each declaration Tensor(spec) gives its tensor or
-        scalar."""
+        """Record the format each declaration Tensor(spec) gives its tensor,
+        or Scalar(fill) gives its scalar."""
         for decl in decls:
             match decl.children:
                 case [tns, Token("TENSOR", _), spec]:
                     levels, fill = self._parse_format_spec(spec)
+                    if not levels:
+                        raise SemanticError(
+                            f"{tns.value} is a scalar, so its format is"
+                            " Scalar(fill), not Tensor(Element(fill))"
+                        )
+                case [tns, Token("SCALAR", _), fill_tree]:
+                    levels, fill = (), self._parse_fill(fill_tree)
                 case _:
                     raise SyntaxError(f"Expected a format but got {decl}")
             if tns.value in self.formats:

@@ -24,8 +24,8 @@ from glam.ir.formats import fiber_ftype, level_names
 
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
-INT = "Tensor(Element(0))"
-FLOAT = "Tensor(Element(0.0))"
+INT = "Scalar(0)"
+FLOAT = "Scalar(0.0)"
 
 
 def _parse(function: str, formats: dict[str, str]):
@@ -82,10 +82,10 @@ def test_parser_builds_bellman_ford_ir():
         end
 
         G = Tensor(Dense(SparseList(Element(Inf))))
-        source = Tensor(Element(0))
-        max_iter = Tensor(Element(0))
+        source = Scalar(0)
+        max_iter = Scalar(0)
         D = Tensor(Dense(Element(Inf)))
-        t = Tensor(Element(0))
+        t = Scalar(0)
         """
     )
 
@@ -375,8 +375,9 @@ def test_parser_rejects_invalid_creations(statements, formats):
 @pytest.mark.parametrize(
     "declarations",
     [
-        # Scalars are declared as a Tensor of an Element.
-        "E = Scalar(0.0)",
+        # Scalars are declared as a Scalar, not a Tensor of an Element.
+        "E = Tensor(Element(0.0))",
+        "E = Scalar(Element(0.0))",
         # A variable has one format.
         f"E = {VECTOR}\nE = {VECTOR}",
         # Formats are supported levels around an Element holding the fill.

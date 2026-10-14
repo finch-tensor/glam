@@ -32,7 +32,7 @@ def fiber_ftype(levels: tuple[str, ...], fill: Any) -> FiberTensorFType:
 
 
 def scalar(value: Any, fill: Any = 0) -> FiberTensor:
-    """A scalar holding value, in the format Tensor(Element(fill)) with fill
+    """A scalar holding value, in the format Scalar(fill) with fill
     of the type of value, as scalar arguments are passed."""
     arr = np.asarray(value)
     return fiber_ftype((), arr.dtype.type(fill)).from_numpy(arr)

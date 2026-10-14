@@ -39,9 +39,9 @@ G = Tensor(Dense(SparseList(Element(false))))
 visited = Tensor(Dense(Element(false)))
 frontier = Tensor(Dense(Element(false)))
 level = Tensor(Dense(Element(0)))
-source = Tensor(Element(0))
-level_idx = Tensor(Element(0))
-fnz_count = Tensor(Element(0))
+source = Scalar(0)
+level_idx = Scalar(0)
+fnz_count = Scalar(0)
 """
 
 BFS_MANUAL_PUSH_PULL = """
@@ -71,10 +71,10 @@ G_T = Tensor(Dense(SparseList(Element(false))))
 frontier = Tensor(SparseByteMap(Element(false)))
 visited = Tensor(Dense(Element(false)))
 level = Tensor(Dense(Element(0)))
-source = Tensor(Element(0))
-n = Tensor(Element(0))
-level_idx = Tensor(Element(0))
-fnz_count = Tensor(Element(0))
+source = Scalar(0)
+n = Scalar(0)
+level_idx = Scalar(0)
+fnz_count = Scalar(0)
 """
 
 

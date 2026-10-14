@@ -40,13 +40,13 @@ end
 
 G = Tensor(Dense(Dense(Element(0.0))))
 D = Tensor(Dense(Element(Inf)))
-max_iter = Tensor(Element(0))
-t = Tensor(Element(0))
+max_iter = Scalar(0)
+t = Scalar(0)
 """
 
 DENSE_INF = fiber_ftype(("Dense",), np.float64(math.inf))
 VECTOR_INF = "Tensor(Dense(Element(Inf)))"
-SCALAR = "Tensor(Element(0))"
+SCALAR = "Scalar(0)"
 
 
 def _program(body: str, **formats: str) -> str:
@@ -179,10 +179,10 @@ def test_active_set_masks_every_loop_dependent_operand():
 
         X = Tensor(Dense(Element(1.0)))
         Y = Tensor(Dense(Element(2.0)))
-        Z = Tensor(Element(0.0))
-        n = Tensor(Element(0))
-        iters = Tensor(Element(0))
-        t = Tensor(Element(0))
+        Z = Scalar(0.0)
+        n = Scalar(0)
+        iters = Scalar(0)
+        t = Scalar(0)
         """,
     )
 

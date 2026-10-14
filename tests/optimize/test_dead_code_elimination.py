@@ -21,7 +21,7 @@ def _parse(statements: str):
         f"function f(A, D, n)\n{statements}\nend\n"
         "A = Tensor(Dense(Element(0.0)))\n"
         "D = Tensor(Dense(Element(0.0)))\n"
-        "n = Tensor(Element(0))\n"
+        "n = Scalar(0)\n"
         f"{formats}"
     )
 

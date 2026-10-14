@@ -14,7 +14,6 @@ from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.init_arg_hoisting import InitArgHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
-from .passes.core_normalize.reduction_accumulators import ReductionAccumulatorsPass
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -32,7 +31,6 @@ from .passes.passes import (
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InferInplaceOps(),
-    ReductionAccumulatorsPass(),
     RemoveReadWriteOverlapPass(),
     # After the passes which create tensors, so the sizes they create with
     # are hoisted too.

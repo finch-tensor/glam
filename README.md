@@ -23,10 +23,10 @@ function bellman_ford(G, source, max_iter)
 end
 
 G = Tensor(Dense(SparseList(Element(Inf))))
-source = Tensor(Element(0))
-max_iter = Tensor(Element(0))
+source = Scalar(0)
+max_iter = Scalar(0)
 D = Tensor(Dense(Element(Inf)))
-t = Tensor(Element(0))
+t = Scalar(0)
 ```
 
 ### Formats
@@ -36,10 +36,17 @@ defines has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`) around an `Element` level holding the fill. The arguments a function is called with must
 have their declared formats.
 
-A scalar's format is a bare `Element`, such as `t = Tensor(Element(0))`,
-whose fill gives its element type. A scalar is defined by a write rather than
-created, such as `t[] = 0` or `s[] += A[i]`. A scalar argument may be passed as a
-`finch.Scalar`, which keeps its own type.
+A scalar's format is `Scalar(fill)`, such as `t = Scalar(0)`, whose fill
+gives its element type. `Tensor(Element(fill))` is rejected.
+
+### Creating scalars
+
+Scalars are created as follows
+
+```
+s[] += A[i]      # a reduction, starting from the identity of +
+t[] = 0          # an assignment
+```
 
 ### Creating tensors
 
