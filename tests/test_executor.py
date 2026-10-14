@@ -15,7 +15,7 @@ from glam.ir.core_nodes import (
 )
 from glam.executor import GlamExecutor
 from glam.interpreter import GlamInterpreter
-from glam.ir.formats import level_names
+from glam.ir.formats import level_names, scalar
 
 INF = np.inf
 
@@ -58,7 +58,7 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
 
     monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
     executor = GlamExecutor(BELLMAN_FORD)
-    arguments = (_graph(), finch.Scalar(0), finch.Scalar(3))
+    arguments = (_graph(), scalar(0), scalar(3))
 
     assert executor(*arguments) is expected
     assert received["args"] == arguments
@@ -98,7 +98,7 @@ def test_executor_initializes_tensors_with_their_format():
         """
     )
 
-    result = executor(finch.Scalar(3))
+    result = executor(scalar(3))
     assert finch.to_numpy(result).tolist() == [1.0, 2.0, 2.0, 2.0]
     assert result.ftype.fill_value.value == 2.0
 
@@ -119,7 +119,7 @@ def test_executor_assigns_at_computed_positions():
         """
     )
 
-    result = executor(finch.asarray(np.array([1.0, 2.0, 3.0])), finch.Scalar(0))
+    result = executor(finch.asarray(np.array([1.0, 2.0, 3.0])), scalar(0))
     assert finch.to_numpy(result).tolist() == [2.0, 0.0, 4.0]
 
 
@@ -141,7 +141,7 @@ def test_executor_leaves_assigned_arguments_unchanged():
     assert finch.to_numpy(argument).tolist() == [0.0, 0.0, 0.0]
 
 
-def test_executor_reuses_the_program_across_calls():
+def test_executor_compiles_the_program_once():
     executor = GlamExecutor(
         """
         function f(A, B)
@@ -156,11 +156,11 @@ def test_executor_reuses_the_program_across_calls():
         """
     )
 
-    assert executor(finch.Scalar(1), finch.Scalar(2)).item() == 3
-    (compiled,) = executor.compiled_cache.values()
-    assert executor(finch.Scalar(3), finch.Scalar(4)).item() == 7
-    # Arguments of the same formats run the program compiled for the first.
-    assert tuple(executor.compiled_cache.values()) == (compiled,)
+    compiled = executor.compiled
+    assert executor(scalar(1), scalar(2)).item() == 3
+    assert executor(scalar(3), scalar(4)).item() == 7
+    # The program is compiled once, before its calls.
+    assert executor.compiled is compiled
 
 
 @pytest.mark.parametrize("optimize", (False, True))
@@ -170,7 +170,7 @@ def test_executor_reuses_the_program_across_calls():
 def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expected):
     executor = GlamExecutor(BELLMAN_FORD, optimize=optimize)
 
-    result = executor(_graph(), finch.Scalar(source), finch.ConstantScalar(3))
+    result = executor(_graph(), scalar(source), scalar(3))
     assert finch.to_numpy(result).tolist() == expected
 
 
@@ -179,12 +179,22 @@ def test_executor_rejects_arguments_of_other_shapes():
 
     # G is declared as a matrix.
     with pytest.raises(TypeError, match="G must have 2 dimensions"):
-        executor(finch.asarray(np.zeros(3)), finch.Scalar(0), finch.Scalar(3))
+        executor(finch.asarray(np.zeros(3)), scalar(0), scalar(3))
     # max_iter is declared as a scalar.
     with pytest.raises(TypeError, match="max_iter must have 0 dimensions"):
-        executor(_graph(), finch.Scalar(0), finch.asarray(np.zeros(3)))
+        executor(_graph(), scalar(0), finch.asarray(np.zeros(3)))
     with pytest.raises(TypeError, match="expects 3 arguments"):
         executor(_graph())
+
+
+def test_executor_rejects_scalars_of_other_formats():
+    executor = GlamExecutor(BELLMAN_FORD)
+
+    # max_iter is declared with fill 0, which a Scalar does not have.
+    with pytest.raises(TypeError, match="max_iter must have format"):
+        executor(_graph(), scalar(0), finch.Scalar(3))
+    with pytest.raises(TypeError, match="max_iter must have format"):
+        executor(_graph(), scalar(0), scalar(3.0))
 
 
 def test_executor_runs_in_place_updates():
@@ -253,7 +263,7 @@ def test_executor_runs_a_program_under_different_formats(level):
     executor = GlamExecutor(f"{REACHABLE}reached = Tensor({level}(Element(false)))\n")
     G = finch.asarray(np.array([[False, True, False], [False, False, True], [False] * 3]))
 
-    result = executor(G, finch.Scalar(1))
+    result = executor(G, scalar(1))
 
     assert finch.to_numpy(result).tolist() == [False, True, False]
     assert level_names(executor.formats[Alias("reached")]) == (level,)
@@ -275,7 +285,7 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions():
         """
     )
 
-    result = executor(finch.Scalar(3), finch.Scalar(1.5))
+    result = executor(scalar(3), scalar(1.5))
     assert finch.to_numpy(result).tolist() == [1.5, 0.0, 3.0]
 
 

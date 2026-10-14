@@ -10,6 +10,7 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
+from glam.ir.formats import scalar
 
 
 # Level-synchronous BFS. level[i] is 1 + the BFS depth of node i, or 0 if i
@@ -80,13 +81,13 @@ fnz_count = Tensor(Element(0))
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
     executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
-    return executor(G, ft.Scalar(source))
+    return executor(G, scalar(source))
 
 
 def bfs_manual_push_pull(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, G_T, ft.Scalar(source), ft.Scalar(n))
+    return executor(G, G_T, scalar(source), scalar(n))
 
 
 def load_soc_epinions1():
@@ -122,19 +123,18 @@ def dump_kernels(executor, out_dir):
     """Write the Finch Julia kernel of every kernel block the executor compiled."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for c, compiled in enumerate(executor.compiled_cache.values()):
-        for k, block in enumerate(kernels(compiled)):
-            arguments = ", ".join(
-                f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
-            )
-            produced = ", ".join(str(alias) for alias in block.produced)
-            header = (
-                f"# compiled program {c}, block kernel {k}\n"
-                f"# arguments: {arguments}\n"
-                f"# produces: {produced}\n\n"
-            )
-            path = out_dir / f"program{c}_block{k:02d}.jl"
-            path.write_text(header + block.kernel.jl_code)
+    for k, block in enumerate(kernels(executor.compiled)):
+        arguments = ", ".join(
+            f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
+        )
+        produced = ", ".join(str(alias) for alias in block.produced)
+        header = (
+            f"# block kernel {k}\n"
+            f"# arguments: {arguments}\n"
+            f"# produces: {produced}\n\n"
+        )
+        path = out_dir / f"block{k:02d}.jl"
+        path.write_text(header + block.kernel.jl_code)
     print(f"  Dumped Finch Julia kernels to {out_dir}")
 
 
@@ -203,7 +203,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_push_only,
             BFS_PUSH_ONLY,
             (G,),
-            lambda: (G, ft.Scalar(source)),
+            lambda: (G, scalar(source)),
         ),
         (
             "Manual push-pull",
@@ -211,7 +211,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_manual_push_pull,
             BFS_MANUAL_PUSH_PULL,
             (G, G_T),
-            lambda: (G, G_T, ft.Scalar(source), ft.Scalar(n)),
+            lambda: (G, G_T, scalar(source), scalar(n)),
         ),
     ]
     results = []

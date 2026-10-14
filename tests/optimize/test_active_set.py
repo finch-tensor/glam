@@ -18,7 +18,7 @@ from glam.ir.core_nodes import (
     Literal,
     While,
 )
-from glam.ir.formats import fiber_ftype
+from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.init_arg_hoisting import InitArgHoisting
@@ -330,7 +330,7 @@ def test_executor_runs_active_set_bellman_ford():
 
     executor = GlamExecutor(BELLMAN_FORD, optimize=True)
     G = finch.asarray(weights)
-    result = executor(G, finch.ConstantScalar(n))
+    result = executor(G, scalar(n))
     # The rewrite ran, since the lowered program reads the active result.
     assert "active_result" in str(executor.core_program)
     expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)

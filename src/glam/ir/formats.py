@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from finch.tensor import FiberTensorFType
+import numpy as np
+from finch.tensor import FiberTensor, FiberTensorFType
 from finch.tensor.level.dense_level import DenseLevelFType
 from finch.tensor.level.element_level import ElementLevelFType
 from finch.tensor.level.sparse_bytemap_level import SparseByteMapLevelFType
@@ -28,6 +29,13 @@ def fiber_ftype(levels: tuple[str, ...], fill: Any) -> FiberTensorFType:
     for level in reversed(levels):
         lvl = LEVEL_FTYPES[level](lvl)
     return FiberTensorFType(lvl)
+
+
+def scalar(value: Any, fill: Any = 0) -> FiberTensor:
+    """A scalar holding value, in the format Tensor(Element(fill)) with fill
+    of the type of value, as scalar arguments are passed."""
+    arr = np.asarray(value)
+    return fiber_ftype((), arr.dtype.type(fill)).from_numpy(arr)
 
 
 def level_names(fmt: FiberTensorFType) -> tuple[str, ...]:

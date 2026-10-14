@@ -11,6 +11,7 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
+from glam.ir.formats import scalar
 
 
 # Each program finds the shortest paths from the node source.
@@ -109,25 +110,25 @@ active_sets_have_values = Tensor(Element(false))
 def bellman_ford_standard(G, source, max_iter):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD)
-    return executor(G, ft.Scalar(source), ft.ConstantScalar(max_iter))
+    return executor(G, scalar(source), scalar(max_iter))
 
 
 def bellman_ford_standard_opt(G, source, max_iter):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
     executor = GlamExecutor(BELLMAN_FORD_STANDARD, optimize=True)
-    return executor(G, ft.Scalar(source), ft.ConstantScalar(max_iter))
+    return executor(G, scalar(source), scalar(max_iter))
 
 
 def bellman_ford_activeset_pass(G, source, max_iter):
     """Run the GLAM program the active set pass produces for Bellman-Ford."""
     executor = GlamExecutor(BELLMAN_FORD_AUTOMATIC_ACTIVESET)
-    return executor(G, ft.Scalar(source), ft.ConstantScalar(max_iter))
+    return executor(G, scalar(source), scalar(max_iter))
 
 
 def bellman_ford_activeset(G, source, max_iter):
     """Run the parsed GLAM active-set Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_MANUAL_ACTIVESET)
-    return executor(G, ft.Scalar(source), ft.ConstantScalar(max_iter))
+    return executor(G, scalar(source), scalar(max_iter))
 
 
 def load_bcsstk15():
@@ -165,19 +166,18 @@ def dump_kernels(executor, out_dir):
     """Write the Finch Julia kernel of every kernel block the executor compiled."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for c, compiled in enumerate(executor.compiled_cache.values()):
-        for k, block in enumerate(kernels(compiled)):
-            arguments = ", ".join(
-                f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
-            )
-            produced = ", ".join(str(alias) for alias in block.produced)
-            header = (
-                f"# compiled program {c}, block kernel {k}\n"
-                f"# arguments: {arguments}\n"
-                f"# produces: {produced}\n\n"
-            )
-            path = out_dir / f"program{c}_block{k:02d}.jl"
-            path.write_text(header + block.kernel.jl_code)
+    for k, block in enumerate(kernels(executor.compiled)):
+        arguments = ", ".join(
+            f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
+        )
+        produced = ", ".join(str(alias) for alias in block.produced)
+        header = (
+            f"# block kernel {k}\n"
+            f"# arguments: {arguments}\n"
+            f"# produces: {produced}\n\n"
+        )
+        path = out_dir / f"block{k:02d}.jl"
+        path.write_text(header + block.kernel.jl_code)
     print(f"  Dumped Finch Julia kernels to {out_dir}")
 
 
@@ -205,7 +205,7 @@ def benchmark_variant(
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    args = (G, ft.Scalar(source), ft.ConstantScalar(max_iter))
+    args = (G, scalar(source), scalar(max_iter))
     executor(*args)
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)

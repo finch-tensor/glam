@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from finch import finch_notation as ntn
 
@@ -66,19 +66,9 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
 
 
-@dataclass(eq=True, frozen=True)
-class RuntimeCacheKey:
-    """Key for compiled programs, determined by the runtime arguments."""
-
-    arg_ftypes: tuple
-
-    @classmethod
-    def from_args(cls, args: tuple) -> "RuntimeCacheKey":
-        return cls(arg_ftypes=tuple(arg.ftype for arg in args))
-
-
 class GlamExecutor:
-    """Runtime entry point for a GLAM program."""
+    """Entry point for a GLAM program, which is compiled ahead of its calls
+    since every format is declared."""
 
     def __init__(self, program: str, optimize: bool = False):
         """optimize selects CORE_STATIC_WITH_OPT_PIPELINE over CORE_STATIC_PIPELINE."""
@@ -90,13 +80,13 @@ class GlamExecutor:
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )
+        self.compiled = self._compile()
         self.interpreter = GlamInterpreter()
-
-        self.compiled_cache: dict[RuntimeCacheKey, asm.Function] = {}
 
     def _check_args(self, args: tuple) -> None:
         """Raise a TypeError unless each argument has the dimensions of its
-        declared format."""
+        declared format, and each scalar has its declared format, which the
+        kernels are compiled for."""
         program = self.core_program
         if len(args) != len(program.args):
             raise TypeError(
@@ -109,15 +99,12 @@ class GlamExecutor:
                 raise TypeError(
                     f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
                 )
+            if fmt.ndim == 0 and arg.ftype != fmt:
+                raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
 
-    def _compile(self, args: tuple) -> asm.Function:
+    def _compile(self) -> asm.Function:
         program = self.core_program
-        # Scalar arguments, such as finch Scalars, keep their runtime ftypes.
-        ftypes = self.context.formats | {
-            alias: arg.ftype
-            for alias, arg in zip(program.args, args)
-            if self.formats[alias].ndim == 0
-        }
+        ftypes = self.context.formats
         live_out = self.context.get_result(LivenessAnalysisPass)
         kernels = NotationLowerer()(program, live_out, ftypes)
         kernels = {
@@ -134,11 +121,6 @@ class GlamExecutor:
         return replace(kernel, function=function)
 
     def __call__(self, *args):
-        key = RuntimeCacheKey.from_args(args)
-        if key not in self.compiled_cache:
-            self._check_args(args)
-            compiled = self._compile(args)
-            # Validate that the interpreter can run the compiled code
-            self.interpreter.validate_inputs(compiled, *args)
-            self.compiled_cache[key] = compiled
-        return self.interpreter(self.compiled_cache[key], *args)
+        self._check_args(args)
+        self.interpreter.validate_inputs(self.compiled, *args)
+        return self.interpreter(self.compiled, *args)
