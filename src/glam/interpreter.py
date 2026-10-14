@@ -26,20 +26,6 @@ from .ir.assembly_nodes import (
 )
 from .ir.core_nodes import Alias, Index, Literal
 
-# Set every stored value of a Finch tensor to v.
-jl.seval(
-    """
-    function glam_fill_values!(tns, v)
-        lvl = tns.lvl
-        while !(lvl isa Finch.ElementLevel)
-            lvl = lvl.lvl
-        end
-        fill!(lvl.val, v)
-        return tns
-    end
-    """
-)
-
 
 @dataclass
 class _Return:
@@ -76,7 +62,6 @@ class GlamInterpreter:
     def _initialize(self, node: Initialize, bindings: dict[Alias, Tensor]) -> None:
         shape = tuple(int(self._value(arg, bindings)) for arg in node.args)
         raw = tensor_to_jl(node.ftype.construct(shape))
-        jl.glam_fill_values_b(raw, _as_julia_scalar(node.ftype.fill_value.value))
         bindings[node.tns] = JuliaOwnedTensor(
             node.ftype, shape, self.runtime.release, raw, False
         )
