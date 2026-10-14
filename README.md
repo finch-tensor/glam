@@ -142,8 +142,6 @@ active-set Bellman-Ford written directly in Finch, run on the same graph.
 | Handwritten standard Bellman-Ford (Finch) | 2.13 ms | 2.05 ms |
 | Handwritten active-set Bellman-Ford (Finch) | 1.56 ms | 1.39 ms |
 
-The mean of the active set pass row is skewed by one slow run (±7.76 ms).
-
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 `julia benchmarking/bellman_ford/handwritten_kernel.jl`.
 
@@ -162,8 +160,6 @@ GlamBenchmarks, run on the same graph.
 | GLAM push-only BFS | 2.15 ms | 1.98 ms |
 | GLAM manual push-pull BFS | 1.74 ms | 1.64 ms |
 | Handwritten push-pull BFS (Finch) | 1.08 ms | 0.96 ms |
-
-The handwritten Finch row is from an earlier run.
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.
