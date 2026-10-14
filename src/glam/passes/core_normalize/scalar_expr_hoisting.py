@@ -26,7 +26,7 @@ from ..utils import scalar_format
 INIT_ARG_ALIAS_PREFIX = "init_arg"
 
 
-class EagerExprHoisting(Pass[Function]):
+class ScalarExprHoisting(Pass[Function]):
     """The pass assigns expressions that must be scalars to new aliases.
     There exist two kinds of such expressions
 

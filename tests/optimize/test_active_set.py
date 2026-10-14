@@ -21,7 +21,7 @@ from glam.ir.core_nodes import (
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_normalize.eager_expr_hoisting import EagerExprHoisting
+from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.passes import GlamPassContext, run_pipeline
 from finch.compile import size
@@ -66,7 +66,7 @@ def _active_set(source: str):
     formats of the aliases of the rewrite."""
     function, formats = GlamParser().parse_glam(source)
     context = GlamPassContext(function, formats)
-    function = EagerExprHoisting().run(function, context)
+    function = ScalarExprHoisting().run(function, context)
     rewritten = run_pipeline(
         (
             LoopAnalysisPass(),
