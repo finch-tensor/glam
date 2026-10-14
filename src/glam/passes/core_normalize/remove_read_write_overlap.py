@@ -84,9 +84,9 @@ def _rewrite_block(
     rewritten, fresh_aliases = _remove_read_write_overlap(bodies)
     creations = []
     for fresh, alias in fresh_aliases.items():
+        formats[fresh] = formats[alias]
         # The fresh alias of a scalar is a scalar, which needs no creation.
-        if alias in formats:
-            formats[fresh] = formats[alias]
+        if formats[alias].ndim > 0:
             creations.append(create_like(fresh, alias, formats[alias].ndim))
     return [*creations, *rewritten]
 

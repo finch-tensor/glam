@@ -26,7 +26,7 @@ def _function(statements: str, formats: dict[str, str] = {}):
     )
     return GlamParser().parse_glam(
         f"function f(A, D, n)\n{statements}\nend\n"
-        f"A = {MATRIX}\nD = {VECTOR}\n{declarations}"
+        f"A = {MATRIX}\nD = {VECTOR}\nn = Tensor(Element(0))\n{declarations}"
     )
 
 

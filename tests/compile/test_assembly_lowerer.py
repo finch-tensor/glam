@@ -66,6 +66,10 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
             return v
         end
 
+        flag = Tensor(Element(false))
+        n = Tensor(Element(0))
+        x = Tensor(Element(0))
+        y = Tensor(Element(0))
         v = Tensor(Dense(Element(0)))
         """
     )
@@ -106,6 +110,7 @@ def test_lowering_keeps_initializations_whose_values_are_read():
         end
 
         A = Tensor(Dense(Element(0.0)))
+        n = Tensor(Element(0))
         D = Tensor(Dense(Element(Inf)))
         """
     )
@@ -128,6 +133,7 @@ def test_lowering_compiles_index_assignments_into_kernels():
         end
 
         G = Tensor(Dense(Dense(Element(0.0))))
+        n = Tensor(Element(0))
         D = Tensor(Dense(Element(Inf)))
         """
     )

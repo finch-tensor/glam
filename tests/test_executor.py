@@ -33,7 +33,10 @@ BELLMAN_FORD = """
     end
 
     G = Tensor(Dense(Dense(Element(0.0))))
+    source = Tensor(Element(0))
+    max_iter = Tensor(Element(0))
     D = Tensor(Dense(Element(Inf)))
+    t = Tensor(Element(0))
     """
 
 
@@ -90,6 +93,7 @@ def test_executor_initializes_tensors_with_their_format():
             return values
         end
 
+        n = Tensor(Element(0))
         values = Tensor(Dense(Element(2.0)))
         """
     )
@@ -110,6 +114,7 @@ def test_executor_assigns_at_computed_positions():
         end
 
         A = Tensor(Dense(Element(0.0)))
+        k = Tensor(Element(0))
         B = Tensor(Dense(Element(0.0)))
         """
     )
@@ -145,6 +150,9 @@ def test_executor_reuses_the_program_across_calls():
             return C
         end
 
+        A = Tensor(Element(0))
+        B = Tensor(Element(0))
+        C = Tensor(Element(0))
         """
     )
 
@@ -172,8 +180,8 @@ def test_executor_rejects_arguments_of_other_shapes():
     # G is declared as a matrix.
     with pytest.raises(TypeError, match="G must have 2 dimensions"):
         executor(finch.asarray(np.zeros(3)), finch.Scalar(0), finch.Scalar(3))
-    # max_iter takes no format, so it is a scalar.
-    with pytest.raises(TypeError, match="max_iter must be a scalar"):
+    # max_iter is declared as a scalar.
+    with pytest.raises(TypeError, match="max_iter must have 0 dimensions"):
         executor(_graph(), finch.Scalar(0), finch.asarray(np.zeros(3)))
     with pytest.raises(TypeError, match="expects 3 arguments"):
         executor(_graph())
@@ -214,6 +222,7 @@ def test_executor_reduces_from_the_identity_of_the_op():
         end
 
         A = Tensor(Dense(Element(0)))
+        s = Tensor(Element(0))
         """
     )
     # s starts from 0, the identity of +, rather than its fill.
@@ -233,6 +242,8 @@ function reachable(G, steps)
 end
 
 G = Tensor(Dense(Dense(Element(false))))
+steps = Tensor(Element(0))
+t = Tensor(Element(0))
 """
 
 
@@ -258,6 +269,8 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions():
             return values
         end
 
+        n = Tensor(Element(0))
+        v = Tensor(Element(0.0))
         values = Tensor(Dense(Element(0.0)))
         """
     )
@@ -294,6 +307,7 @@ def test_executor_assigns_sizes_to_scalars():
         end
 
         A = Tensor(Dense(Dense(Element(0.0))))
+        s = Tensor(Element(0))
         """
     )
 

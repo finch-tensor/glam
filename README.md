@@ -23,17 +23,23 @@ function bellman_ford(G, source, max_iter)
 end
 
 G = Tensor(Dense(SparseList(Element(Inf))))
+source = Tensor(Element(0))
+max_iter = Tensor(Element(0))
 D = Tensor(Dense(Element(Inf)))
+t = Tensor(Element(0))
 ```
 
 ### Formats
 
-Every tensor argument and every tensor the function creates has one format.
+Every argument, every tensor the function creates, and every scalar it
+defines has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`) around an `Element` level holding the fill. The arguments a function is called with must
 have their declared formats.
 
-Scalars take no format. An argument without one is a scalar, and a scalar
-variable is defined by its first write, such as `t[] = 0` or `s[] += A[i]`. Its type is that of the value written.
+A scalar's format is a bare `Element`, such as `t = Tensor(Element(0))`,
+whose fill gives its element type. A scalar is defined by a write rather than
+created, such as `t[] = 0` or `s[] += A[i]`. A scalar argument may be passed as a
+`finch.Scalar`, which keeps its own type.
 
 ### Creating tensors
 
@@ -117,8 +123,8 @@ Normalized GLAM programs satisfy the following properties
 2. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
 
 The `NORMALIZATION_PIPELINE` is responsible for normalizing the GLAM program.
-Every tensor it introduces is created, and its format is added to the
-function's formats.
+Every tensor it introduces is created, and the format of every tensor and
+scalar it introduces is added to the function's formats.
 
 
 ## Benchmarks

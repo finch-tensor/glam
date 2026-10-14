@@ -227,12 +227,12 @@ class ActiveSetPass(Pass[Function]):
     ) -> tuple[Initialize, ...]:
         """The creation of tns in the format of source, with fill if given.
         When source is a scalar, so is tns, which needs no creation."""
-        fmt = self.formats.get(source)
-        if fmt is None:
-            return ()
+        fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
         self.formats[tns] = fmt
+        if fmt.ndim == 0:
+            return ()
         return (create_like(tns, source, fmt.ndim),)
 
     def _initialize(self, tns: Alias, source: Alias, fill: Any = None) -> None:

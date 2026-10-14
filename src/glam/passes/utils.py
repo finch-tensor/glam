@@ -14,9 +14,11 @@ from finch.algebra import (
     ffuncs,
     init_value,
     is_dynamic,
+    np_dtype,
     promote_type,
 )
 from finch.compile import size
+from finch.tensor import FiberTensorFType
 
 from ..ir.core_nodes import (
     Access,
@@ -30,6 +32,7 @@ from ..ir.core_nodes import (
     Literal,
     Node,
 )
+from ..ir.formats import fiber_ftype
 
 T = TypeVar("T")
 
@@ -132,6 +135,15 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             raise NotImplementedError(
                 f"Cannot infer the type of {type(expression).__name__}"
             )
+
+
+def scalar_format(
+    expression: Expression, formats: Mapping[Alias, TensorFType]
+) -> FiberTensorFType:
+    """The format of a scalar which expression defines, filled with zero of
+    the element type of expression."""
+    types = {alias: fmt.element_type for alias, fmt in formats.items()}
+    return fiber_ftype((), np_dtype(element_type(expression, types)).type(0))
 
 
 def reduction_init(

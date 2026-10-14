@@ -24,6 +24,8 @@ from glam.ir.formats import fiber_ftype, level_names
 
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
+INT = "Tensor(Element(0))"
+FLOAT = "Tensor(Element(0.0))"
 
 
 def _parse(function: str, formats: dict[str, str]):
@@ -48,7 +50,7 @@ def test_parser_builds_control_flow_nodes():
             return B
         end
         """,
-        {"A": VECTOR, "B": VECTOR},
+        {"A": VECTOR, "B": VECTOR, "M": INT, "N": INT},
     )
 
     assert isinstance(program, Function)
@@ -80,16 +82,22 @@ def test_parser_builds_bellman_ford_ir():
         end
 
         G = Tensor(Dense(SparseList(Element(Inf))))
+        source = Tensor(Element(0))
+        max_iter = Tensor(Element(0))
         D = Tensor(Dense(Element(Inf)))
+        t = Tensor(Element(0))
         """
     )
 
     G, D, t, source = (Alias(name) for name in ("G", "D", "t", "source"))
     inf = np.float64(np.inf)
-    # The scalars source, max_iter and t take no format.
+    zero = fiber_ftype((), np.int64(0))
     assert formats == {
         G: fiber_ftype(("Dense", "SparseList"), inf),
+        source: zero,
+        Alias("max_iter"): zero,
         D: fiber_ftype(("Dense",), inf),
+        t: zero,
     }
     create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
     assert create_d == Initialize(D, (Call(Literal(size), (G, Literal(0))),))
@@ -136,6 +144,7 @@ def test_parser_types_fills_by_their_literals():
         end
         """,
         {
+            "n": INT,
             "a": "Tensor(Dense(Element(false)))",
             "b": "Tensor(SparseList(Element(1)))",
             "c": "Tensor(Dense(Element(-Inf)))",
@@ -157,7 +166,7 @@ def test_parser_reads_scalar_accesses_and_literals_as_extents():
             return D
         end
         """,
-        {"D": MATRIX},
+        {"n": INT, "D": MATRIX},
     )
 
     create, _ = program.body.bodies
@@ -297,7 +306,7 @@ def test_parser_applies_size_like_any_other_op():
             return D
         end
         """,
-        {"E": VECTOR, "D": VECTOR},
+        {"E": VECTOR, "D": VECTOR, "s": INT},
     )
 
     E = Alias("E")
@@ -326,26 +335,27 @@ def test_parser_applies_size_like_any_other_op():
         ("D = Tensor(size(E, 0), size(E, 0))", {"D": VECTOR}),
         # One index per dimension.
         ("D = Tensor(size(E, 0))\nD[0, 1] = 1.0", {"D": VECTOR}),
-        ("s[] = E[]", {}),
-        ("s[] += E[i, j]", {}),
-        ("s[] = 0.0\ns[0] = 1.0", {}),
+        ("s[] = E[]", {"s": FLOAT}),
+        ("s[] += E[i, j]", {"s": FLOAT}),
+        ("s[] = 0.0\ns[0] = 1.0", {"s": FLOAT}),
         # Index assignments take scalar positions and values.
         ("D = Tensor(size(E, 0))\nD[i] = 1.0", {"D": VECTOR}),
         ("D = Tensor(size(E, 0))\nD[0] = E[i]", {"D": VECTOR}),
         ("D = Tensor(size(E, 0))\nD[n[]] = 1.0", {"D": VECTOR}),
-        # Variables indexed without a format are not scalars.
+        # Every written variable has a format.
+        ("s[] = 1.0", {}),
         ("s[i] = E[i]", {}),
         # Scalars are not created.
-        ("s = Tensor()", {}),
+        ("s = Tensor()", {"s": FLOAT}),
         # An update reads its scalar.
-        ("s[] += 1.0", {}),
-        ("s[] = s[] + 1.0", {}),
+        ("s[] += 1.0", {"s": FLOAT}),
+        ("s[] = s[] + 1.0", {"s": FLOAT}),
         # An attribute getter takes a tensor first.
         ("D = Tensor(size(E[i], 0))", {"D": VECTOR}),
         # Only attribute getters take an unindexed tensor, as their first
         # argument.
-        ("s[] = min(E, 0)", {}),
-        ("s[] = where(true, E, 0)", {}),
+        ("s[] = min(E, 0)", {"s": FLOAT}),
+        ("s[] = where(true, E, 0)", {"s": FLOAT}),
         ("D = Tensor(size(E, E))", {"D": VECTOR}),
     ],
 )
@@ -365,8 +375,7 @@ def test_parser_rejects_invalid_creations(statements, formats):
 @pytest.mark.parametrize(
     "declarations",
     [
-        # Scalars take no format.
-        "E = Tensor(Element(0.0))",
+        # Scalars are declared as a Tensor of an Element.
         "E = Scalar(0.0)",
         # A variable has one format.
         f"E = {VECTOR}\nE = {VECTOR}",
@@ -412,11 +421,9 @@ def test_scalars_are_defined_by_writes_which_do_not_read_them():
             return t
         end
         """,
-        {"A": VECTOR},
+        {"A": VECTOR, "n": INT, "s": FLOAT, "t": FLOAT},
     )
 
-    # The scalar argument n and the scalars s and t take no format.
-    assert list(formats) == [Alias("A")]
     reduce, assign, update, _ = program.body.bodies
     assert not reduce.is_inplace
     assert not assign.is_inplace
@@ -432,7 +439,7 @@ def test_index_assignments_take_scalar_expressions():
             return D
         end
         """,
-        {"A": VECTOR, "D": VECTOR},
+        {"A": VECTOR, "n": INT, "v": FLOAT, "D": VECTOR},
     )
 
     _, assign, _ = program.body.bodies
@@ -441,3 +448,69 @@ def test_index_assignments_take_scalar_expressions():
     assert isinstance(position, Call)
     assert position.args == (Access(Alias("n"), ()), Literal(1))
     assert isinstance(assign.val, Call)
+
+
+def test_scalars_are_declared_like_tensors():
+    _, formats = _parse(
+        """
+        function f(n)
+            s[] = n[] + 1
+            return s
+        end
+        """,
+        {"n": INT, "s": FLOAT},
+    )
+
+    assert formats[Alias("n")] == fiber_ftype((), np.int64(0))
+    assert formats[Alias("s")] == fiber_ftype((), np.float64(0.0))
+
+
+def test_written_scalars_need_a_format():
+    with pytest.raises(SemanticError, match="s has no format"):
+        _parse(
+            """
+            function f(E)
+                s[] = 1.0
+                return E
+            end
+            """,
+            {"E": VECTOR},
+        )
+
+
+def test_scalar_arguments_need_a_format():
+    with pytest.raises(SemanticError, match="n has no format"):
+        _parse(
+            """
+            function f(E, n)
+                return E
+            end
+            """,
+            {"E": VECTOR},
+        )
+
+
+def test_scalars_are_defined_by_writes_not_created():
+    with pytest.raises(SemanticError, match="defined by a write"):
+        _parse(
+            """
+            function f(E)
+                s = Tensor()
+                return E
+            end
+            """,
+            {"E": VECTOR, "s": FLOAT},
+        )
+
+
+def test_writes_to_scalars_take_no_indices():
+    with pytest.raises(SemanticError, match="0 dimensions"):
+        _parse(
+            """
+            function f(E)
+                s[i] = E[i]
+                return E
+            end
+            """,
+            {"E": VECTOR, "s": FLOAT},
+        )

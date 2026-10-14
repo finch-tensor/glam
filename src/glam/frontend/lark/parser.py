@@ -202,12 +202,10 @@ class GlamParser:
         return einsum
 
     def get_ndim(self, tns: Token, where: str) -> int:
-        """The dimensions of a defined variable. Variables without a format
-        are scalars."""
+        """The dimensions of a defined variable, which has a format."""
         if tns.value not in self.defined:
             raise SemanticError(f"Undefined variable {tns.value} in {where}")
-        fmt = self.formats.get(tns.value)
-        return 0 if fmt is None else fmt.ndim
+        return self.formats[tns.value].ndim
 
     def _check_arity(self, tns: Token, idxs: list, where: str) -> None:
         ndim = self.get_ndim(tns, where)
@@ -221,10 +219,15 @@ class GlamParser:
     ) -> glm.Einsum:
         """The Einsum writing expr_node to tns[idxs]. A tensor must be created
         first, while a scalar is defined by a write which doesn't read it."""
-        if tns.value in self.formats:
+        fmt = self.formats.get(tns.value)
+        if fmt is None:
+            raise SemanticError(f"{tns.value} has no format")
+        if fmt.ndim > 0:
             self._check_arity(tns, idxs, where)
         elif idxs:
-            raise SemanticError(f"{tns.value} is indexed but has no format")
+            raise SemanticError(
+                f"{tns.value} has 0 dimensions but is indexed with {len(idxs)}"
+            )
         einsum = self._make_einsum(op, tns, idxs, self._parse_einsum_expr(expr_node))
         if einsum.is_inplace and tns.value not in self.defined:
             raise SemanticError(f"Undefined variable {tns.value} in {where}")
@@ -252,7 +255,8 @@ class GlamParser:
         return (level, *levels), fill
 
     def _parse_formats(self, decls: list[Tree]) -> None:
-        """Record the format each declaration Tensor(spec) gives its tensor."""
+        """Record the format each declaration Tensor(spec) gives its tensor or
+        scalar."""
         for decl in decls:
             match decl.children:
                 case [tns, Token("TENSOR", _), spec]:
@@ -261,8 +265,6 @@ class GlamParser:
                     raise SyntaxError(f"Expected a format but got {decl}")
             if tns.value in self.formats:
                 raise SemanticError(f"{tns.value} has more than one format")
-            if not levels:
-                raise SemanticError(f"{tns.value} is a scalar, which takes no format")
             self.formats[tns.value] = fiber_ftype(levels, fill)
 
     def _parse_attribute_getter(self, function: Token, args: list) -> glm.Call:
@@ -414,10 +416,11 @@ class GlamParser:
                 # The formats are parsed first, so the body can be checked
                 # against them.
                 self._parse_formats(decls)
-                # Arguments without a format are scalars.
                 for arg in args:
                     if arg.value in self.arguments:
                         raise SemanticError(f"Duplicate argument {arg.value}")
+                    if arg.value not in self.formats:
+                        raise SemanticError(f"{arg.value} has no format")
                     self.arguments.add(arg.value)
                 self.defined = set(self.arguments)
                 body = self._parse_glam_body(func_body_tree)
@@ -497,6 +500,10 @@ class GlamParser:
                 fmt = self.formats.get(tns.value)
                 if fmt is None:
                     raise SemanticError(f"{tns.value} has no format to create")
+                if fmt.ndim == 0:
+                    raise SemanticError(
+                        f"{tns.value} is a scalar, which is defined by a write"
+                    )
                 if len(args) != fmt.ndim:
                     raise SemanticError(
                         f"{tns.value} has {fmt.ndim} dimensions but is created"
@@ -535,8 +542,8 @@ class GlamParser:
     def parse_glam(
         self, program: str
     ) -> tuple[glm.Function, dict[glm.Alias, FiberTensorFType]]:
-        """The function of program, and the format of each of its tensor
-        arguments and of each tensor it creates."""
+        """The function of program, and the format of each of its arguments
+        and of each tensor and scalar it defines."""
         self.formats = {}
         self.arguments = set()
         self.defined = set()

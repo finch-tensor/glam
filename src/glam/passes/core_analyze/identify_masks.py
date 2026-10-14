@@ -16,7 +16,6 @@ from ..cfg_builder import CoreCFGBuilder
 from ..passes import GlamPassContext, Pass
 from ..utils import Statements, get_op_from_einsum, reduction_init
 from .einsum_interpreter import einsum_masks
-from .scalar_formats import ScalarFormatAnalysis
 
 MASKS = "masks"
 
@@ -49,10 +48,10 @@ def identify_masks(
 
 class IdentifyMasksPass(Pass[Function]):
     """Pass that annotates each Einsum of each kernel block with its masks.
-    Masks depend on fills, so it needs the result of ScalarFormatAnalysis."""
+    Masks depend on fills, which the formats of the context hold."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
-        ftypes = context.get_result(ScalarFormatAnalysis)
+        ftypes = context.formats
         cfg = context.cfg
         rewritten = cfg.map_blocks(
             lambda block: (

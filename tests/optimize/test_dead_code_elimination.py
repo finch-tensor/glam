@@ -21,6 +21,7 @@ def _parse(statements: str):
         f"function f(A, D, n)\n{statements}\nend\n"
         "A = Tensor(Dense(Element(0.0)))\n"
         "D = Tensor(Dense(Element(0.0)))\n"
+        "n = Tensor(Element(0))\n"
         f"{formats}"
     )
 
@@ -197,4 +198,4 @@ def test_prunes_the_formats_of_removed_aliases():
     DeadCodeEliminationPass().run(function, context)
 
     # A is unused, but arguments keep their formats.
-    assert [alias.name for alias in context.formats] == ["A", "D", "E"]
+    assert [alias.name for alias in context.formats] == ["A", "D", "n", "E"]

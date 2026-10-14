@@ -21,6 +21,7 @@ from ...ir.core_nodes import (
     While,
 )
 from ..passes import Pass, GlamPassContext
+from ..utils import scalar_format
 
 INIT_ARG_ALIAS_PREFIX = "init_arg"
 
@@ -34,12 +35,13 @@ class InitArgHoisting(Pass[Function]):
           or scalars, as the interpreter reads the former and Finch.jl
           kernels only index with literals or scalars
 
-    The new aliases are scalars, which their assignments define.
+    The new aliases are scalars, which their assignments define, and their
+    formats are added to the formats of the context.
     """
 
-    @staticmethod
-    def _evaluate_condition(alias: Alias, condition: Expression) -> Einsum:
-        return Einsum(Literal(ffuncs.overwrite), alias, (), condition)
+    def _define(self, alias: Alias, expression: Expression) -> Einsum:
+        self.formats[alias] = scalar_format(expression, self.formats)
+        return Einsum(Literal(ffuncs.overwrite), alias, (), expression)
 
     @staticmethod
     def _is_scalar(argument: Expression) -> bool:
@@ -53,7 +55,7 @@ class InitArgHoisting(Pass[Function]):
         if self._is_scalar(argument):
             return argument
         alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-        statements.append(Einsum(Literal(ffuncs.overwrite), alias, (), argument))
+        statements.append(self._define(alias, argument))
         return Access(alias, ())
 
     def _hoist_init_args(self, statement: Initialize | IndexAssign) -> list[Node]:
@@ -85,7 +87,7 @@ class InitArgHoisting(Pass[Function]):
                     else_bodies, else_falls_through = self._rewrite(
                         else_bodies, loop_condition
                     )
-                    statements.append(self._evaluate_condition(alias, condition))
+                    statements.append(self._define(alias, condition))
                     statements.append(
                         IfElse(Access(alias, ()), if_bodies, else_bodies)
                     )
@@ -101,9 +103,9 @@ class InitArgHoisting(Pass[Function]):
                     if loop_falls_through:
                         loop_bodies = (
                             *loop_bodies,
-                            self._evaluate_condition(alias, condition),
+                            self._define(alias, condition),
                         )
-                    statements.append(self._evaluate_condition(alias, condition))
+                    statements.append(self._define(alias, condition))
                     statements.append(While(Access(alias, ()), loop_bodies))
 
                 case Continue():
@@ -111,7 +113,7 @@ class InitArgHoisting(Pass[Function]):
                     # so recompute it before jumping back to the loop header.
                     # loop_condition is None outside loops.
                     if loop_condition is not None:
-                        statements.append(self._evaluate_condition(*loop_condition))
+                        statements.append(self._define(*loop_condition))
                     statements.append(statement)
                     falls_through = False
 
@@ -132,6 +134,7 @@ class InitArgHoisting(Pass[Function]):
         return tuple(statements), falls_through
 
     def run(self, function: Function, context: GlamPassContext) -> Function:
+        self.formats = context.formats
         bodies, _ = self._rewrite(function.body.bodies)
         function = Function(function.name, function.args, Body(bodies))
         context.rebuild_cfg(function)

@@ -30,6 +30,8 @@ def test_cfg_builder_models_control_flow():
 
         A = Tensor(Dense(Element(0.0)))
         B = Tensor(Dense(Element(0.0)))
+        M = Tensor(Element(0))
+        N = Tensor(Element(0))
         """
     )
 
@@ -178,6 +180,9 @@ def test_control_flow_splits_kernel_blocks():
             return t
         end
 
+        n = Tensor(Element(0))
+        flag = Tensor(Element(false))
+        t = Tensor(Element(0))
         """
     )
 
@@ -208,6 +213,9 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
             return t
         end
 
+        n = Tensor(Element(0))
+        flag = Tensor(Element(false))
+        t = Tensor(Element(0))
         values = Tensor(Dense(Element(0)))
         """
     )

@@ -14,8 +14,8 @@ from glam.ir.assembly_nodes import kernels
 
 # Level-synchronous BFS. level[i] is 1 + the BFS depth of node i, or 0 if i
 # is unreachable. GLAM has no choose reduction, so the frontier update uses
-# or, which matches choose(false) on booleans. Summing booleans infers a
-# boolean result, so the frontier is scaled by 1 to count it as integers.
+# or, which matches choose(false) on booleans. The frontier is scaled by 1 to
+# count it as integers.
 BFS_PUSH_ONLY = """
 function bfs(G, source)
     visited = Tensor(size(G, 0))
@@ -38,6 +38,9 @@ G = Tensor(Dense(SparseList(Element(false))))
 visited = Tensor(Dense(Element(false)))
 frontier = Tensor(Dense(Element(false)))
 level = Tensor(Dense(Element(0)))
+source = Tensor(Element(0))
+level_idx = Tensor(Element(0))
+fnz_count = Tensor(Element(0))
 """
 
 BFS_MANUAL_PUSH_PULL = """
@@ -67,6 +70,10 @@ G_T = Tensor(Dense(SparseList(Element(false))))
 frontier = Tensor(SparseByteMap(Element(false)))
 visited = Tensor(Dense(Element(false)))
 level = Tensor(Dense(Element(0)))
+source = Tensor(Element(0))
+n = Tensor(Element(0))
+level_idx = Tensor(Element(0))
+fnz_count = Tensor(Element(0))
 """
 
 

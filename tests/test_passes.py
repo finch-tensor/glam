@@ -11,6 +11,7 @@ def _context():
             return a
         end
 
+        a = Tensor(Element(0))
         """
     )
     return GlamPassContext(function, formats)

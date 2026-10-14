@@ -10,7 +10,6 @@ from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
-from .passes.core_analyze.scalar_formats import ScalarFormatAnalysis
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from .passes.core_normalize.init_arg_hoisting import InitArgHoisting
@@ -46,6 +45,7 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LoopOrderingPass(),
+    IdentifyMasksPass(),
     LivenessAnalysisPass(),
 )
 
@@ -58,13 +58,8 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LoopOrderingPass(),
-    LivenessAnalysisPass(),
-)
-
-# Scalar types and masks depend on the runtime arguments.
-CORE_RUNTIME_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    ScalarFormatAnalysis(),
     IdentifyMasksPass(),
+    LivenessAnalysisPass(),
 )
 
 # Run on the Finch Notation function of each kernel block independently.
@@ -109,19 +104,20 @@ class GlamExecutor:
                 f"got {len(args)}"
             )
         for alias, arg in zip(program.args, args):
-            fmt = self.formats.get(alias)
-            # Arguments without a format are scalars.
-            if fmt is None and len(arg.shape) != 0:
-                raise TypeError(f"{alias.name} must be a scalar, got {arg.ftype}")
-            if fmt is not None and len(arg.shape) != fmt.ndim:
+            fmt = self.formats[alias]
+            if len(arg.shape) != fmt.ndim:
                 raise TypeError(
                     f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
                 )
 
     def _compile(self, args: tuple) -> asm.Function:
-        self.context.set_runtime_args(args)
-        program = run_pipeline(CORE_RUNTIME_PIPELINE, self.core_program, self.context)
-        ftypes = self.context.get_result(ScalarFormatAnalysis)
+        program = self.core_program
+        # Scalar arguments, such as finch Scalars, keep their runtime ftypes.
+        ftypes = self.context.formats | {
+            alias: arg.ftype
+            for alias, arg in zip(program.args, args)
+            if self.formats[alias].ndim == 0
+        }
         live_out = self.context.get_result(LivenessAnalysisPass)
         kernels = NotationLowerer()(program, live_out, ftypes)
         kernels = {

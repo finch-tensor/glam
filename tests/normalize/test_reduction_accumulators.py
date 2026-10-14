@@ -67,8 +67,8 @@ def test_updates_are_unchanged():
 
 
 def test_scalar_reductions_are_unchanged():
-    # A scalar's fill is the init of the reductions into it.
-    block, formats = _block("s[] += A[i]", "")
+    # A scalar reduction declares its init in its kernel, whatever its fill.
+    block, formats = _block("s[] min= A[i]", "s = Tensor(Element(0))")
     before = dict(formats)
     assert add_reduction_accumulators(block, formats) == list(block)
     assert formats == before

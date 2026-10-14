@@ -1,6 +1,8 @@
+import numpy as np
 from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser
+from glam.ir.formats import fiber_ftype
 from glam.ir.core_nodes import (
     Access,
     Alias,
@@ -38,6 +40,8 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
             return A
         end
 
+        A = Tensor(Element(0))
+        N = Tensor(Element(0))
         """
     )
 
@@ -52,7 +56,6 @@ def test_init_arg_hoisting_materializes_if_and_while_conditions():
     assert isinstance(if_else, IfElse)
     assert isinstance(if_else.cond, Access)
     assert if_condition.tns == if_else.cond.tns
-    assert formats == {}
 
     # Continue recomputes the loop condition.
     continue_condition, continue_ = if_else.if_bodies
@@ -72,6 +75,8 @@ def test_init_arg_hoisting_refreshes_while_condition_on_back_edges():
             return A
         end
 
+        A = Tensor(Element(0))
+        N = Tensor(Element(0))
         """
     )
 
@@ -90,14 +95,14 @@ def test_init_arg_hoisting_assigns_expression_shape_args_to_scalars():
             return values
         end
 
+        n = Tensor(Element(0))
+        step = Tensor(Element(0))
         values = Tensor(Dense(Element(0)))
         """
     )
 
     assign_arg, initialize, _ = hoisted.body.bodies
     arg = assign_arg.tns
-    # The new alias is a scalar, which takes no format.
-    assert arg not in formats
     assert assign_arg.op.val is ffuncs.overwrite
     assert assign_arg.idxs == ()
     assert isinstance(assign_arg.arg, Call)
@@ -112,6 +117,7 @@ def test_init_arg_hoisting_keeps_literal_and_scalar_args():
             return A
         end
 
+        n = Tensor(Element(0))
         A = Tensor(Dense(Dense(Element(0))))
         """
     hoisted, formats = _hoist(program)
@@ -138,3 +144,25 @@ def test_init_arg_hoisting_assigns_sizes_to_scalars():
     assign_arg, initialize, _ = hoisted.body.bodies
     assert assign_arg.arg == Call(Literal(size), (Alias("G"), Literal(1)))
     assert initialize.args == (Access(assign_arg.tns, ()),)
+
+
+def test_init_arg_hoisting_records_the_formats_of_new_scalars():
+    hoisted, formats = _hoist(
+        """
+        function f(n, x)
+            values = Tensor(n[] + 1)
+            if x[] < 0.5
+                values[0] = 1
+            end
+            return values
+        end
+
+        n = Tensor(Element(0))
+        x = Tensor(Element(0.0))
+        values = Tensor(Dense(Element(0)))
+        """
+    )
+
+    assign_arg, _, assign_condition, _, _ = hoisted.body.bodies
+    assert formats[assign_arg.tns] == fiber_ftype((), np.int64(0))
+    assert formats[assign_condition.tns] == fiber_ftype((), np.bool_(False))

@@ -40,19 +40,23 @@ end
 
 G = Tensor(Dense(Dense(Element(0.0))))
 D = Tensor(Dense(Element(Inf)))
+max_iter = Tensor(Element(0))
+t = Tensor(Element(0))
 """
 
 DENSE_INF = fiber_ftype(("Dense",), np.float64(math.inf))
 VECTOR_INF = "Tensor(Dense(Element(Inf)))"
+SCALAR = "Tensor(Element(0))"
 
 
 def _program(body: str, **formats: str) -> str:
     """A function of the matrix G and the scalars n and iters, whose body
-    creates the aliases of formats."""
+    defines the counter t and the aliases of formats."""
     declarations = "".join(f"{name} = {fmt}\n" for name, fmt in formats.items())
     return (
         f"function f(G, n, iters)\n{body}\nend\n"
         "G = Tensor(Dense(Dense(Element(0.0))))\n"
+        f"n = {SCALAR}\niters = {SCALAR}\nt = {SCALAR}\n"
         f"{declarations}"
     )
 
@@ -175,6 +179,10 @@ def test_active_set_masks_every_loop_dependent_operand():
 
         X = Tensor(Dense(Element(1.0)))
         Y = Tensor(Dense(Element(2.0)))
+        Z = Tensor(Element(0.0))
+        n = Tensor(Element(0))
+        iters = Tensor(Element(0))
+        t = Tensor(Element(0))
         """,
     )
 
@@ -304,6 +312,7 @@ def test_active_set_peels_the_innermost_loop():
             return D
             """,
             D=VECTOR_INF,
+            s=SCALAR,
         ),
     )
 
@@ -360,6 +369,7 @@ def test_active_set_peeled_statements_are_distinct():
             """,
             D=VECTOR_INF,
             E=VECTOR_INF,
+            s=SCALAR,
         )
     )
     statements = list(_statements(rewritten.body.bodies))

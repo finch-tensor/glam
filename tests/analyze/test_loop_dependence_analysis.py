@@ -32,6 +32,11 @@ def test_loop_dependent_args_of_nested_loops():
             return C
         end
 
+        A = Tensor(Element(0))
+        B = Tensor(Element(0))
+        N = Tensor(Element(0))
+        C = Tensor(Element(0))
+        D = Tensor(Element(0))
         """
     )
     before, outer = function.body.bodies[2:4]

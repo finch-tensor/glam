@@ -56,10 +56,10 @@ def add_reduction_accumulators(
     initializations: list[Node] = []
     rewritten: list[Node] = []
     for body in bodies:
-        fmt = formats.get(body.tns)
-        # A scalar's fill is the init of the reductions into it.
+        fmt = formats[body.tns]
+        # A scalar reduction declares its init in its kernel.
         if (
-            fmt is None
+            fmt.ndim == 0
             or isinstance(body, IndexAssign)
             or body.is_inplace
             or not reduced_idxs(body)

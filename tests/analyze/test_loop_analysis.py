@@ -20,6 +20,8 @@ def test_loop_info_without_loops():
             return B
         end
 
+        A = Tensor(Element(0))
+        B = Tensor(Element(0))
         """
     )
 
@@ -39,6 +41,8 @@ def test_loop_info_finds_nested_loops():
             return A
         end
 
+        A = Tensor(Element(0))
+        N = Tensor(Element(0))
         """
     )
 
@@ -80,6 +84,8 @@ def test_loop_info_tracks_break_and_continue():
 
         A = Tensor(Dense(Element(0)))
         B = Tensor(Dense(Element(0)))
+        M = Tensor(Element(0))
+        N = Tensor(Element(0))
         """
     )
 
