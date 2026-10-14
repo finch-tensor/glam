@@ -14,7 +14,7 @@ from glam.ir.core_nodes import (
     Einsum,
     IfElse,
     Index,
-    Initialize,
+    Allocation,
     Literal,
     While,
 )
@@ -23,6 +23,9 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from glam.passes.core_optimize.active_set import ActiveSetPass
+from glam.passes.core_optimize.tensor_alloc_code_motion import (
+    TensorAllocCodeMotion,
+)
 from glam.passes.passes import GlamPassContext, run_pipeline
 from finch.compile import size
 
@@ -61,21 +64,17 @@ def _program(body: str, **formats: str) -> str:
     )
 
 
-def _active_set(source: str):
+def _active_set(source: str, hoist: bool = True):
     """The hoisted function of source, its rewrite with active sets, and the
-    formats of the aliases of the rewrite."""
+    formats of the aliases of the rewrite. hoist moves the creations of the
+    rewrite out of loops."""
     function, formats = GlamParser().parse_glam(source)
     context = GlamPassContext(function, formats)
     function = ScalarExprHoisting().run(function, context)
-    rewritten = run_pipeline(
-        (
-            LoopAnalysisPass(),
-            LoopDependenceAnalysisPass(),
-            ActiveSetPass(),
-        ),
-        function,
-        context,
-    )
+    passes = (LoopAnalysisPass(), LoopDependenceAnalysisPass(), ActiveSetPass())
+    if hoist:
+        passes = (*passes, TensorAllocCodeMotion())
+    rewritten = run_pipeline(passes, function, context)
     return function, rewritten, context.formats
 
 
@@ -101,19 +100,19 @@ def test_active_set_masks_bellman_ford():
     G_ij = Access(Alias("G"), (Index("i"), Index("j")))
 
     # The peeled iteration initializes and copies D right before the unchanged
-    # statement, and then initializes the other aliases of the rewrite.
+    # statement, and the other aliases of the rewrite are initialized after
+    # it, as their creations are moved out of the loop.
     size_D = (Call(Literal(size), (Alias("D"), Literal(0))),)
     initialize_prev, copy_before, *rest = peeled
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
-    assert initialize_prev == Initialize(prev, size_D)
+    assert initialize_prev == Allocation(prev, size_D)
     assert formats[prev] == DENSE_INF
     assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
     *statements, init_active, init_result, init_masked, init_merged = rest
     assert tuple(statements) == original.bodies
 
-    # The loop doesn't initialize D, as it reads D from the previous iteration.
-    assert not any(isinstance(body, Initialize) for body in loop.bodies)
+    assert not any(isinstance(body, Allocation) for body in loop.bodies)
     active, copy, active_result, masked, merge, copy_back, *_ = loop.bodies
     for initialize, alias in (
         (init_active, active.tns),
@@ -121,7 +120,7 @@ def test_active_set_masks_bellman_ford():
         (init_masked, masked.tns),
         (init_merged, merge.tns),
     ):
-        assert initialize == Initialize(alias, size_D)
+        assert initialize == Allocation(alias, size_D)
         assert formats[alias] == DENSE_INF
     inf, zero = Literal(math.inf), Literal(0)
     assert active.idxs == (Index("i"),)
@@ -230,11 +229,44 @@ def test_active_set_masks_matrix_operands():
     initialize, copy = peeled[:2]
     assert copy.idxs == (Index("i"), Index("j"))
     assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
-    assert initialize == Initialize(
+    assert initialize == Allocation(
         copy.tns, (Call(Literal(size), (Alias("X"), Literal(0))), Call(Literal(size), (Alias("X"), Literal(1))))
     )
     assert formats[copy.tns] == fiber_ftype(("Dense", "Dense"), np.float64(0.0))
     assert loop.bodies[1].tns == copy.tns
+
+
+def test_active_set_creates_aliases_above_the_statements_writing_them():
+    _, rewritten, _ = _active_set(BELLMAN_FORD, hoist=False)
+    _, loop = _peeled(rewritten.body.bodies)
+    for initialize, statement in zip(loop.bodies, loop.bodies[1:]):
+        if isinstance(initialize, Allocation):
+            assert statement.tns == initialize.tns
+    created = [body.tns for body in loop.bodies if isinstance(body, Allocation)]
+    assert [alias.name.split("#")[1] for alias in created] == [
+        "active",
+        "active_result",
+        "D_new",
+        "D_merged",
+    ]
+
+
+def test_active_set_skips_statements_whose_alias_is_created_in_the_loop():
+    source = _program(
+        """
+        D = Tensor(n[])
+        t[] = 0
+        while t[] < iters[]
+            D = Tensor(n[])
+            D[j] min= D[i] + G[i, j]
+            t[] = t[] + 1
+        end
+        return D
+        """,
+        D=VECTOR_INF,
+    )
+    function, rewritten, _ = _active_set(source, hoist=False)
+    assert rewritten is function
 
 
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
@@ -318,7 +350,9 @@ def test_active_set_peels_the_innermost_loop():
 
     assert not any(isinstance(body, IfElse) for body in rewritten.body.bodies)
     peeled, _ = _peeled(_loop(rewritten).bodies)
-    assert peeled[1].tns.name.startswith("#D_prev")
+    # The creation of D_prev is moved out of the outer loop too.
+    assert peeled[0].tns.name.startswith("#D_prev")
+    assert not isinstance(peeled[0], Allocation)
 
 
 def test_executor_runs_active_set_bellman_ford():

@@ -14,7 +14,7 @@ from ...ir.core_nodes import (
     Function,
     IfElse,
     IndexAssign,
-    Initialize,
+    Allocation,
     Literal,
     Node,
     Return,
@@ -31,7 +31,7 @@ class ScalarExprHoisting(Pass[Function]):
     There exist two kinds of such expressions
 
        1. Conditions for control flow nodes, which the interpreter reads
-       2. Arguments of Initialize and IndexAssign which are not literals
+       2. Arguments of Allocation and IndexAssign which are not literals
           or scalars, as the interpreter reads the former and Finch.jl
           kernels only index with literals or scalars
 
@@ -58,12 +58,12 @@ class ScalarExprHoisting(Pass[Function]):
         statements.append(self._define(alias, argument))
         return Access(alias, ())
 
-    def _hoist_init_args(self, statement: Initialize | IndexAssign) -> list[Node]:
+    def _hoist_init_args(self, statement: Allocation | IndexAssign) -> list[Node]:
         statements: list[Node] = []
         match statement:
-            case Initialize(tns, args):
+            case Allocation(tns, args):
                 args = tuple(self._hoist(arg, statements) for arg in args)
-                statements.append(Initialize(tns, args))
+                statements.append(Allocation(tns, args))
             case IndexAssign(tns, idxs, val):
                 idxs = tuple(self._hoist(idx, statements) for idx in idxs)
                 val = self._hoist(val, statements)
@@ -121,7 +121,7 @@ class ScalarExprHoisting(Pass[Function]):
                     statements.append(statement)
                     falls_through = False
 
-                case Initialize() | IndexAssign():
+                case Allocation() | IndexAssign():
                     statements.extend(self._hoist_init_args(statement))
 
                 case Einsum():

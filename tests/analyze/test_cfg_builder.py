@@ -8,7 +8,7 @@ from glam.ir.core_nodes import (
     Einsum,
     Function,
     IndexAssign,
-    Initialize,
+    Allocation,
     Return,
 )
 
@@ -92,7 +92,7 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
     isolated = [
         block
         for block in cfg.blocks.values()
-        if any(isinstance(statement, Initialize) for statement in block.statements)
+        if any(isinstance(statement, Allocation) for statement in block.statements)
     ]
 
     assert len(isolated) == 2

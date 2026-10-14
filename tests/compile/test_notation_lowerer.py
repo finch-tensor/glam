@@ -12,10 +12,11 @@ from glam.ir.core_nodes import (
     Call,
     Einsum,
     Index,
+    Allocation,
     Literal,
 )
 from glam.passes.core_normalize.remove_read_write_overlap import (
-    _remove_read_write_overlap,
+    remove_read_write_overlap,
 )
 from glam.passes.core_optimize.loop_ordering import order_loops
 from glam.passes.utils import reduction_init
@@ -27,10 +28,16 @@ MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
 def _lower(*bodies, produces, ftypes):
-    bodies, fresh_aliases = _remove_read_write_overlap(bodies)
-    bodies = order_loops(bodies)
-    # A fresh alias has the ftype of the alias it replaces.
-    ftypes = ftypes | {fresh: ftypes[alias] for fresh, alias in fresh_aliases.items()}
+    # A fresh alias has the ftype of the alias it replaces, and its creation
+    # is not part of the kernel block.
+    ftypes = dict(ftypes)
+    bodies = order_loops(
+        tuple(
+            body
+            for body in remove_read_write_overlap(bodies, ftypes)
+            if not isinstance(body, Allocation)
+        )
+    )
     inits = tuple(reduction_init(body, ftypes) for body in bodies)
     function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)
     slots = {

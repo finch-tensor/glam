@@ -22,7 +22,7 @@ def _block(statements: str, *live_out: str):
         f"F = {vector}\nX = {vector}\nY = {vector}"
     )
     bodies = tuple(
-        body for body in function.body.bodies if not isinstance(body, glm.Initialize)
+        body for body in function.body.bodies if not isinstance(body, glm.Allocation)
     )
     return bodies, frozenset(glm.Alias(name) for name in live_out)
 

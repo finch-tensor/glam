@@ -28,7 +28,7 @@ from ..ir.core_nodes import (
     Expression,
     Index,
     IndexAssign,
-    Initialize,
+    Allocation,
     Literal,
     Node,
 )
@@ -160,9 +160,9 @@ def reduction_init(
     return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
 
 
-def create_like(tns: Alias, source: Alias, ndim: int) -> Initialize:
+def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
     """Create tns with the shape of source, which has ndim dimensions."""
-    return Initialize(
+    return Allocation(
         tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
     )
 

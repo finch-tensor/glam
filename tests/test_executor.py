@@ -9,7 +9,7 @@ from glam.ir.core_nodes import (
     Alias,
     Einsum,
     IndexAssign,
-    Initialize,
+    Allocation,
     Return,
     While,
 )
@@ -65,7 +65,7 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
 
     *initialization, loop, return_ = executor.core_program.body.bodies
     assert isinstance(initialization[0], Einsum)
-    assert isinstance(initialization[1], Initialize)
+    assert isinstance(initialization[1], Allocation)
     assert isinstance(initialization[2], IndexAssign)
     assert isinstance(loop, While)
     assert isinstance(loop.cond, Access)

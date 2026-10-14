@@ -7,6 +7,7 @@ is then copied back:
 
 becomes
 
+    D' = Tensor(size(D, 0))
     D'[j] min= D[i] + G[i, j]
     D[j] = D'[j]
 
@@ -16,12 +17,14 @@ and an in-place update that reads the alias it updates updates a copy:
 
 becomes
 
+    D' = Tensor(size(D, 0))
     D'[j] = D[j]
     D'[j] min= D[j] + E[j]
     D[j] = D'[j]
 
-The fresh aliases are initialized in the format of the aliases they replace
-before the kernel block.
+The fresh aliases are created in the format of the aliases they replace,
+right above the statements which write them, even inside loops.
+TensorAllocCodeMotion moves the allocations out of loops.
 """
 
 from __future__ import annotations
@@ -49,46 +52,27 @@ def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
     return Einsum(Literal(ffuncs.overwrite), alias, idxs, Access(source, idxs))
 
 
-def _remove_read_write_overlap(
-    bodies: Statements,
-) -> tuple[Statements, dict[Alias, Alias]]:
-    """The rewritten statements, and the alias each fresh alias replaces."""
-    rewritten: list[Einsum] = []
-    fresh_aliases: dict[Alias, Alias] = {}
+def remove_read_write_overlap(
+    bodies: Statements, formats: dict[Alias, FiberTensorFType]
+) -> list[Node]:
+    """Rewrite the statements of a kernel block so that none reads the alias
+    it writes. The formats of the fresh aliases are added to formats."""
+    rewritten: list[Node] = []
     for body in bodies:
         match body:
             case Einsum(op, alias, idxs, arg) if alias in expression_reads(arg):
                 fresh = Alias(gensym(alias.name))
-                fresh_aliases[fresh] = alias
+                formats[fresh] = formats[alias]
+                # The fresh alias of a scalar is a scalar, which needs no creation.
+                if formats[alias].ndim > 0:
+                    rewritten.append(create_like(fresh, alias, formats[alias].ndim))
                 if body.is_inplace:
                     rewritten.append(_copy(fresh, idxs, alias))
                 rewritten.append(Einsum(op, fresh, idxs, arg))
                 rewritten.append(_copy(alias, idxs, fresh))
             case _:
                 rewritten.append(body)
-    return tuple(rewritten), fresh_aliases
-
-
-def remove_read_write_overlap(bodies: Statements) -> Statements:
-    """Rewrite the statements of a kernel block so that none reads the alias
-    it writes."""
-    rewritten, _ = _remove_read_write_overlap(bodies)
     return rewritten
-
-
-def _rewrite_block(
-    bodies: Statements, formats: dict[Alias, FiberTensorFType]
-) -> list[Node]:
-    """The statements of a kernel block without overlaps, after the creation
-    of the fresh aliases, whose formats are added to formats."""
-    rewritten, fresh_aliases = _remove_read_write_overlap(bodies)
-    creations = []
-    for fresh, alias in fresh_aliases.items():
-        formats[fresh] = formats[alias]
-        # The fresh alias of a scalar is a scalar, which needs no creation.
-        if formats[alias].ndim > 0:
-            creations.append(create_like(fresh, alias, formats[alias].ndim))
-    return [*creations, *rewritten]
 
 
 class RemoveReadWriteOverlapPass(Pass[Function]):
@@ -96,7 +80,7 @@ class RemoveReadWriteOverlapPass(Pass[Function]):
         cfg = context.cfg
         rewritten = cfg.map_blocks(
             lambda block: (
-                _rewrite_block(tuple(block.statements), context.formats)
+                remove_read_write_overlap(tuple(block.statements), context.formats)
                 if CoreCFGBuilder.is_kernel_block(block)
                 else block.statements
             )

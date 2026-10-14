@@ -62,11 +62,11 @@ class AssemblyLowerer:
         self, block: BasicBlock, statement: glm.Node
     ) -> asm.AssemblyNode | None:
         match statement:
-            case glm.Initialize(alias, _) if alias not in self.live_out[block.id]:
+            case glm.Allocation(alias, _) if alias not in self.live_out[block.id]:
                 # Nothing reads the initial value, so the kernel which writes
                 # the alias allocates its storage.
                 return None
-            case glm.Initialize(alias, args):
+            case glm.Allocation(alias, args):
                 return asm.Initialize(
                     alias,
                     self.ftypes[alias],

@@ -6,7 +6,7 @@ from finch.symbolic import PostOrderDFS
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Literal
+from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
 from glam.passes.core_analyze.identify_masks import identify_masks
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 from glam.passes.core_optimize.loop_ordering import order_loops
@@ -22,7 +22,15 @@ FLOAT_MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
 def _lower(*bodies, produces, ftypes):
-    bodies = order_loops(remove_read_write_overlap(bodies))
+    # The creations of fresh aliases are not part of the kernel block.
+    ftypes = dict(ftypes)
+    bodies = order_loops(
+        tuple(
+            body
+            for body in remove_read_write_overlap(bodies, ftypes)
+            if not isinstance(body, Allocation)
+        )
+    )
     inits = tuple(reduction_init(body, ftypes) for body in bodies)
     bodies = identify_masks(bodies, ftypes)
     function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)

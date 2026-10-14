@@ -523,7 +523,7 @@ class GlamParser:
                     )
                 shape = tuple(self._parse_scalar_expr(arg) for arg in args)
                 self.defined.add(tns.value)
-                return glm.Initialize(glm.Alias(tns.value), shape)
+                return glm.Allocation(glm.Alias(tns.value), shape)
 
             case Tree("index_assign", [tns, *idxs, val]):
                 self._check_arity(tns, idxs, "index assignment")

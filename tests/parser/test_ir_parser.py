@@ -14,7 +14,7 @@ from glam.ir.core_nodes import (
     Function,
     IfElse,
     IndexAssign,
-    Initialize,
+    Allocation,
     Literal,
     Return,
     While,
@@ -100,7 +100,7 @@ def test_parser_builds_bellman_ford_ir():
         t: zero,
     }
     create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
-    assert create_d == Initialize(D, (Call(Literal(size), (G, Literal(0))),))
+    assert create_d == Allocation(D, (Call(Literal(size), (G, Literal(0))),))
     assert seed_d == IndexAssign(D, (Access(source, ()),), Literal(0.0))
     assert define_t == Einsum(Literal(ffuncs.overwrite), t, (), Literal(0))
     assert isinstance(while_loop, While)
@@ -312,7 +312,7 @@ def test_parser_applies_size_like_any_other_op():
     E = Alias("E")
     size_e = Call(Literal(size), (E, Literal(0)))
     create_d, define_s, _ = program.body.bodies
-    assert create_d == Initialize(
+    assert create_d == Allocation(
         Alias("D"), (Call(Literal(ffuncs.add), (size_e, Literal(1))),)
     )
     assert define_s.arg == size_e

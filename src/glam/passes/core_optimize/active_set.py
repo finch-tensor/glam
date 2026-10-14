@@ -26,11 +26,14 @@ Then in block B2 we actually introduce active sets:
     A_merged[out] = where(active_result[out] != val1, A_new[out], A[out])
     A[out] = A_merged[out]
 
-The aliases the rewrite introduces are initialized once. X_prev is
-initialized in the format of X right before it is copied in B1. The others
-are initialized between B1 and the loop, once every alias of the loop body
-has a shape: active in the format of X filled with val1, and active_result,
-A_new and A_merged in the format of A.
+The aliases the rewrite introduces are created right above the statements
+which write them: X_prev in the format of X in B1, active in the format of X
+filled with val1, and active_result, A_new and A_merged in the format of A
+in B2. TensorAllocCodeMotion moves the allocations in B2 out of the loop.
+
+A statement whose alias is created in its loop is not masked, since the
+creation would reset the value the rewrite reads from the previous
+iteration.
 """
 
 from __future__ import annotations
@@ -50,7 +53,7 @@ from ...ir.core_nodes import (
     Einsum,
     Function,
     IfElse,
-    Initialize,
+    Allocation,
     Literal,
     Node,
     While,
@@ -83,6 +86,20 @@ class MarkedStatement:
     dependent_args: list[LoopDependentArg]
 
 
+def _initialized(bodies: tuple[Node, ...]) -> set[Alias]:
+    """The aliases bodies create."""
+    initialized: set[Alias] = set()
+    for statement in bodies:
+        match statement:
+            case Allocation(tns, _):
+                initialized.add(tns)
+            case While(_, loop_bodies):
+                initialized |= _initialized(loop_bodies)
+            case IfElse(_, if_bodies, else_bodies):
+                initialized |= _initialized(if_bodies) | _initialized(else_bodies)
+    return initialized
+
+
 def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
     """Return new statements equal to bodies, so no statement appears twice."""
     statements: list[Node] = []
@@ -109,35 +126,39 @@ class ActiveSetPass(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
         self.formats = context.formats
-        # The Initializes of the aliases introduced in the loop being rewritten.
-        self.initializations: list[Initialize] = []
         self.marked: dict[int, MarkedStatement] = {}
-        self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
+        self._mark_active_set_eligible_stmt(program.body.bodies, initialized=None)
         if not self.marked:
             return program
-        body = Body(self._rewrite(program.body.bodies))
-        program = replace(program, body=body)
+        program = replace(program, body=Body(self._rewrite(program.body.bodies)))
         context.rebuild_cfg(program)
         return program
 
     def _mark_active_set_eligible_stmt(
-        self, bodies: tuple[Node, ...], in_loop: bool
+        self, bodies: tuple[Node, ...], initialized: set[Alias] | None
     ) -> None:
+        """Mark the eligible statements of bodies. initialized holds the
+        aliases created in the loop immediately enclosing bodies, and is None
+        when bodies are not immediately within a loop."""
         for statement in bodies:
             match statement:
                 # We only mark statements immediately within a loop
                 # as active-set eligible, this is because statements
                 # immediately within an if-else can generate compilcated
                 # cases for peeling that we avoid altogether here.
-                case Einsum() if in_loop:
+                case Einsum() if initialized is not None and (
+                    statement.tns not in initialized
+                ):
                     marked = self._mark(statement, self.loop_dependence)
                     if marked is not None:
                         self.marked[id(statement)] = marked
                 case While(_, loop_bodies):
-                    self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
+                    self._mark_active_set_eligible_stmt(
+                        loop_bodies, _initialized(loop_bodies)
+                    )
                 case IfElse(_, if_bodies, else_bodies):
-                    self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
-                    self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
+                    self._mark_active_set_eligible_stmt(if_bodies, None)
+                    self._mark_active_set_eligible_stmt(else_bodies, None)
 
     @staticmethod
     def _mark(
@@ -166,35 +187,14 @@ class ActiveSetPass(Pass[Function]):
         for statement in bodies:
             match statement:
                 case While(cond, loop_bodies):
-                    outer_initializations = self.initializations
-                    self.initializations = []
-                    # The rewrite reads A from the previous iteration, so the
-                    # loop must not reinitialize it.
-                    carried = {
-                        body.tns for body in loop_bodies if id(body) in self.marked
-                    }
-                    loop = replace(
-                        statement,
-                        bodies=tuple(
-                            body
-                            for body in self._rewrite(loop_bodies)
-                            if not (isinstance(body, Initialize) and body.tns in carried)
-                        ),
-                    )
+                    loop = replace(statement, bodies=self._rewrite(loop_bodies))
                     if any(id(body) in self.marked for body in loop_bodies):
                         # Clone the peeled block so that statements continue to have
                         # unique ids.
                         peeled_bodies = _clone(self._rewrite(loop_bodies, peeled=True))
-                        statements.append(
-                            IfElse(
-                                cond,
-                                (*peeled_bodies, *self.initializations, loop),
-                                (),
-                            )
-                        )
+                        statements.append(IfElse(cond, (*peeled_bodies, loop), ()))
                     else:
                         statements.append(loop)
-                    self.initializations = outer_initializations
                 case IfElse(_, if_bodies, else_bodies):
                     statements.append(
                         replace(
@@ -224,7 +224,7 @@ class ActiveSetPass(Pass[Function]):
 
     def _create(
         self, tns: Alias, source: Alias, fill: Any = None
-    ) -> tuple[Initialize, ...]:
+    ) -> tuple[Allocation, ...]:
         """The creation of tns in the format of source, with fill if given.
         When source is a scalar, so is tns, which needs no creation."""
         fmt = self.formats[source]
@@ -235,14 +235,9 @@ class ActiveSetPass(Pass[Function]):
             return ()
         return (create_like(tns, source, fmt.ndim),)
 
-    def _initialize(self, tns: Alias, source: Alias, fill: Any = None) -> None:
-        """Create tns after the peeled iteration of the loop being rewritten,
-        in the format of source, with fill if given."""
-        self.initializations.extend(self._create(tns, source, fill))
-
     def _insert_active_set(
         self, statement: Einsum, marked: MarkedStatement
-    ) -> list[Einsum]:
+    ) -> list[Node]:
         call = statement.arg
         assert isinstance(call, Call)
         f_op, g_op = statement.op, call.op
@@ -250,12 +245,12 @@ class ActiveSetPass(Pass[Function]):
         val1, val2 = Literal(marked.val1), Literal(marked.val2)
 
         # Initialize active sets and set prev aliases to equal the current value
-        statements: list[Einsum] = []
+        statements: list[Node] = []
         swapped_args = list(call.args)
         for arg in marked.dependent_args:
             idxs = arg.access.idxs
             active = Alias(gensym("active"))
-            self._initialize(active, arg.access.tns, marked.val1)
+            statements.extend(self._create(active, arg.access.tns, marked.val1))
             changed = Call(Literal(ffuncs.ne), (Access(arg.prev, idxs), arg.access))
             statements.append(
                 Einsum(
@@ -269,7 +264,7 @@ class ActiveSetPass(Pass[Function]):
         # Compute output active set
         out = statement.idxs
         active_result = Alias(gensym("active_result"))
-        self._initialize(active_result, statement.tns)
+        statements.extend(self._create(active_result, statement.tns))
         statements.append(
             Einsum(f_op, active_result, out, Call(g_op, tuple(swapped_args)))
         )
@@ -277,14 +272,14 @@ class ActiveSetPass(Pass[Function]):
 
         # Compute result using active set
         new = Alias(gensym(f"{statement.tns.name}_new"))
-        self._initialize(new, statement.tns)
+        statements.extend(self._create(new, statement.tns))
         mask = Call(Literal(ffuncs.where), (is_output_active, val2, val1))
         statements.append(
             Einsum(f_op, new, out, Call(g_op, (mask, *call.args)))
         )
         # The merge reads A, so it writes a fresh alias which is copied back.
         merged = Alias(gensym(f"{statement.tns.name}_merged"))
-        self._initialize(merged, statement.tns)
+        statements.extend(self._create(merged, statement.tns))
         statements.append(
             Einsum(
                 overwrite,

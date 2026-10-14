@@ -16,7 +16,7 @@ from ..ir.core_nodes import (
     Function,
     IfElse,
     IndexAssign,
-    Initialize,
+    Allocation,
     Literal,
     Node,
     Return,
@@ -253,7 +253,7 @@ class CoreCFGBuilder:
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, continue_block, return_block)
-            case Initialize():
+            case Allocation():
                 self._emit_isolated(node)
             case Einsum() | IndexAssign():
                 self._emit(node)

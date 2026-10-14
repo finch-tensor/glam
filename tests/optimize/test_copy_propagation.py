@@ -2,7 +2,7 @@ import re
 from dataclasses import replace
 
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.core_nodes import Body, IfElse, Initialize, While
+from glam.ir.core_nodes import Body, IfElse, Allocation, While
 from glam.passes.core_optimize.copy_propagation import CopyPropagation
 from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from glam.passes.passes import GlamPassContext, run_pipeline
@@ -35,7 +35,7 @@ def _strip(bodies, keep):
     stripped = []
     for body in bodies:
         match body:
-            case Initialize(tns, _) if tns.name not in keep:
+            case Allocation(tns, _) if tns.name not in keep:
                 continue
             case While(_, loop_bodies):
                 body = replace(body, bodies=_strip(loop_bodies, keep))

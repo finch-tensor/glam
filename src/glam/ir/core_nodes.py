@@ -273,7 +273,7 @@ class Einsum(Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class Initialize(Tree):
+class Allocation(Tree):
     """Create tns, filled with the fill of its format. args are the extents
     of its dimensions, one per level."""
 
@@ -378,7 +378,7 @@ class CorePrinterContext:
                     f"{op_str} {self(arg)}"
                 )
                 return None
-            case Initialize(tns, args):
+            case Allocation(tns, args):
                 self.exec(
                     f"{feed}{self(tns)} = Tensor({', '.join(self(arg) for arg in args)})"
                 )

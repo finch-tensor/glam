@@ -21,7 +21,7 @@ from ...ir.core_nodes import (
     Einsum,
     Function,
     IndexAssign,
-    Initialize,
+    Allocation,
     Node,
 )
 from ..core_analyze.liveness_analysis import (
@@ -39,7 +39,7 @@ def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list
     kept = []
     for statement in reversed(statements):
         if (
-            isinstance(statement, Einsum | IndexAssign | Initialize)
+            isinstance(statement, Einsum | IndexAssign | Allocation)
             and statement.tns not in live
         ):
             continue
