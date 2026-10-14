@@ -1,12 +1,12 @@
 # GLAM
 
-GLAM is domain-specific language for representing graph algorithms using control flow over einsums. A number of graph algorithms can be represented in a concise format through this language. Additionally, the GLAM compiler applies several loop-aware optimizations to improve the performance of compiled code. The GLAM IR is compiled down to sparse kernels that are invoked through an execution layer. 
+GLAM is domain-specific language for representing graph algorithms using control flow over einsums. A number of graph algorithms can be represented in a concise format through this language. Additionally, GLAM is an optimizing compiler that applies several loop-level optimizations to improve the performance of compiled code. The GLAM IR is compiled down to sparse kernels that are invoked through an execution layer. 
 
 ## Language
 
 A GLAM program is a function followed by the format of each of its variables.
-The function says what is computed, built from `while` loops, `if`/`else`
-branches, `break`, `continue`, `return`, creations, index assignments, and
+The function says what is computed (mechanism), built from `while` loops, `if`/`else`
+branches, `break`, `continue`, `return`, tensor initializations, index assignments, and
 einsum statements. The declarations after it say how each tensor is stored,
 so the same function can run with other formats by changing only them.
 
@@ -29,30 +29,22 @@ D = Tensor(Dense(Element(Inf)))
 ### Formats
 
 Every tensor argument and every tensor the function creates has one format.
-`Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`,
-...) around an `Element` level holding the fill, which is a `true`/`false`,
-integer, float, or `Inf` literal. The arguments a function is called with must
-have their declared formats. A format declared for a tensor which is neither an
-argument nor created raises a warning, and is ignored.
+`Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`) around an `Element` level holding the fill. The arguments a function is called with must
+have their declared formats.
 
 Scalars take no format. An argument without one is a scalar, and a scalar
-variable is defined by its first write which doesn't read it, such as
-`t[] = 0` or `s[] += A[i]`. Its type is that of the value written.
+variable is defined by its first write, such as `t[] = 0` or `s[] += A[i]`. Its type is that of the value written.
 
 ### Creating tensors
 
-Tensors other than arguments are created before they are used:
+Tensors can be created within a GLAM kernel as shown below:
 
 ```
+D = Tensor(n[])          # a vector of n fills
 D = Tensor(size(G, 0))   # a vector of size(G, 0) fills
 ```
 
-`Tensor` takes one extent per level other than `Element`: a literal, a scalar
-such as `n[]`, or an expression over them, which may read the sizes of tensors
-such as `size(T, k) + 1`. Creating a tensor again resets it.
-
-An index assignment stores a scalar value at a 0-based position. The position
-and the value are literals, scalars, or expressions over them:
+Tensors of `Dense`/`SparseByteMap` format support index assignment.
 
 ```
 D[0] = 0.0
@@ -75,9 +67,6 @@ Expressions may call two kinds of functions.
    n[] = size(G, 0)
    D = Tensor(size(G, 0) + 1)
    ```
-
-Passing an unindexed tensor to an operator, or anywhere but the first argument
-of an attribute getter, is an error.
 
 ### Einsum statements
 
@@ -125,10 +114,7 @@ the indices that appear on the right-hand side (`rhs_idxs`).
 
 Normalized GLAM programs satisfy the following properties
 1. Conditions of loops and branches are scalar aliases.
-2. The extents of a creation are literals or scalars. Other expressions,
-   including sizes, are assigned to scalars computed by a kernel.
-3. A reduction writes a tensor whose fill is the identity of its op.
-4. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
+2. There is no overlap between alias listed in the lhs and rhs of a GLAM statement.
 
 The `NORMALIZATION_PIPELINE` is responsible for normalizing the GLAM program.
 Every tensor it introduces is created, and its format is added to the
