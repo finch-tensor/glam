@@ -20,18 +20,21 @@ from ...ir.core_nodes import (
     Expression,
     Function,
     Index,
+    IndexAssign,
     Literal,
 )
 from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
 from ...passes.utils import (
+    Statements,
     block_arguments,
     expression_accesses,
     expression_reads,
     get_op_from_einsum,
     reduction_init,
     shape_vars,
+    statement_reads,
 )
 from .short_circuit import (
     is_short_circuit_eligible,
@@ -213,9 +216,32 @@ class NotationLowerer:
             )
         return self._loops(order, loops, dims, body, masks)
 
-    def _lower_statement(
-        self, statement: Einsum, init: Any
+    def _lower_index_assign(
+        self, statement: IndexAssign
     ) -> tuple[ntn.NotationStatement, ...]:
+        """Overwrite the tensor at the position of statement, outside of any
+        loop."""
+        alias = statement.tns
+        op = ntn.Literal(ffuncs.overwrite)
+        freezes = tuple(
+            stmt
+            for read in statement_reads(statement)
+            if read != alias
+            for stmt in self._freeze(read)
+        )
+        out = ntn.Access(
+            self.slots[alias],
+            ntn.Update(op),
+            tuple(self._pointwise(idx, {}) for idx in statement.idxs),
+        )
+        val = self._pointwise(statement.val, {})
+        return (*freezes, *self._thaw(alias, op), ntn.Increment(out, val))
+
+    def _lower_statement(
+        self, statement: Einsum | IndexAssign, init: Any
+    ) -> tuple[ntn.NotationStatement, ...]:
+        if isinstance(statement, IndexAssign):
+            return self._lower_index_assign(statement)
         alias = statement.tns
         op = ntn.Literal(get_op_from_einsum(statement, init, self.ftypes))
         if statement.is_inplace:
@@ -236,7 +262,7 @@ class NotationLowerer:
 
     def lower_block(
         self,
-        block: tuple[Einsum, ...],
+        block: Statements,
         produces: tuple[Alias, ...],
         ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],

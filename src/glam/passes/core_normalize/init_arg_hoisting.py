@@ -26,12 +26,13 @@ INIT_ARG_ALIAS_PREFIX = "init_arg"
 
 
 class InitArgHoisting(Pass[Function]):
-    """The pass assigns expressions the interpreter needs as scalars to new
-    aliases. There exist two kinds of such expressions
+    """The pass assigns expressions that must be scalars to new aliases.
+    There exist two kinds of such expressions
 
-       1. Conditions for control flow nodes
+       1. Conditions for control flow nodes, which the interpreter reads
        2. Arguments of Initialize and IndexAssign which are not literals
-          or scalars
+          or scalars, as the interpreter reads the former and Finch.jl
+          kernels only index with literals or scalars
 
     The new aliases are scalars, which their assignments define.
     """

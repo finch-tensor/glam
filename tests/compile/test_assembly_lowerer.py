@@ -118,7 +118,7 @@ def test_lowering_keeps_initializations_whose_values_are_read():
     assert isinstance(update, asm.OpaqueFinchKernel)
 
 
-def test_lowering_keeps_scalar_extents_and_index_assignments():
+def test_lowering_compiles_index_assignments_into_kernels():
     program, formats = GlamParser().parse_glam(
         """
         function f(G, n)
@@ -137,4 +137,4 @@ def test_lowering_keeps_scalar_extents_and_index_assignments():
     n, D = Alias("n"), Alias("D")
     init, assign, _ = function.bodies
     assert init == asm.Initialize(D, ftypes[D], (n,))
-    assert assign == asm.IndexAssign(D, (Literal(2),), Literal(np.float64(0.0)))
+    assert isinstance(assign, asm.OpaqueFinchKernel)

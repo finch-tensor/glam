@@ -11,7 +11,7 @@ from dataclasses import replace
 
 from finch.algebra import TensorFType
 
-from ...ir.core_nodes import Alias, Body, Function
+from ...ir.core_nodes import Alias, Body, Einsum, Function
 from ..cfg_builder import CoreCFGBuilder
 from ..passes import GlamPassContext, Pass
 from ..utils import Statements, get_op_from_einsum, reduction_init
@@ -24,7 +24,8 @@ MASKS = "masks"
 def identify_masks(
     bodies: Statements, ftypes: Mapping[Alias, TensorFType]
 ) -> Statements:
-    """The statements of a kernel block, each annotated with its masks."""
+    """The statements of a kernel block, each Einsum annotated with its
+    masks."""
     return tuple(
         replace(
             body,
@@ -40,6 +41,8 @@ def identify_masks(
                 ),
             ),
         )
+        if isinstance(body, Einsum)
+        else body
         for body in bodies
     )
 

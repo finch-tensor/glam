@@ -30,6 +30,7 @@ from ...ir.core_nodes import (
     Body,
     Einsum,
     Function,
+    IndexAssign,
     Literal,
     Node,
 )
@@ -57,7 +58,12 @@ def add_reduction_accumulators(
     for body in bodies:
         fmt = formats.get(body.tns)
         # A scalar's fill is the init of the reductions into it.
-        if fmt is None or body.is_inplace or not reduced_idxs(body):
+        if (
+            fmt is None
+            or isinstance(body, IndexAssign)
+            or body.is_inplace
+            or not reduced_idxs(body)
+        ):
             rewritten.append(body)
             continue
         acc_fmt = reduction_format(body, fmt)

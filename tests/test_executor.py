@@ -67,14 +67,15 @@ def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
     assert isinstance(loop, While)
     assert isinstance(loop.cond, Access)
     assert isinstance(return_, Return)
-    # Initializations and index assignments are interpreted, while the
-    # Einsums before the loop and those in it are each compiled to a kernel.
+    # Initializations are interpreted, while the index assignment and the
+    # Einsums after it are compiled to one kernel, as are those in the loop.
     # The size the first initialization takes is computed by a kernel.
-    *before, assembly_loop, assembly_return = received["program"].bodies
-    assert isinstance(before[0], asm.OpaqueFinchKernel)
-    assert isinstance(before[1], asm.Initialize)
-    assert isinstance(before[2], asm.IndexAssign)
-    assert isinstance(before[-1], asm.OpaqueFinchKernel)
+    before, init, assign, assembly_loop, assembly_return = received[
+        "program"
+    ].bodies
+    assert isinstance(before, asm.OpaqueFinchKernel)
+    assert isinstance(init, asm.Initialize)
+    assert isinstance(assign, asm.OpaqueFinchKernel)
     assert assembly_loop.cond == loop.cond.tns
     assert any(isinstance(body, asm.OpaqueFinchKernel) for body in assembly_loop.bodies)
     assert assembly_return == asm.Return(return_.args)
@@ -96,6 +97,43 @@ def test_executor_initializes_tensors_with_their_format():
     result = executor(finch.Scalar(3))
     assert finch.to_numpy(result).tolist() == [1.0, 2.0, 2.0, 2.0]
     assert result.ftype.fill_value.value == 2.0
+
+
+def test_executor_assigns_at_computed_positions():
+    executor = GlamExecutor(
+        """
+        function f(A, k)
+            B = Tensor(size(A, 0))
+            B[i] = A[i] + 1.0
+            B[k[] + 1] = k[] * 10.0
+            return B
+        end
+
+        A = Tensor(Dense(Element(0.0)))
+        B = Tensor(Dense(Element(0.0)))
+        """
+    )
+
+    result = executor(finch.asarray(np.array([1.0, 2.0, 3.0])), finch.Scalar(0))
+    assert finch.to_numpy(result).tolist() == [2.0, 0.0, 4.0]
+
+
+def test_executor_leaves_assigned_arguments_unchanged():
+    executor = GlamExecutor(
+        """
+        function f(A)
+            A[2] = 1.0
+            return A
+        end
+
+        A = Tensor(Dense(Element(0.0)))
+        """
+    )
+    argument = finch.asarray(np.zeros(3))
+
+    result = executor(argument)
+    assert finch.to_numpy(result).tolist() == [0.0, 0.0, 1.0]
+    assert finch.to_numpy(argument).tolist() == [0.0, 0.0, 0.0]
 
 
 def test_executor_reuses_the_program_across_calls():

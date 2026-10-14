@@ -10,6 +10,11 @@ additional features are:
 
     Sizes as Values: A dimension of an argument may be read as a value, such
     as by size, and not only bound a loop, so it is passed to the kernel too.
+
+    Positions as Indices: A tensor may be written at a position, such as by
+    an index assignment, and not only at loop indices. Positions are 0-based,
+    so each is shifted to Julia's 1-based indices as identity(position + 1),
+    since Finch.jl reads a bare position + 1 as an offset of the tensor.
 """
 
 from __future__ import annotations
@@ -62,14 +67,18 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
         super().__init__()
         # id of each followed read, mapped to the index it follows.
         self.followed: dict[int, ntn.Variable] = {}
+        # The indices bound by loops, which Julia already numbers from 1.
+        self.loop_idxs: set[ntn.Variable] = set()
 
     def __call__(self, prgm):
         self.followed.clear()
+        self.loop_idxs.clear()
         return super().__call__(prgm)
 
     def generate_julia(self, prgm, nestingLvl=0):
         match prgm:
             case ntn.Loop(idx, _, body):
+                self.loop_idxs.add(idx)
                 for read in _followed_reads(idx, body):
                     self.followed[id(read)] = idx
             case ntn.Variable():
@@ -83,6 +92,17 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
                     f"Finch.follow({self.generate_julia(idx, nestingLvl)})"
                     if idx == followed
                     else self.generate_julia(idx, nestingLvl)
+                    for idx in reversed(idxs)
+                ]
+                tns_str = self.generate_julia(tns, nestingLvl)
+                return f"{tns_str}[{','.join(idx_strs)}]"
+            case ntn.Access(tns, ntn.Update(), idxs) if any(
+                idx not in self.loop_idxs for idx in idxs
+            ):
+                idx_strs = [
+                    self.generate_julia(idx, nestingLvl)
+                    if idx in self.loop_idxs
+                    else f"identity({self.generate_julia(idx, nestingLvl)} + 1)"
                     for idx in reversed(idxs)
                 ]
                 tns_str = self.generate_julia(tns, nestingLvl)

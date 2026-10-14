@@ -38,7 +38,8 @@ def loop_order(statement: Einsum) -> tuple[Index, ...]:
 
 
 def order_loops(bodies: Statements) -> Statements:
-    """The statements of a kernel block, each annotated with its loop order."""
+    """The statements of a kernel block, each Einsum annotated with its loop
+    order."""
     return tuple(
         replace(
             body,
@@ -47,6 +48,8 @@ def order_loops(bodies: Statements) -> Statements:
                 (LOOP_ORDER, loop_order(body)),
             ),
         )
+        if isinstance(body, Einsum)
+        else body
         for body in bodies
     )
 

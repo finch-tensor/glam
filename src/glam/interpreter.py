@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch.algebra import Tensor
-from finch.compile_jl.interop import _as_julia_scalar, tensor_to_jl
-from finch.compile_jl.julia import jl
+from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
 from .backend.runtime import JL_RUNTIME
@@ -17,7 +16,6 @@ from .ir.assembly_nodes import (
     Continue,
     Function,
     IfElse,
-    IndexAssign,
     Initialize,
     OpaqueFinchKernel,
     Return,
@@ -41,8 +39,8 @@ class _Continue:
 
 
 class GlamInterpreter:
-    """Evaluate Glam Assembly: control flow, initializations, index
-    assignments, and compiled kernels."""
+    """Evaluate Glam Assembly: control flow, initializations, and compiled
+    kernels."""
 
     def __init__(self, runtime: DefaultFinchJLRuntime = JL_RUNTIME):
         # The runtime initialized tensors are released to.
@@ -64,24 +62,6 @@ class GlamInterpreter:
         raw = tensor_to_jl(node.ftype.construct(shape))
         bindings[node.tns] = JuliaOwnedTensor(
             node.ftype, shape, self.runtime.release, raw, False
-        )
-
-    def _index_assign(self, node: IndexAssign, bindings: dict[Alias, Tensor]) -> None:
-        idxs = tuple(int(self._value(idx, bindings)) for idx in node.idxs)
-        val = self._value(node.val, bindings)
-        tensor = bindings[node.tns]
-        if not isinstance(tensor, JuliaOwnedTensor):
-            # Update a copy, as the runtime caches the translations of tensors.
-            tensor = JuliaOwnedTensor(
-                tensor.ftype, tuple(tensor.shape), lambda _: None,
-                tensor_to_jl(tensor), False,
-            )
-            bindings[node.tns] = tensor
-        # Julia indices start at 1.
-        jl.setindex_b(
-            tensor.raw_julia_obj,
-            _as_julia_scalar(val),
-            *(idx + 1 for idx in idxs),
         )
 
     @staticmethod
@@ -160,8 +140,6 @@ class GlamInterpreter:
                 self._evaluate_kernel(node, bindings)
             case Initialize():
                 self._initialize(node, bindings)
-            case IndexAssign():
-                self._index_assign(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:

@@ -26,6 +26,7 @@ from ..ir.core_nodes import (
     Einsum,
     Expression,
     Index,
+    IndexAssign,
     Initialize,
     Literal,
     Node,
@@ -86,19 +87,28 @@ def expression_accesses(expression: Expression) -> list[Access]:
             return []
 
 
+def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
+    """The aliases statement reads, in order of first appearance. In-place
+    updates and index assignments read the alias they write."""
+    match statement:
+        case IndexAssign(tns, idxs, val):
+            reads = (alias for arg in (*idxs, val) for alias in expression_reads(arg))
+            return tuple(dict.fromkeys((tns, *reads)))
+        case Einsum(_, tns, _, arg) if statement.is_inplace:
+            return tuple(dict.fromkeys((tns, *expression_reads(arg))))
+        case Einsum(_, _, _, arg):
+            return expression_reads(arg)
+
+
 def block_arguments(
-    statements: Iterable[Einsum], produces: Iterable[Alias]
+    statements: Iterable[Einsum | IndexAssign], produces: Iterable[Alias]
 ) -> tuple[Alias, ...]:
     """The aliases statements read before defining them, followed by the
     aliases in produces which they don't define."""
     defined: set[Alias] = set()
     arguments: dict[Alias, None] = {}
     for body in statements:
-        # An in-place update reads the alias it updates.
-        reads = expression_reads(body.arg)
-        if body.is_inplace:
-            reads = (body.tns, *reads)
-        for alias in reads:
+        for alias in statement_reads(body):
             if alias not in defined:
                 arguments.setdefault(alias)
         defined.add(body.tns)
@@ -126,10 +136,16 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             )
 
 
-def reduction_init(statement: Einsum, ftypes: Mapping[Alias, TensorFType]) -> Any:
+def reduction_init(
+    statement: Einsum | IndexAssign, ftypes: Mapping[Alias, TensorFType]
+) -> Any:
     """The init of a reducing Einsum, the identity of its op for the element
-    type of the alias it writes, and None for the other Einsums."""
-    if statement.is_inplace or not reduced_idxs(statement):
+    type of the alias it writes, and None for the other statements."""
+    if (
+        isinstance(statement, IndexAssign)
+        or statement.is_inplace
+        or not reduced_idxs(statement)
+    ):
         return None
     return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
 
@@ -195,7 +211,7 @@ def merge_dim_type(d1: FType | None, d2: FType | None) -> FType | None:
 
 
 def shape_vars(
-    bodies: Iterable[Einsum], arguments: Mapping[Alias, TensorFType]
+    bodies: Iterable[Einsum | IndexAssign], arguments: Mapping[Alias, TensorFType]
 ) -> dict[Alias, tuple[Index | None, ...]]:
     """Name the dimensions of the arguments and of the aliases bodies define,
     so dimensions which must be equal share a name. Dimensions which may be
@@ -223,6 +239,9 @@ def shape_vars(
         return dim1
 
     for body in bodies:
+        # An index assignment writes a tensor whose shape is already known.
+        if isinstance(body, IndexAssign):
+            continue
         dims = statement_dims(body, merge, dim_bindings)
         if body.tns in dim_bindings:
             for dim1, dim2 in zip(dims, dim_bindings[body.tns], strict=True):
@@ -246,7 +265,7 @@ def shape_vars(
 
 
 # The statements of a kernel block.
-Statements = tuple[Einsum, ...]
+Statements = tuple[Einsum | IndexAssign, ...]
 
 
 def _accesses(expression: Expression, alias: Alias) -> list[Access]:
@@ -271,8 +290,15 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
         return None
     uses: list[int] = []
     for m, body in enumerate(bodies):
-        if m != k:
-            uses += [m] * (len(_accesses(body.arg, alias)) + (body.tns == alias))
+        if m == k:
+            continue
+        if isinstance(body, IndexAssign):
+            # An index assignment reads only scalars, so nothing is inlined
+            # into it.
+            if alias in statement_reads(body):
+                return None
+            continue
+        uses += [m] * (len(_accesses(body.arg, alias)) + (body.tns == alias))
     match uses:
         case [m] if m > k and bodies[m].tns != alias:
             pass

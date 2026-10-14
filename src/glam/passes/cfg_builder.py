@@ -253,9 +253,9 @@ class CoreCFGBuilder:
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, continue_block, return_block)
-            case Initialize() | IndexAssign():
+            case Initialize():
                 self._emit_isolated(node)
-            case Einsum():
+            case Einsum() | IndexAssign():
                 self._emit(node)
             case Return():
                 self._build_jump(node, return_block, "return")
@@ -293,14 +293,15 @@ class CoreCFGBuilder:
 
     @staticmethod
     def is_kernel_block(block: BasicBlock) -> bool:
-        """Whether block is a run of Einsums which is compiled to one kernel.
+        """Whether block is a run of Einsums and index assignments which is
+        compiled to one kernel.
 
-        The builder puts initializations, index assignments, conditions and
-        terminators in blocks of their own, so a block whose first statement is
-        an Einsum holds only Einsums.
+        The builder puts initializations, conditions and terminators in blocks
+        of their own, so a block whose first statement is an Einsum or an
+        index assignment holds only those.
         """
         match block.statements:
-            case [Einsum(), *_]:
+            case [Einsum() | IndexAssign(), *_]:
                 return True
             case _:
                 return False

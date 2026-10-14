@@ -1,5 +1,5 @@
-"""Glam Assembly: control flow around compiled Finch kernels, tensor
-initializations and index assignments, which the interpreter evaluates.
+"""Glam Assembly: control flow around compiled Finch kernels and tensor
+initializations, which the interpreter evaluates.
 """
 
 from __future__ import annotations
@@ -71,15 +71,6 @@ class Initialize(AssemblyNode):
     tns: Alias
     ftype: TensorFType
     args: tuple[Scalar, ...]
-
-
-@dataclass(frozen=True)
-class IndexAssign(AssemblyNode):
-    """Store val at the 0-based position idxs of tns."""
-
-    tns: Alias
-    idxs: tuple[Scalar, ...]
-    val: Scalar
 
 
 @dataclass(frozen=True)
@@ -232,9 +223,6 @@ class AssemblyPrinterContext:
                 return None
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
-                return None
-            case IndexAssign(tns, idxs, val):
-                self.exec(f"{feed}{self(tns)}[{self._names(idxs)}] = {self(val)}")
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")

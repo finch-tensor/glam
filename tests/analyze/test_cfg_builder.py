@@ -5,6 +5,7 @@ from glam.ir.core_nodes import (
     Break,
     Call,
     Continue,
+    Einsum,
     Function,
     IndexAssign,
     Initialize,
@@ -67,7 +68,7 @@ def test_cfg_builder_models_control_flow():
     assert all(len(block.statements) == 1 for block in condition_blocks)
 
 
-def test_cfg_builder_isolates_initializations_and_index_assignments():
+def test_cfg_builder_isolates_initializations_but_not_index_assignments():
     function, _ = GlamParser().parse_glam(
         """
         function f(A)
@@ -89,18 +90,27 @@ def test_cfg_builder_isolates_initializations_and_index_assignments():
     isolated = [
         block
         for block in cfg.blocks.values()
-        if any(
-            isinstance(statement, Initialize | IndexAssign)
-            for statement in block.statements
-        )
+        if any(isinstance(statement, Initialize) for statement in block.statements)
     ]
 
-    assert len(isolated) == 3
+    assert len(isolated) == 2
     for block in isolated:
         assert len(block.statements) == 1
         assert block.predecessors
         assert block.successors
         assert not CoreCFGBuilder.is_kernel_block(block)
+
+    # The index assignment joins the Einsum after it in one kernel block.
+    (assign_block,) = [
+        block
+        for block in cfg.blocks.values()
+        if any(isinstance(statement, IndexAssign) for statement in block.statements)
+    ]
+    assert [type(statement) for statement in assign_block.statements] == [
+        IndexAssign,
+        Einsum,
+    ]
+    assert CoreCFGBuilder.is_kernel_block(assign_block)
 
 
 def _kernel_blocks(function):

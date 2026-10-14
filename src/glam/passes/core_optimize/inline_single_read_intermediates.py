@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Set
 from dataclasses import replace
 
-from ...ir.core_nodes import Access, Alias, Body, Function
+from ...ir.core_nodes import Access, Alias, Body, Einsum, Function
 from ..cfg_builder import CoreCFGBuilder
 from ..core_analyze.liveness_analysis import LivenessAnalysisPass
 from ..passes import Pass, GlamPassContext
@@ -26,7 +26,9 @@ from ..utils import Statements, expression_idxs, single_reader, substitute
 
 def _inline_one(bodies: Statements, live_out: Set[Alias]) -> Statements | None:
     for k, definition in enumerate(bodies):
-        # Avoid inlining broadcasts and reductions.
+        # Avoid inlining index assignments, broadcasts and reductions.
+        if not isinstance(definition, Einsum):
+            continue
         if set(expression_idxs(definition.arg)) != set(definition.idxs):
             continue
         m = single_reader(bodies, live_out, k)

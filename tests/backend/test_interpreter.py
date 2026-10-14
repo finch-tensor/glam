@@ -13,7 +13,6 @@ from glam.ir.assembly_nodes import (
     Continue,
     Function,
     IfElse,
-    IndexAssign,
     Initialize,
     OpaqueFinchKernel,
     Return,
@@ -109,39 +108,6 @@ def test_interpreter_initializes_with_literal_and_scalar_extents():
 
     assert tuple(result.shape) == (4, 2)
     assert finch.to_numpy(result).tolist() == [[0.0, 0.0]] * 4
-
-
-def test_interpreter_assigns_zero_based_indices():
-    D = Alias("D")
-    ftype = fiber_ftype(("Dense",), np.float64(np.inf))
-    function = Function(
-        Literal("f"),
-        (),
-        (
-            Initialize(D, ftype, (Literal(3),)),
-            IndexAssign(D, (Literal(1),), Literal(np.float64(0.0))),
-            Return((D,)),
-        ),
-    )
-
-    result = GlamInterpreter()(function)
-
-    assert finch.to_numpy(result).tolist() == [np.inf, 0.0, np.inf]
-
-
-def test_interpreter_assigns_into_a_copy_of_an_argument():
-    A = Alias("A")
-    argument = finch.asarray(np.zeros(3))
-    function = Function(
-        Literal("f"),
-        (A,),
-        (IndexAssign(A, (Literal(2),), Literal(np.float64(1.0))), Return((A,))),
-    )
-
-    result = GlamInterpreter()(function, argument)
-
-    assert finch.to_numpy(result).tolist() == [0.0, 0.0, 1.0]
-    assert finch.to_numpy(argument).tolist() == [0.0, 0.0, 0.0]
 
 
 def test_interpreter_leases_unbound_arguments_on_every_evaluation():
