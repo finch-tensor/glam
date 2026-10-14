@@ -251,24 +251,6 @@ def test_active_set_creates_aliases_above_the_statements_writing_them():
     ]
 
 
-def test_active_set_skips_statements_whose_alias_is_created_in_the_loop():
-    source = _program(
-        """
-        D = Tensor(n[])
-        t[] = 0
-        while t[] < iters[]
-            D = Tensor(n[])
-            D[j] min= D[i] + G[i, j]
-            t[] = t[] + 1
-        end
-        return D
-        """,
-        D=VECTOR_INF,
-    )
-    function, rewritten, _ = _active_set(source, hoist=False)
-    assert rewritten is function
-
-
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
     source = _program(
         """

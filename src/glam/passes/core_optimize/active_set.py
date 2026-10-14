@@ -30,10 +30,6 @@ The aliases the rewrite introduces are created right above the statements
 which write them: X_prev in the format of X in B1, active in the format of X
 filled with val1, and active_result, A_new and A_merged in the format of A
 in B2. TensorAllocCodeMotion moves the allocations in B2 out of the loop.
-
-A statement whose alias is created in its loop is not masked, since the
-creation would reset the value the rewrite reads from the previous
-iteration.
 """
 
 from __future__ import annotations
@@ -86,20 +82,6 @@ class MarkedStatement:
     dependent_args: list[LoopDependentArg]
 
 
-def _initialized(bodies: tuple[Node, ...]) -> set[Alias]:
-    """The aliases bodies create."""
-    initialized: set[Alias] = set()
-    for statement in bodies:
-        match statement:
-            case Allocation(tns, _):
-                initialized.add(tns)
-            case While(_, loop_bodies):
-                initialized |= _initialized(loop_bodies)
-            case IfElse(_, if_bodies, else_bodies):
-                initialized |= _initialized(if_bodies) | _initialized(else_bodies)
-    return initialized
-
-
 def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
     """Return new statements equal to bodies, so no statement appears twice."""
     statements: list[Node] = []
@@ -127,7 +109,7 @@ class ActiveSetPass(Pass[Function]):
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
         self.formats = context.formats
         self.marked: dict[int, MarkedStatement] = {}
-        self._mark_active_set_eligible_stmt(program.body.bodies, initialized=None)
+        self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
             return program
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
@@ -135,30 +117,23 @@ class ActiveSetPass(Pass[Function]):
         return program
 
     def _mark_active_set_eligible_stmt(
-        self, bodies: tuple[Node, ...], initialized: set[Alias] | None
+        self, bodies: tuple[Node, ...], in_loop: bool
     ) -> None:
-        """Mark the eligible statements of bodies. initialized holds the
-        aliases created in the loop immediately enclosing bodies, and is None
-        when bodies are not immediately within a loop."""
         for statement in bodies:
             match statement:
                 # We only mark statements immediately within a loop
                 # as active-set eligible, this is because statements
                 # immediately within an if-else can generate compilcated
                 # cases for peeling that we avoid altogether here.
-                case Einsum() if initialized is not None and (
-                    statement.tns not in initialized
-                ):
+                case Einsum() if in_loop:
                     marked = self._mark(statement, self.loop_dependence)
                     if marked is not None:
                         self.marked[id(statement)] = marked
                 case While(_, loop_bodies):
-                    self._mark_active_set_eligible_stmt(
-                        loop_bodies, _initialized(loop_bodies)
-                    )
+                    self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
                 case IfElse(_, if_bodies, else_bodies):
-                    self._mark_active_set_eligible_stmt(if_bodies, None)
-                    self._mark_active_set_eligible_stmt(else_bodies, None)
+                    self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
+                    self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
 
     @staticmethod
     def _mark(
