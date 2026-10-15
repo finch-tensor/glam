@@ -29,7 +29,7 @@ Then in block B2 we actually introduce active sets:
 The aliases the rewrite introduces are created right above the statements
 which write them: X_prev in the format of X in B1, active in the format of X
 filled with val1, and active_result, A_new and A_merged in the format of A
-in B2. TensorAllocCodeMotion moves the allocations in B2 out of the loop.
+in B2. LoopInvariantCodeMotion moves the allocations in B2 out of the loop.
 """
 
 from __future__ import annotations

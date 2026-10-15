@@ -147,13 +147,13 @@ active-set Bellman-Ford written directly in Finch, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 362.32 ms |
-| Standard GLAM | 2.65 ms |
-| Standard GLAM + active set pass | 5.64 ms |
-| Active set pass output, written by hand | 4.98 ms |
-| Manual active-set GLAM | 1.93 ms |
-| Handwritten standard Bellman-Ford (Finch) | 2.01 ms |
-| Handwritten active-set Bellman-Ford (Finch) | 1.36 ms |
+| SciPy sparse BF | 386.24 ms |
+| Standard GLAM | 2.63 ms |
+| Standard GLAM + active set pass | 5.82 ms |
+| Active set pass output, written by hand | 5.01 ms |
+| Manual active-set GLAM | 1.92 ms |
+| Handwritten standard Bellman-Ford (Finch) | 2.00 ms |
+| Handwritten active-set Bellman-Ford (Finch) | 1.35 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 `julia benchmarking/bellman_ford/handwritten_kernel.jl`.
@@ -164,15 +164,22 @@ Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 SNAP/soc-Epinions1, made undirected (75888 nodes, 811480 non-zeros), from
 source 0. The search takes 9 iterations. Times are the minimum over 5 runs
 after warmup (SciPy is a single run), and every version matches SciPy's result.
+The auto push-pull variants are the push-only program rewritten by
+`InsertPushPullTraversal`: with `optimize=True`, or as the rewritten program
+(`BFS_AUTO_PUSH_PULL`) compiled without optimizations. Both transpose G once
+per call, which the variant given G_T as an input does not.
 `benchmarking/bfs/handwritten_kernel.jl` is the push-pull Finch BFS from
 GlamBenchmarks, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy BFS | 9.98 ms |
-| GLAM push-only BFS | 1.89 ms |
-| GLAM manual push-pull BFS | 1.70 ms |
-| Handwritten push-pull BFS (Finch) | 0.94 ms |
+| SciPy BFS | 11.33 ms |
+| GLAM push-only BFS | 1.90 ms |
+| GLAM auto push-pull BFS (`optimize=True`) | 4.21 ms |
+| GLAM auto push-pull BFS (rewritten program) | 3.77 ms |
+| GLAM manual push-pull BFS | 3.42 ms |
+| GLAM manual push-pull BFS, G_T as input | 1.87 ms |
+| Handwritten push-pull BFS (Finch) | 0.95 ms |
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.

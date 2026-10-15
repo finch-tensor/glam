@@ -23,8 +23,8 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from glam.passes.core_optimize.active_set import ActiveSetPass
-from glam.passes.core_optimize.tensor_alloc_code_motion import (
-    TensorAllocCodeMotion,
+from glam.passes.core_optimize.loop_invariant_code_motion import (
+    LoopInvariantCodeMotion,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
 from finch.compile import size
@@ -73,7 +73,7 @@ def _active_set(source: str, hoist: bool = True):
     function = ScalarExprHoisting().run(function, context)
     passes = (LoopAnalysisPass(), LoopDependenceAnalysisPass(), ActiveSetPass())
     if hoist:
-        passes = (*passes, TensorAllocCodeMotion())
+        passes = (*passes, LoopInvariantCodeMotion())
     rewritten = run_pipeline(passes, function, context)
     return function, rewritten, context.formats
 

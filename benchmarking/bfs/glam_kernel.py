@@ -117,9 +117,64 @@ not_visited_count: Scalar(0)
 """
 
 
+# What InsertPushPullTraversal makes of BFS_PUSH_ONLY, with the compiler's
+# aliases renamed. The pull variant reads a transpose of G, which
+# LoopInvariantCodeMotion moves out of the loop, and the variant with fewer
+# nonzeros at its outermost index runs.
+BFS_AUTO_PUSH_PULL = """
+function bfs(G, source)
+    G_T = Tensor(size(G, 1), size(G, 0))
+    G_T[j, i] = G[i, j]
+    visited = Tensor(size(G, 0))
+    frontier = Tensor(size(G, 0))
+    frontier[source[]] = true
+    level = Tensor(size(G, 0))
+    level_idx[] = 1
+    fnz_count[] = 1
+    while fnz_count[] > 0
+        level[i] = level[i] | (frontier[i] * level_idx[])
+        visited[i] = visited[i] or frontier[i]
+        nnz_not_visited[] += where(not visited[j] != false, 1, 0)
+        nnz_frontier[] += where(frontier[i] != false, 1, 0)
+        if nnz_not_visited[] < nnz_frontier[]
+            frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
+        else
+            frontier[j] or= frontier[i] and G[i, j] and not visited[j]
+        end
+        fnz_count[] += frontier[i]
+        level_idx[] = level_idx[] + 1
+    end
+    return level
+end
+
+G: Tensor(Dense(SparseList(Element(false))))
+G_T: Tensor(Dense(SparseList(Element(false))))
+visited: Tensor(Dense(Element(false)))
+frontier: Tensor(Dense(Element(false)))
+level: Tensor(Dense(Element(0)))
+source: Scalar(0)
+level_idx: Scalar(0)
+fnz_count: Scalar(0)
+nnz_not_visited: Scalar(0)
+nnz_frontier: Scalar(0)
+"""
+
+
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
     executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
+    return executor(G, scalar(source))
+
+
+def bfs_auto_push_pull(G, n, source=0):
+    """Run the push-only program with InsertPushPullTraversal."""
+    executor = GlamExecutor(BFS_PUSH_ONLY, optimize=True)
+    return executor(G, scalar(source))
+
+
+def bfs_auto_push_pull_transformed(G, n, source=0):
+    """Run the program InsertPushPullTraversal makes of the push-only one."""
+    executor = GlamExecutor(BFS_AUTO_PUSH_PULL, optimize=False)
     return executor(G, scalar(source))
 
 
@@ -249,6 +304,25 @@ def run_benchmark(kernel_dump_dir=None):
             BFS_PUSH_ONLY,
             (G,),
             lambda: (G, scalar(source)),
+            False,
+        ),
+        (
+            "Auto push-pull (optimize=True)",
+            "auto_push_pull",
+            bfs_auto_push_pull,
+            BFS_PUSH_ONLY,
+            (G,),
+            lambda: (G, scalar(source)),
+            True,
+        ),
+        (
+            "Auto push-pull (transformed program)",
+            "auto_push_pull_transformed",
+            bfs_auto_push_pull_transformed,
+            BFS_AUTO_PUSH_PULL,
+            (G,),
+            lambda: (G, scalar(source)),
+            False,
         ),
         (
             "Manual push-pull",
@@ -257,6 +331,7 @@ def run_benchmark(kernel_dump_dir=None):
             BFS_MANUAL_PUSH_PULL,
             (G,),
             lambda: (G, scalar(source), scalar(n)),
+            False,
         ),
         (
             "Manual push-pull with transpose input",
@@ -265,10 +340,11 @@ def run_benchmark(kernel_dump_dir=None):
             BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT,
             (G, G_T),
             lambda: (G, G_T, scalar(source), scalar(n)),
+            False,
         ),
     ]
     results = []
-    for name, dir_name, kernel, program, graphs, make_args in variants:
+    for name, dir_name, kernel, program, graphs, make_args, optimize in variants:
         dump_dir = None
         if kernel_dump_dir is not None:
             dump_dir = Path(kernel_dump_dir) / dir_name
@@ -281,7 +357,7 @@ def run_benchmark(kernel_dump_dir=None):
             n,
             source,
             kernel_dump_dir=dump_dir,
-            optimize=False,
+            optimize=optimize,
         )
         matches = np.array_equal(arr_glam, scipy_levels)
         results.append((name, mean_glam, min_glam, matches))

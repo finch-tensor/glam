@@ -24,7 +24,7 @@ becomes
 
 The fresh aliases are created in the format of the aliases they replace,
 right above the statements which write them, even inside loops.
-TensorAllocCodeMotion moves the allocations out of loops.
+LoopInvariantCodeMotion moves the allocations out of loops.
 """
 
 from __future__ import annotations

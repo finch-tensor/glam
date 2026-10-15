@@ -21,9 +21,8 @@ from .passes.core_normalize.remove_read_write_overlap import (
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
-from .passes.core_optimize.tensor_alloc_code_motion import (
-    TensorAllocCodeMotion,
-)
+from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
+from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
 from .passes.passes import (
     GlamPassContext,
@@ -37,7 +36,7 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InferInplaceOps(),
     IsolateTransposes(),
     RemoveReadWriteOverlapPass(),
-    TensorAllocCodeMotion(),
+    LoopInvariantCodeMotion(),
     # After the passes which create tensors, so the sizes they create with
     # are hoisted too.
     ScalarExprHoisting(),
@@ -58,8 +57,12 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     *NORMALIZATION_PIPELINE,
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
+    InsertPushPullTraversal(),
+    # The rewrite adds statements to loops, so their analyses are redone.
+    LoopAnalysisPass(),
+    LoopDependenceAnalysisPass(),
     ActiveSetPass(),
-    TensorAllocCodeMotion(),
+    LoopInvariantCodeMotion(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LoopOrderingPass(),

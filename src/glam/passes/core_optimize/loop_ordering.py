@@ -24,6 +24,10 @@ def loop_order(statement: Einsum) -> tuple[Index, ...]:
         *statement.idxs,
         *(idx for idx in expression_idxs(statement.arg) if idx not in statement.idxs),
     )
+    # An order chosen by an earlier pass, e.g. InsertPushPullTraversal, is kept.
+    chosen = statement.get_metadata(LOOP_ORDER)
+    if chosen is not None and sorted(chosen) == sorted(idxs):
+        return chosen
     reads = [list(access.idxs) for access in expression_accesses(statement.arg)]
     singletons = [[idx] for idx in idxs]
     # Dense outputs may be written in any order, but reads which conflict are
