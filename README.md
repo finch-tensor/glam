@@ -141,8 +141,6 @@ scalar it introduces is added to the function's formats.
 SuiteSparse HB/bcsstk15 (3948 nodes, 117816 non-zeros) from source 0 for the
 39 iterations it takes to converge. Times are the minimum over 5 runs after
 warmup (SciPy is a single run), and every variant matches SciPy's result.
-`benchmarking/bellman_ford/handwritten_kernel.jl` holds standard and
-active-set Bellman-Ford written directly in Finch, run on the same graph.
 
 | Variant | Time |
 |---|---|
@@ -163,17 +161,6 @@ Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 SNAP/soc-Epinions1, made undirected (75888 nodes, 811480 non-zeros), from
 source 0. The search takes 9 iterations. Times are the minimum over 5 runs
 after warmup (SciPy is a single run), and every version matches SciPy's result.
-The auto push-pull variant is the push-only program compiled with
-`optimize=True`, so `InsertPushPullTraversal` rewrites it. The manual push-pull
-variant (`BFS_MANUAL_PUSH_PULL`) is the program that pass produces, written by
-hand and compiled without optimizations. Both pull, visiting (j, i) over a
-transpose of G, when fewer nodes are unvisited than in the frontier, or when
-the frontier is denser than 0.1, since pull visits the reduced index i
-innermost. Otherwise they push. Both transpose G once per call. The variant
-given G_T as an input (`BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT`) is the
-manual program with the transpose passed in instead.
-`benchmarking/bfs/handwritten_kernel.jl` is the push-pull Finch BFS from
-GlamBenchmarks, run on the same graph.
 
 | Variant | Time |
 |---|---|
