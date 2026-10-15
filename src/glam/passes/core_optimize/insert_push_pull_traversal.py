@@ -398,6 +398,27 @@ def variant_conditions(
     return conditions
 
 
+def _tail_reduction_access(
+    candidate: Candidate, graphs: Sequence[IterationGraph]
+) -> tuple[int, Access] | None:
+    """The first graph whose topological order ends with the reduced indices,
+    and the access whose indices in that order run from the outermost reduced
+    index to the innermost index, or None if there is no such graph."""
+    reduced = set(reduced_idxs(candidate.statement))
+    if not reduced:
+        return None
+    for k, graph in enumerate(graphs):
+        order = graph.topological_order()
+        tail = order[len(order) - len(reduced) :]
+        if set(tail) != reduced:
+            continue
+        for access in expression_accesses(candidate.statement.arg):
+            idxs = sorted(access.idxs, key=order.index)
+            if idxs and idxs[0] == tail[0] and idxs[-1] == order[-1]:
+                return k, access
+    return None
+
+
 def _fold(op: Any, args: Sequence[Expression]) -> Expression:
     """args combined left to right with the binary op."""
     result = args[0]
@@ -449,11 +470,19 @@ class InsertPushPullTraversal(Pass[Function]):
                     ]
                     conditions = variant_conditions(candidate, graphs)
 
+                    # The variant whose reduced indices are innermost is taken
+                    # first, whenever its tail access is denser than 0.1.
+                    dense = _tail_reduction_access(candidate, graphs)
+                    if dense is not None:
+                        k, access = dense
+                        variants.insert(0, variants.pop(k))
+                        conditions.insert(0, conditions.pop(k))
+
                     # Stage 6: count the nonzeros the conditions compare, and
                     # branch to the variant whose condition holds.
                     counts: dict[Expression, Access] = {}
                     flags = []
-                    for comparisons in conditions[:-1]:
+                    for n, comparisons in enumerate(conditions[:-1]):
                         condition = _fold(
                             ffuncs.logical_and,
                             [
@@ -467,6 +496,11 @@ class InsertPushPullTraversal(Pass[Function]):
                                 for lhs, rhs in comparisons
                             ],
                         )
+                        if n == 0 and dense is not None:
+                            condition = Call(
+                                Literal(ffuncs.logical_or),
+                                (self._is_dense(access, counts, statements), condition),
+                            )
                         flag = Alias(gensym("push_pull_condition"))
                         self.formats[flag] = scalar_format(condition, self.formats)
                         statements.append(
@@ -497,6 +531,17 @@ class InsertPushPullTraversal(Pass[Function]):
             if operand not in counts:
                 counts[operand] = self._count_nonzeros(operand, statements)
         return _fold(ffuncs.min, [counts[operand] for operand in operands])
+
+    def _is_dense(
+        self, access: Access, counts: dict[Expression, Access], statements: list[Node]
+    ) -> Expression:
+        """Whether the nonzeros of access over the extent of its first
+        dimension exceed 0.1."""
+        nnz = self._fewest_nonzeros((access,), counts, statements)
+        definition, extent = _size(access.tns, 0, self.formats)
+        statements.append(definition)
+        density = Call(Literal(ffuncs.truediv), (nnz, extent))
+        return Call(Literal(ffuncs.gt), (density, Literal(0.1)))
 
     def _count_nonzeros(self, operand: Expression, statements: list[Node]) -> Access:
         """Sum the nonzeros of operand into a fresh scalar."""

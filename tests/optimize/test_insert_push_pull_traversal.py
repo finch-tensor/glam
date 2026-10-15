@@ -253,9 +253,19 @@ def test_pass_branches_on_nonzero_counts():
     rewritten = InsertPushPullTraversal().run(function, context)
     bodies = _loop(rewritten).bodies
     branch = next(body for body in bodies if isinstance(body, IfElse))
-    *_, count_a, count_b, condition = bodies[: bodies.index(branch)]
+    *_, count_a, count_b, extent, condition = bodies[: bodies.index(branch)]
+    # Pull is also taken when the frontier is denser than 0.1.
+    density = Call(
+        Literal(ffuncs.truediv), (Access(count_b.tns, ()), Access(extent.tns, ()))
+    )
     assert condition.arg == Call(
-        Literal(ffuncs.lt), (Access(count_a.tns, ()), Access(count_b.tns, ()))
+        Literal(ffuncs.logical_or),
+        (
+            Call(Literal(ffuncs.gt), (density, Literal(0.1))),
+            Call(
+                Literal(ffuncs.lt), (Access(count_a.tns, ()), Access(count_b.tns, ()))
+            ),
+        ),
     )
     assert branch.cond == Access(condition.tns, ())
     assert count_a.op == Literal(ffuncs.add) and count_a.idxs == ()

@@ -119,8 +119,9 @@ not_visited_count: Scalar(0)
 
 # What InsertPushPullTraversal makes of BFS_PUSH_ONLY, with the compiler's
 # aliases renamed. The pull variant reads a transpose of G, which
-# LoopInvariantCodeMotion moves out of the loop, and the variant with fewer
-# nonzeros at its outermost index runs.
+# LoopInvariantCodeMotion moves out of the loop. Pull runs when the frontier is
+# denser than 0.1, or else the variant with fewer nonzeros at its outermost
+# index runs.
 BFS_AUTO_PUSH_PULL = """
 function bfs(G, source)
     G_T = Tensor(size(G, 1), size(G, 0))
@@ -136,7 +137,8 @@ function bfs(G, source)
         visited[i] = visited[i] or frontier[i]
         nnz_not_visited[] += where(not visited[j] != false, 1, 0)
         nnz_frontier[] += where(frontier[i] != false, 1, 0)
-        if nnz_not_visited[] < nnz_frontier[]
+        frontier_size[] = size(frontier, 0)
+        if nnz_frontier[] / frontier_size[] > 0.1 or nnz_not_visited[] < nnz_frontier[]
             frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
         else
             frontier[j] or= frontier[i] and G[i, j] and not visited[j]
@@ -157,6 +159,7 @@ level_idx: Scalar(0)
 fnz_count: Scalar(0)
 nnz_not_visited: Scalar(0)
 nnz_frontier: Scalar(0)
+frontier_size: Scalar(0)
 """
 
 

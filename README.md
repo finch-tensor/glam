@@ -166,20 +166,22 @@ source 0. The search takes 9 iterations. Times are the minimum over 5 runs
 after warmup (SciPy is a single run), and every version matches SciPy's result.
 The auto push-pull variants are the push-only program rewritten by
 `InsertPushPullTraversal`: with `optimize=True`, or as the rewritten program
-(`BFS_AUTO_PUSH_PULL`) compiled without optimizations. Both transpose G once
-per call, which the variant given G_T as an input does not.
+(`BFS_AUTO_PUSH_PULL`) compiled without optimizations. They pull when the
+frontier is denser than 0.1, or else when fewer nodes are unvisited than in the
+frontier. Both transpose G once per call, which the variant given G_T as an
+input does not.
 `benchmarking/bfs/handwritten_kernel.jl` is the push-pull Finch BFS from
 GlamBenchmarks, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy BFS | 9.34 ms |
-| GLAM push-only BFS | 1.90 ms |
-| GLAM auto push-pull BFS (`optimize=True`) | 4.38 ms |
-| GLAM auto push-pull BFS (rewritten program) | 3.97 ms |
-| GLAM manual push-pull BFS | 3.87 ms |
-| GLAM manual push-pull BFS, G_T as input | 1.67 ms |
-| Handwritten push-pull BFS (Finch) | 0.95 ms |
+| SciPy BFS | 9.95 ms |
+| GLAM push-only BFS | 1.88 ms |
+| GLAM auto push-pull BFS (`optimize=True`) | 4.18 ms |
+| GLAM auto push-pull BFS (rewritten program) | 3.79 ms |
+| GLAM manual push-pull BFS | 3.72 ms |
+| GLAM manual push-pull BFS, G_T as input | 1.74 ms |
+| Handwritten push-pull BFS (Finch) | 0.87 ms |
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.
