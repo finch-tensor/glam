@@ -147,13 +147,13 @@ active-set Bellman-Ford written directly in Finch, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 386.24 ms |
-| Standard GLAM | 2.63 ms |
-| Standard GLAM + active set pass | 5.82 ms |
-| Active set pass output, written by hand | 5.01 ms |
-| Manual active-set GLAM | 1.92 ms |
-| Handwritten standard Bellman-Ford (Finch) | 2.00 ms |
-| Handwritten active-set Bellman-Ford (Finch) | 1.35 ms |
+| SciPy sparse BF | 367.55 ms |
+| Standard GLAM | 2.79 ms |
+| Standard GLAM + active set pass | 5.70 ms |
+| Active set pass output, written by hand | 5.06 ms |
+| Manual active-set GLAM | 1.96 ms |
+| Handwritten standard Bellman-Ford (Finch) | 1.99 ms |
+| Handwritten active-set Bellman-Ford (Finch) | 1.34 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 `julia benchmarking/bellman_ford/handwritten_kernel.jl`.
@@ -173,12 +173,12 @@ GlamBenchmarks, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy BFS | 11.33 ms |
+| SciPy BFS | 9.34 ms |
 | GLAM push-only BFS | 1.90 ms |
-| GLAM auto push-pull BFS (`optimize=True`) | 4.21 ms |
-| GLAM auto push-pull BFS (rewritten program) | 3.77 ms |
-| GLAM manual push-pull BFS | 3.42 ms |
-| GLAM manual push-pull BFS, G_T as input | 1.87 ms |
+| GLAM auto push-pull BFS (`optimize=True`) | 4.38 ms |
+| GLAM auto push-pull BFS (rewritten program) | 3.97 ms |
+| GLAM manual push-pull BFS | 3.87 ms |
+| GLAM manual push-pull BFS, G_T as input | 1.67 ms |
 | Handwritten push-pull BFS (Finch) | 0.95 ms |
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
