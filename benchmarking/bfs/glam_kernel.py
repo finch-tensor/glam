@@ -13,10 +13,6 @@ from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
 
 
-# Level-synchronous BFS. level[i] is 1 + the BFS depth of node i, or 0 if i
-# is unreachable. GLAM has no choose reduction, so the frontier update uses
-# or, which matches choose(false) on booleans. fnz_count is an integer scalar,
-# so summing the bool frontier into it counts its nonzeros.
 BFS_PUSH_ONLY = """
 function bfs(G, source)
     visited = Tensor(size(G, 0))
@@ -45,9 +41,9 @@ fnz_count: Scalar(0)
 """
 
 BFS_MANUAL_PUSH_PULL = """
-function bfs(G, source, n)
+function bfs(G, source)
     G_T = Tensor(size(G, 1), size(G, 0))
-    G_T[i, j] = G[j, i]
+    G_T[j, i] = G[i, j]
     visited = Tensor(size(G, 0))
     frontier = Tensor(size(G, 0))
     frontier[source[]] = true
@@ -57,7 +53,10 @@ function bfs(G, source, n)
     while fnz_count[] > 0
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
-        if fnz_count[] / n[] > 0.01
+        nnz_not_visited[] += where(not visited[j] != false, 1, 0)
+        nnz_frontier[] += where(frontier[i] != false, 1, 0)
+        frontier_size[] = size(frontier, 0)
+        if nnz_frontier[] / frontier_size[] > 0.1 or nnz_not_visited[] < nnz_frontier[]
             frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
         else
             frontier[j] or= frontier[i] and G[i, j] and not visited[j]
@@ -70,62 +69,20 @@ end
 
 G: Tensor(Dense(SparseList(Element(false))))
 G_T: Tensor(Dense(SparseList(Element(false))))
-frontier: Tensor(SparseByteMap(Element(false)))
 visited: Tensor(Dense(Element(false)))
+frontier: Tensor(Dense(Element(false)))
 level: Tensor(Dense(Element(0)))
 source: Scalar(0)
-n: Scalar(0)
 level_idx: Scalar(0)
 fnz_count: Scalar(0)
+nnz_not_visited: Scalar(0)
+nnz_frontier: Scalar(0)
+frontier_size: Scalar(0)
 """
 
 
 BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT = """
-function bfs(G, G_T, source, n)
-    not_visited = Tensor(size(G, 0))
-    frontier = Tensor(size(G, 0))
-    frontier[source[]] = true
-    level = Tensor(size(G, 0))
-    level_idx[] = 1
-    fnz_count[] = 1
-    not_visited_count[] = n[]
-    while fnz_count[] > 0
-        level[i] = level[i] | (frontier[i] * level_idx[])
-        not_visited[i] = not_visited[i] and not frontier[i]
-        not_visited_count[] = not_visited_count[] - fnz_count[]
-        if fnz_count[] > not_visited_count[] or fnz_count[]/n[] > 0.1
-            frontier[j] or= frontier[i] and G_T[j, i] and not_visited[j]
-        else
-            frontier[j] or= frontier[i] and G[i, j] and not_visited[j]
-        end
-        fnz_count[] += frontier[i]
-        level_idx[] = level_idx[] + 1
-    end
-    return level
-end
-
-G: Tensor(Dense(SparseList(Element(false))))
-G_T: Tensor(Dense(SparseList(Element(false))))
-frontier: Tensor(SparseByteMap(Element(false)))
-not_visited: Tensor(Dense(Element(true)))
-level: Tensor(Dense(Element(0)))
-source: Scalar(0)
-n: Scalar(0)
-level_idx: Scalar(0)
-fnz_count: Scalar(0)
-not_visited_count: Scalar(0)
-"""
-
-
-# What InsertPushPullTraversal makes of BFS_PUSH_ONLY, with the compiler's
-# aliases renamed. The pull variant reads a transpose of G, which
-# LoopInvariantCodeMotion moves out of the loop. Pull runs when the frontier is
-# denser than 0.1, or else the variant with fewer nonzeros at its outermost
-# index runs.
-BFS_AUTO_PUSH_PULL = """
-function bfs(G, source)
-    G_T = Tensor(size(G, 1), size(G, 0))
-    G_T[j, i] = G[i, j]
+function bfs(G, G_T, source)
     visited = Tensor(size(G, 0))
     frontier = Tensor(size(G, 0))
     frontier[source[]] = true
@@ -175,22 +132,16 @@ def bfs_auto_push_pull(G, n, source=0):
     return executor(G, scalar(source))
 
 
-def bfs_auto_push_pull_transformed(G, n, source=0):
-    """Run the program InsertPushPullTraversal makes of the push-only one."""
-    executor = GlamExecutor(BFS_AUTO_PUSH_PULL, optimize=False)
-    return executor(G, scalar(source))
-
-
 def bfs_manual_push_pull(G, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, scalar(source), scalar(n))
+    return executor(G, scalar(source))
 
 
 def bfs_manual_push_pull_with_transpose_input(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program with G_T as an input."""
     executor = GlamExecutor(BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT, optimize=False)
-    return executor(G, G_T, scalar(source), scalar(n))
+    return executor(G, G_T, scalar(source))
 
 
 def load_soc_epinions1():
@@ -319,21 +270,12 @@ def run_benchmark(kernel_dump_dir=None):
             True,
         ),
         (
-            "Auto push-pull (transformed program)",
-            "auto_push_pull_transformed",
-            bfs_auto_push_pull_transformed,
-            BFS_AUTO_PUSH_PULL,
-            (G,),
-            lambda: (G, scalar(source)),
-            False,
-        ),
-        (
             "Manual push-pull",
             "manual_push_pull",
             bfs_manual_push_pull,
             BFS_MANUAL_PUSH_PULL,
             (G,),
-            lambda: (G, scalar(source), scalar(n)),
+            lambda: (G, scalar(source)),
             False,
         ),
         (
@@ -342,7 +284,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_manual_push_pull_with_transpose_input,
             BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT,
             (G, G_T),
-            lambda: (G, G_T, scalar(source), scalar(n)),
+            lambda: (G, G_T, scalar(source)),
             False,
         ),
     ]

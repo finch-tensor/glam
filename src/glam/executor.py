@@ -37,8 +37,6 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     IsolateTransposes(),
     RemoveReadWriteOverlapPass(),
     LoopInvariantCodeMotion(),
-    # After the passes which create tensors, so the sizes they create with
-    # are hoisted too.
     ScalarExprHoisting(),
 )
 
@@ -58,7 +56,6 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
     InsertPushPullTraversal(),
-    # The rewrite adds statements to loops, so their analyses are redone.
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
     ActiveSetPass(),

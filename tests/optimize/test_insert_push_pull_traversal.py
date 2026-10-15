@@ -24,11 +24,9 @@ from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnal
 from glam.passes.core_optimize.insert_push_pull_traversal import (
     Candidate,
     InsertPushPullTraversal,
-    build_iteration_graph,
-    get_valid_iteration_graphs_for_candidate,
     is_push_pull_candidate,
-    make_variant,
-    variant_conditions,
+    storage_order_variant,
+    transposed_variant,
 )
 from glam.passes.core_optimize.loop_ordering import LOOP_ORDER
 from glam.passes.passes import GlamPassContext, run_pipeline
@@ -136,16 +134,11 @@ def _bfs_candidate():
 
 def test_bfs_frontier_update_is_a_candidate():
     candidate, _ = _bfs_candidate()
-    assert candidate.operands == (
-        Access(frontier, (i,)),
-        Access(G, (i, j)),
+    assert candidate.loop_invariant_matrix == Access(G, (i, j))
+    assert candidate.filters_idx0 == (Access(frontier, (i,)),)
+    assert candidate.filters_idx1 == (
         Call(Literal(ffuncs.logical_not), (Access(visited, (j,)),)),
     )
-    assert candidate.dependent_operands == (
-        candidate.operands[0],
-        candidate.operands[2],
-    )
-    assert candidate.invariant_accesses == (Access(G, (i, j)),)
 
 
 @pytest.mark.parametrize(
@@ -161,6 +154,10 @@ def test_bfs_frontier_update_is_a_candidate():
         _in_loop("X[i] += B[i] * Y[i]"),
         # The fills, 0.0, don't annihilate +, so + is not an intersection.
         _in_loop("X[j] += B[i] + G[i, j]"),
+        # A tensor of three dimensions.
+        _in_loop("X[i] += C[i, j, k] * B[i]"),
+        # No filter on j.
+        _in_loop("X[j] += B[i] * G[i, j]"),
     ],
 )
 def test_other_statements_are_not_candidates(source):
@@ -175,35 +172,11 @@ def test_other_statements_are_not_candidates(source):
         assert not is_push_pull_candidate(statement, loop_dependence, context.formats)
 
 
-def _orders(graphs):
-    return [graph.order for graph in graphs]
-
-
-def test_bfs_loop_orders():
-    # Both orders have a loop dependent operand at their outermost index:
-    # not visited[j] and frontier[i].
-    candidate, _ = _bfs_candidate()
-    graphs = get_valid_iteration_graphs_for_candidate(candidate)
-    assert _orders(graphs) == [(j, i), (i, j)]
-
-
-def test_free_axes_of_loop_invariant_reads_stay_in_storage_order():
-    # Storage order of j and k leaves (i, j, k), (j, i, k) and (j, k, i), and
-    # the orders with j outermost, where no loop dependent operand starts, are
-    # dropped against (i, j, k), where B[i] does.
-    candidate, _ = _candidate_of(_in_loop("Y[i] += C[i, j, k] * B[i]"))
-    assert _orders(get_valid_iteration_graphs_for_candidate(candidate)) == [(i, j, k)]
-
-
-def test_order_without_a_loop_dependent_operand_at_the_divergence_is_dropped():
-    candidate, _ = _candidate_of(_in_loop("X[j] += B[i] * G[i, j]"))
-    assert _orders(get_valid_iteration_graphs_for_candidate(candidate)) == [(i, j)]
-
-
 def test_variant_reads_a_transpose_out_of_storage_order():
     candidate, context = _bfs_candidate()
-    pull = make_variant(candidate, (j, i), context.formats)
-    *sizes, allocation, transpose = pull.prelude
+    *sizes, allocation, transpose, transposed = transposed_variant(
+        candidate, context.formats
+    )
     fresh = transpose.tns
     assert fresh.name.startswith("#G_T")
     assert context.formats[fresh] == context.formats[G]
@@ -212,40 +185,38 @@ def test_variant_reads_a_transpose_out_of_storage_order():
         fresh, tuple(Access(size.tns, ()) for size in sizes)
     )
     assert transpose == Einsum(Literal(ffuncs.overwrite), fresh, (j, i), Access(G, (i, j)))
-    assert Access(fresh, (j, i)) in pull.einsum.arg.args[0].args
-    assert pull.einsum.get_metadata(LOOP_ORDER) == (j, i)
+    assert Access(fresh, (j, i)) in transposed.arg.args[0].args
+    assert transposed.get_metadata(LOOP_ORDER) == (j, i)
 
-    push = make_variant(candidate, (i, j), context.formats)
-    assert push.prelude == ()
-    assert push.einsum == candidate.statement
-
-
-def test_iteration_graphs_read_transposes_in_the_order():
-    candidate, _ = _bfs_candidate()
-    pull = build_iteration_graph(candidate, (j, i))
-    assert pull.edges == {(j, i, G)}
-    assert pull.topological_order() == (j, i)
-    push = build_iteration_graph(candidate, (i, j))
-    assert push.edges == {(i, j, G)}
-    assert push.topological_order() == (i, j)
+    storage_order = storage_order_variant(candidate)
+    assert storage_order == candidate.statement
+    assert storage_order.get_metadata(LOOP_ORDER) == (i, j)
 
 
-def test_bfs_pulls_when_fewer_nodes_are_unvisited_than_in_the_frontier():
-    candidate, _ = _bfs_candidate()
-    graphs = [build_iteration_graph(candidate, order) for order in [(j, i), (i, j)]]
-    not_visited, in_frontier = candidate.operands[2], candidate.operands[0]
-    assert variant_conditions(candidate, graphs) == [
-        (((not_visited,), (in_frontier,)),),
-        (((in_frontier,), (not_visited,)),),
-    ]
-
-
-def test_no_loop_dependent_operand_at_the_divergence_raises():
-    # Graphs which get_valid_iteration_graphs_for_candidate would have dropped.
-    candidate, _ = _candidate_of(_in_loop("X[j] += B[i] * G[i, j]"))
-    graphs = [build_iteration_graph(candidate, order) for order in [(i, j), (j, i)]]
-    with pytest.raises(ValueError, match="starts at j"):
-        variant_conditions(candidate, graphs)
+def test_branch_compares_the_fewest_nonzeros_of_the_filters_on_each_index():
+    # B[j] and X[j] both filter j, so the count on j is their minimum.
+    function, context, _ = _analyzed(
+        _in_loop("Y[i] += B[i] * G[i, j] * B[j] * X[j]\n            X[i] = X[i] + 1.0")
+    )
+    rewritten = InsertPushPullTraversal().run(function, context)
+    bodies = _loop(rewritten).bodies
+    branch = next(body for body in bodies if isinstance(body, IfElse))
+    *_, nnz_bj, nnz_xj, nnz_bi, extent, condition = bodies[: bodies.index(branch)]
+    fewest_b = Call(
+        Literal(ffuncs.min), (Access(nnz_bj.tns, ()), Access(nnz_xj.tns, ()))
+    )
+    # Y[i] reduces over j, which the storage order variant visits innermost,
+    # so it is also taken when the filters on j are denser than 0.1.
+    density = Call(Literal(ffuncs.truediv), (fewest_b, Access(extent.tns, ())))
+    dense = Call(Literal(ffuncs.gt), (density, Literal(0.1)))
+    assert extent.arg.args == (Alias("B"), Literal(0))
+    assert condition.arg == Call(
+        Literal(ffuncs.logical_and),
+        (
+            Call(Literal(ffuncs.logical_not), (dense,)),
+            Call(Literal(ffuncs.lt), (fewest_b, Access(nnz_bi.tns, ()))),
+        ),
+    )
 
 
 def test_pass_branches_on_nonzero_counts():
@@ -254,7 +225,8 @@ def test_pass_branches_on_nonzero_counts():
     bodies = _loop(rewritten).bodies
     branch = next(body for body in bodies if isinstance(body, IfElse))
     *_, count_a, count_b, extent, condition = bodies[: bodies.index(branch)]
-    # Pull is also taken when the frontier is denser than 0.1.
+    # frontier[j] reduces over i, which the transposed variant visits
+    # innermost, so it is also taken when the frontier is denser than 0.1.
     density = Call(
         Literal(ffuncs.truediv), (Access(count_b.tns, ()), Access(extent.tns, ()))
     )
@@ -269,10 +241,10 @@ def test_pass_branches_on_nonzero_counts():
     )
     assert branch.cond == Access(condition.tns, ())
     assert count_a.op == Literal(ffuncs.add) and count_a.idxs == ()
-    *_, pull = branch.if_bodies
-    (push,) = branch.else_bodies
-    assert pull.get_metadata(LOOP_ORDER) == (j, i)
-    assert push.get_metadata(LOOP_ORDER) == (i, j)
+    *_, transposed = branch.if_bodies
+    (storage_order,) = branch.else_bodies
+    assert transposed.get_metadata(LOOP_ORDER) == (j, i)
+    assert storage_order.get_metadata(LOOP_ORDER) == (i, j)
 
 
 def test_executor_transposes_once_and_matches_scipy():
