@@ -89,9 +89,11 @@ lark_parser = Lark(
     call: FUNC_NAME "(" [call_arg ("," call_arg)*] ")"
     call_arg: expr | TNS
 
-    OR: "or"
-    AND: "and"
-    NOT: "not"
+    // Word keywords have negative priority, so when a name such as not_seen
+    // could also lex as a keyword and a name, the name wins.
+    OR.-1: "or"
+    AND.-1: "and"
+    NOT.-1: "not"
     EQ: "=="
     NE: "!="
     LT: "<"
@@ -123,13 +125,13 @@ lark_parser = Lark(
     complex_literal: COMPLEX
     infinity_literal: INF | NEG_INF
 
-    WHILE: "while"
-    IF: "if"
-    ELSE: "else"
-    BREAK: "break"
-    CONTINUE: "continue"
-    END: "end"
-    RETURN: "return"               
+    WHILE.-1: "while"
+    IF.-1: "if"
+    ELSE.-1: "else"
+    BREAK.-1: "break"
+    CONTINUE.-1: "continue"
+    END.-1: "end"
+    RETURN.-1: "return"
     TENSOR.2: "Tensor"
     SCALAR.2: "Scalar"
 

@@ -211,6 +211,32 @@ def test_parser_reads_true_and_false():
     assert (if_true, if_false) == (Literal(True), Literal(False))
 
 
+
+def test_parser_reads_names_that_start_with_keywords():
+    program, _ = _parse(
+        """
+        function f(not_seen, order, android, end_idx)
+            C = Tensor(size(not_seen, 0))
+            C[i] = not_seen[i] or order[i] and android[i] and not end_idx[i]
+            return C
+        end
+        """,
+        {
+            "not_seen": "Tensor(Dense(Element(false)))",
+            "order": "Tensor(Dense(Element(false)))",
+            "android": "Tensor(Dense(Element(false)))",
+            "end_idx": "Tensor(Dense(Element(false)))",
+            "C": "Tensor(Dense(Element(false)))",
+        },
+    )
+
+    assert [arg.name for arg in program.args] == [
+        "not_seen",
+        "order",
+        "android",
+        "end_idx",
+    ]
+
 def test_parser_builds_in_place_updates_over_the_same_indices():
     program, _ = _parse(
         """

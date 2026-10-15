@@ -1,6 +1,8 @@
 import finch
 import numpy as np
 import pytest
+import scipy.sparse as sp
+from finch.compile_jl.julia import jl
 
 import glam.executor as executor_module
 from glam.ir import assembly_nodes as asm
@@ -322,3 +324,80 @@ def test_executor_assigns_sizes_to_scalars():
     )
 
     assert executor(finch.asarray(np.zeros((3, 4)))).item() == 34
+
+
+def _csr(dense):
+    """A Dense(SparseList) tensor of the rows of dense."""
+    mat = sp.csr_matrix(dense)
+    mat.indices = mat.indices.astype(np.int64)
+    mat.indptr = mat.indptr.astype(np.int64)
+    return finch.FiberTensor.from_scipy_csr(mat)
+
+
+def _from_julia(tns):
+    # Julia orders the dimensions of the tensor in reverse.
+    return np.asarray(jl.Array(tns.raw_julia_obj)).T
+
+
+NON_SQUARE = np.array(
+    [[0.0, 1.0, 0.0, 2.0], [3.0, 0.0, 0.0, 0.0], [0.0, 0.0, 4.0, 5.0]]
+)
+
+
+def test_executor_transposes_outside_of_kernels():
+    executor = GlamExecutor(
+        """
+        function f(G)
+            G_T = Tensor(size(G, 1), size(G, 0))
+            G_T[i, j] = G[j, i]
+            return G_T
+        end
+
+        G: Tensor(Dense(SparseList(Element(0.0))))
+        G_T: Tensor(Dense(SparseList(Element(0.0))))
+        """
+    )
+
+    (transpose, _) = executor.compiled.bodies
+    assert isinstance(transpose, asm.Transpose)
+    assert list(asm.kernels(executor.compiled)) == []
+    np.testing.assert_array_equal(_from_julia(executor(_csr(NON_SQUARE))), NON_SQUARE.T)
+
+
+def test_executor_transposes_reads_into_sparse_lists():
+    executor = GlamExecutor(
+        """
+        function f(G)
+            G_T = Tensor(size(G, 1), size(G, 0))
+            G_T[i, j] = G[j, i] * 2.0
+            return G_T
+        end
+
+        G: Tensor(Dense(SparseList(Element(0.0))))
+        G_T: Tensor(Dense(SparseList(Element(0.0))))
+        """
+    )
+
+    assert isinstance(executor.compiled.bodies[0], asm.Transpose)
+    np.testing.assert_array_equal(
+        _from_julia(executor(_csr(NON_SQUARE))), 2.0 * NON_SQUARE.T
+    )
+
+
+def test_executor_transposes_dense_matrices_in_kernels():
+    executor = GlamExecutor(
+        """
+        function f(G)
+            G_T = Tensor(size(G, 1), size(G, 0))
+            G_T[i, j] = G[j, i]
+            return G_T
+        end
+
+        G: Tensor(Dense(Dense(Element(0.0))))
+        G_T: Tensor(Dense(Dense(Element(0.0))))
+        """
+    )
+
+    assert len(list(asm.kernels(executor.compiled))) == 1
+    result = executor(finch.asarray(NON_SQUARE))
+    np.testing.assert_array_equal(finch.to_numpy(result), NON_SQUARE.T)

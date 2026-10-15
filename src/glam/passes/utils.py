@@ -32,7 +32,7 @@ from ..ir.core_nodes import (
     Literal,
     Node,
 )
-from ..ir.formats import fiber_ftype
+from ..ir.formats import fiber_ftype, level_names
 
 T = TypeVar("T")
 
@@ -165,6 +165,33 @@ def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
     return Allocation(
         tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
     )
+
+
+def is_eager_transposable(fmt: TensorFType) -> bool:
+    """Whether tensors of format fmt are transposed outside of Finch kernels,
+    which only Dense(SparseList) matrices are."""
+    return (
+        isinstance(fmt, FiberTensorFType)
+        and level_names(fmt) == ("Dense", "SparseList")
+    )
+
+
+def is_eager_transpose(
+    statement: Node, formats: Mapping[Alias, TensorFType]
+) -> bool:
+    """Whether statement copies a matrix into its transpose, of the same
+    format, which is transposed outside of Finch kernels."""
+    match statement:
+        case Einsum(Literal(op), tns, (i, j), Access(source, (j2, i2))):
+            return (
+                op is ffuncs.overwrite
+                and (i, j) == (i2, j2)
+                and i != j
+                and formats[source] == formats[tns]
+                and is_eager_transposable(formats[tns])
+            )
+        case _:
+            return False
 
 
 def get_op_from_einsum(

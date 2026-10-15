@@ -31,8 +31,7 @@ t: Scalar(0)
 
 ### Formats
 
-Every argument, every tensor the function creates, and every scalar it
-defines has one format.
+GLAM supports scalars, 1D and 2D tensors. Every argument, every tensor the function creates, and every scalar it defines has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`) around an `Element` level holding the fill. The arguments a function is called with must
 have their declared formats.
 
@@ -147,13 +146,13 @@ active-set Bellman-Ford written directly in Finch, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy sparse BF | 362.32 ms |
-| Standard GLAM | 2.65 ms |
-| Standard GLAM + active set pass | 5.64 ms |
-| Active set pass output, written by hand | 4.98 ms |
-| Manual active-set GLAM | 1.93 ms |
-| Handwritten standard Bellman-Ford (Finch) | 2.01 ms |
-| Handwritten active-set Bellman-Ford (Finch) | 1.36 ms |
+| SciPy sparse BF | 367.55 ms |
+| Standard GLAM | 2.79 ms |
+| Standard GLAM + active set pass | 5.70 ms |
+| Active set pass output, written by hand | 5.06 ms |
+| Manual active-set GLAM | 1.96 ms |
+| Handwritten standard Bellman-Ford (Finch) | 1.99 ms |
+| Handwritten active-set Bellman-Ford (Finch) | 1.34 ms |
 
 Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 `julia benchmarking/bellman_ford/handwritten_kernel.jl`.
@@ -164,15 +163,26 @@ Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
 SNAP/soc-Epinions1, made undirected (75888 nodes, 811480 non-zeros), from
 source 0. The search takes 9 iterations. Times are the minimum over 5 runs
 after warmup (SciPy is a single run), and every version matches SciPy's result.
+The auto push-pull variant is the push-only program compiled with
+`optimize=True`, so `InsertPushPullTraversal` rewrites it. The manual push-pull
+variant (`BFS_MANUAL_PUSH_PULL`) is the program that pass produces, written by
+hand and compiled without optimizations. Both pull, visiting (j, i) over a
+transpose of G, when fewer nodes are unvisited than in the frontier, or when
+the frontier is denser than 0.1, since pull visits the reduced index i
+innermost. Otherwise they push. Both transpose G once per call. The variant
+given G_T as an input (`BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT`) is the
+manual program with the transpose passed in instead.
 `benchmarking/bfs/handwritten_kernel.jl` is the push-pull Finch BFS from
 GlamBenchmarks, run on the same graph.
 
 | Variant | Time |
 |---|---|
-| SciPy BFS | 9.98 ms |
-| GLAM push-only BFS | 1.89 ms |
-| GLAM manual push-pull BFS | 1.70 ms |
-| Handwritten push-pull BFS (Finch) | 0.94 ms |
+| SciPy BFS | 9.65 ms |
+| GLAM push-only BFS | 1.98 ms |
+| GLAM auto push-pull BFS (`optimize=True`) | 4.46 ms |
+| GLAM manual push-pull BFS | 3.85 ms |
+| GLAM manual push-pull BFS, G_T as input | 1.76 ms |
+| Handwritten push-pull BFS (Finch) | 0.97 ms |
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
 `julia benchmarking/bfs/handwritten_kernel.jl`.

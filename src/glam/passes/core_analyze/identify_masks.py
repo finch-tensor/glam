@@ -12,7 +12,6 @@ from dataclasses import replace
 from finch.algebra import TensorFType
 
 from ...ir.core_nodes import Alias, Body, Einsum, Function
-from ..cfg_builder import CoreCFGBuilder
 from ..passes import GlamPassContext, Pass
 from ..utils import Statements, get_op_from_einsum, reduction_init
 from .einsum_interpreter import einsum_masks
@@ -56,7 +55,7 @@ class IdentifyMasksPass(Pass[Function]):
         rewritten = cfg.map_blocks(
             lambda block: (
                 list(identify_masks(tuple(block.statements), ftypes))
-                if CoreCFGBuilder.is_kernel_block(block)
+                if cfg.is_kernel_block(block)
                 else block.statements
             )
         )

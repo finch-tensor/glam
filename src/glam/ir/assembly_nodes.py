@@ -74,6 +74,15 @@ class Initialize(AssemblyNode):
 
 
 @dataclass(frozen=True)
+class Transpose(AssemblyNode):
+    """Bind tns to the transpose of the matrix src, both of format ftype."""
+
+    tns: Alias
+    src: Alias
+    ftype: TensorFType
+
+
+@dataclass(frozen=True)
 class While(AssemblyTree):
     cond: Scalar
     bodies: tuple[AssemblyNode, ...]
@@ -223,6 +232,9 @@ class AssemblyPrinterContext:
                 return None
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
+                return None
+            case Transpose(tns, src, _):
+                self.exec(f"{feed}{self(tns)} = transpose({self(src)})")
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")

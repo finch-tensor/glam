@@ -27,15 +27,15 @@ D: Scalar(0)
 
 def _kernel_block(cfg):
     (block,) = [
-        block for block in cfg.blocks.values() if CoreCFGBuilder.is_kernel_block(block)
+        block for block in cfg.blocks.values() if cfg.is_kernel_block(block)
     ]
     return block
 
 
 def test_liveness_tracks_einsum_uses_and_definitions():
-    function, _ = GlamParser().parse_glam(PROGRAM)
+    function, formats = GlamParser().parse_glam(PROGRAM)
 
-    cfg = CoreCFGBuilder.build(function)
+    cfg = CoreCFGBuilder.build(function, formats)
     analysis = LivenessAnalysis(cfg)
     analysis.analyze()
 

@@ -28,7 +28,6 @@ from ...ir.core_nodes import (
     Function,
     Literal,
 )
-from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
 from ..utils import Statements
 
@@ -70,7 +69,7 @@ class InferInplaceOps(Pass[Function]):
         rewritten = cfg.map_blocks(
             lambda block: (
                 list(infer_inplace_ops(tuple(block.statements)))
-                if CoreCFGBuilder.is_kernel_block(block)
+                if cfg.is_kernel_block(block)
                 else block.statements
             )
         )

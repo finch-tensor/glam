@@ -24,7 +24,7 @@ becomes
 
 The fresh aliases are created in the format of the aliases they replace,
 right above the statements which write them, even inside loops.
-TensorAllocCodeMotion moves the allocations out of loops.
+LoopInvariantCodeMotion moves the allocations out of loops.
 """
 
 from __future__ import annotations
@@ -43,7 +43,6 @@ from ...ir.core_nodes import (
     Literal,
     Node,
 )
-from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
 from ..utils import Statements, create_like, expression_reads
 
@@ -81,7 +80,7 @@ class RemoveReadWriteOverlapPass(Pass[Function]):
         rewritten = cfg.map_blocks(
             lambda block: (
                 remove_read_write_overlap(tuple(block.statements), context.formats)
-                if CoreCFGBuilder.is_kernel_block(block)
+                if cfg.is_kernel_block(block)
                 else block.statements
             )
         )

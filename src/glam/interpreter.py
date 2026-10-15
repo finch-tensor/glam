@@ -9,7 +9,7 @@ from finch.algebra import Tensor
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
-from .backend.runtime import JL_RUNTIME
+from .backend.runtime import JL_RUNTIME, transpose
 from .ir.assembly_nodes import (
     AssemblyNode,
     Break,
@@ -20,6 +20,7 @@ from .ir.assembly_nodes import (
     OpaqueFinchKernel,
     Return,
     Scalar,
+    Transpose,
     While,
 )
 from .ir.core_nodes import Alias, Index, Literal
@@ -60,6 +61,14 @@ class GlamInterpreter:
     def _initialize(self, node: Initialize, bindings: dict[Alias, Tensor]) -> None:
         shape = tuple(int(self._value(arg, bindings)) for arg in node.args)
         raw = tensor_to_jl(node.ftype.construct(shape))
+        bindings[node.tns] = JuliaOwnedTensor(
+            node.ftype, shape, self.runtime.release, raw, False
+        )
+
+    def _transpose(self, node: Transpose, bindings: dict[Alias, Tensor]) -> None:
+        source = bindings[node.src]
+        shape = tuple(int(dim) for dim in reversed(source.shape))
+        raw = transpose(tensor_to_jl(source))
         bindings[node.tns] = JuliaOwnedTensor(
             node.ftype, shape, self.runtime.release, raw, False
         )
@@ -140,6 +149,8 @@ class GlamInterpreter:
                 self._evaluate_kernel(node, bindings)
             case Initialize():
                 self._initialize(node, bindings)
+            case Transpose():
+                self._transpose(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:

@@ -13,7 +13,6 @@ from dataclasses import replace
 from finch.autoschedule.loop_orderer import CycleInFields, toposort
 
 from ...ir.core_nodes import Body, Einsum, Function, Index
-from ..cfg_builder import CoreCFGBuilder
 from ..passes import Pass, GlamPassContext
 from ..utils import Statements, expression_accesses, expression_idxs
 
@@ -25,6 +24,10 @@ def loop_order(statement: Einsum) -> tuple[Index, ...]:
         *statement.idxs,
         *(idx for idx in expression_idxs(statement.arg) if idx not in statement.idxs),
     )
+    # An order chosen by an earlier pass, e.g. InsertPushPullTraversal, is kept.
+    chosen = statement.get_metadata(LOOP_ORDER)
+    if chosen is not None and sorted(chosen) == sorted(idxs):
+        return chosen
     reads = [list(access.idxs) for access in expression_accesses(statement.arg)]
     singletons = [[idx] for idx in idxs]
     # Dense outputs may be written in any order, but reads which conflict are
@@ -63,7 +66,7 @@ class LoopOrderingPass(Pass[Function]):
         rewritten = cfg.map_blocks(
             lambda block: (
                 list(order_loops(tuple(block.statements)))
-                if CoreCFGBuilder.is_kernel_block(block)
+                if cfg.is_kernel_block(block)
                 else block.statements
             )
         )
