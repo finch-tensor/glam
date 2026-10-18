@@ -88,16 +88,16 @@ active_sets_have_values: Scalar(false)
 """
 
 
-def bellman_ford_standard(G, source, max_iter):
+def bellman_ford_standard(G, source):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(bellman_ford_prgm)
-    return executor(G, scalar(source), scalar(max_iter))
+    return executor(G, scalar(source))
 
 
-def bellman_ford_standard_opt(G, source, max_iter):
+def bellman_ford_standard_opt(G, source):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
     executor = GlamExecutor(bellman_ford_prgm, optimize=True)
-    return executor(G, scalar(source), scalar(max_iter))
+    return executor(G, scalar(source))
 
 
 def bellman_ford_activeset_pass(G, source, max_iter):
@@ -167,26 +167,26 @@ def benchmark_variant(
     kernel,
     program,
     G,
-    source,
-    max_iter,
+    args,
     kernel_dump_dir=None,
     optimize=False,
 ):
-    """Time the first run and the steady-state runs of a GLAM program."""
+    """Time the first run and the steady-state runs of a GLAM program, called
+    with G and the scalars args."""
     print("-" * 70)
-    print(f"{name} GLAM Bellman-Ford (max {max_iter} iterations)")
+    print(f"{name} GLAM Bellman-Ford")
     print("-" * 70)
 
     # Warmup / JIT compilation.
     t0 = time.perf_counter()
-    result = ft.to_numpy(kernel(G, source, max_iter))
+    result = ft.to_numpy(kernel(G, *args))
     jit_time = (time.perf_counter() - t0) * 1000.0
     print(f"  First run (parse + JIT + execution): {jit_time:.2f} ms")
 
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    args = (G, scalar(source), scalar(max_iter))
+    args = (G, *(scalar(arg) for arg in args))
     executor(*args)
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
@@ -233,8 +233,7 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_standard,
         bellman_ford_prgm,
         G,
-        source,
-        converge_iters,
+        (source,),
         kernel_dump_dir=dump_dir("standard"),
     )
     arr_glam_opt, mean_opt = benchmark_variant(
@@ -242,8 +241,7 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_standard_opt,
         bellman_ford_prgm,
         G,
-        source,
-        converge_iters,
+        (source,),
         optimize=True,
         kernel_dump_dir=dump_dir("standard_opt"),
     )
@@ -252,8 +250,7 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_activeset_pass,
         BELLMAN_FORD_AUTOMATIC_ACTIVESET,
         G,
-        source,
-        converge_iters,
+        (source, converge_iters),
         kernel_dump_dir=dump_dir("activeset_pass"),
     )
     arr_glam_active, mean_active = benchmark_variant(
@@ -261,8 +258,7 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_activeset,
         BELLMAN_FORD_MANUAL_ACTIVESET,
         G,
-        source,
-        converge_iters,
+        (source, converge_iters),
         kernel_dump_dir=dump_dir("activeset"),
     )
 
