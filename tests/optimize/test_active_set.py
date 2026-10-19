@@ -10,6 +10,7 @@ from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Access,
     Alias,
+    Break,
     Call,
     Einsum,
     IfElse,
@@ -82,12 +83,16 @@ def _loop(function):
     return next(body for body in function.body.bodies if isinstance(body, While))
 
 
+def _is_peeled(body):
+    """Return whether body is the loop that runs a peeled iteration once."""
+    return isinstance(body, While) and body.bodies[-1] == Break()
+
+
 def _peeled(bodies):
     """Return the peeled iteration and the loop of the first peeled loop in bodies."""
-    peeled = next(body for body in bodies if isinstance(body, IfElse))
-    *iteration, loop = peeled.if_bodies
+    peeled = next(body for body in bodies if _is_peeled(body))
+    *iteration, loop, _ = peeled.bodies
     assert isinstance(loop, While) and peeled.cond == loop.cond
-    assert peeled.else_bodies == ()
     return tuple(iteration), loop
 
 
@@ -330,11 +335,83 @@ def test_active_set_peels_the_innermost_loop():
         ),
     )
 
-    assert not any(isinstance(body, IfElse) for body in rewritten.body.bodies)
+    assert not _is_peeled(_loop(rewritten))
     peeled, _ = _peeled(_loop(rewritten).bodies)
     # The creation of D_prev is moved out of the outer loop too.
     assert peeled[0].tns.name.startswith("#D_prev")
     assert not isinstance(peeled[0], Allocation)
+
+
+BELLMAN_FORD_EARLY_EXIT = """
+function bellman_ford_early_exit(G, n)
+    D = Tensor(size(G, 0))
+    D[0] = 0.0
+    D_old = Tensor(size(G, 0))
+    t[] = 0
+    while t[] < n[] - 1
+        D_old[i] = D[i]
+        D[j] min= D[i] + G[i, j]
+        t[] = t[] + 1
+        changed[] = false
+        changed[] or= D[i] != D_old[i]
+        if not changed[]
+            break
+        end
+    end
+    return D
+end
+
+G: Tensor(Dense(Dense(Element(0.0))))
+D: Tensor(Dense(Element(Inf)))
+D_old: Tensor(Dense(Element(Inf)))
+n: Scalar(0)
+t: Scalar(0)
+changed: Scalar(false)
+"""
+
+
+def test_active_set_peels_loops_with_break_into_a_loop():
+    function, rewritten, _ = _active_set(BELLMAN_FORD_EARLY_EXIT)
+
+    # The peeled iteration runs in a loop that breaks after the original loop,
+    # so its break skips the original loop.
+    peeled, loop = _peeled(rewritten.body.bodies)
+    assert loop.cond == _loop(function).cond
+    assert any(isinstance(statement, Break) for statement in _statements(peeled))
+
+
+def test_active_set_skips_loops_with_continue():
+    source = _program(
+        """
+        D = Tensor(n[])
+        t[] = 0
+        while t[] < iters[]
+            D[j] min= D[i] + G[i, j]
+            t[] = t[] + 1
+            if t[] > 1
+                continue
+            end
+        end
+        return D
+        """,
+        D=VECTOR_INF,
+    )
+    function, rewritten, _ = _active_set(source)
+    assert rewritten is function
+
+
+def test_executor_runs_active_set_bellman_ford_with_break():
+    rng = np.random.default_rng(0)
+    n = 12
+    weights = rng.uniform(1.0, 5.0, (n, n))
+    weights[rng.random((n, n)) < 0.7] = np.inf
+    np.fill_diagonal(weights, 0.0)
+
+    executor = GlamExecutor(BELLMAN_FORD_EARLY_EXIT, optimize=True)
+    result = executor(finch.asarray(weights), scalar(n))
+    assert "active_result" in str(executor.core_program)
+    expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
+    np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
 def test_executor_runs_active_set_bellman_ford():
@@ -390,5 +467,5 @@ def test_active_set_peeled_statements_are_distinct():
     )
     statements = list(_statements(rewritten.body.bodies))
     # Both loops are peeled, so the inner loop appears in the outer peel too.
-    assert sum(isinstance(statement, IfElse) for statement in statements) == 3
+    assert sum(_is_peeled(statement) for statement in statements) == 3
     assert len({id(statement) for statement in statements}) == len(statements)

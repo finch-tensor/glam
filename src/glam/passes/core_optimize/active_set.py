@@ -6,14 +6,20 @@ results assocaited with unchanged input entries. The active set optimization
 introduces a rewrite that first computes an active mask for output entries that
 need to be updated using input masks for loop-dependent inputs.
 
-As a preparatory step we perform loop peeling
+As a preparatory step we perform loop peeling. We choose to introduce a while
+loop instead of an if since breaks may exist within the loop body and their
+behavior within an if is undefined in the GLAM language.
 
-                                            if cond                            
+                                            while cond                            
         while cond                              block (B1)                              
             block                               while cond            
         end                instead of             block (B2)
                                                 end
+                                                break
                                             end
+
+A continue in B1 would run B1 again, so loops whose bodies contain a continue
+cannot be peeled and we do not apply the active set optimization to them.
 
 In block B1 every loop-dependent argument X[idxs] is copied into
 X_prev[idxs] = X[idxs] right before the active set eligible statement
@@ -45,7 +51,9 @@ from ...ir.core_nodes import (
     Access,
     Alias,
     Body,
+    Break,
     Call,
+    Continue,
     Einsum,
     Function,
     IfElse,
@@ -102,6 +110,20 @@ def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
     return tuple(statements)
 
 
+def does_continue_exist_in_loop(bodies: tuple[Node, ...]) -> bool:
+    """Return whether bodies contain a continue of their loop."""
+    for statement in bodies:
+        match statement:
+            case Continue():
+                return True
+            case IfElse(_, if_bodies, else_bodies):
+                if does_continue_exist_in_loop(if_bodies) or does_continue_exist_in_loop(
+                    else_bodies
+                ):
+                    return True
+    return False
+
+
 class ActiveSetPass(Pass[Function]):
     """Pass that masks semiring Einsums in loops with active sets."""
 
@@ -129,8 +151,12 @@ class ActiveSetPass(Pass[Function]):
                     marked = self._mark(statement, self.loop_dependence)
                     if marked is not None:
                         self.marked[id(statement)] = marked
+                # Loops with a continue are not peeled, so nothing directly
+                # within them is marked.
                 case While(_, loop_bodies):
-                    self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
+                    self._mark_active_set_eligible_stmt(
+                        loop_bodies, in_loop=not does_continue_exist_in_loop(loop_bodies)
+                    )
                 case IfElse(_, if_bodies, else_bodies):
                     self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
                     self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
@@ -167,7 +193,7 @@ class ActiveSetPass(Pass[Function]):
                         # Clone the peeled block so that statements continue to have
                         # unique ids.
                         peeled_bodies = _clone(self._rewrite(loop_bodies, peeled=True))
-                        statements.append(IfElse(cond, (*peeled_bodies, loop), ()))
+                        statements.append(While(cond, (*peeled_bodies, loop, Break())))
                     else:
                         statements.append(loop)
                 case IfElse(_, if_bodies, else_bodies):

@@ -8,37 +8,11 @@ from scipy.sparse.csgraph import shortest_path
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
+from glam.algorithms.bfs import bfs_prgm
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
 
-
-BFS_PUSH_ONLY = """
-function bfs(G, source)
-    visited = Tensor(size(G, 0))
-    frontier = Tensor(size(G, 0))
-    frontier[source[]] = true
-    level = Tensor(size(G, 0))
-    level_idx[] = 1
-    fnz_count[] = 1
-    while fnz_count[] > 0
-        level[i] = level[i] | (frontier[i] * level_idx[])
-        visited[i] = visited[i] or frontier[i]
-        frontier[j] or= frontier[i] and G[i, j] and not visited[j]
-        fnz_count[] += frontier[i]
-        level_idx[] = level_idx[] + 1
-    end
-    return level
-end
-
-G: Tensor(Dense(SparseList(Element(false))))
-visited: Tensor(Dense(Element(false)))
-frontier: Tensor(Dense(Element(false)))
-level: Tensor(Dense(Element(0)))
-source: Scalar(0)
-level_idx: Scalar(0)
-fnz_count: Scalar(0)
-"""
 
 BFS_MANUAL_PUSH_PULL = """
 function bfs(G, source)
@@ -122,13 +96,13 @@ frontier_size: Scalar(0)
 
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
-    executor = GlamExecutor(BFS_PUSH_ONLY, optimize=False)
+    executor = GlamExecutor(bfs_prgm, optimize=False)
     return executor(G, scalar(source))
 
 
 def bfs_auto_push_pull(G, n, source=0):
     """Run the push-only program with InsertPushPullTraversal."""
-    executor = GlamExecutor(BFS_PUSH_ONLY, optimize=True)
+    executor = GlamExecutor(bfs_prgm, optimize=True)
     return executor(G, scalar(source))
 
 
@@ -255,7 +229,7 @@ def run_benchmark(kernel_dump_dir=None):
             "Push-only",
             "push_only",
             bfs_push_only,
-            BFS_PUSH_ONLY,
+            bfs_prgm,
             (G,),
             lambda: (G, scalar(source)),
             False,
@@ -264,7 +238,7 @@ def run_benchmark(kernel_dump_dir=None):
             "Auto push-pull (optimize=True)",
             "auto_push_pull",
             bfs_auto_push_pull,
-            BFS_PUSH_ONLY,
+            bfs_prgm,
             (G,),
             lambda: (G, scalar(source)),
             True,
