@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 
 from glam.compile.julia_lowerer import JuliaLowerer, jl_alloc_str
@@ -7,11 +9,13 @@ from glam.ir.assembly_nodes import (
     Function,
     IfElse,
     Initialize,
+    OpaqueFinchKernel,
+    Release,
     Return,
     Transpose,
     While,
 )
-from glam.ir.core_nodes import Alias, Literal
+from glam.ir.core_nodes import Alias, Index, Literal
 from glam.ir.formats import fiber_ftype
 
 
@@ -75,6 +79,50 @@ def test_generator_translates_control_flow():
         "        end\n"
         "    end\n"
         "    return (_G_T_0, )\n"
+        "end\n\nend\n"
+    )
+
+
+def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
+    A, x, t = Alias("A"), Alias("x"), Alias("t")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(A, x) = (x,)", dynamic_args=(), extents=()
+        ),
+        {A: vector, x: vector},
+        (A,),
+        (x,),
+        {A: (i,), x: (i,)},
+        (Release(A, may_borrow=True),),
+    )
+    function = Function(
+        Literal("f"),
+        (A,),
+        (block, Release(t, maybe_unbound=True), Release(x), Return((x,))),
+    )
+
+    source = JuliaLowerer()(function, "M")
+    pools = source[source.index("glam_alloc_1(") : source.index("function f(")]
+    driver = source[source.index("function f(") :]
+
+    assert pools == (
+        "glam_alloc_1(d1) = Finch.Tensor(Finch.DenseLevel("
+        "Finch.ElementLevel(0.0, fill(Float64(0.0), d1)), d1))\n"
+        "const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1)))\n\n"
+    )
+    assert driver == (
+        "function f(A)\n"
+        "    local x, glam_results\n"
+        "    glam_args = (A, )\n"
+        "    x = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))\n"
+        "    glam_results = k(A, x)\n"
+        "    glam_release!(A, glam_args)\n"
+        "    (x, ) = glam_results\n"
+        "    @isdefined(t) && glam_release!(t)\n"
+        "    glam_release!(x)\n"
+        "    return (x, )\n"
         "end\n\nend\n"
     )
 

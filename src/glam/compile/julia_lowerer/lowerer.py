@@ -32,6 +32,7 @@ from ...ir.assembly_nodes import (
     IfElse,
     Initialize,
     OpaqueFinchKernel,
+    Release,
     Return,
     Scalar,
     Transpose,
@@ -58,7 +59,8 @@ RESERVED_NAMES = frozenset(
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
-        "finch_size", "glam_transpose",
+        "finch_size", "glam_transpose", "glam_pool", "glam_acquire", "glam_args",
+        "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY",
     }
 )  # fmt: skip
 
@@ -145,15 +147,28 @@ def jl_alloc_str(ftype: TensorFType, dims: tuple[str, ...]) -> str:
     )
 
 
+def pooled(ftype: TensorFType) -> bool:
+    """Whether storage of ftype is acquired from a free pool."""
+    return isinstance(ftype, FiberTensorFType)
+
+
 class JuliaLowerer:
     """Generate the source of a Julia module which runs a Glam Assembly
-    function as its driver function."""
+    function as its driver function.
+
+    The arguments a kernel overwrites are acquired from the free pool of
+    their format, which Release statements return storage to.
+    """
 
     def __init__(self):
         self.names: dict[Alias, str] = {}
         # Identifiers in use, which a new alias name must avoid.
         self.taken: set[str] = set()
         self.assigned: dict[str, None] = {}
+        # The index and the dimension count of the pool of each pooled
+        # allocation, by its source.
+        self.pools: dict[str, tuple[int, int]] = {}
+        self.releases_args = False
 
     def get_or_create_julia_name(self, alias: Alias) -> str:
         """The Julia identifier of alias, unique among the aliases."""
@@ -220,27 +235,87 @@ class JuliaLowerer:
             )
         return "\n\n".join(sections)
 
+    @staticmethod
+    def pool_alloc_str(block: OpaqueFinchKernel, alias: Alias) -> str:
+        """The source of the allocation of alias, in terms of dimensions d1, ..."""
+        ndim = len(block.shape_vars[alias])
+        dims = tuple(f"d{axis + 1}" for axis in range(ndim))
+        return jl_alloc_str(block.arguments[alias], dims)
+
+    def collect_pools(self, function: Function) -> None:
+        """Number the pools of the arguments the kernels of function overwrite."""
+        self.pools.clear()
+        for block in kernels(function):
+            for alias, ftype in block.arguments.items():
+                if alias in block.live_args or not pooled(ftype):
+                    continue
+                alloc = self.pool_alloc_str(block, alias)
+                if alloc not in self.pools:
+                    ndim = len(block.shape_vars[alias])
+                    self.pools[alloc] = (len(self.pools) + 1, ndim)
+        for k, _ in self.pools.values():
+            self.taken |= {f"glam_alloc_{k}", f"GLAM_POOL_{k}"}
+
+    def pool_section(self) -> str:
+        """The allocation function and the free pool of each pool."""
+        lines = []
+        for alloc, (k, ndim) in self.pools.items():
+            dims = [f"d{axis + 1}" for axis in range(ndim)]
+            lines.append(f"glam_alloc_{k}({', '.join(dims)}) = {alloc}")
+            lines.append(
+                f"const GLAM_POOL_{k} = glam_pool(typeof(glam_alloc_{k}"
+                f"({', '.join('1' for _ in dims)})))"
+            )
+        return "\n".join(lines)
+
+    def allocation(self, block: OpaqueFinchKernel, alias: Alias, dims) -> str:
+        """The source of the storage of the argument alias of block overwrites."""
+        ftype = block.arguments[alias]
+        if not pooled(ftype):
+            return jl_alloc_str(ftype, dims)
+        k, _ = self.pools[self.pool_alloc_str(block, alias)]
+        extents = "".join(f"{dim}, " for dim in dims)
+        return f"glam_acquire(glam_alloc_{k}, GLAM_POOL_{k}, ({extents}))"
+
+    def release(self, release: Release) -> str:
+        name = self.get_or_create_julia_name(release.tns)
+        call = f"glam_release!({name})"
+        if release.may_borrow:
+            self.releases_args = True
+            call = f"glam_release!({name}, glam_args)"
+        if release.maybe_unbound:
+            return f"@isdefined({name}) && {call}"
+        return call
+
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
         """Allocate the arguments block overwrites, then call its kernel."""
         lines = []
         args = tuple(block.arguments)
         live = [alias for alias in args if alias in block.live_args]
-        for alias, ftype in block.arguments.items():
+        for alias in args:
             if alias in block.live_args:
                 continue
             dims = tuple(
                 self.live_extent(block, live, idx) for idx in block.shape_vars[alias]
             )
-            lines.append(f"{feed}{self.assign(alias)} = {jl_alloc_str(ftype, dims)}")
+            lines.append(
+                f"{feed}{self.assign(alias)} = {self.allocation(block, alias, dims)}"
+            )
         call_args = [self.get_or_create_julia_name(alias) for alias in args]
         call_args += [
             f"finch_size({self.get_or_create_julia_name(args[pos])}, {axis})"
             for pos, axis in block.kernel.extents
         ]
+        call = f"{block.kernel.func_name}({', '.join(call_args)})"
         produced = "".join(f"{self.assign(alias)}, " for alias in block.produced)
-        lines.append(
-            f"{feed}({produced}) = {block.kernel.func_name}({', '.join(call_args)})"
-        )
+        if not block.releases:
+            lines.append(f"{feed}({produced}) = {call}")
+            return lines
+        # The released storage is bound to aliases the call may rebind.
+        self.assigned["glam_results"] = None
+        lines.append(f"{feed}glam_results = {call}")
+        lines += [f"{feed}{self.release(release)}" for release in block.releases]
+        lines.append(f"{feed}({produced}) = glam_results")
         return lines
 
     def live_extent(self, block: OpaqueFinchKernel, live: list[Alias], idx) -> str:
@@ -268,6 +343,8 @@ class JuliaLowerer:
             case Transpose(tns, src, _):
                 src_name = self.get_or_create_julia_name(src)
                 return [f"{feed}{self.assign(tns)} = glam_transpose({src_name})"]
+            case Release():
+                return [f"{feed}{self.release(node)}"]
             case While(cond, bodies):
                 return [
                     f"{feed}while {self.scalar(cond)}",
@@ -301,10 +378,17 @@ class JuliaLowerer:
         body = self.bodies(function.bodies, 1)
         assigned = [var for var in self.assigned if var not in args]
         local = [f"{TAB}local {', '.join(assigned)}"] if assigned else []
+        # The arguments as called with, which are never released.
+        call_args = (
+            [f"{TAB}glam_args = ({''.join(f'{arg}, ' for arg in args)})"]
+            if self.releases_args
+            else []
+        )
         return "\n".join(
             [
                 f"function {name}({', '.join(args)})",
                 *local,
+                *call_args,
                 *body,
                 "end",
             ]
@@ -313,17 +397,24 @@ class JuliaLowerer:
     def __call__(self, function: Function, module_name: str) -> str:
         self.names.clear()
         self.assigned.clear()
+        self.releases_args = False
         name = re.sub(r"\W", "_", str(function.name.val))
         # No alias may shadow the driver function.
         self.taken = {name}
+        self.collect_pools(function)
+        driver = self.driver(function, name)
         sections = [
             f"module {module_name}",
             "using Finch",
             JULIA_HELPERS,
-            JULIA_KERNELS.read_text(),
+            *(kernels_file.read_text() for kernels_file in JULIA_KERNELS),
             self.kernel_section(function),
-            self.driver(function, name),
+            self.pool_section(),
+            driver,
             "end",
         ]
-        return "\n\n".join(section.rstrip("\n") for section in sections) + "\n"
+        return (
+            "\n\n".join(section.rstrip("\n") for section in sections if section)
+            + "\n"
+        )
 

@@ -435,3 +435,36 @@ def test_executor_transposes_dense_matrices_in_kernels(use_interpreter):
     assert len(list(asm.kernels(executor.compiled))) == 1
     result = executor(finch.asarray(NON_SQUARE))
     np.testing.assert_array_equal(finch.to_numpy(result), NON_SQUARE.T)
+
+
+def test_julia_module_reuses_storage_python_releases():
+    executor = GlamExecutor(
+        use_interpreter=False,
+        program=
+        """
+        function f(A)
+            B = Tensor(size(A, 0))
+            B[i] = A[i] + 1.0
+            return B
+        end
+
+        A: Tensor(Dense(Element(0.0)))
+        B: Tensor(Dense(Element(0.0)))
+        """
+    )
+    module = jl.seval(executor.julia_module.module_name)
+    pool = module.GLAM_POOL_1
+
+    first = executor(finch.asarray(np.array([1.0, 2.0])))
+    second = executor(finch.asarray(np.array([5.0, 6.0])))
+    # Storage Python holds is not reused.
+    assert finch.to_numpy(first).tolist() == [2.0, 3.0]
+    assert finch.to_numpy(second).tolist() == [6.0, 7.0]
+    assert len(pool) == 0
+
+    del first
+    assert len(pool) == 1
+    third = executor(finch.asarray(np.array([9.0, 9.0])))
+    assert len(pool) == 0
+    assert finch.to_numpy(third).tolist() == [10.0, 10.0]
+    assert finch.to_numpy(second).tolist() == [6.0, 7.0]

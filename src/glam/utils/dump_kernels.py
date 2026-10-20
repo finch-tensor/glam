@@ -16,6 +16,8 @@ from pathlib import Path
 from glam import algorithms
 from glam.compile.julia_lowerer import JuliaLowerer
 from glam.executor import GlamExecutor
+from glam.passes.assembly_optimize.insert_releases import InsertReleases
+from glam.passes.passes import PassContext
 
 DEFAULT_OUT_DIR = Path("compiled_kernels")
 
@@ -48,7 +50,8 @@ def dump_kernels(
     path = Path(out_dir) / name / ("optimized.jl" if optimize else "unoptimized.jl")
     path.parent.mkdir(parents=True, exist_ok=True)
     module_name = f"Glam_{executor.compiled.name.val}"
-    path.write_text(JuliaLowerer()(executor.compiled, module_name))
+    released = InsertReleases().run(executor.compiled, PassContext())
+    path.write_text(JuliaLowerer()(released, module_name))
     return path
 
 

@@ -53,7 +53,9 @@ class OpaqueFinchKernel(AssemblyNode):
     returns the tensors of produced. The kernel overwrites the aliases the
     block defines before reading them, so those may be passed any storage of
     the right shape; live_args holds the others. shape_vars names the dimensions
-    of each argument, so that equal names have equal extents.
+    of each argument, so that equal names have equal extents. releases frees
+    the storage bound to its aliases before the call, once the call returns
+    and before produced is bound.
     """
 
     kernel: FinchJLKernel
@@ -61,6 +63,7 @@ class OpaqueFinchKernel(AssemblyNode):
     live_args: tuple[Alias, ...]
     produced: tuple[Alias, ...]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
+    releases: tuple[Release, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,20 @@ class Transpose(AssemblyNode):
     tns: Alias
     src: Alias
     ftype: TensorFType
+
+
+@dataclass(frozen=True)
+class Release(AssemblyNode):
+    """Return the storage of tns to the free pool, as nothing reads it again.
+
+    If may_borrow, tns may hold an argument of the function, which is not
+    released. If maybe_unbound, tns may not be bound yet, so there is nothing
+    to release.
+    """
+
+    tns: Alias
+    may_borrow: bool = False
+    maybe_unbound: bool = False
 
 
 @dataclass(frozen=True)
@@ -235,6 +252,9 @@ class AssemblyPrinterContext:
                 return None
             case Transpose(tns, src, _):
                 self.exec(f"{feed}{self(tns)} = transpose({self(src)})")
+                return None
+            case Release(tns, _, _):
+                self.exec(f"{feed}release({self(tns)})")
                 return None
             case While(cond, bodies):
                 self.exec(f"{feed}while {self(cond)}")

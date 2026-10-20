@@ -1,4 +1,4 @@
-# Julia kernels the GLAM backend runs outside of Finch kernels.
+# Transposes the GLAM backend runs outside of Finch kernels.
 
 using SparseArrays
 
