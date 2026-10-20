@@ -48,7 +48,7 @@ end
 G: Tensor(Dense(SparseList(Element(false))))
 G_T: Tensor(Dense(SparseList(Element(false))))
 visited: Tensor(Dense(Element(0)))
-frontier: Tensor(Dense(Element(false)))
+frontier: Tensor(SparseByteMap(Element(false)))
 source: Scalar(0)
 n: Scalar(0)
 level_idx: Scalar(0)
