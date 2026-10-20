@@ -2,6 +2,7 @@ import math
 
 import finch
 import numpy as np
+import pytest
 from finch.algebra import ffuncs
 from scipy.sparse.csgraph import shortest_path
 
@@ -400,28 +401,34 @@ def test_active_set_skips_loops_with_continue():
     assert rewritten is function
 
 
-def test_executor_runs_active_set_bellman_ford_with_break():
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
     weights[rng.random((n, n)) < 0.7] = np.inf
     np.fill_diagonal(weights, 0.0)
 
-    executor = GlamExecutor(BELLMAN_FORD_EARLY_EXIT, optimize=True)
+    executor = GlamExecutor(
+        BELLMAN_FORD_EARLY_EXIT, optimize=True, use_interpreter=use_interpreter
+    )
     result = executor(finch.asarray(weights), scalar(n))
     assert "active_result" in str(executor.core_program)
     expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-def test_executor_runs_active_set_bellman_ford():
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_runs_active_set_bellman_ford(use_interpreter):
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
     weights[rng.random((n, n)) < 0.7] = np.inf
     np.fill_diagonal(weights, 0.0)
 
-    executor = GlamExecutor(BELLMAN_FORD, optimize=True)
+    executor = GlamExecutor(
+        BELLMAN_FORD, optimize=True, use_interpreter=use_interpreter
+    )
     G = finch.asarray(weights)
     result = executor(G, scalar(n))
     # The rewrite ran, since the lowered program reads the active result.

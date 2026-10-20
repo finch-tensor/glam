@@ -1,4 +1,5 @@
-"""Dump the Finch Julia kernels GLAM compiles for a program.
+"""Dump the Julia module GLAM compiles for a program: its Finch kernels and
+the driver function which runs them.
 
 Usage:
     python -m glam.utils.dump_kernels --algos bfs bellman_ford --optimize
@@ -13,8 +14,8 @@ import pkgutil
 from pathlib import Path
 
 from glam import algorithms
+from glam.compile.julia_lowerer import JuliaLowerer
 from glam.executor import GlamExecutor
-from glam.ir.assembly_nodes import kernels
 
 DEFAULT_OUT_DIR = Path("compiled_kernels")
 
@@ -36,29 +37,19 @@ def dump_kernels(
     out_dir: Path | str = DEFAULT_OUT_DIR,
     name: str | None = None,
 ) -> Path:
-    """Compile prgm and write each kernel block to out_dir/name/(un)optimized.
+    """Compile prgm and write its Julia module to
+    out_dir/name/(un)optimized.jl.
 
-    name defaults to the function name of the program. Returns the directory
-    the kernels were written to.
+    name defaults to the function name of the program. Returns the path the
+    module was written to.
     """
     executor = GlamExecutor(prgm, optimize=optimize)
     name = name or executor.core_program.name.val
-    kernel_dir = Path(out_dir) / name / ("optimized" if optimize else "unoptimized")
-    kernel_dir.mkdir(parents=True, exist_ok=True)
-    for path in kernel_dir.glob("block*.jl"):
-        path.unlink()
-    for k, block in enumerate(kernels(executor.compiled)):
-        arguments = ", ".join(
-            f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
-        )
-        produced = ", ".join(str(alias) for alias in block.produced)
-        header = (
-            f"# block kernel {k}\n"
-            f"# arguments: {arguments}\n"
-            f"# produces: {produced}\n\n"
-        )
-        (kernel_dir / f"block{k:02d}.jl").write_text(header + block.kernel.jl_code)
-    return kernel_dir
+    path = Path(out_dir) / name / ("optimized.jl" if optimize else "unoptimized.jl")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    module_name = f"Glam_{executor.compiled.name.val}"
+    path.write_text(JuliaLowerer()(executor.compiled, module_name))
+    return path
 
 
 if __name__ == "__main__":
@@ -85,7 +76,7 @@ if __name__ == "__main__":
         "--out-dir",
         type=Path,
         default=DEFAULT_OUT_DIR,
-        help=f"directory to dump the kernels under (default: {DEFAULT_OUT_DIR})",
+        help=f"directory to dump the modules under (default: {DEFAULT_OUT_DIR})",
     )
     args = parser.parse_args()
     if not args.algos and args.prgm is None:
@@ -95,6 +86,6 @@ if __name__ == "__main__":
     if args.prgm is not None:
         programs.append((None, args.prgm.read_text()))
     for name, prgm in programs:
-        kernel_dir = dump_kernels(prgm, args.optimize, args.out_dir, name)
-        print(f"Dumped kernels to {kernel_dir}")
+        path = dump_kernels(prgm, args.optimize, args.out_dir, name)
+        print(f"Dumped the Julia module to {path}")
 

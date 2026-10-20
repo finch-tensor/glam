@@ -9,8 +9,8 @@ from finch.algebra import Tensor
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
-from .backend.runtime import JL_RUNTIME, transpose
-from .ir.assembly_nodes import (
+from .runtime import JL_RUNTIME, transpose
+from ..ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
@@ -23,7 +23,7 @@ from .ir.assembly_nodes import (
     Transpose,
     While,
 )
-from .ir.core_nodes import Alias, Index, Literal
+from ..ir.core_nodes import Alias, Index, Literal
 
 
 @dataclass

@@ -4,7 +4,7 @@ from finch.algebra import DynamicFill, ffuncs
 
 from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.compile.notation_lowerer import NotationLowerer
-from glam.interpreter import GlamInterpreter
+from glam.backend.interpreter import GlamInterpreter
 from glam.ir.core_nodes import (
     Access,
     Alias,

@@ -247,7 +247,8 @@ def test_pass_branches_on_nonzero_counts():
     assert storage_order.get_metadata(LOOP_ORDER) == (i, j)
 
 
-def test_executor_transposes_once_and_matches_scipy():
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_transposes_once_and_matches_scipy(use_interpreter):
     rng = np.random.default_rng(0)
     n = 60
     mat = sp.random(n, n, density=0.05, random_state=rng, format="csr")
@@ -257,7 +258,7 @@ def test_executor_transposes_once_and_matches_scipy():
     mat.indices = mat.indices.astype(np.int64)
     mat.indptr = mat.indptr.astype(np.int64)
 
-    executor = GlamExecutor(BFS, optimize=True)
+    executor = GlamExecutor(BFS, optimize=True, use_interpreter=use_interpreter)
     # The transpose is moved out of the loop.
     transposes = [
         body
