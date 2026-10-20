@@ -10,6 +10,7 @@ from finch.algebra import TensorFType, ffuncs, is_dynamic
 from finch.compile.lower import make_extent
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
+from finch.tensor import DenseLevelFType, ElementLevelFType, FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -44,6 +45,16 @@ from .remove_trailing_copies import remove_trailing_copies
 
 # The name of the function each kernel block is lowered to.
 KERNEL_FUNCTION = "main"
+
+
+def _is_sparse(tns_type: TensorFType) -> bool:
+    """Whether the format tns_type stores only the entries written to it."""
+    if not isinstance(tns_type, FiberTensorFType):
+        return False
+    lvl = tns_type.lvl_t
+    while isinstance(lvl, DenseLevelFType):
+        lvl = lvl.lvl_t
+    return not isinstance(lvl, ElementLevelFType)
 
 
 @dataclass(frozen=True)
@@ -125,13 +136,22 @@ class NotationLowerer:
         loops: dict[Index, ntn.Variable],
     ) -> dict[Index, list[ntn.NotationExpression]]:
         """The conditions of the masks of statement, keyed by the innermost
-        loop binding the mask's indices. Masks bound by the innermost loop, or
-        by no loop, are not inserted."""
+        loop binding the mask's indices. Masks are not inserted for the 
+        innermost loop unless the statement writes a sparse tensor."""
+        # Finch marks an entry of a sparse output stored whenever it is
+        # written, even when the value written is the fill, unless it can
+        # prove the value is the fill at compile time. Masking the write in
+        # the innermost loop keeps those fills out of the output, which later
+        # loops would otherwise walk. Dense outputs store every entry anyway,
+        # so there the mask is only an extra branch so we avoid materializing
+        # it for dense
+        mask_innermost = self.scalars.get(id(statement)) is None and _is_sparse(
+            self.ftypes[statement.tns]
+        )
         masks: dict[Index, list[ntn.NotationExpression]] = {}
         for mask in statement.get_metadata(MASKS, ()):
             bound = [idx for idx in order if idx in mask.access.idxs]
-            # We ignore the case when the mask is in the innermost loop
-            if not bound or bound[-1] == order[-1]:
+            if not bound or (bound[-1] == order[-1] and not mask_innermost):
                 continue
             op = ffuncs.eq if mask.when_fill else ffuncs.ne
             cond = ntn.Call(
