@@ -9,6 +9,7 @@ from ...ir.core_nodes import (
     Body,
     Break,
     Continue,
+    CustomKernelCall,
     Einsum,
     Expression,
     Function,
@@ -124,7 +125,7 @@ class ScalarExprHoisting(Pass[Function]):
                 case Allocation() | IndexAssign():
                     statements.extend(self._hoist_init_args(statement))
 
-                case Einsum():
+                case Einsum() | CustomKernelCall():
                     statements.append(statement)
 
                 case _:

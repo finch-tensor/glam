@@ -25,8 +25,7 @@ fnz_count: Scalar(0)
 bfs_manual_push_pull_prgm = """
 function bfs(G, G_T, source)
     n[] = size(G, 0)
-    out_degree = Tensor(n[])
-    out_degree[i] += G[i, j]
+    out_degree = out_degree(G)
     frontier = Tensor(n[])
     frontier[source[]] = true
     visited = Tensor(n[])

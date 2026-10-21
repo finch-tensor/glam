@@ -76,13 +76,23 @@ class Initialize(AssemblyNode):
     args: tuple[Scalar, ...]
 
 
+# The Julia kernels run outside of Finch kernels.
+CUSTOM_KERNELS = frozenset({"glam_transpose", "glam_out_degree"})
+
+
 @dataclass(frozen=True)
-class Transpose(AssemblyNode):
-    """Bind tns to the transpose of the matrix src, both of format ftype."""
+class CustomKernelCall(AssemblyNode):
+    """Bind tns, of format ftype, to the result of the custom kernel name
+    called on args, which allocates the result."""
 
     tns: Alias
-    src: Alias
+    name: str
+    args: tuple[Alias, ...]
     ftype: TensorFType
+
+    def __post_init__(self):
+        if self.name not in CUSTOM_KERNELS:
+            raise ValueError(f"Unknown custom kernel {self.name}")
 
 
 @dataclass(frozen=True)
@@ -250,8 +260,8 @@ class AssemblyPrinterContext:
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
                 return None
-            case Transpose(tns, src, _):
-                self.exec(f"{feed}{self(tns)} = transpose({self(src)})")
+            case CustomKernelCall(tns, name, args, _):
+                self.exec(f"{feed}{self(tns)} = {name}({self._names(args)})")
                 return None
             case Release(tns, _, _):
                 self.exec(f"{feed}release({self(tns)})")

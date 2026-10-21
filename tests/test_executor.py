@@ -378,8 +378,7 @@ def test_executor_transposes_outside_of_kernels(use_interpreter):
         program=
         """
         function f(G)
-            G_T = Tensor(size(G, 1), size(G, 0))
-            G_T[i, j] = G[j, i]
+            G_T = transpose(G)
             return G_T
         end
 
@@ -389,31 +388,44 @@ def test_executor_transposes_outside_of_kernels(use_interpreter):
     )
 
     (transpose, _) = executor.compiled.bodies
-    assert isinstance(transpose, asm.Transpose)
+    assert isinstance(transpose, asm.CustomKernelCall)
+    assert transpose.name == "glam_transpose"
     assert list(asm.kernels(executor.compiled)) == []
     np.testing.assert_array_equal(_from_julia(executor(_csr(NON_SQUARE))), NON_SQUARE.T)
 
 
-def test_executor_transposes_reads_into_sparse_lists(use_interpreter):
+def test_executor_hoists_transposes_out_of_loops(use_interpreter):
     executor = GlamExecutor(
         use_interpreter=use_interpreter,
         program=
         """
-        function f(G)
-            G_T = Tensor(size(G, 1), size(G, 0))
-            G_T[i, j] = G[j, i] * 2.0
-            return G_T
+        function f(G, n)
+            H = Tensor(size(G, 1), size(G, 0))
+            t[] = 0
+            while t[] < n[]
+                G_T = transpose(G)
+                H[i, j] = H[i, j] + G_T[i, j]
+                t[] = t[] + 1
+            end
+            return H
         end
 
         G: Tensor(Dense(SparseList(Element(0.0))))
         G_T: Tensor(Dense(SparseList(Element(0.0))))
+        H: Tensor(Dense(Dense(Element(0.0))))
+        n: Scalar(0)
+        t: Scalar(0)
         """
     )
 
-    assert isinstance(executor.compiled.bodies[0], asm.Transpose)
-    np.testing.assert_array_equal(
-        _from_julia(executor(_csr(NON_SQUARE))), 2.0 * NON_SQUARE.T
-    )
+    calls = [
+        body
+        for body in executor.compiled.bodies
+        if isinstance(body, asm.CustomKernelCall)
+    ]
+    assert [call.name for call in calls] == ["glam_transpose"]
+    result = executor(_csr(NON_SQUARE), scalar(3))
+    np.testing.assert_array_equal(finch.to_numpy(result), 3.0 * NON_SQUARE.T)
 
 
 def test_executor_transposes_dense_matrices_in_kernels(use_interpreter):
@@ -435,6 +447,63 @@ def test_executor_transposes_dense_matrices_in_kernels(use_interpreter):
     assert len(list(asm.kernels(executor.compiled))) == 1
     result = executor(finch.asarray(NON_SQUARE))
     np.testing.assert_array_equal(finch.to_numpy(result), NON_SQUARE.T)
+
+
+def test_executor_counts_out_degrees_outside_of_kernels(use_interpreter):
+    executor = GlamExecutor(
+        use_interpreter=use_interpreter,
+        program=
+        """
+        function f(G)
+            out_degree = out_degree(G)
+            return out_degree
+        end
+
+        G: Tensor(Dense(SparseList(Element(false))))
+        out_degree: Tensor(Dense(Element(0)))
+        """
+    )
+
+    (out_degree, _) = executor.compiled.bodies
+    assert isinstance(out_degree, asm.CustomKernelCall)
+    assert out_degree.name == "glam_out_degree"
+    assert list(asm.kernels(executor.compiled)) == []
+    np.testing.assert_array_equal(
+        _from_julia(executor(_csr(NON_SQUARE != 0))), [2, 1, 2]
+    )
+
+
+@pytest.mark.parametrize(
+    "call, formats",
+    [
+        # transpose takes a Dense(SparseList) matrix.
+        ("G_T = transpose(D)", ""),
+        # transpose keeps the format of the matrix.
+        ("G_T = transpose(G)", "G_T: Tensor(Dense(SparseList(Element(1.0))))"),
+        # out_degree takes a Dense(SparseList) matrix.
+        ("d = out_degree(D)", "d: Tensor(Dense(Element(0)))"),
+        # out_degree writes a Dense vector of integers.
+        ("d = out_degree(G)", "d: Tensor(Dense(Element(0.0)))"),
+        # out_degree writes integers with fill 0.
+        ("d = out_degree(G)", "d: Tensor(Dense(Element(1)))"),
+    ],
+)
+def test_executor_rejects_custom_kernel_calls_of_other_formats(call, formats):
+    out = call.split(" = ")[0]
+    program = f"""
+        function f(G, D)
+            {call}
+            return {out}
+        end
+
+        G: Tensor(Dense(SparseList(Element(0.0))))
+        D: Tensor(Dense(Dense(Element(0.0))))
+        {formats or "G_T: Tensor(Dense(SparseList(Element(0.0))))"}
+        """
+
+    with pytest.raises(ValueError, match="must|takes"):
+        GlamExecutor(program=program)
+
 
 
 def test_julia_module_reuses_storage_python_releases():

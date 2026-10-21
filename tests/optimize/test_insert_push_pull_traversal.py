@@ -12,6 +12,7 @@ from glam.ir.core_nodes import (
     Alias,
     Allocation,
     Call,
+    CustomKernelCall,
     Einsum,
     IfElse,
     Index,
@@ -121,8 +122,8 @@ def _candidate_of(source: str, position: int = 0):
     return Candidate.from_statement(statement, loop_dependence), context
 
 
-def _bfs_candidate():
-    function, context, loop_dependence = _analyzed(BFS)
+def _bfs_candidate(source: str = BFS):
+    function, context, loop_dependence = _analyzed(source)
     statement = next(
         body
         for body in _loop(function).bodies
@@ -172,8 +173,27 @@ def test_other_statements_are_not_candidates(source):
         assert not is_push_pull_candidate(statement, loop_dependence, context.formats)
 
 
-def test_variant_reads_a_transpose_out_of_storage_order():
+def test_variant_reads_a_custom_transpose_out_of_storage_order():
     candidate, context = _bfs_candidate()
+    transpose, transposed = transposed_variant(candidate, context.formats)
+    fresh = transpose.tns
+    assert fresh.name.startswith("#G_T")
+    assert context.formats[fresh] == context.formats[G]
+    assert transpose == CustomKernelCall(fresh, Literal("transpose"), (G,))
+    assert Access(fresh, (j, i)) in transposed.arg.args[0].args
+    assert transposed.get_metadata(LOOP_ORDER) == (j, i)
+
+    storage_order = storage_order_variant(candidate)
+    assert storage_order == candidate.statement
+    assert storage_order.get_metadata(LOOP_ORDER) == (i, j)
+
+
+def test_variant_copies_a_dense_matrix_into_its_transpose():
+    dense = BFS.replace(
+        "G: Tensor(Dense(SparseList(Element(false))))",
+        "G: Tensor(Dense(Dense(Element(false))))",
+    )
+    candidate, context = _bfs_candidate(dense)
     *sizes, allocation, transpose, transposed = transposed_variant(
         candidate, context.formats
     )
@@ -186,11 +206,6 @@ def test_variant_reads_a_transpose_out_of_storage_order():
     )
     assert transpose == Einsum(Literal(ffuncs.overwrite), fresh, (j, i), Access(G, (i, j)))
     assert Access(fresh, (j, i)) in transposed.arg.args[0].args
-    assert transposed.get_metadata(LOOP_ORDER) == (j, i)
-
-    storage_order = storage_order_variant(candidate)
-    assert storage_order == candidate.statement
-    assert storage_order.get_metadata(LOOP_ORDER) == (i, j)
 
 
 def test_branch_compares_the_fewest_nonzeros_of_the_filters_on_each_index():
@@ -263,7 +278,7 @@ def test_executor_transposes_once_and_matches_scipy(use_interpreter):
     transposes = [
         body
         for body in executor.core_program.body.bodies
-        if isinstance(body, Einsum) and body.tns.name.startswith("#G_T")
+        if isinstance(body, CustomKernelCall) and body.tns.name.startswith("#G_T")
     ]
     assert len(transposes) == 1
 

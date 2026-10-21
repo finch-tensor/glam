@@ -28,6 +28,7 @@ from ...ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
+    CustomKernelCall,
     Function,
     IfElse,
     Initialize,
@@ -35,7 +36,6 @@ from ...ir.assembly_nodes import (
     Release,
     Return,
     Scalar,
-    Transpose,
     While,
     kernels,
 )
@@ -59,7 +59,7 @@ RESERVED_NAMES = frozenset(
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
-        "finch_size", "glam_transpose", "glam_pool", "glam_acquire", "glam_args",
+        "finch_size", "glam_transpose", "glam_out_degree", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY",
     }
 )  # fmt: skip
@@ -287,6 +287,10 @@ class JuliaLowerer:
             return f"@isdefined({name}) && {call}"
         return call
 
+    def custom_kernel_call(self, node: CustomKernelCall) -> str:
+        args = ", ".join(self.get_or_create_julia_name(arg) for arg in node.args)
+        return f"{self.assign(node.tns)} = {node.name}({args})"
+
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
         """Allocate the arguments block overwrites, then call its kernel."""
         lines = []
@@ -340,9 +344,8 @@ class JuliaLowerer:
             case Initialize(tns, ftype, args):
                 dims = tuple(self.extent(arg) for arg in args)
                 return [f"{feed}{self.assign(tns)} = {jl_alloc_str(ftype, dims)}"]
-            case Transpose(tns, src, _):
-                src_name = self.get_or_create_julia_name(src)
-                return [f"{feed}{self.assign(tns)} = glam_transpose({src_name})"]
+            case CustomKernelCall():
+                return [f"{feed}{self.custom_kernel_call(node)}"]
             case Release():
                 return [f"{feed}{self.release(node)}"]
             case While(cond, bodies):

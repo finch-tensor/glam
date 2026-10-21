@@ -25,6 +25,7 @@ from ...ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
+    CustomKernelCall,
     Function,
     IfElse,
     Initialize,
@@ -32,7 +33,6 @@ from ...ir.assembly_nodes import (
     Release,
     Return,
     Scalar,
-    Transpose,
     While,
     kernels,
 )
@@ -85,8 +85,8 @@ def uses(node: AssemblyNode) -> frozenset[Alias]:
             return frozenset(node.live_args)
         case Initialize(_, _, args):
             return frozenset(arg for arg in args if isinstance(arg, Alias))
-        case Transpose(_, src, _):
-            return frozenset((src,))
+        case CustomKernelCall(_, _, args, _):
+            return frozenset(args)
     return frozenset()
 
 
@@ -94,7 +94,7 @@ def definitions(node: AssemblyNode) -> frozenset[Alias]:
     match node:
         case OpaqueFinchKernel():
             return frozenset(node.produced) | fresh_args(node)
-        case Initialize(tns, _, _) | Transpose(tns, _, _):
+        case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
             return frozenset((tns,))
     return frozenset()
 
@@ -173,7 +173,7 @@ def allocated_aliases(function: Function) -> frozenset[Alias]:
     allocated: set[Alias] = set()
     for node in statements(function):
         match node:
-            case Initialize(tns, _, _) | Transpose(tns, _, _):
+            case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
                 allocated.add(tns)
             case OpaqueFinchKernel():
                 allocated |= fresh_args(node)
@@ -242,7 +242,7 @@ class ReleaseInserter:
         match node:
             case OpaqueFinchKernel():
                 return self.kernel(node, live_out)
-            case Initialize(tns, _, _) | Transpose(tns, _, _):
+            case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
                 dead = (uses(node) - {tns} - live_out) | ({tns} - live_out)
                 return [node, *self.releases(dead)]
             case While(cond, bodies):

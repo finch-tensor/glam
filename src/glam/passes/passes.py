@@ -45,14 +45,14 @@ class GlamPassContext(PassContext):
     ):
         super().__init__(args)
         self.formats = dict(formats)
-        self._cfg = CoreCFGBuilder.build(program, self.formats)
+        self._cfg = CoreCFGBuilder.build(program)
 
     @property
     def cfg(self) -> StructuredCFG:
         return self._cfg
 
     def rebuild_cfg(self, program: Function) -> None:
-        self._cfg = CoreCFGBuilder.build(program, self.formats)
+        self._cfg = CoreCFGBuilder.build(program)
 
 
 class NotationPassContext(PassContext):

@@ -7,20 +7,21 @@ from typing import Any
 
 from finch.algebra import Tensor
 from finch.compile_jl.interop import tensor_to_jl
+from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import DefaultFinchJLRuntime, JuliaOwnedTensor
 
-from .runtime import JL_RUNTIME, transpose
+from .runtime import JL_RUNTIME, call_custom_kernel
 from ..ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
+    CustomKernelCall,
     Function,
     IfElse,
     Initialize,
     OpaqueFinchKernel,
     Return,
     Scalar,
-    Transpose,
     While,
 )
 from ..ir.core_nodes import Alias, Index, Literal
@@ -65,10 +66,13 @@ class GlamInterpreter:
             node.ftype, shape, self.runtime.release, raw, False
         )
 
-    def _transpose(self, node: Transpose, bindings: dict[Alias, Tensor]) -> None:
-        source = bindings[node.src]
-        shape = tuple(int(dim) for dim in reversed(source.shape))
-        raw = transpose(tensor_to_jl(source))
+    def _custom_kernel_call(
+        self, node: CustomKernelCall, bindings: dict[Alias, Tensor]
+    ) -> None:
+        args = [tensor_to_jl(bindings[arg]) for arg in node.args]
+        raw = call_custom_kernel(node.name, *args)
+        # Python modes count from the last Julia axis.
+        shape = tuple(int(dim) for dim in reversed(jl.size(raw)))
         bindings[node.tns] = JuliaOwnedTensor(
             node.ftype, shape, self.runtime.release, raw, False
         )
@@ -149,8 +153,8 @@ class GlamInterpreter:
                 self._evaluate_kernel(node, bindings)
             case Initialize():
                 self._initialize(node, bindings)
-            case Transpose():
-                self._transpose(node, bindings)
+            case CustomKernelCall():
+                self._custom_kernel_call(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:

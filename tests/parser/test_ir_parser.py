@@ -10,6 +10,7 @@ from glam.ir.core_nodes import (
     Break,
     Call,
     Continue,
+    CustomKernelCall,
     Einsum,
     Function,
     IfElse,
@@ -540,4 +541,51 @@ def test_writes_to_scalars_take_no_indices():
             end
             """,
             {"E": VECTOR, "s": FLOAT},
+        )
+
+
+SPARSE = "Tensor(Dense(SparseList(Element(0.0))))"
+
+
+def test_parser_reads_custom_kernel_calls():
+    function, _ = GlamParser().parse_glam(
+        f"""
+        function f(G)
+            G_T = transpose(G)
+            d = out_degree(G_T)
+            return d
+        end
+
+        G: {SPARSE}
+        G_T: {SPARSE}
+        d: Tensor(Dense(Element(0)))
+        """
+    )
+
+    transpose, out_degree, _ = function.body.bodies
+    assert transpose == CustomKernelCall(Alias("G_T"), Literal("transpose"), (Alias("G"),))
+    assert out_degree == CustomKernelCall(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+
+
+@pytest.mark.parametrize(
+    "call, match",
+    [
+        ("G_T = reverse(G)", "not a custom kernel getter"),
+        ("G_T = transpose(H)", "Undefined variable H"),
+        ("T = transpose(G)", "T has no format"),
+        ("G = transpose(G_T)", "Cannot recreate argument G"),
+    ],
+)
+def test_parser_rejects_invalid_custom_kernel_calls(call, match):
+    with pytest.raises(SemanticError, match=match):
+        GlamParser().parse_glam(
+            f"""
+            function f(G)
+                {call}
+                return G
+            end
+
+            G: {SPARSE}
+            G_T: {SPARSE}
+            """
         )

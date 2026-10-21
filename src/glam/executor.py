@@ -14,9 +14,9 @@ from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
+from .passes.core_analyze.verify_custom_kernel_calls import VerifyCustomKernelCalls
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
-from .passes.core_normalize.isolate_transposes import IsolateTransposes
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -36,7 +36,6 @@ from .passes.passes import (
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InferInplaceOps(),
-    IsolateTransposes(),
     RemoveReadWriteOverlapPass(),
     LoopInvariantCodeMotion(),
     ScalarExprHoisting(),
@@ -50,6 +49,7 @@ CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopOrderingPass(),
     IdentifyMasksPass(),
     LivenessAnalysisPass(),
+    VerifyCustomKernelCalls(),
 )
 
 
@@ -67,6 +67,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopOrderingPass(),
     IdentifyMasksPass(),
     LivenessAnalysisPass(),
+    VerifyCustomKernelCalls(),
 )
 
 # Run on the Finch Notation function of each kernel block independently.

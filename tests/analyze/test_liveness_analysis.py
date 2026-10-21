@@ -35,7 +35,7 @@ def _kernel_block(cfg):
 def test_liveness_tracks_einsum_uses_and_definitions():
     function, formats = GlamParser().parse_glam(PROGRAM)
 
-    cfg = CoreCFGBuilder.build(function, formats)
+    cfg = CoreCFGBuilder.build(function)
     analysis = LivenessAnalysis(cfg)
     analysis.analyze()
 

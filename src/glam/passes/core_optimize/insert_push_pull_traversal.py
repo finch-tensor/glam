@@ -45,6 +45,7 @@ from ...ir.core_nodes import (
     Allocation,
     Body,
     Call,
+    CustomKernelCall,
     Einsum,
     Expression,
     Function,
@@ -65,6 +66,7 @@ from ..utils import (
     element_type,
     expression_accesses,
     expression_idxs,
+    is_dense_sparse_list,
     scalar_format,
     substitute,
 )
@@ -221,29 +223,26 @@ def transposed_variant(
     candidate: Candidate, formats: dict[Alias, TensorFType]
 ) -> tuple[Node, ...]:
     """Stage 2: candidate in the order (idx1, idx0), which reads a transpose of
-    M, preceded by the statements which create the transpose. The format of the
-    transpose is added to formats."""
+    M, preceded by the statements which create the transpose. A
+    Dense(SparseList) M is transposed by a custom kernel, and any other M by
+    a copy. The format of the transpose is added to formats."""
     idx0, idx1 = candidate.idx0, candidate.idx1
     source = candidate.loop_invariant_matrix.tns
     fresh = Alias(gensym(f"{source.name}_T"))
     formats[fresh] = formats[source]
+    statement = candidate.statement
+    transpose = Access(fresh, (idx1, idx0))
+    arg = substitute(statement.arg, candidate.loop_invariant_matrix, transpose)
+    variant = _with_loop_order(replace(statement, arg=arg), (idx1, idx0))
+    if is_dense_sparse_list(formats[source]):
+        call = CustomKernelCall(fresh, Literal("transpose"), (source,))
+        return call, variant
     rows, rows_extent = _define_extent(source, 1, formats)
     cols, cols_extent = _define_extent(source, 0, formats)
-    transpose = Access(fresh, (idx1, idx0))
-    statement = candidate.statement
-    arg = substitute(statement.arg, candidate.loop_invariant_matrix, transpose)
-    return (
-        rows,
-        cols,
-        Allocation(fresh, (rows_extent, cols_extent)),
-        Einsum(
-            Literal(ffuncs.overwrite),
-            fresh,
-            (idx1, idx0),
-            candidate.loop_invariant_matrix,
-        ),
-        _with_loop_order(replace(statement, arg=arg), (idx1, idx0)),
+    copy = Einsum(
+        Literal(ffuncs.overwrite), fresh, (idx1, idx0), candidate.loop_invariant_matrix
     )
+    return rows, cols, Allocation(fresh, (rows_extent, cols_extent)), copy, variant
 
 
 class InsertPushPullTraversal(Pass[Function]):

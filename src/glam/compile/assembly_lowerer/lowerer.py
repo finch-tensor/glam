@@ -22,9 +22,12 @@ from ...passes.cfg_builder import (
     LoopRegion,
     StructuredCFG,
 )
-from ...passes.utils import is_eager_transpose
 from ..notation_lowerer import NotationKernel
 from .finchjl_compiler import ExtendedFinchJLCompiler
+
+
+# The Julia kernel of each custom kernel getter.
+JULIA_CUSTOM_KERNELS = {"transpose": "glam_transpose", "out_degree": "glam_out_degree"}
 
 
 class AssemblyLowerer:
@@ -73,10 +76,10 @@ class AssemblyLowerer:
                     self.ftypes[alias],
                     tuple(self._lower_scalar(arg) for arg in args),
                 )
-            case glm.Einsum(_, alias, _, Access(source, _)) if is_eager_transpose(
-                statement, self.ftypes
-            ):
-                return asm.Transpose(alias, source, self.ftypes[alias])
+            case glm.CustomKernelCall(alias, Literal(name), args):
+                return asm.CustomKernelCall(
+                    alias, JULIA_CUSTOM_KERNELS[name], args, self.ftypes[alias]
+                )
             case glm.Break():
                 return asm.Break()
             case glm.Continue():
@@ -151,6 +154,6 @@ class AssemblyLowerer:
         }
         self.ftypes = ftypes
         self.live_out = live_out
-        cfg = CoreCFGBuilder.build(program, ftypes)
+        cfg = CoreCFGBuilder.build(program)
         bodies = self._rebuild_bodies(cfg, cfg.entry_block, cfg.exit_block)
         return asm.Function(program.name, program.args, bodies)
