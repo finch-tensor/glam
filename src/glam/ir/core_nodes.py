@@ -290,7 +290,8 @@ class Allocation(Tree):
     def children(self):
         return [self.tns, *self.args]
 
-
+# This isnt really a part of the IR its possible to lower 
+# regular einsums to this but we use this for simplicity
 @dataclass(eq=True, frozen=True)
 class CustomKernelCall(Tree):
     """Bind tns to the result of the custom kernel name called on the tensors
