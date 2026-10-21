@@ -412,7 +412,7 @@ def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     executor = GlamExecutor(
         BELLMAN_FORD_EARLY_EXIT, optimize=True, use_interpreter=use_interpreter
     )
-    result = executor(finch.asarray(weights), scalar(n))
+    result = executor({"G": [finch.asarray(weights)], "n": [scalar(n)]})
     assert "active_result" in str(executor.core_program)
     expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
     np.testing.assert_allclose(finch.to_numpy(result), expected)
@@ -430,7 +430,7 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
         BELLMAN_FORD, optimize=True, use_interpreter=use_interpreter
     )
     G = finch.asarray(weights)
-    result = executor(G, scalar(n))
+    result = executor({"G": [G], "max_iter": [scalar(n)]})
     # The rewrite ran, since the lowered program reads the active result.
     assert "active_result" in str(executor.core_program)
     expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)

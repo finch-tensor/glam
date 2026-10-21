@@ -413,6 +413,8 @@ def test_parser_rejects_invalid_creations(statements, formats):
         "E: Tensor(Dense(0.0))",
         "E: Tensor(Element(Dense(Element(0.0))))",
         "E: Tensor(Sparse(Pattern(false)))",
+        # Only scalars, vectors and matrices are supported.
+        "E: Tensor(Dense(Dense(Dense(Element(0.0)))))",
     ],
 )
 def test_parser_rejects_invalid_declarations(declarations):

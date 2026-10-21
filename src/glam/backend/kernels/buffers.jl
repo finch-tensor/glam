@@ -25,8 +25,10 @@ function glam_release!(tns::T) where {T}
     return nothing
 end
 
-# Release tns unless it is one of the arguments the driver was called with.
+# Release tns unless it is one of the arguments the driver was called with,
+# or a transpose the caller provided.
 function glam_release!(tns, args::Tuple)
-    any(arg -> arg === tns, args) || glam_release!(tns)
+    any(arg -> arg === tns, args) && return nothing
+    haskey(GLAM_TRANSPOSES, tns) || glam_release!(tns)
     return nothing
 end

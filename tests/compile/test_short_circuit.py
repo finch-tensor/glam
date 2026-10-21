@@ -113,7 +113,11 @@ def test_short_circuited_pull_step_matches_numpy():
     a.indptr = a.indptr.astype(np.int64)
 
     result = executor(
-        finch.asarray(x), finch.FiberTensor.from_scipy_csr(a), finch.asarray(v)
+        {
+            "X": [finch.asarray(x)],
+            "A": [finch.FiberTensor.from_scipy_csr(a)],
+            "V": [finch.asarray(v)],
+        }
     )
 
     expected = (a.toarray() @ x).astype(bool) & ~v

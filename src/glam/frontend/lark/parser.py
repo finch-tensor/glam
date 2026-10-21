@@ -41,7 +41,7 @@ attribute_getters = {
 
 # Custom kernel getters bind a whole tensor to an attribute of the tensor
 # passed to them, which a custom kernel computes outside of Finch kernels.
-custom_kernel_getters = frozenset({"transpose", "out_degree"})
+custom_kernel_getters = frozenset({"transpose", "out_degree", "stored"})
 
 lark_parser = Lark(
     """

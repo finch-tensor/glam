@@ -136,7 +136,7 @@ def test_executor_does_not_modify_its_arguments():
     A_arg = finch.asarray(np.array([1.0, 2.0]))
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
 
-    result = executor(A_arg, G_arg)
+    result = executor({"A": [A_arg], "G": [G_arg]})
 
     assert finch.to_numpy(A_arg).tolist() == [1.0, 2.0]
     assert finch.to_numpy(result).tolist() == [2.0 * 1 + 3 * 3, 2.0 * 2 + 3 * 4]
@@ -157,4 +157,4 @@ def test_executor_transposes_against_the_storage_order():
     )
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
 
-    assert finch.to_numpy(executor(G_arg)).tolist() == [[1.0, 3.0], [2.0, 4.0]]
+    assert finch.to_numpy(executor({"G": [G_arg]})).tolist() == [[1.0, 3.0], [2.0, 4.0]]

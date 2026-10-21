@@ -27,7 +27,11 @@ from .finchjl_compiler import ExtendedFinchJLCompiler
 
 
 # The Julia kernel of each custom kernel getter.
-JULIA_CUSTOM_KERNELS = {"transpose": "glam_transpose", "out_degree": "glam_out_degree"}
+JULIA_CUSTOM_KERNELS = {
+    "transpose": "glam_transpose",
+    "out_degree": "glam_out_degree",
+    "stored": "glam_stored",
+}
 
 
 class AssemblyLowerer:

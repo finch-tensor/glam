@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from finch.algebra import TensorFType
@@ -56,9 +56,9 @@ class GlamJuliaModule:
         released = InsertReleases().run(function, context)
         self.source = JuliaLowerer()(released, self.module_name)
         jl.seval(self.source)
-        module = jl.seval(self.module_name)
-        self.driver = getattr(module, function.name.val)
-        self.release_jl = module.glam_release_b
+        self.module = jl.seval(self.module_name)
+        self.args = function.args
+        self.release_jl = self.module.glam_release_b
         self.return_ftypes = self._return_ftypes(function, ftypes)
         self.owned_returns = owned_returns(
             function, context.get_result(InsertReleases)
@@ -92,8 +92,17 @@ class GlamJuliaModule:
         release = self.release if owned else self.keep
         return JuliaOwnedTensor(ftype, shape, release, raw, False)
 
-    def __call__(self, *args):
-        raws = self.driver(*(tensor_to_jl(arg) for arg in args))
+    def __call__(self, *args, transposes: Mapping[Alias, Any] | None = None):
+        """Run the driver on args. transposes holds the transposes provided
+        for the matrix arguments, which a transpose of them returns."""
+        jl_args = [tensor_to_jl(arg) for arg in args]
+        # The matrices are passed as the very Julia objects the driver gets,
+        # since the transposes are looked up by identity.
+        bound = dict(zip(self.args, jl_args, strict=True))
+        provided = (transposes or {}).items()
+        jl_matrices = jl.Vector[jl.Any]([bound[alias] for alias, _ in provided])
+        jl_transposes = jl.Vector[jl.Any]([tensor_to_jl(tns) for _, tns in provided])
+        raws = self.module.glam_call(jl_matrices, jl_transposes, *jl_args)
         values = tuple(
             self._wrap_result(ftype, raw, owned)
             for ftype, raw, owned in zip(

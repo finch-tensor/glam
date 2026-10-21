@@ -65,7 +65,8 @@ def test_generator_translates_control_flow():
     )
 
     source = JuliaLowerer()(function, "M")
-    driver = source[source.index("function f(") :]
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+    wrapper = source[source.index("function glam_call(") :]
 
     assert source.startswith("module M\n")
     assert driver == (
@@ -79,6 +80,19 @@ def test_generator_translates_control_flow():
         "        end\n"
         "    end\n"
         "    return (_G_T_0, )\n"
+        "end\n\n"
+    )
+    # The wrapper provides the given transposes to the driver.
+    assert wrapper == (
+        "function glam_call(matrices, transposes, args...)\n"
+        "    empty!(GLAM_TRANSPOSES)\n"
+        "    for (A, A_T) in zip(matrices, transposes)\n"
+        "        GLAM_TRANSPOSES[A] = A_T\n"
+        "        GLAM_TRANSPOSES[A_T] = A\n"
+        "    end\n"
+        "    results = f(args...)\n"
+        "    empty!(GLAM_TRANSPOSES)\n"
+        "    return results\n"
         "end\n\nend\n"
     )
 
@@ -105,7 +119,7 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
 
     source = JuliaLowerer()(function, "M")
     pools = source[source.index("glam_alloc_1(") : source.index("function f(")]
-    driver = source[source.index("function f(") :]
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
 
     assert pools == (
         "glam_alloc_1(d1) = Finch.Tensor(Finch.DenseLevel("
@@ -123,7 +137,7 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
         "    @isdefined(t) && glam_release!(t)\n"
         "    glam_release!(x)\n"
         "    return (x, )\n"
-        "end\n\nend\n"
+        "end\n\n"
     )
 
 

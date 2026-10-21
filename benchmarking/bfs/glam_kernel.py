@@ -17,19 +17,26 @@ from glam.ir.formats import scalar
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
     executor = GlamExecutor(bfs_prgm, optimize=False)
-    return executor(G, scalar(source))
+    return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bfs_auto_push_pull(G, n, source=0):
     """Run the push-only program with InsertPushPullTraversal."""
     executor = GlamExecutor(bfs_prgm, optimize=True)
-    return executor(G, scalar(source))
+    return executor({"G": [G], "source": [scalar(source)]})
+
+
+def bfs_auto_push_pull_given_transpose(G, G_T, n, source=0):
+    """Run the push-only program with InsertPushPullTraversal, given G_T, so
+    the transpose it takes of G returns G_T."""
+    executor = GlamExecutor(bfs_prgm, optimize=True)
+    return executor({"G": [G, G_T], "source": [scalar(source)]})
 
 
 def bfs_manual_push_pull(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
     executor = GlamExecutor(bfs_manual_push_pull_prgm, optimize=False)
-    return executor(G, G_T, scalar(source))
+    return executor({"G": [G], "G_T": [G_T], "source": [scalar(source)]})
 
 
 def load_soc_epinions1():
@@ -98,7 +105,7 @@ def benchmark_variant(
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    executor(*make_args())
+    executor(make_args())
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
     times = []
@@ -106,7 +113,7 @@ def benchmark_variant(
         # Fresh arguments each run, since the program may update its inputs.
         args = make_args()
         t0 = time.perf_counter()
-        _ = ft.to_numpy(executor(*args))
+        _ = ft.to_numpy(executor(args))
         times.append((time.perf_counter() - t0) * 1000.0)
     mean = np.mean(times)
     print(
@@ -145,7 +152,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_push_only,
             bfs_prgm,
             (G,),
-            lambda: (G, scalar(source)),
+            lambda: {"G": [G], "source": [scalar(source)]},
             False,
         ),
         (
@@ -154,7 +161,16 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_auto_push_pull,
             bfs_prgm,
             (G,),
-            lambda: (G, scalar(source)),
+            lambda: {"G": [G], "source": [scalar(source)]},
+            True,
+        ),
+        (
+            "Auto push-pull, G_T given (optimize=True)",
+            "auto_push_pull_given_transpose",
+            bfs_auto_push_pull_given_transpose,
+            bfs_prgm,
+            (G, G_T),
+            lambda: {"G": [G, G_T], "source": [scalar(source)]},
             True,
         ),
         (
@@ -163,7 +179,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_manual_push_pull,
             bfs_manual_push_pull_prgm,
             (G, G_T),
-            lambda: (G, G_T, scalar(source)),
+            lambda: {"G": [G], "G_T": [G_T], "source": [scalar(source)]},
             False,
         ),
     ]

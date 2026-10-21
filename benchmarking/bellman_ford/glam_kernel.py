@@ -91,25 +91,29 @@ active_sets_have_values: Scalar(false)
 def bellman_ford_standard(G, source):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(bellman_ford_prgm)
-    return executor(G, scalar(source))
+    return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bellman_ford_standard_opt(G, source):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
     executor = GlamExecutor(bellman_ford_prgm, optimize=True)
-    return executor(G, scalar(source))
+    return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bellman_ford_activeset_pass(G, source, max_iter):
     """Run the GLAM program the active set pass produces for Bellman-Ford."""
     executor = GlamExecutor(BELLMAN_FORD_AUTOMATIC_ACTIVESET)
-    return executor(G, scalar(source), scalar(max_iter))
+    return executor(
+        {"G": [G], "source": [scalar(source)], "max_iter": [scalar(max_iter)]}
+    )
 
 
 def bellman_ford_activeset(G, source, max_iter):
     """Run the parsed GLAM active-set Bellman-Ford program."""
     executor = GlamExecutor(BELLMAN_FORD_MANUAL_ACTIVESET)
-    return executor(G, scalar(source), scalar(max_iter))
+    return executor(
+        {"G": [G], "source": [scalar(source)], "max_iter": [scalar(max_iter)]}
+    )
 
 
 def load_bcsstk15():
@@ -186,14 +190,16 @@ def benchmark_variant(
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    args = (G, *(scalar(arg) for arg in args))
-    executor(*args)
+    # The scalars follow G in the order the program takes them.
+    names = [alias.name for alias in executor.core_program.args]
+    args = dict(zip(names, ([G], *([scalar(arg)] for arg in args)), strict=True))
+    executor(args)
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
     times = []
     for _ in range(5):
         t0 = time.perf_counter()
-        _ = ft.to_numpy(executor(*args))
+        _ = ft.to_numpy(executor(args))
         times.append((time.perf_counter() - t0) * 1000.0)
     mean = np.mean(times)
     print(

@@ -4,6 +4,7 @@ its kernel takes and returns.
     G_T = transpose(G)       G is Dense(SparseList), and G_T has its format
     d = out_degree(G)        G is Dense(SparseList), and d is
                              Dense(Element(0)) of Int64
+    c = stored(X)            X is any tensor, and c is Scalar(0) of Int64
 """
 
 from __future__ import annotations
@@ -22,6 +23,9 @@ from ..utils import is_dense_sparse_list
 # The format of the out-degrees glam_out_degree returns.
 OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
 
+# The format of the count glam_stored returns.
+STORED_FORMAT = fiber_ftype((), np.int64(0))
+
 
 def verify_custom_kernel_call(
     call: CustomKernelCall, formats: Mapping[Alias, TensorFType]
@@ -30,12 +34,19 @@ def verify_custom_kernel_call(
     kernel does not take or return."""
     (source,) = call.args
     name = call.name.val
+    out = formats[call.tns]
+    if name == "stored":
+        if out != STORED_FORMAT:
+            raise ValueError(
+                f"{call.tns.name} must be {STORED_FORMAT} to hold the stored"
+                f" count of {source.name}, but is {out}"
+            )
+        return
     if not is_dense_sparse_list(formats[source]):
         raise ValueError(
             f"{name} takes a Dense(SparseList) matrix, but {source.name} is"
             f" {formats[source]}"
         )
-    out = formats[call.tns]
     if name == "transpose" and out != formats[source]:
         raise ValueError(
             f"{call.tns.name} must have the format of {source.name}, {formats[source]},"

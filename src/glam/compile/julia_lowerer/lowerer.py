@@ -59,8 +59,10 @@ RESERVED_NAMES = frozenset(
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
-        "finch_size", "glam_transpose", "glam_out_degree", "glam_pool", "glam_acquire", "glam_args",
-        "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY",
+        "finch_size", "glam_transpose", "glam_out_degree", "glam_stored",
+        "glam_stored_positions", "glam_pool", "glam_acquire", "glam_args",
+        "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
+        "glam_compute_transpose", "GLAM_TRANSPOSES",
     }
 )  # fmt: skip
 
@@ -397,6 +399,26 @@ class JuliaLowerer:
             ]
         )
 
+    @staticmethod
+    def wrapper(name: str) -> str:
+        """The function Python calls, which provides the transposes of
+        matrices to the driver called with args. The cache is emptied first
+        too, in case an earlier call raised."""
+        return "\n".join(
+            [
+                "function glam_call(matrices, transposes, args...)",
+                f"{TAB}empty!(GLAM_TRANSPOSES)",
+                f"{TAB}for (A, A_T) in zip(matrices, transposes)",
+                f"{TAB * 2}GLAM_TRANSPOSES[A] = A_T",
+                f"{TAB * 2}GLAM_TRANSPOSES[A_T] = A",
+                f"{TAB}end",
+                f"{TAB}results = {name}(args...)",
+                f"{TAB}empty!(GLAM_TRANSPOSES)",
+                f"{TAB}return results",
+                "end",
+            ]
+        )
+
     def __call__(self, function: Function, module_name: str) -> str:
         self.names.clear()
         self.assigned.clear()
@@ -414,6 +436,7 @@ class JuliaLowerer:
             self.kernel_section(function),
             self.pool_section(),
             driver,
+            self.wrapper(name),
             "end",
         ]
         return (

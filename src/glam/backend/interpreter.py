@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -47,6 +48,9 @@ class GlamInterpreter:
     def __init__(self, runtime: DefaultFinchJLRuntime = JL_RUNTIME):
         # The runtime initialized tensors are released to.
         self.runtime = runtime
+        # The transposes provided for the current call, keyed by the id of
+        # their matrix, and the matrices keyed by the id of their transpose.
+        self.transposes: dict[int, Tensor] = {}
 
     @staticmethod
     def _value(scalar: Scalar, bindings: dict[Alias, Tensor]) -> Any:
@@ -69,6 +73,13 @@ class GlamInterpreter:
     def _custom_kernel_call(
         self, node: CustomKernelCall, bindings: dict[Alias, Tensor]
     ) -> None:
+        if node.name == "glam_transpose":
+            (source,) = node.args
+            provided = self.transposes.get(id(bindings[source]))
+            if provided is not None:
+                # The caller owns it, so it is bound as is and never released.
+                bindings[node.tns] = provided
+                return
         args = [tensor_to_jl(bindings[arg]) for arg in node.args]
         raw = call_custom_kernel(node.name, *args)
         # Python modes count from the last Julia axis.
@@ -180,8 +191,19 @@ class GlamInterpreter:
         if any(not isinstance(value, Tensor) for value in args):
             raise TypeError("GlamInterpreter arguments must be Finch tensors")
 
-    def __call__(self, function: Function, *args: Any):
+    def __call__(
+        self,
+        function: Function,
+        *args: Any,
+        transposes: Mapping[Alias, Tensor] | None = None,
+    ):
+        """Run function on args. transposes holds the transposes provided for
+        the matrix arguments, which a transpose of them returns."""
         bindings = dict(zip(function.args, args, strict=True))
+        self.transposes = {}
+        for alias, transpose in (transposes or {}).items():
+            self.transposes[id(bindings[alias])] = transpose
+            self.transposes[id(transpose)] = bindings[alias]
         result = self._evaluate(function, bindings)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")

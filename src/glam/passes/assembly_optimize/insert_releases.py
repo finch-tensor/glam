@@ -8,8 +8,10 @@ statement of its last read, or on entry to a branch or loop body which never
 reads it, or on exit from a loop.
 
 Function arguments are borrowed from the caller, so they are never released.
-An alias which may hold an argument or an allocated tensor is released unless
-it holds one of the arguments the function was called with. A tensor live in two aliases at once is never released,
+So are the transposes the caller provides, which a transpose may return. An
+alias which may hold an argument or an allocated tensor is released unless
+it holds one of the arguments the function was called with or a provided
+transpose. A tensor live in two aliases at once is never released,
 nor any alias it moves to.
 """
 
@@ -180,6 +182,16 @@ def allocated_aliases(function: Function) -> frozenset[Alias]:
     return frozenset(allocated)
 
 
+def transposes(function: Function) -> tuple[Alias, ...]:
+    """The aliases bound to a transpose, which may be one the caller
+    provided."""
+    return tuple(
+        node.tns
+        for node in statements(function)
+        if isinstance(node, CustomKernelCall) and node.name == "glam_transpose"
+    )
+
+
 def sorted_aliases(aliases: Iterable[Alias]) -> list[Alias]:
     return sorted(aliases, key=attrgetter("name"))
 
@@ -190,7 +202,8 @@ class ReleaseInserter:
     def __init__(self, function: Function, unmanaged: frozenset[Alias]):
         self.function = function
         edges = moves(function)
-        self.borrowed = moved_closure(function.args, edges)
+        borrowed = (*function.args, *transposes(function))
+        self.borrowed = moved_closure(borrowed, edges)
         self.owned = moved_closure(allocated_aliases(function), edges)
         self.unmanaged = unmanaged
         # Aliases found holding one tensor at once, which must not be released.

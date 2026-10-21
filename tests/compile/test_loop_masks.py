@@ -234,7 +234,7 @@ def test_masked_push_step_matches_numpy():
     x = rng.random(6) < 0.3
     a = rng.random((6, 6)) < 0.4
 
-    result = executor(finch.asarray(x), finch.asarray(a))
+    result = executor({"X": [finch.asarray(x)], "A": [finch.asarray(a)]})
 
     assert finch.to_numpy(result).tolist() == (x @ a).astype(bool).tolist()
 
@@ -259,7 +259,9 @@ def test_masked_pull_step_matches_numpy():
     a = rng.random((6, 6)) < 0.4
     v = rng.random(6) < 0.5
 
-    result = executor(finch.asarray(x), finch.asarray(a), finch.asarray(v))
+    result = executor(
+        {"X": [finch.asarray(x)], "A": [finch.asarray(a)], "V": [finch.asarray(v)]}
+    )
 
     expected = (a @ x).astype(bool) & ~v
     assert finch.to_numpy(result).tolist() == expected.tolist()

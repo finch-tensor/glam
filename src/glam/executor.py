@@ -14,6 +14,7 @@ from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
+from .passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from .passes.core_analyze.verify_custom_kernel_calls import VerifyCustomKernelCalls
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
@@ -57,6 +58,7 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     *NORMALIZATION_PIPELINE,
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
+    PushPullAnalysisPass(),
     InsertPushPullTraversal(),
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
@@ -103,26 +105,57 @@ class GlamExecutor:
             else GlamJuliaModule(self.compiled, self.context.formats)
         )
 
-    def _check_args(self, args: tuple) -> None:
-        """Raise a TypeError unless each argument has the dimensions of its
-        declared format, and each scalar has its declared format, which the
-        kernels are compiled for."""
+    def _split_args(
+        self, args: dict[str, list[Tensor]]
+    ) -> tuple[tuple[Tensor, ...], dict[glm.Alias, Tensor]]:
         program = self.core_program
-        if len(args) != len(program.args):
+        name = program.name.val
+        expected = [alias.name for alias in program.args]
+        if not isinstance(args, dict) or sorted(args) != sorted(expected):
             raise TypeError(
-                f"{program.name.val} expects {len(program.args)} arguments, "
-                f"got {len(args)}"
+                f"{name} expects a dict of the arguments {expected}, got {args!r}"
             )
-        if any(not isinstance(arg, Tensor) for arg in args):
-            raise TypeError(f"{program.name.val} arguments must be Finch tensors")
-        for alias, arg in zip(program.args, args):
+        values = []
+        transposes = {}
+        for alias in program.args:
+            tensors = args[alias.name]
             fmt = self.formats[alias]
-            if len(arg.shape) != fmt.ndim:
-                raise TypeError(
-                    f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
-                )
-            if fmt.ndim == 0 and arg.ftype != fmt:
-                raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
+            self._check_arg(alias, tensors, fmt)
+            values.append(tensors[0])
+            if len(tensors) == 2:
+                transposes[alias] = tensors[1]
+        return tuple(values), transposes
+
+    @staticmethod
+    def _check_arg(alias: glm.Alias, tensors: list, fmt) -> None:
+        """Raise a TypeError unless tensors is the tensor of the argument
+        alias of format fmt, followed by its transpose if it is a matrix."""
+        if not isinstance(tensors, list) or not tensors:
+            raise TypeError(f"{alias.name} must be a non-empty list of tensors")
+        if any(not isinstance(tensor, Tensor) for tensor in tensors):
+            raise TypeError(f"{alias.name} must be given Finch tensors")
+        if len(tensors) > (2 if fmt.ndim == 2 else 1):
+            raise TypeError(
+                f"{alias.name} takes one tensor, or a matrix and its transpose,"
+                f" got {len(tensors)}"
+            )
+        arg = tensors[0]
+        if len(arg.shape) != fmt.ndim:
+            raise TypeError(
+                f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
+            )
+        if fmt.ndim == 0 and arg.ftype != fmt:
+            raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
+        if len(tensors) == 2 and tuple(tensors[1].shape) != tuple(arg.shape)[::-1]:
+            raise TypeError(
+                f"The transpose of {alias.name} must have shape"
+                f" {tuple(arg.shape)[::-1]}, got {tuple(tensors[1].shape)}"
+            )
+        if len(tensors) == 2 and tensors[1].ftype != arg.ftype:
+            raise TypeError(
+                f"The transpose of {alias.name} must have format {arg.ftype},"
+                f" got {tensors[1].ftype}"
+            )
 
     def _compile(self) -> asm.Function:
         program = self.core_program
@@ -142,8 +175,8 @@ class GlamExecutor:
         function = run_pipeline(NOTATION_PIPELINE, kernel.function, context)
         return replace(kernel, function=function)
 
-    def __call__(self, *args):
-        self._check_args(args)
+    def __call__(self, args: dict[str, list[Tensor]]):
+        values, transposes = self._split_args(args)
         if self.julia_module is not None:
-            return self.julia_module(*args)
-        return self.interpreter(self.compiled, *args)
+            return self.julia_module(*values, transposes=transposes)
+        return self.interpreter(self.compiled, *values, transposes=transposes)

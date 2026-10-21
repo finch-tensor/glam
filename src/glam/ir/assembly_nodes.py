@@ -77,7 +77,7 @@ class Initialize(AssemblyNode):
 
 
 # The Julia kernels run outside of Finch kernels.
-CUSTOM_KERNELS = frozenset({"glam_transpose", "glam_out_degree"})
+CUSTOM_KERNELS = frozenset({"glam_transpose", "glam_out_degree", "glam_stored"})
 
 
 @dataclass(frozen=True)
