@@ -282,6 +282,11 @@ class GlamParser:
                     levels, fill = (), self._parse_fill(fill_tree)
                 case _:
                     raise SyntaxError(f"Expected a format but got {decl}")
+            if len(levels) > 2:
+                raise SemanticError(
+                    f"{tns.value} has {len(levels)} dimensions, but only scalars,"
+                    " vectors and matrices are supported"
+                )
             if tns.value in self.formats:
                 raise SemanticError(f"{tns.value} has more than one format")
             self.formats[tns.value] = fiber_ftype(levels, fill)
