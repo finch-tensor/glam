@@ -51,6 +51,9 @@ lark_parser = Lark(
     %import common.NEWLINE
     %ignore " " | NEWLINE
 
+    COMMENT: /#[^\\n]*/
+    %ignore COMMENT
+
     start: "function" FUNC_NAME "(" func_args ")" program END format_decls
 
     // Mechanism Block

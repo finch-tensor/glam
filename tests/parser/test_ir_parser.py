@@ -213,6 +213,23 @@ def test_parser_reads_true_and_false():
 
 
 
+def test_parser_ignores_comments():
+    program, _ = _parse(
+        """
+        # Copies A.
+        function f(A)
+            # Allocate the copy.
+            C = Tensor(size(A, 0))
+            C[i] = A[i]
+            return C
+        end
+        """,
+        {"A": VECTOR, "C": VECTOR},
+    )
+
+    assert len(program.body.bodies) == 3
+
+
 def test_parser_reads_names_that_start_with_keywords():
     program, _ = _parse(
         """
