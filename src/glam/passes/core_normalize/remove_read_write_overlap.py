@@ -25,6 +25,12 @@ becomes
 The fresh aliases are created in the format of the aliases they replace,
 right above the statements which write them, even inside loops.
 LoopInvariantCodeMotion moves the allocations out of loops.
+
+A masked write only reads the alias it writes at the entries it skips:
+
+    D[i] = where(active[i] != Inf, E[i], D[i])
+
+is kept as is, and the notation lowerer writes E[i] into D under the mask.
 """
 
 from __future__ import annotations
@@ -44,7 +50,7 @@ from ...ir.core_nodes import (
     Node,
 )
 from ..passes import Pass, GlamPassContext
-from ..utils import Statements, create_like, expression_reads
+from ..utils import Statements, create_like, expression_reads, masked_write
 
 
 def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
@@ -59,7 +65,9 @@ def remove_read_write_overlap(
     rewritten: list[Node] = []
     for body in bodies:
         match body:
-            case Einsum(op, alias, idxs, arg) if alias in expression_reads(arg):
+            case Einsum(op, alias, idxs, arg) if (
+                alias in expression_reads(arg) and masked_write(body) is None
+            ):
                 fresh = Alias(gensym(alias.name))
                 formats[fresh] = formats[alias]
                 # The fresh alias of a scalar is a scalar, which needs no creation.

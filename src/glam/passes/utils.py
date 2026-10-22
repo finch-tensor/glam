@@ -89,6 +89,28 @@ def expression_accesses(expression: Expression) -> list[Access]:
             return []
 
 
+def masked_write(statement: Node) -> tuple[Expression, Expression] | None:
+    """The condition and value of a masked write X[idxs] = where(cond, val,
+    X[idxs]), which writes val only where cond holds, and None for any other
+    statement. Neither cond nor val may read X, and cond reads at least one
+    of idxs, so that it is checked inside a loop."""
+    match statement:
+        case Einsum(
+            Literal(op),
+            tns,
+            idxs,
+            Call(Literal(where), (cond, val, Access() as fallback)),
+        ) if (
+            op is ffuncs.overwrite
+            and where is ffuncs.where
+            and fallback == Access(tns, idxs)
+            and tns not in (*expression_reads(cond), *expression_reads(val))
+            and expression_idxs(cond) # the condition needs to be indexable inside the loop
+        ):
+            return cond, val
+    return None
+
+
 def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
     """The aliases statement reads, in order of first appearance. In-place
     updates and index assignments read the alias they write."""
@@ -181,8 +203,13 @@ def get_op_from_einsum(
 ) -> Any:
     """The op statement writes its tensor with; init is the init of a reducing
     Einsum. Pointwise Einsums store into a fresh tensor, with init_write of its
-    fill, or overwrite when the fill is dynamic."""
-    if statement.is_inplace or init is not None:
+    fill, or overwrite when the fill is dynamic. Masked writes keep the
+    entries they skip, so they overwrite."""
+    if (
+        statement.is_inplace
+        or init is not None
+        or masked_write(statement) is not None
+    ):
         return statement.op.val
     fill = ftypes[statement.tns].fill_value
     if is_dynamic(fill):

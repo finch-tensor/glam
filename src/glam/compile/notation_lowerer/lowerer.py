@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch import finch_notation as ntn
-from finch.algebra import TensorFType, ffuncs, is_dynamic
+from finch.algebra import TensorFType, ffuncs, ftype, is_dynamic, is_identity
 from finch.compile.lower import make_extent
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
@@ -30,8 +30,10 @@ from ...passes.utils import (
     Statements,
     block_arguments,
     expression_accesses,
+    expression_idxs,
     expression_reads,
     get_op_from_einsum,
+    masked_write,
     reduction_init,
     shape_vars,
     statement_reads,
@@ -132,35 +134,27 @@ class NotationLowerer:
     def _get_masks(
         self,
         statement: Einsum,
+        written: tuple[Expression, Expression] | None,
         order: tuple[Index, ...],
         loops: dict[Index, ntn.Variable],
     ) -> dict[Index, list[ntn.NotationExpression]]:
         """The conditions of the masks of statement, keyed by the innermost
-        loop binding the mask's indices. Masks are not inserted for the 
-        innermost loop unless the statement writes a sparse tensor."""
-        # Finch marks an entry of a sparse output stored whenever it is
-        # written, even when the value written is the fill, unless it can
-        # prove the value is the fill at compile time. Masking the write in
-        # the innermost loop keeps those fills out of the output, which later
-        # loops would otherwise walk. Dense outputs store every entry anyway,
-        # so there the mask is only an extra branch so we avoid materializing
-        # it for dense
-        mask_innermost = self.scalars.get(id(statement)) is None and _is_sparse(
-            self.ftypes[statement.tns]
-        )
+        loop binding the mask's indices. A mask skips a loop nested in that
+        loop, so a mask of the innermost loop would only be an extra branch,
+        and is not inserted. A masked write's condition decides which entries
+        are written, so it is inserted even in the innermost loop. written is
+        the condition and value of statement if it is a masked write."""
+        conds = [(mask.cond, False) for mask in statement.get_metadata(MASKS, ())]
+        if written is not None:
+            conds.append((written[0], True))
         masks: dict[Index, list[ntn.NotationExpression]] = {}
-        for mask in statement.get_metadata(MASKS, ()):
-            bound = [idx for idx in order if idx in mask.access.idxs]
-            if not bound or (bound[-1] == order[-1] and not mask_innermost):
+        for cond, required in conds:
+            bound = [idx for idx in order if idx in expression_idxs(cond)]
+            if not bound or (bound[-1] == order[-1] and not required):
                 continue
-            op = ffuncs.eq if mask.when_fill else ffuncs.ne
-            cond = ntn.Call(
-                ntn.Literal(op),
-                (self._pointwise(mask.access, loops), ntn.Literal(mask.fill)),
-            )
 
             # We key the mask based on the loop-level at which it can be placed.
-            masks.setdefault(bound[-1], []).append(cond)
+            masks.setdefault(bound[-1], []).append(self._pointwise(cond, loops))
         return masks
 
     @staticmethod
@@ -189,10 +183,15 @@ class NotationLowerer:
         return body
 
     def _loop_nest(
-        self, statement: Einsum, op: ntn.Literal, init: Any
+        self,
+        statement: Einsum,
+        written: tuple[Expression, Expression] | None,
+        op: ntn.Literal,
+        init: Any,
     ) -> ntn.NotationStatement:
         """Loops over the indices of statement that fold its arg into the
-        tensor it writes with op."""
+        tensor it writes with op. A masked write, whose condition and value
+        are written, writes its value under its condition."""
         # The extent of each index is measured from the first tensor accessed
         # with it, preferring the tensors read.
         dims: dict[Index, ntn.Variable] = {}
@@ -213,13 +212,15 @@ class NotationLowerer:
             ntn.Update(op),
             tuple(loops[idx] for idx in statement.idxs),
         )
-        arg = self._pointwise(statement.arg, loops)
-        masks = self._get_masks(statement, order, loops)
+        masks = self._get_masks(statement, written, order, loops)
+        arg = self._pointwise(
+            statement.arg if written is None else written[1], loops
+        )
         scalar = self.scalars.get(id(statement))
 
         # Build the body based on if shortcircuiting is eligiblee
         if scalar is None:
-            body = ntn.Increment(out, arg)
+            body = self._write(statement, op, out, arg)
         else:
             order, reduced = split_loop_order(statement, order)
             slot = self.slots[scalar]
@@ -230,10 +231,36 @@ class NotationLowerer:
                     *self._declare(scalar, ntn.Literal(init), op),
                     self._loops(reduced, loops, dims, reduce, masks),
                     *self._freeze(scalar),
-                    ntn.Increment(out, result),
+                    self._write(statement, op, out, result),
                 )
             )
         return self._loops(order, loops, dims, body, masks)
+
+    def _write(
+        self,
+        statement: Einsum,
+        op: ntn.Literal,
+        out: ntn.Access,
+        value: ntn.NotationExpression,
+    ) -> ntn.NotationStatement:
+        """The write of value into out with op. Finch stores every entry of a
+        sparse output written, even with its fill, so when writing the fill
+        with op changes nothing, the write is skipped for the fill. The check
+        uses not_same, since kernels run under @fastmath, where != finds every
+        value unequal to an Inf fill."""
+        fmt = self.ftypes[statement.tns]
+        fill = fmt.fill_value
+        write = ntn.Increment(out, value)
+        if (
+            not _is_sparse(fmt)
+            or is_dynamic(fill)
+            or not is_identity(ftype(op.val), fill.value)
+        ):
+            return write
+        changed = ntn.Call(
+            ntn.Literal(ffuncs.not_same), (value, ntn.Literal(fill.value))
+        )
+        return ntn.If(changed, write)
 
     def _lower_index_assign(
         self, statement: IndexAssign
@@ -263,7 +290,13 @@ class NotationLowerer:
             return self._lower_index_assign(statement)
         alias = statement.tns
         op = ntn.Literal(get_op_from_einsum(statement, init, self.ftypes))
-        if statement.is_inplace:
+        reads = expression_reads(statement.arg)
+        written = masked_write(statement)
+        if written is not None:
+            # A masked write reads its alias only at the entries it skips,
+            # which keep their values, so the alias is not read.
+            reads = tuple(read for read in reads if read != alias)
+        if statement.is_inplace or written is not None:
             prepare = self._thaw(alias, op)
         elif init is not None:
             prepare = self._declare(alias, ntn.Literal(init), op)
@@ -272,12 +305,8 @@ class NotationLowerer:
             if not is_dynamic(fill):
                 fill = fill.value
             prepare = self._declare(alias, ntn.Literal(fill), op)
-        freezes = tuple(
-            stmt
-            for read in expression_reads(statement.arg)
-            for stmt in self._freeze(read)
-        )
-        return (*freezes, *prepare, self._loop_nest(statement, op, init))
+        freezes = tuple(stmt for read in reads for stmt in self._freeze(read))
+        return (*freezes, *prepare, self._loop_nest(statement, written, op, init))
 
     def lower_block(
         self,

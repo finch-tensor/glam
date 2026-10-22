@@ -13,6 +13,7 @@ from glam.ir.core_nodes import (
     Alias,
     Break,
     Call,
+    CustomKernelCall,
     Einsum,
     IfElse,
     Index,
@@ -24,7 +25,8 @@ from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
-from glam.passes.core_optimize.active_set import ActiveSetPass
+from glam.passes.core_optimize import active_set
+from glam.passes.core_optimize.active_set import MASKED_COPY_THRESHOLD, ActiveSetPass
 from glam.passes.core_optimize.loop_invariant_code_motion import (
     LoopInvariantCodeMotion,
 )
@@ -50,6 +52,7 @@ t: Scalar(0)
 """
 
 DENSE_INF = fiber_ftype(("Dense",), np.float64(math.inf))
+SPARSE_INF = fiber_ftype(("SparseByteMap",), np.float64(math.inf))
 VECTOR_INF = "Tensor(Dense(Element(Inf)))"
 SCALAR = "Scalar(0)"
 
@@ -78,6 +81,14 @@ def _active_set(source: str, hoist: bool = True):
         passes = (*passes, LoopInvariantCodeMotion())
     rewritten = run_pipeline(passes, function, context)
     return function, rewritten, context.formats
+
+
+def _copied(copy):
+    """The prev alias a copy chosen between its masked and plain form writes."""
+    assert isinstance(copy, IfElse)
+    (masked,), (plain,) = copy.if_bodies, copy.else_bodies
+    assert masked.tns == plain.tns
+    return plain.tns
 
 
 def _loop(function):
@@ -119,7 +130,18 @@ def test_active_set_masks_bellman_ford():
     assert tuple(statements) == original.bodies
 
     assert not any(isinstance(body, Allocation) for body in loop.bodies)
-    active, copy, active_result, masked, merge, copy_back, *_ = loop.bodies
+    (
+        active,
+        count_active,
+        count_D,
+        few_active,
+        copy,
+        active_result,
+        masked,
+        merge,
+        copy_back,
+        *_,
+    ) = loop.bodies
     for initialize, alias in (
         (init_active, active.tns),
         (init_result, active_result.tns),
@@ -127,6 +149,9 @@ def test_active_set_masks_bellman_ford():
         (init_merged, merge.tns),
     ):
         assert initialize == Allocation(alias, size_D)
+    # The active set is sparse, so it stores only the entries of D that changed.
+    assert formats[active.tns] == SPARSE_INF
+    for alias in (active_result.tns, masked.tns, merge.tns):
         assert formats[alias] == DENSE_INF
     inf, zero = Literal(math.inf), Literal(0)
     assert active.idxs == (Index("i"),)
@@ -134,10 +159,41 @@ def test_active_set_masks_bellman_ford():
         Literal(ffuncs.where),
         (Call(Literal(ffuncs.ne), (Access(prev, (Index("i"),)), D_i)), zero, inf),
     )
-    assert copy.tns == prev and copy.arg == D_i
+    # When few entries of D changed, only those are copied, and otherwise all
+    # of D is.
+    A_i = Access(active.tns, (Index("i"),))
+    assert count_active == CustomKernelCall(
+        count_active.tns, Literal("stored"), (active.tns,)
+    )
+    assert count_D == CustomKernelCall(count_D.tns, Literal("stored"), (Alias("D"),))
+    assert few_active == Einsum(
+        Literal(ffuncs.overwrite),
+        few_active.tns,
+        (),
+        Call(
+            Literal(ffuncs.le),
+            (
+                Access(count_active.tns, ()),
+                Call(
+                    Literal(ffuncs.mul),
+                    (Literal(MASKED_COPY_THRESHOLD), Access(count_D.tns, ())),
+                ),
+            ),
+        ),
+    )
+    masked_copy = Einsum(
+        Literal(ffuncs.overwrite),
+        prev,
+        (Index("i"),),
+        Call(
+            Literal(ffuncs.where),
+            (Call(Literal(ffuncs.ne), (A_i, inf)), D_i, Access(prev, (Index("i"),))),
+        ),
+    )
+    plain_copy = Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
+    assert copy == IfElse(Access(few_active.tns, ()), (masked_copy,), (plain_copy,))
 
     # G is loop invariant, so only D is swapped for its active set.
-    A_i = Access(active.tns, (Index("i"),))
     assert active_result.op == Literal(ffuncs.min)
     assert active_result.idxs == (Index("j"),)
     assert active_result.arg == Call(Literal(ffuncs.add), (A_i, G_ij))
@@ -198,7 +254,9 @@ def test_active_set_masks_every_loop_dependent_operand():
         Access(Alias("Y"), (Index("i"),)),
     ]
 
-    active_x, copy_x, active_y, copy_y, active_result, _, _, *_ = loop.bodies
+    active_x, _, _, _, copy_x, active_y, _, _, _, copy_y, active_result, *_ = (
+        loop.bodies
+    )
     assert active_result.op == Literal(ffuncs.add)
     assert active_result.arg == Call(
         Literal(ffuncs.mul),
@@ -207,7 +265,7 @@ def test_active_set_masks_every_loop_dependent_operand():
             Access(active_y.tns, (Index("i"),)),
         ),
     )
-    assert copy_x.tns == copy_x0.tns and copy_y.tns == copy_y0.tns
+    assert _copied(copy_x) == copy_x0.tns and _copied(copy_y) == copy_y0.tns
     # val2 = 1 marks an active entry of the +/* semiring and val1 = 0 the rest.
     assert active_x.arg.args[1:] == (Literal(1), Literal(0))
 
@@ -239,7 +297,28 @@ def test_active_set_masks_matrix_operands():
         copy.tns, (Call(Literal(size), (Alias("X"), Literal(0))), Call(Literal(size), (Alias("X"), Literal(1))))
     )
     assert formats[copy.tns] == fiber_ftype(("Dense", "Dense"), np.float64(0.0))
-    assert loop.bodies[1].tns == copy.tns
+    active, *_, copy_in_loop = loop.bodies[:5]
+    assert formats[active.tns] == fiber_ftype(
+        ("Dense", "SparseByteMap"), np.int64(0)
+    )
+    assert _copied(copy_in_loop) == copy.tns
+
+
+def test_active_set_copies_sparse_tensors_in_full():
+    sparse = BELLMAN_FORD.replace(
+        "D: Tensor(Dense(Element(Inf)))", "D: Tensor(SparseByteMap(Element(Inf)))"
+    )
+    _, rewritten, _ = _active_set(sparse)
+    _, loop = _peeled(rewritten.body.bodies)
+    statements = list(_statements(loop.bodies))
+    # The copy into D_prev does not choose a masked copy.
+    assert not any(isinstance(body, IfElse) for body in statements)
+    assert not any(isinstance(body, CustomKernelCall) for body in statements)
+    D_i = Access(Alias("D"), (Index("i"),))
+    assert any(
+        isinstance(body, Einsum) and body.tns.name.startswith("#D_prev") and body.arg == D_i
+        for body in statements
+    )
 
 
 def test_active_set_creates_aliases_above_the_statements_writing_them():
@@ -433,6 +512,27 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     result = executor({"G": [G], "max_iter": [scalar(n)]})
     # The rewrite ran, since the lowered program reads the active result.
     assert "active_result" in str(executor.core_program)
+    expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
+    np.testing.assert_allclose(finch.to_numpy(result), expected)
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False))
+@pytest.mark.parametrize("threshold", (0.0, 1.0))
+def test_executor_runs_active_set_bellman_ford_with_each_copy(
+    monkeypatch, threshold, use_interpreter
+):
+    """A threshold of 0 copies D_prev in full, and of 1 masks every copy."""
+    monkeypatch.setattr(active_set, "MASKED_COPY_THRESHOLD", threshold)
+    rng = np.random.default_rng(1)
+    n = 12
+    weights = rng.uniform(1.0, 5.0, (n, n))
+    weights[rng.random((n, n)) < 0.7] = np.inf
+    np.fill_diagonal(weights, 0.0)
+
+    executor = GlamExecutor(
+        BELLMAN_FORD_EARLY_EXIT, optimize=True, use_interpreter=use_interpreter
+    )
+    result = executor({"G": [finch.asarray(weights)], "n": [scalar(n)]})
     expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 

@@ -9,6 +9,7 @@ from finch.tensor import ShortCircuitScalarFType
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
 from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
+from glam.ir.formats import fiber_ftype
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 from glam.passes.core_optimize.loop_ordering import order_loops
 from glam.passes.utils import reduction_init
@@ -74,6 +75,36 @@ def test_reduction_accumulates_in_a_scalar_reset_inside_the_output_loop():
             assert slot.type == scalar.type_
         case _:
             raise AssertionError(f"Expected a short-circuit block, got {outer.body}")
+
+
+def test_reduced_value_skips_writing_the_fill_of_a_sparse_output():
+    """A reduced value no operand contributed to is the fill, which or= ignores,
+    but a sparse output would store."""
+    function = _lower(
+        _reduce(j, i),
+        produces=(Y,),
+        ftypes={
+            X: BOOL_VECTOR,
+            A: BOOL_MATRIX,
+            Y: fiber_ftype(("SparseByteMap",), np.False_),
+        },
+    )
+
+    (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    match outer.body:
+        case ntn.Block(
+            (
+                *_,
+                ntn.If(
+                    ntn.Call(ntn.Literal(op), (ntn.Unwrap(result), ntn.Literal(fill))),
+                    ntn.Increment(),
+                ),
+            )
+        ):
+            assert op == ffuncs.not_same and fill == False
+            assert isinstance(result.tns.type, ShortCircuitScalarFType)
+        case _:
+            raise AssertionError(f"Expected a guarded write, got {outer.body}")
 
 
 def test_reduction_with_an_outer_reduced_loop_is_not_short_circuited():

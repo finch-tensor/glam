@@ -71,6 +71,42 @@ def test_statements_not_reading_their_alias_are_unchanged():
     assert remove_read_write_overlap(block, formats) == list(block)
 
 
+def test_masked_write_is_unchanged():
+    """D[i] = where(A[i] != 0, X[i], D[i]) reads D only where it doesn't write."""
+    changed = glm.Call(glm.Literal(ffuncs.ne), (glm.Access(A, (i,)), glm.Literal(0.0)))
+    masked = glm.Einsum(
+        OVERWRITE,
+        D,
+        (i,),
+        glm.Call(
+            glm.Literal(ffuncs.where),
+            (changed, glm.Access(X, (i,)), glm.Access(D, (i,))),
+        ),
+    )
+    _, formats = _block("")
+    assert remove_read_write_overlap((masked,), formats) == [masked]
+
+
+def test_write_masked_by_a_scalar_writes_a_fresh_alias():
+    """D[i] = where(t[] > 0, X[i], D[i]) has no index to mask a loop with."""
+    positive = glm.Call(
+        glm.Literal(ffuncs.gt), (glm.Access(glm.Alias("t"), ()), glm.Literal(0))
+    )
+    update = glm.Einsum(
+        OVERWRITE,
+        D,
+        (i,),
+        glm.Call(
+            glm.Literal(ffuncs.where),
+            (positive, glm.Access(X, (i,)), glm.Access(D, (i,))),
+        ),
+    )
+    _, formats = _block("")
+    _, renamed_update, copy_back = remove_read_write_overlap((update,), formats)
+    assert renamed_update.tns != D
+    assert copy_back == glm.Einsum(OVERWRITE, D, (i,), glm.Access(renamed_update.tns, (i,)))
+
+
 def test_pass_creates_fresh_aliases_right_above_their_writes():
     function, formats = _function("D[j] min= D[i] + G[i, j]\nreturn D")
     context = GlamPassContext(function, formats)

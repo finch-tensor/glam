@@ -121,7 +121,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_089dbf0159bb4eec88f10e54c5633f06(v0,v1,v2)
+    Finch.@finch_kernel function kernel_9e648624bd4b4729a4ed78359a1f86b3(v0,v1,v2)
         v2 .= 0
         v2[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v2,v0,v1
@@ -137,7 +137,7 @@ eval(let
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v4 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_b8cc230982dc446c94230411d8137bae(v0,v1,v2,v3,v4)
+    Finch.@finch_kernel function kernel_4194aa5f8d1a4844b26079b692d983b3(v0,v1,v2,v3,v4)
         v0[identity(v1[] + 1)] := 0.0
         v3 .= 0
         v3[] <<Finch.initwrite(0)>>= 0
@@ -161,7 +161,7 @@ eval(let
         v7 = 1
         v9 = 1
         v11 = 1
-    Finch.@finch_kernel function kernel_48e7ac783ed64c18a17bed07002e142a(v0,v1,v2,v3,v4,v5,v6,v7,v9,v11)
+    Finch.@finch_kernel function kernel_0841c87e8e4641d8903543d472c00906(v0,v1,v2,v3,v4,v5,v6,v7,v9,v11)
         v3 .= Inf
         for v12 = 1:v7
             v3[v12] <<Finch.initwrite(Inf)>>= v0[v12]
@@ -193,7 +193,7 @@ eval(let
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_c5e5abc959ec463c9dee96b9edb3a8f6(v0,v1,v2,v3)
+    Finch.@finch_kernel function kernel_6836a5f8cf9e434398a75659c3319be1(v0,v1,v2,v3)
         v3 .= false
         v3[] <<Finch.initwrite(false)>>= (v0[] < (finch_size(v1,0) - 1))
         return v3,v2,v1,v0
@@ -210,19 +210,19 @@ const GLAM_POOL_3 = glam_pool(typeof(glam_alloc_3(1)))
 function bellman_ford_standard(G, source)
     local _init_arg_64, D, t, _condition_67, D_old, _D_63, changed, _condition_68, glam_results
     _init_arg_64 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_64, G, source, ) = kernel_089dbf0159bb4eec88f10e54c5633f06(G, source, _init_arg_64)
+    (_init_arg_64, G, source, ) = kernel_9e648624bd4b4729a4ed78359a1f86b3(G, source, _init_arg_64)
     D = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_64[]))), Int(_init_arg_64[])))
     glam_release!(_init_arg_64)
     t = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
     _condition_67 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_condition_67, D, G, t, ) = kernel_b8cc230982dc446c94230411d8137bae(D, source, G, t, _condition_67)
+    (_condition_67, D, G, t, ) = kernel_4194aa5f8d1a4844b26079b692d983b3(D, source, G, t, _condition_67)
     while _condition_67[]
         glam_release!(_condition_67)
         D_old = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         _D_63 = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         changed = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
         _condition_68 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        glam_results = kernel_48e7ac783ed64c18a17bed07002e142a(D, G, t, D_old, _D_63, changed, _condition_68, finch_size(D, 0), finch_size(G, 1), finch_size(_D_63, 0))
+        glam_results = kernel_0841c87e8e4641d8903543d472c00906(D, G, t, D_old, _D_63, changed, _condition_68, finch_size(D, 0), finch_size(G, 1), finch_size(_D_63, 0))
         glam_release!(D)
         glam_release!(D_old)
         glam_release!(changed)
@@ -235,7 +235,7 @@ function bellman_ford_standard(G, source)
             glam_release!(_condition_68)
         end
         _condition_67 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_condition_67, D, G, t, ) = kernel_c5e5abc959ec463c9dee96b9edb3a8f6(t, G, D, _condition_67)
+        (_condition_67, D, G, t, ) = kernel_6836a5f8cf9e434398a75659c3319be1(t, G, D, _condition_67)
     end
     glam_release!(_condition_67)
     glam_release!(t)
