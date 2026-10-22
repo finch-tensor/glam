@@ -113,12 +113,13 @@ def masked_write(statement: Node) -> tuple[Expression, Expression] | None:
 
 def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
     """The aliases statement reads, in order of first appearance. In-place
-    updates and index assignments read the alias they write."""
+    updates and index assignments read the alias they write, and tensor value
+    inits read its shape."""
     match statement:
         case IndexAssign(tns, idxs, val):
             reads = (alias for arg in (*idxs, val) for alias in expression_reads(arg))
             return tuple(dict.fromkeys((tns, *reads)))
-        case Einsum(_, tns, _, arg) if statement.is_inplace:
+        case Einsum(_, tns, _, arg) if statement.is_inplace or statement.is_tensor_value_init:
             return tuple(dict.fromkeys((tns, *expression_reads(arg))))
         case Einsum(_, _, _, arg):
             return expression_reads(arg)
@@ -243,7 +244,7 @@ def statement_dims(
     """Combine the dimensions statement writes with op. Dimensions the arg
     lacks are None."""
     dims = _expression_dims(statement.arg, op, dim_bindings)
-    if statement.is_inplace:
+    if statement.is_inplace or statement.is_tensor_value_init:
         current = dim_bindings[statement.tns]
         for idx, dim in zip(statement.idxs, current, strict=True):
             dims[idx] = op(dims[idx], dim) if idx in dims else dim

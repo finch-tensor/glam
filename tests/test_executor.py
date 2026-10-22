@@ -377,6 +377,34 @@ def test_executor_assigns_sizes_to_scalars(use_interpreter):
     assert executor({"A": [finch.asarray(np.zeros((3, 4)))]}).item() == 34
 
 
+@pytest.mark.parametrize(
+    "statement, expected",
+    (
+        ("C[i, j] = -1", [[-1.0, -1.0, -1.0], [-1.0, -1.0, -1.0]]),
+        ("C[i, j] = 2.5", [[2.5, 2.5, 2.5], [2.5, 2.5, 2.5]]),
+    ),
+)
+def test_executor_runs_tensor_value_inits_over_the_shape_of_the_tensor(
+    statement, expected, use_interpreter
+):
+    executor = GlamExecutor(
+        use_interpreter=use_interpreter,
+        program=f"""
+        function f(A)
+            C = Tensor(size(A, 0), 3)
+            {statement}
+            return C
+        end
+
+        A: Tensor(Dense(Element(0.0)))
+        C: Tensor(Dense(Dense(Element(0.0))))
+        """,
+    )
+    A = np.array([1.0, 2.0])
+
+    assert finch.to_numpy(executor({"A": [finch.asarray(A)]})).tolist() == expected
+
+
 def _csr(dense):
     """A Dense(SparseList) tensor of the rows of dense."""
     mat = sp.csr_matrix(dense)

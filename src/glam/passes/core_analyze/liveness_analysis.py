@@ -38,7 +38,7 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
 def get_variables_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases read by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, arg) if statement.is_inplace:
+        case Einsum(_, tns, _, arg) if statement.is_inplace or statement.is_tensor_value_init:
             return {tns} | get_variables_in_expr(arg)
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)

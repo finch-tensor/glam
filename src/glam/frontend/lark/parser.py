@@ -186,9 +186,8 @@ class GlamParser:
         except KeyError as error:
             raise SemanticError(f"Unsupported operator: {token.value}") from error
 
-    @staticmethod
     def _make_einsum(
-        op: glm.Literal, tensor: Token, indices: list[Token], arg: glm.Expression
+        self, op: glm.Literal, tensor: Token, indices: list[Token], arg: glm.Expression
     ) -> glm.Einsum:
         einsum = glm.Einsum(
             op,
@@ -197,7 +196,10 @@ class GlamParser:
             arg,
         )
         missing = set(einsum.idxs) - arg.get_idxs()
-        if missing:
+        # Assigning a literal to a created tensor is a tensor value init, which
+        # sets each of its entries to the literal.
+        tensor_value_init = einsum.is_tensor_value_init and tensor.value in self.defined
+        if missing and not tensor_value_init:
             names = ", ".join(sorted(idx.name for idx in missing))
             raise SemanticError(
                 f"Indices {names} of {tensor.value} do not appear on the right-hand side"
@@ -381,8 +383,13 @@ class GlamParser:
                 return glm.Call(op, (left, right))
             case Tree("unary_expr" | "not_expr", [op, arg]):
                 arg = self._parse_einsum_expr(arg)
-                if op.value == "-" and isinstance(arg, glm.Literal) and arg.val == math.inf:
-                    return glm.Literal(-math.inf)
+                # A negated number is a literal, so -1 may init a tensor.
+                if (
+                    op.value == "-"
+                    and isinstance(arg, glm.Literal)
+                    and type(arg.val) in (int, float)
+                ):
+                    return glm.Literal(-arg.val)
                 op = self._make_operator(unary_ops, op)
                 return glm.Call(op, (arg,))
             case Tree("access", [tns, *idxs]):

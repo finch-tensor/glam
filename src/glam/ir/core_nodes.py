@@ -271,6 +271,16 @@ class Einsum(Tree):
             self.idxs
         )
 
+    @property
+    def is_tensor_value_init(self) -> bool:
+        """Whether this sets each entry of tns to the literal arg, so it reads
+        the extents of tns."""
+        return (
+            self.op.val is ffuncs.overwrite
+            and isinstance(self.arg, Literal)
+            and len(self.idxs) > 0
+        )
+
 
 @dataclass(eq=True, frozen=True)
 class Allocation(Tree):

@@ -278,7 +278,7 @@ def test_parser_builds_in_place_updates_over_the_same_indices():
     [
         "D[i, j] = E[i, i]",
         "D[i, j] min= E[i, i]",
-        "D[i, j] = 0.0",
+        "D[i, j] min= 0.0",
         "D[i, j] += E[k, k]",
         # Only op= may reduce.
         "D[i, j] = E[i, k] + E[k, j]",
@@ -291,6 +291,36 @@ def test_parser_rejects_mismatched_indices(statement):
             f"""
             function f(D, E)
                 {statement}
+                return D
+            end
+            """,
+            {"D": MATRIX, "E": MATRIX},
+        )
+
+
+@pytest.mark.parametrize("statement", ["D[i, j] = 0.0", "D[i, j] = -1"])
+def test_parser_reads_tensor_value_inits_of_created_tensors(statement):
+    program, _ = _parse(
+        f"""
+        function f(D, E)
+            {statement}
+            return D
+        end
+        """,
+        {"D": MATRIX, "E": MATRIX},
+    )
+
+    init, _ = program.body.bodies
+    assert init.is_tensor_value_init
+    assert not init.is_inplace
+
+
+def test_parser_rejects_tensor_value_inits_of_uncreated_tensors():
+    with pytest.raises(SemanticError, match="Undefined variable D"):
+        _parse(
+            """
+            function f(E)
+                D[i, j] = 0.0
                 return D
             end
             """,
@@ -383,7 +413,6 @@ def test_parser_applies_size_like_any_other_op():
         ("s[] += E[i, j]", {"s": FLOAT}),
         ("s[] = 0.0\ns[0] = 1.0", {"s": FLOAT}),
         # Index assignments take scalar positions and values.
-        ("D = Tensor(size(E, 0))\nD[i] = 1.0", {"D": VECTOR}),
         ("D = Tensor(size(E, 0))\nD[0] = E[i]", {"D": VECTOR}),
         ("D = Tensor(size(E, 0))\nD[n[]] = 1.0", {"D": VECTOR}),
         # Every written variable has a format.
