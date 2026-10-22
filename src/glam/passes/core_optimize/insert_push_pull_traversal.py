@@ -24,7 +24,8 @@ costs the least of the sizes of the tensors its index reads:
     2. a matrix, in the orientation the order reads it, costs its rows on
        its first dimension, and on its second its columns when dense, or,
        when Dense(SparseList), the out degrees of the rows the filters on
-       its row index let through, summed over its rows.
+       its row index let through, over the cost of the level of its rows,
+       so the two levels together cost those out degrees.
 
 The out degrees of the rows the filters let through, rather than the stored
 entries of the whole matrix, better approximate the work at hubs: a filter
@@ -272,7 +273,7 @@ class InsertPushPullTraversal(Pass[Function]):
             if idx in free_idxs:
                 break
             costs = [
-                self._access_cost(access, idx, order, statements)
+                self._access_cost(access, idx, order, cost_per_level, statements)
                 for access in accesses
                 if idx in access.idxs
             ]
@@ -286,10 +287,12 @@ class InsertPushPullTraversal(Pass[Function]):
         access: Access,
         idx: Index,
         order: tuple[Index, ...],
+        cost_per_level: list[Expression],
         statements: list[Node],
     ) -> Expression:
         """The size of the dimension of access idx reads, with access in the
-        orientation order reads it."""
+        orientation order reads it. cost_per_level holds the costs of the
+        levels of order above idx."""
         fmt = self.formats[access.tns]
         if len(access.idxs) == 1:
             if level_names(fmt) == ("Dense",):
@@ -304,11 +307,12 @@ class InsertPushPullTraversal(Pass[Function]):
             return _call(size, oriented, Literal(0))
         # The degree sum counts the entries of both levels of the matrix, but
         # the cost of the level of its dense rows is already counted, so the
-        # sum is divided by the rows to cost this level per row.
+        # sum is divided by that cost to cost this level per row visited.
         if is_dense_sparse_list(fmt):
-            rows =_call(ffuncs.max, _call(size, oriented, Literal(0)), Literal(1))
+            above = cost_per_level[order.index(idxs[0])]
+            visited = _call(ffuncs.max, above, Literal(1))
             degree_sum = self._degree_sum(oriented, access.tns, idxs[0], statements)
-            return _call(ffuncs.truediv, degree_sum, rows)
+            return _call(ffuncs.truediv, degree_sum, visited)
         return _call(size, oriented, Literal(1))
 
     def _stored(self, tns: Alias, statements: list[Node]) -> Access:

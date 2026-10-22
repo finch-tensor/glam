@@ -174,21 +174,19 @@ def test_bfs_costs_the_rows_of_g_by_the_out_degrees_of_the_frontier():
     pull, push = _defining(bodies, "#push_pull_cost")
     assert pull.arg == _pull_cost(bodies)
     # Pushing visits the fewer of the frontier and the rows of G, then the
-    # fewer of the out degrees of the frontier per row of G and the vertices.
-    rows = _sizes(G, Literal(0))
+    # fewer of the out degrees of the frontier per row visited and the
+    # vertices.
+    level_i = _min(Access(frontier_stored.tns, ()), _sizes(G, Literal(0)))
     per_row = Call(
         Literal(ffuncs.truediv),
         (
             Access(degree_sum.tns, ()),
-            Call(Literal(ffuncs.max), (rows, Literal(1))),
+            Call(Literal(ffuncs.max), (level_i, Literal(1))),
         ),
     )
     assert push.arg == Call(
         Literal(ffuncs.mul),
-        (
-            _min(Access(frontier_stored.tns, ()), rows),
-            _min(per_row, _sizes(visited, Literal(0))),
-        ),
+        (level_i, _min(per_row, _sizes(visited, Literal(0)))),
     )
 
 
