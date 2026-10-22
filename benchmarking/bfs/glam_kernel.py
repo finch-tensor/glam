@@ -8,7 +8,7 @@ from scipy.sparse.csgraph import shortest_path
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
-from glam.algorithms import bfs_manual_push_pull_prgm, bfs_prgm
+from glam.algorithms import bfs_prgm
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
@@ -31,12 +31,6 @@ def bfs_auto_push_pull_given_transpose(G, G_T, n, source=0):
     the transpose it takes of G returns G_T."""
     executor = GlamExecutor(bfs_prgm, optimize=True)
     return executor({"G": [G, G_T], "source": [scalar(source)]})
-
-
-def bfs_manual_push_pull(G, G_T, n, source=0):
-    """Run the parsed GLAM manual push-pull BFS program."""
-    executor = GlamExecutor(bfs_manual_push_pull_prgm, optimize=False)
-    return executor({"G": [G], "G_T": [G_T], "source": [scalar(source)]})
 
 
 def load_soc_epinions1():
@@ -172,15 +166,6 @@ def run_benchmark(kernel_dump_dir=None):
             (G, G_T),
             lambda: {"G": [G, G_T], "source": [scalar(source)]},
             True,
-        ),
-        (
-            "Manual push-pull",
-            "manual_push_pull",
-            bfs_manual_push_pull,
-            bfs_manual_push_pull_prgm,
-            (G, G_T),
-            lambda: {"G": [G], "G_T": [G_T], "source": [scalar(source)]},
-            False,
         ),
     ]
     results = []

@@ -180,6 +180,3 @@ cython_debug/
 
 # Dumped Finch Julia kernels
 benchmarking/**/kernels/
-
-# Kernels dumped by glam.utils.dump_kernels
-compiled_kernels/

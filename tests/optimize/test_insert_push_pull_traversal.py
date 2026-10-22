@@ -26,6 +26,7 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from glam.passes.core_optimize.insert_push_pull_traversal import (
+    DEGREE_SUM_FORMAT,
     InsertPushPullTraversal,
     free_levels,
     einsum_variant_for_order,
@@ -135,42 +136,68 @@ def _matrix_program(statement: str, loop_dependent: str = "") -> str:
     """
 
 
-def test_bfs_compares_the_vertices_against_the_fan_out_of_the_frontier():
-    function, _ = _rewritten(bfs_prgm)
+def _sizes(*args):
+    return Call(Literal(size), args)
+
+
+def _min(a, b):
+    return Call(Literal(ffuncs.min), (a, b))
+
+
+def _pull_cost(bodies):
+    """Pulling visits each j, the fewer of the rows of the transpose of G and
+    the extent of visited, and reduces i for free."""
+    (g_t,) = _defining(bodies, "#G_T")
+    return _min(_sizes(g_t.tns, Literal(0)), _sizes(visited, Literal(0)))
+
+
+def test_bfs_costs_the_rows_of_g_by_the_out_degrees_of_the_frontier():
+    function, context = _rewritten(bfs_prgm)
     bodies = _loop(function).bodies
-    (stored,) = _defining(bodies, "#frontier_stored")
-    assert stored == CustomKernelCall(stored.tns, Literal("stored"), (frontier,))
-    (fan_out,) = _defining(bodies, "#push_pull_fan_out")
-    pull, push = _defining(bodies, "#push_pull_cost")
+    (frontier_stored,) = _defining(bodies, "#frontier_stored")
+    assert frontier_stored == CustomKernelCall(
+        frontier_stored.tns, Literal("stored"), (frontier,)
+    )
     (degree,) = _defining(bodies, "#G_degree")
     assert degree == CustomKernelCall(degree.tns, Literal("out_degree"), (G,))
-    # The rows of G the frontier visits.
-    assert fan_out.arg == Call(
+    # The out degrees of the rows of G the frontier visits, as a float.
+    (degree_sum,) = _defining(bodies, "#push_pull_degree_sum")
+    assert context.formats[degree_sum.tns] == DEGREE_SUM_FORMAT
+    assert degree_sum.arg == Call(
         Literal(ffuncs.where),
         (
             Call(Literal(ffuncs.ne), (Access(frontier, (i,)), Literal(False))),
             Access(degree.tns, (i,)),
-            Literal(0),
+            Literal(0.0),
         ),
     )
-    # Pulling visits each j, as the dense visited costs its extent, and
-    # reduces i for free.
-    vertices = Call(Literal(size), (visited, Literal(0)))
-    assert pull.arg == vertices
-    # Pushing visits the frontier, then the fewer of the vertices and the
-    # rows of the frontier per entry of the frontier.
-    frontier_size = Access(stored.tns, ())
+    pull, push = _defining(bodies, "#push_pull_cost")
+    assert pull.arg == _pull_cost(bodies)
+    # Pushing visits the fewer of the frontier and the rows of G, then the
+    # fewer of the out degrees of the frontier per row visited and the
+    # vertices.
+    level_i = _min(Access(frontier_stored.tns, ()), _sizes(G, Literal(0)))
     per_row = Call(
         Literal(ffuncs.truediv),
         (
-            Access(fan_out.tns, ()),
-            Call(Literal(ffuncs.max), (frontier_size, Literal(1))),
+            Access(degree_sum.tns, ()),
+            Call(Literal(ffuncs.max), (level_i, Literal(1))),
         ),
     )
     assert push.arg == Call(
         Literal(ffuncs.mul),
-        (frontier_size, Call(Literal(ffuncs.min), (vertices, per_row))),
+        (level_i, _min(per_row, _sizes(visited, Literal(0)))),
     )
+
+
+def test_rows_no_filter_lets_through_cost_every_stored_entry():
+    # Nothing filters j, so the sparse k of H costs its stored entries per
+    # row in every order which visits j before k.
+    function, _ = _rewritten(_matrix_program("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
+    bodies = _loop(function).bodies
+    (h_stored,) = _defining(bodies, "#H_stored")
+    assert h_stored == CustomKernelCall(h_stored.tns, Literal("stored"), (H,))
+    assert _defining(bodies, "#H_degree") == []
 
 
 def test_bfs_branches_to_the_cheaper_variant():
@@ -197,8 +224,10 @@ def test_dense_filters_cost_their_extent():
     bodies = _loop(function).bodies
     assert _defining(bodies, "#frontier_stored") == []
     pull, push = _defining(bodies, "#push_pull_cost")
-    assert pull.arg == Call(Literal(size), (visited, Literal(0)))
-    assert push.arg.args[0] == Call(Literal(size), (frontier, Literal(0)))
+    assert pull.arg == _pull_cost(bodies)
+    assert push.arg.args[0] == _min(
+        _sizes(frontier, Literal(0)), _sizes(G, Literal(0))
+    )
 
 
 def test_transpose_of_a_dense_sparse_list_matrix_is_a_custom_kernel():

@@ -9,51 +9,16 @@ from scipy.sparse.csgraph import shortest_path
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
-from glam.algorithms.bellman_ford import bellman_ford_prgm
+from glam.algorithms.bellman_ford import (
+    bellman_ford_manual_opt_prgm,
+    bellman_ford_prgm,
+)
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
 
 
 # Each program finds the shortest paths from the node source.
-# bellman_ford_prgm as rewritten by the active set pass, so it can run
-# through the default pipeline.
-BELLMAN_FORD_AUTOMATIC_ACTIVESET = """
-function bellman_ford_activeset_pass(G, source, max_iter)
-    D = Tensor(size(G, 0))
-    D[source[]] = 0.0
-    t[] = 0
-    D_prev = Tensor(size(G, 0))
-    active = Tensor(size(G, 0))
-    active_result = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
-    if t[] < max_iter[]
-        D_prev[i] = D[i]
-        D[j] min= D[i] + G[i, j]
-        t[] = t[] + 1
-        while t[] < max_iter[]
-            active[i] = where(D_prev[i] != D[i], 0.0, Inf)
-            D_prev[i] = D[i]
-            active_result[j] min= active[i] + G[i, j]
-            D_new[j] min= where(active_result[j] != Inf, 0.0, Inf) + D[i] + G[i, j]
-            D[j] = where(active_result[j] != Inf, D_new[j], D[j])
-            t[] = t[] + 1
-        end
-    end
-    return D
-end
-
-G: Tensor(Dense(SparseList(Element(Inf))))
-source: Scalar(0)
-max_iter: Scalar(0)
-t: Scalar(0)
-D: Tensor(Dense(Element(Inf)))
-D_prev: Tensor(Dense(Element(Inf)))
-active: Tensor(Dense(Element(Inf)))
-active_result: Tensor(Dense(Element(Inf)))
-D_new: Tensor(Dense(Element(Inf)))
-"""
-
 BELLMAN_FORD_MANUAL_ACTIVESET = """
 function bellman_ford_activeset(G, source, max_iter)
     D = Tensor(size(G, 0))
@@ -100,12 +65,10 @@ def bellman_ford_standard_opt(G, source):
     return executor({"G": [G], "source": [scalar(source)]})
 
 
-def bellman_ford_activeset_pass(G, source, max_iter):
-    """Run the GLAM program the active set pass produces for Bellman-Ford."""
-    executor = GlamExecutor(BELLMAN_FORD_AUTOMATIC_ACTIVESET)
-    return executor(
-        {"G": [G], "source": [scalar(source)], "max_iter": [scalar(max_iter)]}
-    )
+def bellman_ford_activeset_pass(G, source):
+    """Run the GLAM program the optimize pipeline produces for Bellman-Ford."""
+    executor = GlamExecutor(bellman_ford_manual_opt_prgm)
+    return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bellman_ford_activeset(G, source, max_iter):
@@ -252,11 +215,11 @@ def run_benchmark(kernel_dump_dir=None):
         kernel_dump_dir=dump_dir("standard_opt"),
     )
     arr_glam_pass, mean_pass = benchmark_variant(
-        "Active set pass output",
+        "Optimize pipeline output",
         bellman_ford_activeset_pass,
-        BELLMAN_FORD_AUTOMATIC_ACTIVESET,
+        bellman_ford_manual_opt_prgm,
         G,
-        (source, converge_iters),
+        (source,),
         kernel_dump_dir=dump_dir("activeset_pass"),
     )
     arr_glam_active, mean_active = benchmark_variant(
@@ -287,7 +250,7 @@ def run_benchmark(kernel_dump_dir=None):
         ("SciPy sparse BF:", scipy_time),
         (f"Standard GLAM ({converge_iters} iters):", mean_std),
         (f"Standard + active set pass ({converge_iters} iters):", mean_opt),
-        (f"Active set pass output ({converge_iters} iters):", mean_pass),
+        ("Active set pass output:", mean_pass),
         (f"Active-set GLAM ({converge_iters} iters):", mean_active),
     ):
         print(f"  {label:<38} {mean:8.2f} ms")

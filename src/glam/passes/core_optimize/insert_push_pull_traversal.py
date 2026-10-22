@@ -18,24 +18,29 @@ order in that order. This pass then
        order.
 
 The cost of a loop order is the product of the cost of its levels. A level
-costs the fewest entries any filter on its index lets through:
+costs the least of the sizes of the tensors its index reads:
 
-    1. a vector over the index, which costs its stored entries when the
-       vector is sparse and nonzero only where it stores entries, and its
-       extent otherwise,
-    2. a matrix from an index of a level above, which costs the entries of
-       the rows the filters of that level let through, over the cost of that
-       level, so the two levels cost those entries together.
+    1. a dense vector costs its extent, and a sparse one its stored entries,
+    2. a matrix, in the orientation the order reads it, costs its rows on
+       its first dimension, and on its second its columns when dense, or,
+       when Dense(SparseList), the out degrees of the rows the filters on
+       its row index let through, over the cost of the level of its rows,
+       so the two levels together cost those out degrees.
+
+The out degrees of the rows the filters let through, rather than the stored
+entries of the whole matrix, better approximate the work at hubs: a filter
+which lets a few rows of high degree through costs their many entries, and
+one which lets many rows of low degree through costs their few.
 
 The reductions after the last written index short circuit, so they are free.
 
-This is an approximation. Dense filters cost their extent, which
-overestimates the entries they let through, and matrices which are only read
-in storage order do not filter.
+A filter lets a row through where it is not the annihilator of g. This is an
+approximation. Dense vectors cost their extent, which overestimates the
+entries they let through.
 
 The aliases the rewrite introduces are created right above the statements
-which write them. LoopInvariantCodeMotion moves the transposes and degree
-counts out of loops.
+which write them. LoopInvariantCodeMotion moves the transposes and counts
+out of loops.
 """
 
 from __future__ import annotations
@@ -45,7 +50,7 @@ from dataclasses import replace
 from typing import Any
 
 import numpy as np
-from finch.algebra import TensorFType, ffuncs, is_annihilator, np_dtype
+from finch.algebra import TensorFType, ffuncs
 from finch.compile import size
 from finch.symbolic import gensym
 
@@ -66,15 +71,11 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.formats import fiber_ftype, level_names
-from ..core_analyze.push_pull_analysis import (
-    PushPullAnalysisPass,
-    flatten_operands,
-    operand_fill,
-)
+from ...ir.semirings import SEMIRINGS
+from ..core_analyze.push_pull_analysis import PushPullAnalysisPass, flatten_operands
 from ..core_normalize.scalar_expr_hoisting import INIT_ARG_ALIAS_PREFIX
 from ..passes import Pass, GlamPassContext
 from ..utils import (
-    element_type,
     expression_accesses,
     expression_idxs,
     is_dense_sparse_list,
@@ -83,9 +84,11 @@ from ..utils import (
 )
 from .loop_ordering import LOOP_ORDER
 
-# The format of the counts the custom kernels return.
+# The formats of the counts the custom kernels return.
 COUNT_FORMAT = fiber_ftype((), np.int64(0))
 OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
+# A float, so that dividing it by the rows of a matrix is not rounded.
+DEGREE_SUM_FORMAT = fiber_ftype((), np.float64(0.0))
 
 
 def _define_extent(
@@ -205,17 +208,10 @@ class InsertPushPullTraversal(Pass[Function]):
     def _insert_push_pull(self, statement: Einsum, statements: list[Node]) -> None:
         free, orders = self.push_pull.get_orders(statement)
         self.statement = statement
-        self.g = statement.arg.op.val
-        operands = flatten_operands(statement.arg)
-        self.filters = {
-            idx: [op for op in operands if expression_idxs(op) == (idx,)]
-            for idx in expression_idxs(statement.arg)
-        }
-        self.filter_costs: dict[Expression, Expression] = {}
-        self.fan_outs: dict[tuple[Alias, Index], Expression] = {}
         self.transposes: dict[Alias, Alias] = {}
+        self.stored: dict[Alias, Access] = {}
         self.degrees: dict[Alias, Alias] = {}
-        self.free = free
+        self.degree_sums: dict[tuple[Alias, Index], Access] = {}
         for matrix in free:
             if matrix.tns not in self.transposes:
                 created, self.transposes[matrix.tns] = transpose(matrix, self.formats)
@@ -267,90 +263,69 @@ class InsertPushPullTraversal(Pass[Function]):
         self, order: tuple[Index, ...], statements: list[Node]
     ) -> Expression:
         """The product of the costs of the levels of order. The free levels
-        are a suffix of order, so no level below reads their cost."""
+        are a suffix of order, so they are skipped."""
         free_idxs = free_levels(order, self.statement.idxs)
-        level_costs: dict[Index, Expression] = {}
-        for k, idx in enumerate(order):
+        accesses = [
+            a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
+        ]
+        cost_per_level: list[Expression] = []
+        for idx in order:
             if idx in free_idxs:
                 break
-            filters = [self._filter_cost(op, statements) for op in self.filters[idx]]
-            for matrix in self.free:
-                if idx not in matrix.idxs:
-                    continue
-                (other,) = (i for i in matrix.idxs if i != idx)
-                if other in order[:k]:
-                    fan_out = self._fan_out(matrix, other, statements)
-                    if fan_out is not None:
-                        level = _call(ffuncs.max, level_costs[other], Literal(1))
-                        filters.append(_call(ffuncs.truediv, fan_out, level))
-            if not filters:
-                filters = [self._extent(idx)]
-            level_costs[idx] = _fold(ffuncs.min, filters)
-        paid = list(level_costs.values())
-        return _fold(ffuncs.mul, paid) if paid else Literal(1)
+            costs = [
+                self._access_cost(access, idx, order, cost_per_level, statements)
+                for access in accesses
+                if idx in access.idxs
+            ]
+            cost_per_level.append(_fold(ffuncs.min, costs))
+        if not cost_per_level:
+            return Literal(1)
+        return _fold(ffuncs.mul, cost_per_level)
 
-    def _extent(self, idx: Index) -> Expression:
-        """The extent of idx, read from the first tensor of the statement
-        accessed with it."""
-        access = next(
-            a for a in expression_accesses(self.statement.arg) if idx in a.idxs
-        )
-        return _call(size, access.tns, Literal(access.idxs.index(idx)))
-
-    def _filter_cost(self, operand: Expression, statements: list[Node]) -> Expression:
-        """The entries operand, a vector over one index, lets through: the
-        stored entries of the vector it reads if that vector is sparse and
-        operand is nonzero only there, and the extent of the vector
-        otherwise."""
-        if operand in self.filter_costs:
-            return self.filter_costs[operand]
-        (idx,) = expression_idxs(operand)
-        vectors = [a for a in expression_accesses(operand) if a.idxs]
-        fill = operand_fill(operand, self.formats)
-        through_stored = fill is not None and is_annihilator(self.g.ftype, fill)
-        cost: Expression = self._extent(idx)
-        if len(vectors) == 1:
-            (vector,) = vectors
-            dense = level_names(self.formats[vector.tns]) == ("Dense",)
-            if through_stored and not dense:
-                cost = self._stored(vector.tns, statements)
-            else:
-                cost = _call(size, vector.tns, Literal(0))
-        self.filter_costs[operand] = cost
-        return cost
+    def _access_cost(
+        self,
+        access: Access,
+        idx: Index,
+        order: tuple[Index, ...],
+        cost_per_level: list[Expression],
+        statements: list[Node],
+    ) -> Expression:
+        """The size of the dimension of access idx reads, with access in the
+        orientation order reads it. cost_per_level holds the costs of the
+        levels of order above idx."""
+        fmt = self.formats[access.tns]
+        if len(access.idxs) == 1:
+            if level_names(fmt) == ("Dense",):
+                return _call(size, access.tns, Literal(0))
+            return self._stored(access.tns, statements)
+        oriented, idxs = access.tns, access.idxs
+        a, b = access.idxs
+        if access.tns in self.transposes and order.index(b) < order.index(a):
+            oriented, idxs = self.transposes[access.tns], (b, a)
+        # TODO: We assume sparse x dense is not an option
+        if idxs[0] == idx:
+            return _call(size, oriented, Literal(0))
+        # The degree sum counts the entries of both levels of the matrix, but
+        # the cost of the level of its dense rows is already counted, so the
+        # sum is divided by that cost to cost this level per row visited.
+        if is_dense_sparse_list(fmt):
+            above = cost_per_level[order.index(idxs[0])]
+            visited = _call(ffuncs.max, above, Literal(1))
+            degree_sum = self._degree_sum(oriented, access.tns, idxs[0], statements)
+            return _call(ffuncs.truediv, degree_sum, visited)
+        return _call(size, oriented, Literal(1))
 
     def _stored(self, tns: Alias, statements: list[Node]) -> Access:
-        """The stored entries of tns, counted into a fresh scalar."""
-        count = Alias(gensym(f"{tns.name}_stored"))
-        self.formats[count] = COUNT_FORMAT
-        statements.append(CustomKernelCall(count, Literal("stored"), (tns,)))
-        return _scalar(count)
-
-    def _fan_out(
-        self, matrix: Access, above: Index, statements: list[Node]
-    ) -> Expression | None:
-        """The entries of the rows of matrix, oriented with above outermost,
-        which the filters on above let through, or None for a dense matrix,
-        whose rows hold every entry."""
-        if not is_dense_sparse_list(self.formats[matrix.tns]):
-            return None
-        key = (matrix.tns, above)
-        if key in self.fan_outs:
-            return self.fan_outs[key]
-        oriented = matrix.tns
-        if matrix.idxs[0] != above:
-            oriented = self.transposes[matrix.tns]
-        filters = self.filters[above]
-        if not filters:
-            fan_out = self._stored(oriented, statements)
-        else:
-            degrees = self._degrees(oriented, statements)
-            fan_out = self._degree_sum(degrees, above, filters, statements)
-        self.fan_outs[key] = fan_out
-        return fan_out
+        """The stored entries of tns, counted into a fresh scalar once."""
+        if tns not in self.stored:
+            count = Alias(gensym(f"{tns.name}_stored"))
+            self.formats[count] = COUNT_FORMAT
+            statements.append(CustomKernelCall(count, Literal("stored"), (tns,)))
+            self.stored[tns] = _scalar(count)
+        return self.stored[tns]
 
     def _degrees(self, matrix: Alias, statements: list[Node]) -> Alias:
-        """The out degrees of matrix, computed by a custom kernel."""
+        """The out degrees of matrix, computed by a custom kernel once."""
         if matrix not in self.degrees:
             degrees = Alias(gensym(f"{matrix.name}_degree"))
             self.formats[degrees] = OUT_DEGREE_FORMAT
@@ -360,23 +335,32 @@ class InsertPushPullTraversal(Pass[Function]):
         return self.degrees[matrix]
 
     def _degree_sum(
-        self,
-        degrees: Alias,
-        idx: Index,
-        filters: list[Expression],
-        statements: list[Node],
+        self, matrix: Alias, source: Alias, row: Index, statements: list[Node]
     ) -> Access:
-        """Sum the degrees of the rows idx visits where every filter on idx is
-        nonzero into a fresh scalar."""
-        types = {alias: fmt.element_type for alias, fmt in self.formats.items()}
-        conditions: list[Expression] = []
-        for operand in filters:
-            zero = np_dtype(element_type(operand, types)).type(0).item()
-            conditions.append(_call(ffuncs.ne, operand, Literal(zero)))
-        total = Alias(gensym("push_pull_fan_out"))
-        self.formats[total] = COUNT_FORMAT
-        degree = Access(degrees, (idx,))
-        condition = _fold(ffuncs.logical_and, conditions)
-        visited = _call(ffuncs.where, condition, degree, Literal(0))
-        statements.append(Einsum(Literal(ffuncs.add), total, (), visited))
-        return _scalar(total)
+        """The out degrees of the rows of matrix, source or its transpose,
+        which every filter on row lets through, summed into a fresh float
+        scalar. A filter lets a row through where it is not the annihilator
+        of g. The stored entries of source if no filter reads row, or the
+        semiring of the statement is unknown."""
+        key = (matrix, row)
+        if key in self.degree_sums:
+            return self.degree_sums[key]
+        f, g = self.statement.op.val, self.statement.arg.op.val
+        annihilator, _ = SEMIRINGS.get((f, g), (None, None))
+        conditions = [
+            _call(ffuncs.ne, operand, Literal(annihilator))
+            for operand in flatten_operands(self.statement.arg)
+            if expression_idxs(operand) == (row,)
+        ]
+        if annihilator is None or not conditions:
+            total = self._stored(source, statements)
+        else:
+            alias = Alias(gensym("push_pull_degree_sum"))
+            self.formats[alias] = DEGREE_SUM_FORMAT
+            degree = Access(self._degrees(matrix, statements), (row,))
+            condition = _fold(ffuncs.logical_and, conditions)
+            visited = _call(ffuncs.where, condition, degree, Literal(0.0))
+            statements.append(Einsum(Literal(ffuncs.add), alias, (), visited))
+            total = _scalar(alias)
+        self.degree_sums[key] = total
+        return total
