@@ -10,7 +10,7 @@ import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.algorithms.bellman_ford import (
-    bellman_ford_manual_active_set_prgm,
+    bellman_ford_manual_opt_prgm,
     bellman_ford_prgm,
 )
 from glam.executor import GlamExecutor
@@ -66,8 +66,8 @@ def bellman_ford_standard_opt(G, source):
 
 
 def bellman_ford_activeset_pass(G, source):
-    """Run the GLAM program the active set pass produces for Bellman-Ford."""
-    executor = GlamExecutor(bellman_ford_manual_active_set_prgm)
+    """Run the GLAM program the optimize pipeline produces for Bellman-Ford."""
+    executor = GlamExecutor(bellman_ford_manual_opt_prgm)
     return executor({"G": [G], "source": [scalar(source)]})
 
 
@@ -215,9 +215,9 @@ def run_benchmark(kernel_dump_dir=None):
         kernel_dump_dir=dump_dir("standard_opt"),
     )
     arr_glam_pass, mean_pass = benchmark_variant(
-        "Active set pass output",
+        "Optimize pipeline output",
         bellman_ford_activeset_pass,
-        bellman_ford_manual_active_set_prgm,
+        bellman_ford_manual_opt_prgm,
         G,
         (source,),
         kernel_dump_dir=dump_dir("activeset_pass"),
