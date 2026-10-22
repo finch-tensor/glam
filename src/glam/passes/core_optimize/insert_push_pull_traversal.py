@@ -22,14 +22,20 @@ costs the least of the sizes of the tensors its index reads:
 
     1. a dense vector costs its extent, and a sparse one its stored entries,
     2. a matrix, in the orientation the order reads it, costs its rows on
-       its first dimension, and on its second its columns when dense, or its
-       stored entries per row when Dense(SparseList).
+       its first dimension, and on its second its columns when dense, or,
+       when Dense(SparseList), the out degrees of the rows the filters on
+       its row index let through, summed over its rows.
+
+The out degrees of the rows the filters let through, rather than the stored
+entries of the whole matrix, better approximate the work at hubs: a filter
+which lets a few rows of high degree through costs their many entries, and
+one which lets many rows of low degree through costs their few.
 
 The reductions after the last written index short circuit, so they are free.
 
-This is an approximation. Dense vectors cost their extent, which
-overestimates the entries they let through, and a sparse row costs the
-average row of its matrix.
+A filter lets a row through where it is not the annihilator of g. This is an
+approximation. Dense vectors cost their extent, which overestimates the
+entries they let through.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the transposes and counts
@@ -64,19 +70,24 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.formats import fiber_ftype, level_names
-from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
+from ...ir.semirings import SEMIRINGS
+from ..core_analyze.push_pull_analysis import PushPullAnalysisPass, flatten_operands
 from ..core_normalize.scalar_expr_hoisting import INIT_ARG_ALIAS_PREFIX
 from ..passes import Pass, GlamPassContext
 from ..utils import (
     expression_accesses,
+    expression_idxs,
     is_dense_sparse_list,
     scalar_format,
     substitute,
 )
 from .loop_ordering import LOOP_ORDER
 
-# The format of the counts the stored kernel returns.
+# The formats of the counts the custom kernels return.
 COUNT_FORMAT = fiber_ftype((), np.int64(0))
+OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
+# A float, so that dividing it by the rows of a matrix is not rounded.
+DEGREE_SUM_FORMAT = fiber_ftype((), np.float64(0.0))
 
 
 def _define_extent(
@@ -198,6 +209,8 @@ class InsertPushPullTraversal(Pass[Function]):
         self.statement = statement
         self.transposes: dict[Alias, Alias] = {}
         self.stored: dict[Alias, Access] = {}
+        self.degrees: dict[Alias, Alias] = {}
+        self.degree_sums: dict[tuple[Alias, Index], Access] = {}
         for matrix in free:
             if matrix.tns not in self.transposes:
                 created, self.transposes[matrix.tns] = transpose(matrix, self.formats)
@@ -254,7 +267,7 @@ class InsertPushPullTraversal(Pass[Function]):
         accesses = [
             a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
         ]
-        paid: list[Expression] = []
+        cost_per_level: list[Expression] = []
         for idx in order:
             if idx in free_idxs:
                 break
@@ -263,8 +276,10 @@ class InsertPushPullTraversal(Pass[Function]):
                 for access in accesses
                 if idx in access.idxs
             ]
-            paid.append(_fold(ffuncs.min, costs))
-        return _fold(ffuncs.mul, paid) if paid else Literal(1)
+            cost_per_level.append(_fold(ffuncs.min, costs))
+        if not cost_per_level:
+            return Literal(1)
+        return _fold(ffuncs.mul, cost_per_level)
 
     def _access_cost(
         self,
@@ -287,9 +302,13 @@ class InsertPushPullTraversal(Pass[Function]):
         # TODO: We assume sparse x dense is not an option
         if idxs[0] == idx:
             return _call(size, oriented, Literal(0))
+        # The degree sum counts the entries of both levels of the matrix, but
+        # the cost of the level of its dense rows is already counted, so the
+        # sum is divided by the rows to cost this level per row.
         if is_dense_sparse_list(fmt):
-            rows = _call(ffuncs.max, _call(size, oriented, Literal(0)), Literal(1))
-            return _call(ffuncs.truediv, self._stored(access.tns, statements), rows)
+            rows =_call(ffuncs.max, _call(size, oriented, Literal(0)), Literal(1))
+            degree_sum = self._degree_sum(oriented, access.tns, idxs[0], statements)
+            return _call(ffuncs.truediv, degree_sum, rows)
         return _call(size, oriented, Literal(1))
 
     def _stored(self, tns: Alias, statements: list[Node]) -> Access:
@@ -300,3 +319,44 @@ class InsertPushPullTraversal(Pass[Function]):
             statements.append(CustomKernelCall(count, Literal("stored"), (tns,)))
             self.stored[tns] = _scalar(count)
         return self.stored[tns]
+
+    def _degrees(self, matrix: Alias, statements: list[Node]) -> Alias:
+        """The out degrees of matrix, computed by a custom kernel once."""
+        if matrix not in self.degrees:
+            degrees = Alias(gensym(f"{matrix.name}_degree"))
+            self.formats[degrees] = OUT_DEGREE_FORMAT
+            call = CustomKernelCall(degrees, Literal("out_degree"), (matrix,))
+            statements.append(call)
+            self.degrees[matrix] = degrees
+        return self.degrees[matrix]
+
+    def _degree_sum(
+        self, matrix: Alias, source: Alias, row: Index, statements: list[Node]
+    ) -> Access:
+        """The out degrees of the rows of matrix, source or its transpose,
+        which every filter on row lets through, summed into a fresh float
+        scalar. A filter lets a row through where it is not the annihilator
+        of g. The stored entries of source if no filter reads row, or the
+        semiring of the statement is unknown."""
+        key = (matrix, row)
+        if key in self.degree_sums:
+            return self.degree_sums[key]
+        f, g = self.statement.op.val, self.statement.arg.op.val
+        annihilator, _ = SEMIRINGS.get((f, g), (None, None))
+        conditions = [
+            _call(ffuncs.ne, operand, Literal(annihilator))
+            for operand in flatten_operands(self.statement.arg)
+            if expression_idxs(operand) == (row,)
+        ]
+        if annihilator is None or not conditions:
+            total = self._stored(source, statements)
+        else:
+            alias = Alias(gensym("push_pull_degree_sum"))
+            self.formats[alias] = DEGREE_SUM_FORMAT
+            degree = Access(self._degrees(matrix, statements), (row,))
+            condition = _fold(ffuncs.logical_and, conditions)
+            visited = _call(ffuncs.where, condition, degree, Literal(0.0))
+            statements.append(Einsum(Literal(ffuncs.add), alias, (), visited))
+            total = _scalar(alias)
+        self.degree_sums[key] = total
+        return total

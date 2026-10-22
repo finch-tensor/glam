@@ -26,6 +26,7 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from glam.passes.core_optimize.insert_push_pull_traversal import (
+    DEGREE_SUM_FORMAT,
     InsertPushPullTraversal,
     free_levels,
     einsum_variant_for_order,
@@ -150,26 +151,35 @@ def _pull_cost(bodies):
     return _min(_sizes(g_t.tns, Literal(0)), _sizes(visited, Literal(0)))
 
 
-def test_bfs_costs_levels_by_the_sizes_of_the_tensors_they_read():
-    function, _ = _rewritten(bfs_prgm)
+def test_bfs_costs_the_rows_of_g_by_the_out_degrees_of_the_frontier():
+    function, context = _rewritten(bfs_prgm)
     bodies = _loop(function).bodies
-    assert _defining(bodies, "#G_degree") == []
-    assert _defining(bodies, "#push_pull_fan_out") == []
     (frontier_stored,) = _defining(bodies, "#frontier_stored")
     assert frontier_stored == CustomKernelCall(
         frontier_stored.tns, Literal("stored"), (frontier,)
     )
-    (g_stored,) = _defining(bodies, "#G_stored")
-    assert g_stored == CustomKernelCall(g_stored.tns, Literal("stored"), (G,))
+    (degree,) = _defining(bodies, "#G_degree")
+    assert degree == CustomKernelCall(degree.tns, Literal("out_degree"), (G,))
+    # The out degrees of the rows of G the frontier visits, as a float.
+    (degree_sum,) = _defining(bodies, "#push_pull_degree_sum")
+    assert context.formats[degree_sum.tns] == DEGREE_SUM_FORMAT
+    assert degree_sum.arg == Call(
+        Literal(ffuncs.where),
+        (
+            Call(Literal(ffuncs.ne), (Access(frontier, (i,)), Literal(False))),
+            Access(degree.tns, (i,)),
+            Literal(0.0),
+        ),
+    )
     pull, push = _defining(bodies, "#push_pull_cost")
     assert pull.arg == _pull_cost(bodies)
     # Pushing visits the fewer of the frontier and the rows of G, then the
-    # fewer of the stored entries per row of G and the vertices.
+    # fewer of the out degrees of the frontier per row of G and the vertices.
     rows = _sizes(G, Literal(0))
     per_row = Call(
         Literal(ffuncs.truediv),
         (
-            Access(g_stored.tns, ()),
+            Access(degree_sum.tns, ()),
             Call(Literal(ffuncs.max), (rows, Literal(1))),
         ),
     )
@@ -180,6 +190,16 @@ def test_bfs_costs_levels_by_the_sizes_of_the_tensors_they_read():
             _min(per_row, _sizes(visited, Literal(0))),
         ),
     )
+
+
+def test_rows_no_filter_lets_through_cost_every_stored_entry():
+    # Nothing filters j, so the sparse k of H costs its stored entries per
+    # row in every order which visits j before k.
+    function, _ = _rewritten(_matrix_program("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
+    bodies = _loop(function).bodies
+    (h_stored,) = _defining(bodies, "#H_stored")
+    assert h_stored == CustomKernelCall(h_stored.tns, Literal("stored"), (H,))
+    assert _defining(bodies, "#H_degree") == []
 
 
 def test_bfs_branches_to_the_cheaper_variant():
