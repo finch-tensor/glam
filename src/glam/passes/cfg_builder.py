@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from finch.algebra import TensorFType
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
 from ..ir.core_nodes import (
@@ -13,6 +12,7 @@ from ..ir.core_nodes import (
     Body,
     Break,
     Continue,
+    CustomKernelCall,
     Einsum,
     Function,
     IfElse,
@@ -23,7 +23,6 @@ from ..ir.core_nodes import (
     Return,
     While,
 )
-from .utils import is_eager_transpose
 
 
 @dataclass(frozen=True)
@@ -60,9 +59,6 @@ class StructuredCFG(ControlFlowGraph):
         self.regions: dict[str, LoopRegion | BranchRegion] = {}
         # The ids of the blocks which end with a break, continue or return.
         self.jumps: set[str] = set()
-        # The ids of the blocks which hold a transpose, which is computed
-        # outside of Finch kernels.
-        self.transposes: set[str] = set()
 
     def map_blocks(self, f: Callable[[BasicBlock], list]) -> StructuredCFG:
         """A CFG with the blocks, edges and regions of this one, whose blocks
@@ -74,7 +70,6 @@ class StructuredCFG(ControlFlowGraph):
         mapped.args = self.args
         mapped.regions = dict(self.regions)
         mapped.jumps = set(self.jumps)
-        mapped.transposes = set(self.transposes)
         mapped.blocks = {block_id: BasicBlock(block_id) for block_id in self.blocks}
         for block in self.blocks.values():
             mapped_block = mapped.blocks[block.id]
@@ -119,14 +114,14 @@ class StructuredCFG(ControlFlowGraph):
         """Whether block is a run of Einsums and index assignments which is
         compiled to one kernel.
 
-        The builder puts initializations, transposes, conditions and
+        The builder puts initializations, custom kernel calls, conditions and
         terminators in blocks of their own, so a block whose first statement
         is an Einsum or an index assignment holds only those, and is a kernel
-        block unless it holds a transpose.
+        block.
         """
         match block.statements:
             case [Einsum() | IndexAssign(), *_]:
-                return block.id not in self.transposes
+                return True
             case _:
                 return False
 
@@ -151,11 +146,9 @@ class StructuredCFG(ControlFlowGraph):
 
 
 class CoreCFGBuilder:
-    """Build a control-flow graph from a Glam IR function, given the format
-    of each alias, which tells which Einsums are transposes."""
+    """Build a control-flow graph from a Glam IR function."""
 
-    def __init__(self, formats: Mapping[Alias, TensorFType]) -> None:
-        self.formats = formats
+    def __init__(self) -> None:
         self.cfg = StructuredCFG()
         self.current_block: BasicBlock | None = self.cfg.entry_block
 
@@ -278,10 +271,8 @@ class CoreCFGBuilder:
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, continue_block, return_block)
-            case Allocation():
+            case Allocation() | CustomKernelCall():
                 self._emit_isolated(node)
-            case Einsum() if is_eager_transpose(node, self.formats):
-                self.cfg.transposes.add(self._emit_isolated(node).id)
             case Einsum() | IndexAssign():
                 self._emit(node)
             case Return():
@@ -300,12 +291,9 @@ class CoreCFGBuilder:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
     @staticmethod
-    def build(
-        function: Function, formats: Mapping[Alias, TensorFType]
-    ) -> StructuredCFG:
-        """Build a control-flow graph for a Glam IR function, given the
-        format of each alias."""
-        builder = CoreCFGBuilder(formats)
+    def build(function: Function) -> StructuredCFG:
+        """Build a control-flow graph for a Glam IR function."""
+        builder = CoreCFGBuilder()
         cfg = builder.cfg
         cfg.name = function.name
         cfg.args = function.args

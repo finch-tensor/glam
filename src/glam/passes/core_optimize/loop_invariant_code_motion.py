@@ -1,5 +1,5 @@
-"""Move tensor creations and transposes out of the loops they do not depend
-on, e.g. the allocation of the fresh alias of RemoveReadWriteOverlapPass in
+"""Move tensor creations, transposes and custom kernel calls out of the loops
+they do not depend on, e.g. the allocation of the fresh alias of RemoveReadWriteOverlapPass in
 
     while cond
         D' = Tensor(size(D, 0))
@@ -19,7 +19,7 @@ and the transpose InsertPushPullTraversal adds to a branch of a loop in
 
     while cond
         if c[]
-            G_T[j, i] = G[i, j]
+            G_T = transpose(G)
             F'[j] or= F[i] and G_T[j, i]
         ...
 
@@ -37,17 +37,19 @@ An allocation of T in a loop is moved right before the loop when
     3. no later iteration reads the created value: either nothing reads it,
        or the allocation is the only statement of the loop which writes T.
 
-A transpose T[idxs] = S[permuted idxs] in a loop is moved right before the
-loop when
+A transpose T[idxs] = S[permuted idxs] or a custom kernel call T = f(S...)
+in a loop is moved right before the loop when
 
-    1. the loop does not define S,
+    1. the loop does not define any S,
     2. it is the only statement of the loop which defines T, so T is created
        outside the loop, and
     3. T is not live on entry to the loop.
 
-Transposes have no side effects, so one may move out of a branch. Statements
-are moved one loop at a time until none moves, so they move out of nested
-loops too, and a transpose moves once the allocation of what it writes has.
+Transposes and custom kernel calls have no side effects, so one may move
+out of a branch.
+Statements are moved one loop at a time until none moves, so they move out of
+nested loops too, and a transpose moves once the allocation of what it writes
+has.
 """
 
 from __future__ import annotations
@@ -64,6 +66,7 @@ from ...ir.core_nodes import (
     Allocation,
     Body,
     Call,
+    CustomKernelCall,
     Einsum,
     Expression,
     Function,
@@ -156,6 +159,18 @@ def is_transpose(statement: Node) -> bool:
             return False
 
 
+def _invariant_sources(statement: Node) -> tuple[Alias, ...] | None:
+    """The tensors a transpose or custom kernel call reads, or None for the
+    other statements."""
+    match statement:
+        case Einsum(_, _, _, Access(source, _)) if is_transpose(statement):
+            return (source,)
+        case CustomKernelCall(_, _, args):
+            return args
+        case _:
+            return None
+
+
 def _preheader(loop: Loop) -> BasicBlock:
     """The block the loop is entered from."""
     (preheader,) = (
@@ -184,8 +199,8 @@ def move_to_preheaders(
 
 
 class LoopInvariantCodeMotion(Pass[Function]):
-    """Pass that moves tensor creations and transposes out of the loops they
-    do not depend on."""
+    """Pass that moves tensor creations, transposes and custom kernel calls
+    out of the loops they do not depend on."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         while True:
@@ -229,9 +244,11 @@ class LoopInvariantCodeMotion(Pass[Function]):
                         hoisted.setdefault(_preheader(loop).id, []).extend(
                             (*moved, statement)
                         )
-                    case Einsum(_, tns, _, Access(source, _)) if is_transpose(statement):
+                    case Einsum(_, tns, _, _) | CustomKernelCall(tns, _, _) if (
+                        sources := _invariant_sources(statement)
+                    ) is not None:
                         if (
-                            source not in definitions
+                            not set(sources) & set(definitions)
                             and definitions.count(tns) == 1
                             and tns not in live_in
                         ):

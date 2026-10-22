@@ -39,6 +39,10 @@ attribute_getters = {
     "size": size,
 }
 
+# Custom kernel getters bind a whole tensor to an attribute of the tensor
+# passed to them, which a custom kernel computes outside of Finch kernels.
+custom_kernel_getters = frozenset({"transpose", "out_degree", "stored"})
+
 lark_parser = Lark(
     """
     %import common.CNAME
@@ -53,13 +57,14 @@ lark_parser = Lark(
     func_args: (TNS ",")* TNS?
     program: statement*
     block: statement*
-    statement: while | if_else | break | continue | return | create | index_assign | einsum
+    statement: while | if_else | break | continue | return | create | custom_call | index_assign | einsum
     while: WHILE expr block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
     continue: CONTINUE
     return: RETURN TNS
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
+    custom_call: TNS "=" FUNC_NAME "(" TNS ")"
     index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
@@ -277,6 +282,11 @@ class GlamParser:
                     levels, fill = (), self._parse_fill(fill_tree)
                 case _:
                     raise SyntaxError(f"Expected a format but got {decl}")
+            if len(levels) > 2:
+                raise SemanticError(
+                    f"{tns.value} has {len(levels)} dimensions, but only scalars,"
+                    " vectors and matrices are supported"
+                )
             if tns.value in self.formats:
                 raise SemanticError(f"{tns.value} has more than one format")
             self.formats[tns.value] = fiber_ftype(levels, fill)
@@ -526,6 +536,23 @@ class GlamParser:
                 shape = tuple(self._parse_scalar_expr(arg) for arg in args)
                 self.defined.add(tns.value)
                 return glm.Allocation(glm.Alias(tns.value), shape)
+
+            case Tree("custom_call", [tns, function, arg]):
+                if function.value not in custom_kernel_getters:
+                    raise SemanticError(
+                        f"{function.value} is not a custom kernel getter"
+                    )
+                if tns.value in self.arguments:
+                    raise SemanticError(f"Cannot recreate argument {tns.value}")
+                if tns.value not in self.formats:
+                    raise SemanticError(f"{tns.value} has no format")
+                self.get_ndim(arg, function.value)
+                self.defined.add(tns.value)
+                return glm.CustomKernelCall(
+                    glm.Alias(tns.value),
+                    glm.Literal(function.value),
+                    (glm.Alias(arg.value),),
+                )
 
             case Tree("index_assign", [tns, *idxs, val]):
                 self._check_arity(tns, idxs, "index assignment")

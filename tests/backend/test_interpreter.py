@@ -7,7 +7,7 @@ import pytest
 from finch.algebra import StaticFill
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
-from glam.interpreter import GlamInterpreter
+from glam.backend.interpreter import GlamInterpreter
 from glam.ir.assembly_nodes import (
     Break,
     Continue,

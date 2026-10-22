@@ -6,6 +6,7 @@ from ...ir.core_nodes import (
     Access,
     Alias,
     Call,
+    CustomKernelCall,
     Einsum,
     Expression,
     Function,
@@ -47,7 +48,7 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return {tns} | {
                 variable for arg in (*idxs, val) for variable in get_variables_in_expr(arg)
             }
-        case Return(args):
+        case Return(args) | CustomKernelCall(_, _, args):
             return set(args)
         case Expression():
             return get_variables_in_expr(statement)
@@ -58,7 +59,12 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
 def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases defined by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, _) | Allocation(tns, _) | IndexAssign(tns, _, _):
+        case (
+            Einsum(_, tns, _, _)
+            | Allocation(tns, _)
+            | IndexAssign(tns, _, _)
+            | CustomKernelCall(tns, _, _)
+        ):
             return {tns}
         case _:
             return set()

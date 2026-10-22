@@ -290,6 +290,28 @@ class Allocation(Tree):
     def children(self):
         return [self.tns, *self.args]
 
+# This isnt really a part of the IR its possible to lower 
+# regular einsums to this but we use this for simplicity
+@dataclass(eq=True, frozen=True)
+class CustomKernelCall(Tree):
+    """Bind tns to the result of the custom kernel name called on the tensors
+    args, which runs outside of Finch kernels."""
+
+    tns: Alias
+    name: Literal
+    args: tuple[Alias, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        tns = cast(Alias, children[0])
+        name = cast(Literal, children[1])
+        args = cast(tuple[Alias, ...], children[2:])
+        return cls(tns, name, tuple(args))
+
+    @property
+    def children(self):
+        return [self.tns, self.name, *self.args]
+
 
 @dataclass(eq=True, frozen=True)
 class IndexAssign(Tree):
@@ -381,6 +403,12 @@ class CorePrinterContext:
             case Allocation(tns, args):
                 self.exec(
                     f"{feed}{self(tns)} = Tensor({', '.join(self(arg) for arg in args)})"
+                )
+                return None
+            case CustomKernelCall(tns, name, args):
+                self.exec(
+                    f"{feed}{self(tns)} = {name.val}"
+                    f"({', '.join(self(arg) for arg in args)})"
                 )
                 return None
             case IndexAssign(tns, idxs, val):

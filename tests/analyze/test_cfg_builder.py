@@ -35,7 +35,7 @@ def test_cfg_builder_models_control_flow():
         """
     )
 
-    cfg = CoreCFGBuilder.build(function, formats)
+    cfg = CoreCFGBuilder.build(function)
 
     assert len(cfg.entry_block.successors) == 1
     assert cfg.exit_block.predecessors
@@ -88,7 +88,7 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         """
     )
 
-    cfg = CoreCFGBuilder.build(function, formats)
+    cfg = CoreCFGBuilder.build(function)
     isolated = [
         block
         for block in cfg.blocks.values()
@@ -115,9 +115,9 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
     assert cfg.is_kernel_block(assign_block)
 
 
-def _kernel_blocks(function, formats):
+def _kernel_blocks(function):
     """The statements of each kernel block of function, in reverse postorder."""
-    cfg = CoreCFGBuilder.build(function, formats)
+    cfg = CoreCFGBuilder.build(function)
     return [
         block.statements
         for block in cfg.reverse_postorder()
@@ -144,7 +144,7 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
     )
 
     _, _, define_c, define_d, _ = function.body.bodies
-    assert _kernel_blocks(function, formats) == [[define_c, define_d]]
+    assert _kernel_blocks(function) == [[define_c, define_d]]
 
 
 def test_initializations_are_not_in_kernel_blocks():
@@ -162,7 +162,7 @@ def test_initializations_are_not_in_kernel_blocks():
     )
 
     _, result, _ = function.body.bodies
-    assert _kernel_blocks(function, formats) == [[result]]
+    assert _kernel_blocks(function) == [[result]]
 
 
 def test_control_flow_splits_kernel_blocks():
@@ -190,7 +190,7 @@ def test_control_flow_splits_kernel_blocks():
     init, loop, _ = function.body.bodies
     (branch,) = loop.bodies
     increment, _ = branch.if_bodies
-    assert _kernel_blocks(function, formats) == [[init], [increment]]
+    assert _kernel_blocks(function) == [[init], [increment]]
 
 
 def test_rebuilding_the_program_from_its_cfg_gives_the_program():
@@ -221,7 +221,7 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
         """
     )
 
-    cfg = CoreCFGBuilder.build(function, formats)
+    cfg = CoreCFGBuilder.build(function)
     rebuilt = Function(cfg.name, cfg.args, Body(cfg.rebuild()))
 
     assert rebuilt == function
@@ -234,11 +234,11 @@ H: Tensor(Dense(SparseList(Element(1.0))))
 """
 
 
-def test_transposes_are_in_blocks_of_their_own():
-    function, formats = GlamParser().parse_glam(
+def test_custom_kernel_calls_are_in_blocks_of_their_own():
+    function, _ = GlamParser().parse_glam(
         """
-        function f(G, G_T, H)
-            G_T[i, j] = G[j, i]
+        function f(G, H)
+            G_T = transpose(G)
             H[i, j] = G_T[i, j] * 2.0
             return H
         end
@@ -247,20 +247,20 @@ def test_transposes_are_in_blocks_of_their_own():
     )
     transpose, scale, _ = function.body.bodies
 
-    cfg = CoreCFGBuilder.build(function, formats)
+    cfg = CoreCFGBuilder.build(function)
     (transpose_block,) = [
         block for block in cfg.blocks.values() if transpose in block.statements
     ]
     assert transpose_block.statements == [transpose]
     assert not cfg.is_kernel_block(transpose_block)
-    assert _kernel_blocks(function, formats) == [[scale]]
+    assert _kernel_blocks(function) == [[scale]]
 
 
-def test_other_copies_are_in_kernel_blocks():
-    function, formats = GlamParser().parse_glam(
+def test_copies_are_in_kernel_blocks():
+    function, _ = GlamParser().parse_glam(
         """
         function f(G, G_T, H, D, D_T)
-            G_T[i, j] = G[i, j]
+            G_T[i, j] = G[j, i]
             H[i, j] = G[j, i]
             D_T[i, j] = D[j, i]
             return G_T
@@ -270,8 +270,8 @@ def test_other_copies_are_in_kernel_blocks():
         """
         + TRANSPOSE_FORMATS
     )
-    copy, between_formats, dense, _ = function.body.bodies
+    transpose, between_formats, dense, _ = function.body.bodies
 
-    # A copy in storage order, a transpose between formats, and a transpose
-    # of a format transposed by Finch are all compiled to kernels.
-    assert _kernel_blocks(function, formats) == [[copy, between_formats, dense]]
+    # Only custom kernel calls are computed outside of kernels, so copies are
+    # compiled to kernels whatever their formats.
+    assert _kernel_blocks(function) == [[transpose, between_formats, dense]]

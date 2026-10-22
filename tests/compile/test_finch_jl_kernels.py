@@ -4,7 +4,7 @@ from finch.algebra import DynamicFill, ffuncs
 
 from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.compile.notation_lowerer import NotationLowerer
-from glam.interpreter import GlamInterpreter
+from glam.backend.interpreter import GlamInterpreter
 from glam.ir.core_nodes import (
     Access,
     Alias,
@@ -37,7 +37,7 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
     argument = finch.asarray(np.array([1.0, 2.0])).with_fill(DynamicFill(0.0))
     program = Function(Literal("f"), (A,), Body((*block, Return((B,)))))
     ftypes = {A: argument.ftype, B: fiber_ftype(("Dense",), np.float64(0.0))}
-    cfg = CoreCFGBuilder.build(program, ftypes)
+    cfg = CoreCFGBuilder.build(program)
     (block_id,) = (
         cfg_block.id
         for cfg_block in cfg.blocks.values()

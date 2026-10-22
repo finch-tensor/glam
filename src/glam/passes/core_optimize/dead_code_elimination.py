@@ -18,6 +18,7 @@ from collections.abc import Set
 from ...ir.core_nodes import (
     Alias,
     Body,
+    CustomKernelCall,
     Einsum,
     Function,
     IndexAssign,
@@ -39,7 +40,7 @@ def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list
     kept = []
     for statement in reversed(statements):
         if (
-            isinstance(statement, Einsum | IndexAssign | Allocation)
+            isinstance(statement, Einsum | IndexAssign | Allocation | CustomKernelCall)
             and statement.tns not in live
         ):
             continue

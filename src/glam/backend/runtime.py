@@ -12,16 +12,23 @@ from finch.compile_jl.julia import jl
 JL_RUNTIME = DefaultFinchJLRuntime()
 
 # The Julia kernels run outside of Finch kernels.
-JULIA_KERNELS = Path(__file__).with_name("julia_kernels.jl")
+JULIA_KERNELS_DIR = Path(__file__).with_name("kernels")
+TRANSPOSE_KERNELS = JULIA_KERNELS_DIR / "transpose.jl"
+OUT_DEGREE_KERNELS = JULIA_KERNELS_DIR / "out_degree.jl"
+STORED_KERNELS = JULIA_KERNELS_DIR / "stored.jl"
+BUFFER_KERNELS = JULIA_KERNELS_DIR / "buffers.jl"
+CUSTOM_KERNEL_FILES = (TRANSPOSE_KERNELS, OUT_DEGREE_KERNELS, STORED_KERNELS)
+JULIA_KERNELS = (*CUSTOM_KERNEL_FILES, BUFFER_KERNELS)
 
 
 @cache
-def _julia_kernels() -> Any:
-    """The module the Julia kernels are loaded into, loaded once."""
-    jl.include(str(JULIA_KERNELS))
+def _custom_kernels() -> Any:
+    """The module the custom kernels are loaded into, loaded once."""
+    for path in CUSTOM_KERNEL_FILES:
+        jl.include(str(path))
     return jl
 
 
-def transpose(tns: Any) -> Any:
-    """The transpose of the Julia Dense(SparseList) matrix tns."""
-    return _julia_kernels().glam_transpose(tns)
+def call_custom_kernel(name: str, *args: Any) -> Any:
+    """The result of the custom kernel name called on the Julia tensors args."""
+    return _custom_kernels().seval(name)(*args)

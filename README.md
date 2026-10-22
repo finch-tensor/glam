@@ -80,6 +80,20 @@ Expressions may call two kinds of functions.
    D = Tensor(size(G, 0) + 1)
    ```
 
+3. **Custom kernel getters** bind a whole tensor to an attribute of another,
+   computed outside of Finch kernels. Each is a statement of its own.
+
+   ```
+   G_T = transpose(G)       # G is Dense(SparseList), and G_T has its format
+   d = out_degree(G)        # G is Dense(SparseList), and d is Tensor(Dense(Element(0)))
+   c = stored(X)            # the entries X stores, and c is Scalar(0)
+   ```
+
+   `transpose` returns the transpose the caller provided for `G`, if any,
+   instead of computing it (see [Running programs](#running-programs)).
+   `stored` counts the entries of the innermost level of `X`: all of them for
+   a dense level, and the occupied ones for a sparse level.
+
 ### Einsum statements
 
 Each einsum statement is one of three kinds, decided by its assignment
@@ -132,6 +146,56 @@ The `NORMALIZATION_PIPELINE` is responsible for normalizing the GLAM program.
 Every tensor it introduces is created, and the format of every tensor and
 scalar it introduces is added to the function's formats.
 
+## Running programs
+
+`GlamExecutor` compiles a program once, ahead of its calls, and is called with
+a dict from the name of each argument to a list of its tensors:
+
+```python
+from glam.executor import GlamExecutor
+from glam.ir.formats import scalar
+
+executor = GlamExecutor(bfs_prgm, optimize=True, use_interpreter=False)
+levels = executor({"G": [G, G_T], "source": [scalar(0)]})
+```
+
+- A scalar or vector argument takes one tensor, such as `[scalar(0)]`.
+- A matrix argument takes the matrix, `[G]`, or the matrix and its transpose,
+  `[G, G_T]`. The transpose must have the reversed shape and the format of the
+  matrix. A `transpose(G)` in the program then returns `G_T` instead of
+  computing it, and `transpose(G_T)` returns `G`. Provided transposes belong
+  to the caller and are never reused for other tensors.
+- Every argument must be given, and nothing else. A scalar must have its
+  declared format, such as `scalar(0)` for `Scalar(0)`.
+
+`optimize=True` runs the optimizing pipeline. `use_interpreter=False` runs the
+program as a generated Julia module, whose `glam_call` function registers the
+provided transposes and calls the driver, so it never returns to Python until
+the program does. By default the program is run by the Python interpreter of
+Glam Assembly.
+
+## Optimizations
+
+**Push-pull traversal.** A reduction `A[...] f= g(...)` in a loop, where `g`
+intersects its operands, which are vectors and matrices, may be cheapest in a
+different loop order on each iteration, as in BFS. A matrix that can only be
+read in storage order fixes the order of its indices. This holds for a matrix
+the loop redefines, a matrix with no transpose, and a sparse output. Every
+loop order of the statement's indices that visits each fixed matrix in storage
+order is a candidate, as statements have few indices.
+
+At runtime, the program costs every candidate order and runs the statement in
+the cheapest one. Each level of an order costs the fewest entries
+any filter on its index lets through:
+
+- a sparse vector costs its stored entries;
+- a dense vector costs its extent, an overestimate;
+- a matrix costs the rows the level above visits.
+
+Reductions after the last written index short circuit, so they are free.
+Matrices read against their storage order are read through their transpose,
+which is computed once before the loop, or taken from the caller (see above).
+
 
 ## Benchmarks
 
@@ -164,11 +228,11 @@ after warmup (SciPy is a single run), and every version matches SciPy's result.
 
 | Variant | Time |
 |---|---|
-| SciPy BFS | 9.65 ms |
-| GLAM push-only BFS | 1.98 ms |
-| GLAM auto push-pull BFS (`optimize=True`) | 4.46 ms |
-| GLAM manual push-pull BFS | 3.85 ms |
-| GLAM manual push-pull BFS, G_T as input | 1.76 ms |
+| SciPy BFS | 11.26 ms |
+| GLAM push-only BFS | 2.11 ms |
+| GLAM auto push-pull BFS (`optimize=True`) | 5.26 ms |
+| GLAM auto push-pull BFS (`optimize=True`), `[G, G_T]` given | 2.39 ms |
+| GLAM manual push-pull BFS, G_T as input | 2.10 ms |
 | Handwritten push-pull BFS (Finch) | 0.97 ms |
 
 Run with `poetry run python benchmarking/bfs/glam_kernel.py` and

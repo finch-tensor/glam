@@ -1,0 +1,169 @@
+from types import SimpleNamespace
+
+import numpy as np
+
+from glam.compile.julia_lowerer import JuliaLowerer, jl_alloc_str
+from glam.executor import GlamExecutor
+from glam.ir.assembly_nodes import (
+    Break,
+    CustomKernelCall,
+    Function,
+    IfElse,
+    Initialize,
+    OpaqueFinchKernel,
+    Release,
+    Return,
+    While,
+)
+from glam.ir.core_nodes import Alias, Index, Literal
+from glam.ir.formats import fiber_ftype
+
+
+def test_alloc_mirrors_the_constructed_levels():
+    ftype = fiber_ftype(("Dense", "SparseList"), False)
+
+    assert jl_alloc_str(ftype, ("m", "n")) == (
+        "Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel("
+        "Finch.ElementLevel(false, fill(Bool(false), 0)), n, "
+        "Finch.PlusOneVector(zeros(Int64, m + 1)), Finch.PlusOneVector(Int64[])), m))"
+    )
+
+
+def test_alloc_sizes_bytemaps_and_scalars():
+    bytemap = fiber_ftype(("SparseByteMap",), False)
+    scalar = fiber_ftype((), np.int64(3))
+
+    assert jl_alloc_str(bytemap, ("n",)) == (
+        "Finch.Tensor(Finch.SparseByteMapLevel("
+        "Finch.ElementLevel(false, fill(Bool(false), n)), n, "
+        "Finch.PlusOneVector(zeros(Int64, 2)), zeros(Bool, n), "
+        "Finch.PlusOneVector(Int64[])))"
+    )
+    assert jl_alloc_str(scalar, ()) == (
+        "Finch.Tensor(Finch.ElementLevel(3, fill(Int64(3), 1)))"
+    )
+
+
+def test_generator_translates_control_flow():
+    G, t, cond, done = Alias("G"), Alias("#G_T#0"), Alias("cond"), Alias("done")
+    ftype = fiber_ftype(("Dense", "SparseList"), False)
+    flag = fiber_ftype((), False)
+    function = Function(
+        Literal("f"),
+        (G, cond),
+        (
+            Initialize(done, flag, ()),
+            While(
+                cond,
+                (
+                    CustomKernelCall(t, "glam_transpose", (G,), ftype),
+                    IfElse(done, (Break(),), ()),
+                ),
+            ),
+            Return((t,)),
+        ),
+    )
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+    wrapper = source[source.index("function glam_call(") :]
+
+    assert source.startswith("module M\n")
+    assert driver == (
+        "function f(G, cond)\n"
+        "    local done, _G_T_0\n"
+        "    done = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))\n"
+        "    while cond[]\n"
+        "        _G_T_0 = glam_transpose(G)\n"
+        "        if done[]\n"
+        "            break\n"
+        "        end\n"
+        "    end\n"
+        "    return (_G_T_0, )\n"
+        "end\n\n"
+    )
+    # The wrapper provides the given transposes to the driver.
+    assert wrapper == (
+        "function glam_call(matrices, transposes, args...)\n"
+        "    empty!(GLAM_TRANSPOSES)\n"
+        "    for (A, A_T) in zip(matrices, transposes)\n"
+        "        GLAM_TRANSPOSES[A] = A_T\n"
+        "        GLAM_TRANSPOSES[A_T] = A\n"
+        "    end\n"
+        "    results = f(args...)\n"
+        "    empty!(GLAM_TRANSPOSES)\n"
+        "    return results\n"
+        "end\n\nend\n"
+    )
+
+
+def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
+    A, x, t = Alias("A"), Alias("x"), Alias("t")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(A, x) = (x,)", dynamic_args=(), extents=()
+        ),
+        {A: vector, x: vector},
+        (A,),
+        (x,),
+        {A: (i,), x: (i,)},
+        (Release(A, may_borrow=True),),
+    )
+    function = Function(
+        Literal("f"),
+        (A,),
+        (block, Release(t, maybe_unbound=True), Release(x), Return((x,))),
+    )
+
+    source = JuliaLowerer()(function, "M")
+    pools = source[source.index("glam_alloc_1(") : source.index("function f(")]
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert pools == (
+        "glam_alloc_1(d1) = Finch.Tensor(Finch.DenseLevel("
+        "Finch.ElementLevel(0.0, fill(Float64(0.0), d1)), d1))\n"
+        "const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1)))\n\n"
+    )
+    assert driver == (
+        "function f(A)\n"
+        "    local x, glam_results\n"
+        "    glam_args = (A, )\n"
+        "    x = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))\n"
+        "    glam_results = k(A, x)\n"
+        "    glam_release!(A, glam_args)\n"
+        "    (x, ) = glam_results\n"
+        "    @isdefined(t) && glam_release!(t)\n"
+        "    glam_release!(x)\n"
+        "    return (x, )\n"
+        "end\n\n"
+    )
+
+
+def test_generator_renames_aliases_which_shadow_julia_names():
+    generator = JuliaLowerer()
+
+    assert generator.get_or_create_julia_name(Alias("end")) == "_end"
+    assert generator.get_or_create_julia_name(Alias("#a")) == "_a"
+    assert generator.get_or_create_julia_name(Alias("_a")) == "_a_1"
+
+
+def test_executor_dumps_the_module_it_runs():
+    executor = GlamExecutor(
+        """
+        function f(A)
+            s[] = 10
+            s[] += A[i]
+            return s
+        end
+
+        A: Tensor(Dense(Element(0)))
+        s: Scalar(0)
+        """,
+        use_interpreter=False,
+    )
+
+    source = executor.julia_module.source
+    assert f"module {executor.julia_module.module_name}\n" in source
+    assert "Finch.@finch_kernel function kernel_" in source

@@ -7,6 +7,7 @@ from finch.symbolic import PostOrderDFS
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
 from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
+from glam.ir.formats import fiber_ftype
 from glam.passes.core_analyze.identify_masks import identify_masks
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 from glam.passes.core_optimize.loop_ordering import order_loops
@@ -19,6 +20,7 @@ BOOL_VECTOR = finch.asarray(np.array([True, False])).ftype
 BOOL_MATRIX = finch.asarray(np.ones((2, 2), dtype=bool)).ftype
 FLOAT_VECTOR = finch.asarray(np.array([1.0, 2.0])).ftype
 FLOAT_MATRIX = finch.asarray(np.ones((2, 2))).ftype
+SPARSE_BOOL_VECTOR = fiber_ftype(("SparseByteMap",), np.False_)
 
 
 def _lower(*bodies, produces, ftypes):
@@ -90,6 +92,24 @@ def test_no_mask_inside_the_innermost_loop():
     )
 
     assert len(_masks(function)) == 1
+
+
+def test_mask_inside_the_innermost_loop_of_a_sparse_output():
+    """Writing a fill still stores it in a sparse output, so the write is
+    masked."""
+    function, slots = _lower(
+        _push(Access(X, (i,))),
+        produces=(Y,),
+        ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: SPARSE_BOOL_VECTOR},
+    )
+
+    (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    match outer.body:
+        case ntn.If(_, ntn.Loop(_, _, ntn.If(ntn.Call(ntn.Literal(op), (read, _)), _))):
+            assert op == ffuncs.ne
+            assert read.arg.tns == slots[A]
+        case _:
+            raise AssertionError(f"Expected a masked write, got {outer.body}")
 
 
 def test_boolean_read_masks_on_the_fill_when_its_negation_is_a_noop():
@@ -214,7 +234,7 @@ def test_masked_push_step_matches_numpy():
     x = rng.random(6) < 0.3
     a = rng.random((6, 6)) < 0.4
 
-    result = executor(finch.asarray(x), finch.asarray(a))
+    result = executor({"X": [finch.asarray(x)], "A": [finch.asarray(a)]})
 
     assert finch.to_numpy(result).tolist() == (x @ a).astype(bool).tolist()
 
@@ -239,7 +259,9 @@ def test_masked_pull_step_matches_numpy():
     a = rng.random((6, 6)) < 0.4
     v = rng.random(6) < 0.5
 
-    result = executor(finch.asarray(x), finch.asarray(a), finch.asarray(v))
+    result = executor(
+        {"X": [finch.asarray(x)], "A": [finch.asarray(a)], "V": [finch.asarray(v)]}
+    )
 
     expected = (a @ x).astype(bool) & ~v
     assert finch.to_numpy(result).tolist() == expected.tolist()

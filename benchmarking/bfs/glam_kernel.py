@@ -8,114 +8,35 @@ from scipy.sparse.csgraph import shortest_path
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
-from glam.algorithms.bfs import bfs_prgm
+from glam.algorithms import bfs_manual_push_pull_prgm, bfs_prgm
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
 
 
-BFS_MANUAL_PUSH_PULL = """
-function bfs(G, source)
-    G_T = Tensor(size(G, 1), size(G, 0))
-    G_T[j, i] = G[i, j]
-    visited = Tensor(size(G, 0))
-    frontier = Tensor(size(G, 0))
-    frontier[source[]] = true
-    level = Tensor(size(G, 0))
-    level_idx[] = 1
-    fnz_count[] = 1
-    while fnz_count[] > 0
-        level[i] = level[i] | (frontier[i] * level_idx[])
-        visited[i] = visited[i] or frontier[i]
-        nnz_not_visited[] += where(not visited[j] != false, 1, 0)
-        nnz_frontier[] += where(frontier[i] != false, 1, 0)
-        frontier_size[] = size(frontier, 0)
-        if nnz_frontier[] / frontier_size[] > 0.1 or nnz_not_visited[] < nnz_frontier[]
-            frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
-        else
-            frontier[j] or= frontier[i] and G[i, j] and not visited[j]
-        end
-        fnz_count[] += frontier[i]
-        level_idx[] = level_idx[] + 1
-    end
-    return level
-end
-
-G: Tensor(Dense(SparseList(Element(false))))
-G_T: Tensor(Dense(SparseList(Element(false))))
-visited: Tensor(Dense(Element(false)))
-frontier: Tensor(Dense(Element(false)))
-level: Tensor(Dense(Element(0)))
-source: Scalar(0)
-level_idx: Scalar(0)
-fnz_count: Scalar(0)
-nnz_not_visited: Scalar(0)
-nnz_frontier: Scalar(0)
-frontier_size: Scalar(0)
-"""
-
-
-BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT = """
-function bfs(G, G_T, source)
-    visited = Tensor(size(G, 0))
-    frontier = Tensor(size(G, 0))
-    frontier[source[]] = true
-    level = Tensor(size(G, 0))
-    level_idx[] = 1
-    fnz_count[] = 1
-    while fnz_count[] > 0
-        level[i] = level[i] | (frontier[i] * level_idx[])
-        visited[i] = visited[i] or frontier[i]
-        nnz_not_visited[] += where(not visited[j] != false, 1, 0)
-        nnz_frontier[] += where(frontier[i] != false, 1, 0)
-        frontier_size[] = size(frontier, 0)
-        if nnz_frontier[] / frontier_size[] > 0.1 or nnz_not_visited[] < nnz_frontier[]
-            frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
-        else
-            frontier[j] or= frontier[i] and G[i, j] and not visited[j]
-        end
-        fnz_count[] += frontier[i]
-        level_idx[] = level_idx[] + 1
-    end
-    return level
-end
-
-G: Tensor(Dense(SparseList(Element(false))))
-G_T: Tensor(Dense(SparseList(Element(false))))
-visited: Tensor(Dense(Element(false)))
-frontier: Tensor(Dense(Element(false)))
-level: Tensor(Dense(Element(0)))
-source: Scalar(0)
-level_idx: Scalar(0)
-fnz_count: Scalar(0)
-nnz_not_visited: Scalar(0)
-nnz_frontier: Scalar(0)
-frontier_size: Scalar(0)
-"""
-
-
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
     executor = GlamExecutor(bfs_prgm, optimize=False)
-    return executor(G, scalar(source))
+    return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bfs_auto_push_pull(G, n, source=0):
     """Run the push-only program with InsertPushPullTraversal."""
     executor = GlamExecutor(bfs_prgm, optimize=True)
-    return executor(G, scalar(source))
+    return executor({"G": [G], "source": [scalar(source)]})
 
 
-def bfs_manual_push_pull(G, n, source=0):
+def bfs_auto_push_pull_given_transpose(G, G_T, n, source=0):
+    """Run the push-only program with InsertPushPullTraversal, given G_T, so
+    the transpose it takes of G returns G_T."""
+    executor = GlamExecutor(bfs_prgm, optimize=True)
+    return executor({"G": [G, G_T], "source": [scalar(source)]})
+
+
+def bfs_manual_push_pull(G, G_T, n, source=0):
     """Run the parsed GLAM manual push-pull BFS program."""
-    executor = GlamExecutor(BFS_MANUAL_PUSH_PULL, optimize=False)
-    return executor(G, scalar(source))
-
-
-def bfs_manual_push_pull_with_transpose_input(G, G_T, n, source=0):
-    """Run the parsed GLAM manual push-pull BFS program with G_T as an input."""
-    executor = GlamExecutor(BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT, optimize=False)
-    return executor(G, G_T, scalar(source))
+    executor = GlamExecutor(bfs_manual_push_pull_prgm, optimize=False)
+    return executor({"G": [G], "G_T": [G_T], "source": [scalar(source)]})
 
 
 def load_soc_epinions1():
@@ -184,7 +105,7 @@ def benchmark_variant(
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
-    executor(*make_args())
+    executor(make_args())
     if kernel_dump_dir is not None:
         dump_kernels(executor, kernel_dump_dir)
     times = []
@@ -192,7 +113,7 @@ def benchmark_variant(
         # Fresh arguments each run, since the program may update its inputs.
         args = make_args()
         t0 = time.perf_counter()
-        _ = ft.to_numpy(executor(*args))
+        _ = ft.to_numpy(executor(args))
         times.append((time.perf_counter() - t0) * 1000.0)
     mean = np.mean(times)
     print(
@@ -231,7 +152,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_push_only,
             bfs_prgm,
             (G,),
-            lambda: (G, scalar(source)),
+            lambda: {"G": [G], "source": [scalar(source)]},
             False,
         ),
         (
@@ -240,25 +161,25 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_auto_push_pull,
             bfs_prgm,
             (G,),
-            lambda: (G, scalar(source)),
+            lambda: {"G": [G], "source": [scalar(source)]},
+            True,
+        ),
+        (
+            "Auto push-pull, G_T given (optimize=True)",
+            "auto_push_pull_given_transpose",
+            bfs_auto_push_pull_given_transpose,
+            bfs_prgm,
+            (G, G_T),
+            lambda: {"G": [G, G_T], "source": [scalar(source)]},
             True,
         ),
         (
             "Manual push-pull",
             "manual_push_pull",
             bfs_manual_push_pull,
-            BFS_MANUAL_PUSH_PULL,
-            (G,),
-            lambda: (G, scalar(source)),
-            False,
-        ),
-        (
-            "Manual push-pull with transpose input",
-            "manual_push_pull_with_transpose_input",
-            bfs_manual_push_pull_with_transpose_input,
-            BFS_MANUAL_PUSH_PULL_WITH_TRANSPOSE_INPUT,
+            bfs_manual_push_pull_prgm,
             (G, G_T),
-            lambda: (G, G_T, scalar(source)),
+            lambda: {"G": [G], "G_T": [G_T], "source": [scalar(source)]},
             False,
         ),
     ]

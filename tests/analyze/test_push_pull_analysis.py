@@ -1,0 +1,154 @@
+import pytest
+
+from glam.algorithms.bfs import bfs_prgm
+from glam.executor import NORMALIZATION_PIPELINE
+from glam.frontend.lark.parser import GlamParser
+from glam.ir.core_nodes import Access, Alias, Einsum, Index, While
+from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
+from glam.passes.core_analyze.loop_dependence_analysis import (
+    LoopDependenceAnalysisPass,
+)
+from glam.passes.core_analyze.push_pull_analysis import (
+    PushPullAnalysisPass,
+    valid_orders,
+)
+from glam.passes.passes import GlamPassContext, run_pipeline
+
+i, j, k = Index("i"), Index("j"), Index("k")
+G, H, L = Alias("G"), Alias("H"), Alias("L")
+VECTOR = "Tensor(Dense(Element(0.0)))"
+MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
+
+
+def _analyzed(source: str):
+    """The normalized function of source and its push-pull analysis."""
+    function, formats = GlamParser().parse_glam(source)
+    context = GlamPassContext(function, formats)
+    passes = (
+        *NORMALIZATION_PIPELINE,
+        LoopAnalysisPass(),
+        LoopDependenceAnalysisPass(),
+        PushPullAnalysisPass(),
+    )
+    function = run_pipeline(passes, function, context)
+    return function, context.get_result(PushPullAnalysisPass)
+
+
+def _loop(function):
+    return next(body for body in function.body.bodies if isinstance(body, While))
+
+
+def _statements(function):
+    """The statements of function, and those of its loops."""
+    for body in function.body.bodies:
+        yield body
+        if isinstance(body, While):
+            yield from body.bodies
+
+
+def _in_loop(statement: str, L: str = MATRIX, G: str = MATRIX) -> str:
+    """statement in a loop which redefines the vector B and the matrix L,
+    where G and H are invariant matrices and X an invariant vector."""
+    return f"""
+    function f(G, H, L, X, n)
+        B = Tensor(size(G, 0))
+        Y = Tensor(size(G, 0))
+        t[] = 0
+        while t[] < n[]
+            {statement}
+            B[i] = B[i] + 1.0
+            L[i, j] = L[i, j] * 2.0
+            t[] = t[] + 1
+        end
+        return Y
+    end
+
+    G: {G}
+    H: {MATRIX}
+    L: {L}
+    B: {VECTOR}
+    X: {VECTOR}
+    Y: {VECTOR}
+    n: Scalar(0)
+    t: Scalar(0)
+    """
+
+
+def _orders(source: str):
+    """The loop orders of the statements of source which write Y."""
+    function, info = _analyzed(source)
+    return [
+        info.get_orders(body)
+        for body in _statements(function)
+        if isinstance(body, Einsum) and body.tns.name in ("Y", "#Y#0")
+    ]
+
+
+def test_bfs_frontier_update_runs_in_either_order():
+    function, info = _analyzed(bfs_prgm)
+    (orders,) = [
+        info.get_orders(body)
+        for body in _loop(function).bodies
+        if info.get_orders(body) is not None
+    ]
+    assert orders == ((Access(G, (i, j)),), ((j, i), (i, j)))
+
+
+def test_invariant_matrices_run_in_every_order():
+    # Case 2: G and H may each be read in either orientation.
+    (orders,) = _orders(_in_loop("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
+    assert orders == (
+        (Access(G, (i, j)), Access(H, (j, k))),
+        ((i, j, k), (i, k, j), (j, i, k), (j, k, i), (k, i, j), (k, j, i)),
+    )
+
+
+def test_loop_dependent_matrix_is_visited_in_storage_order():
+    # Case 3: L is visited in storage order, so j comes before k.
+    (orders,) = _orders(_in_loop("Y[i] += B[i] * G[i, j] * L[j, k] * X[k]"))
+    assert orders == ((Access(G, (i, j)),), ((i, j, k), (j, i, k), (j, k, i)))
+
+
+def test_invariant_matrices_beside_a_loop_dependent_one_stay_free():
+    # L fixes j before k, and G and H may be read in either orientation.
+    (orders,) = _orders(_in_loop("Y[i] += G[i, j] * L[j, k] * H[i, k]"))
+    assert orders == (
+        (Access(G, (i, j)), Access(H, (i, k))),
+        ((i, j, k), (j, i, k), (j, k, i)),
+    )
+
+
+@pytest.mark.parametrize(
+    "statement, formats",
+    [
+        # Not a reduction.
+        ("Y[i] = B[i] * 2.0", {}),
+        # Only loop dependent matrices.
+        ("Y[i] += B[i] * L[i, j]", {}),
+        # Only vectors are loop invariant.
+        ("Y[i] += B[i] * X[i]", {}),
+        # The fills, 0.0, don't annihilate +, so + is not an intersection.
+        ("Y[j] += B[i] + G[i, j]", {}),
+        # G has no transpose, so it is only read in storage order.
+        (
+            "Y[j] += B[i] * G[i, j]",
+            {"G": "Tensor(SparseList(SparseList(Element(0.0))))"},
+        ),
+        # The loop dependent L fixes i before j, the only order G may take.
+        ("Y[i] += G[i, j] * L[i, j] * B[j]", {}),
+    ],
+)
+def test_other_statements_are_not_candidates(statement, formats):
+    assert _orders(_in_loop(statement, **formats)) == [None]
+
+
+def test_statements_outside_of_loops_are_not_candidates():
+    source = _in_loop("t[] = t[]").replace(
+        "        while", "        Y[j] += X[i] * G[i, j]\n        while"
+    )
+    assert _orders(source) == [None]
+
+
+def test_valid_orders_visit_each_fixed_edge_in_storage_order():
+    assert valid_orders((i, j, k), ((j, k), (k, i))) == ((j, k, i),)
+    assert valid_orders((i, j), ()) == ((i, j), (j, i))
