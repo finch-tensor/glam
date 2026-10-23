@@ -26,14 +26,7 @@ X_prev[idxs] = X[idxs] right before the active set eligible statement
 
 Then in block B2 we actually introduce active sets:
     active[idxs] = where(X_prev[idxs] != X[idxs], val2, val1)
-    active_stored = stored(active)
-    X_stored = stored(X)
-    masked_copy[] = active_stored[] <= MASKED_COPY_THRESHOLD * X_stored[]
-    if masked_copy[]
-        X_prev[idxs] = where(active[idxs] != val1, X[idxs], X_prev[idxs])
-    else
-        X_prev[idxs] = X[idxs]
-    end
+    X_prev[idxs] = X[idxs]
     active_result[out] f= g(args with each X replaced by its active set)
     A_new[out] f= g(where(active_result[out] != val1, val2, val1), args...)
     A_merged[out] = where(active_result[out] != val1, A_new[out], A[out])
@@ -42,13 +35,6 @@ Then in block B2 we actually introduce active sets:
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the allocations in B2 out 
 of the loop.
-
-The copy introduced by this pass X_prev[idxs] = X[idxs] can be expensive
-especially in the case of dense tensors, to avoid the overhead of the cost
-we performed masked copies where the active set is used as a mask. However,
-masked copies are inefficient if the size of the sparse mask is greater than
-a certain threshold. So we do a variable dispatch by using the size of the
-tensor and the nnz in masks to decide between a full copy and masked copy.
 """
 
 from __future__ import annotations
@@ -67,7 +53,6 @@ from ...ir.core_nodes import (
     Break,
     Call,
     Continue,
-    CustomConstructor,
     Einsum,
     Function,
     IfElse,
@@ -76,26 +61,14 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
-from ...ir.formats import fiber_ftype, level_names, with_fill
+from ...ir.formats import with_fill
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
-from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import Pass, GlamPassContext
-from ..utils import create_like, scalar_format
-
-# The largest fraction of the entries of X that may have changed for X_prev
-# to be updated by a masked copy rather than a plain copy.
-MASKED_COPY_THRESHOLD = 0.02
-
-# The levels of the operands whose copies choose between a masked and a plain
-# copy. Any other operand is always copied in full.
-DISPATCHED_LEVELS = frozenset({("Dense",), ("Dense", "Dense")})
-
-# The levels of active sets, by the number of dimensions of their operand.
-ACTIVE_SET_LEVELS = {1: ("SparseByteMap",), 2: ("Dense", "SparseByteMap")}
+from ..utils import create_like
 
 
 @dataclass
@@ -262,63 +235,6 @@ class ActiveSetPass(Pass[Function]):
             return ()
         return (create_like(tns, source, fmt.ndim),)
 
-    def _create_active(
-        self, active: Alias, source: Alias, fill: Any
-    ) -> tuple[Allocation, ...]:
-        """The creation of the active set of source, filled with fill, which
-        is sparse so that it stores only the active entries."""
-        ndim = self.formats[source].ndim
-        if ndim == 0:
-            return self._create(active, source, fill)
-        self.formats[active] = fiber_ftype(
-            ACTIVE_SET_LEVELS[ndim], np.asarray(fill)[()]
-        )
-        return (create_like(active, source, ndim),)
-
-    def _stored(self, tns: Alias) -> tuple[CustomConstructor, Access]:
-        """The count of the entries tns stores into a fresh scalar, and the
-        scalar."""
-        count = Alias(gensym(f"{tns.name}_stored"))
-        self.formats[count] = STORED_FORMAT
-        return CustomConstructor(count, Literal("stored"), (tns,)), Access(count, ())
-
-    def _copy_prev(
-        self, arg: LoopDependentArg, active: Alias, val1: Literal
-    ) -> list[Node]:
-        """The copy of arg into its prev alias: of only the entries active
-        marks when it stores at most MASKED_COPY_THRESHOLD of the entries arg
-        stores, and of all of them otherwise. Only operands with
-        DISPATCHED_LEVELS choose, and the others are always copied in full."""
-        overwrite = Literal(ffuncs.overwrite)
-        idxs = arg.access.idxs
-        plain = Einsum(overwrite, arg.prev, idxs, arg.access)
-        if level_names(self.formats[arg.access.tns]) not in DISPATCHED_LEVELS:
-            return [plain]
-        is_active = Call(Literal(ffuncs.ne), (Access(active, idxs), val1))
-        masked = Einsum(
-            overwrite,
-            arg.prev,
-            idxs,
-            Call(
-                Literal(ffuncs.where),
-                (is_active, arg.access, Access(arg.prev, idxs)),
-            ),
-        )
-        count_active, active_stored = self._stored(active)
-        count_arg, arg_stored = self._stored(arg.access.tns)
-        threshold = Call(
-            Literal(ffuncs.mul), (Literal(MASKED_COPY_THRESHOLD), arg_stored)
-        )
-        few_active = Call(Literal(ffuncs.le), (active_stored, threshold))
-        flag = Alias(gensym("masked_copy"))
-        self.formats[flag] = scalar_format(few_active, self.formats)
-        return [
-            count_active,
-            count_arg,
-            Einsum(overwrite, flag, (), few_active),
-            IfElse(Access(flag, ()), (masked,), (plain,)),
-        ]
-
     def _insert_active_set(
         self, statement: Einsum, marked: MarkedStatement
     ) -> list[Node]:
@@ -328,14 +244,14 @@ class ActiveSetPass(Pass[Function]):
         overwrite = Literal(ffuncs.overwrite)
         val1, val2 = Literal(marked.val1), Literal(marked.val2)
 
-        # Initialize active sets and copy the changed entries into the prev aliases
+        # Initialize active sets and set prev aliases to equal the current value
         statements: list[Node] = []
         swapped_args = list(call.args)
         for arg in marked.dependent_args:
             idxs = arg.access.idxs
             active = Alias(gensym("active"))
             statements.extend(
-                self._create_active(active, arg.access.tns, marked.val1)
+                self._create(active, arg.access.tns, marked.val1)
             )
             changed = Call(Literal(ffuncs.ne), (Access(arg.prev, idxs), arg.access))
             statements.append(
@@ -343,7 +259,7 @@ class ActiveSetPass(Pass[Function]):
                     overwrite, active, idxs, Call(Literal(ffuncs.where), (changed, val2, val1))
                 )
             )
-            statements.extend(self._copy_prev(arg, active, val1))
+            statements.append(Einsum(overwrite, arg.prev, idxs, arg.access))
             swapped_args[arg.position] = Access(active, idxs)
 
         # Compute output active set
