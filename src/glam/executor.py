@@ -10,6 +10,9 @@ from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
+from .passes.core_analyze.duplicate_constructors import (
+    DuplicateConstructorAnalysisPass,
+)
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -24,6 +27,9 @@ from .passes.core_normalize.remove_read_write_overlap import (
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
+from .passes.core_optimize.duplicate_constructor_elimination import (
+    DuplicateConstructorElimination,
+)
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
@@ -39,6 +45,8 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InferInplaceOps(),
     RemoveReadWriteOverlapPass(),
     LoopInvariantCodeMotion(),
+    DuplicateConstructorAnalysisPass(),
+    DuplicateConstructorElimination(),
     ScalarExprHoisting(),
 )
 
@@ -64,6 +72,8 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     PushPullAnalysisPass(),
     InsertPushPullTraversal(),
     LoopInvariantCodeMotion(),
+    DuplicateConstructorAnalysisPass(),
+    DuplicateConstructorElimination(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LoopOrderingPass(),
