@@ -20,16 +20,16 @@ class _ArgMinFType(SingletonOperatorFType):
         return ftype(np.intp(0))
 
     def init_value(self, type_: FType) -> Any:
-        # The init is the identity of min for the type of the values, which
-        # the notation lowerer finds.
+        # The init pairs the identity of min for the values with the fill of
+        # the tensor written, so the notation lowerer builds it.
         return None
 
 
 class _ArgMin(FinchOperator):
     """P[j] argmin= E writes the reduced index at which E is least. Ties
-    take the last index, and entries where no value is less than the
+    take the first index, and entries where no value is less than the
     identity of min keep the fill of P. It has no pointwise form, and is
-    lowered to a min reduction, then a write of each index reaching it."""
+    lowered to a minby reduction of (value, index) tuples."""
 
     def __call__(self, *args: Any) -> Any:
         raise NotImplementedError("argmin is only a reduction")

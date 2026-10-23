@@ -83,40 +83,6 @@ class NotationKernel:
     shape_vars: dict[Alias, tuple[Index | None, ...]]
 
 
-def _drop_identity_wheres(
-    expression: Expression, key: Any
-) -> tuple[Expression, tuple[Expression, ...]]:
-    """expression with each where(cond, key, val) or where(cond, val, key) it
-    adds replaced by val, and the conditions under which val is taken. Where
-    a condition fails, the sum is key, the identity of min, through +."""
-    match expression:
-        case Call(Literal(op), (cond, Literal(fallback), val)) if (
-            op is ffuncs.where and fallback == key
-        ):
-            return val, (Call(Literal(ffuncs.logical_not), (cond,)),)
-        case Call(Literal(op), (cond, val, Literal(fallback))) if (
-            op is ffuncs.where and fallback == key
-        ):
-            return val, (cond,)
-        case Call(Literal(op), args) if op is ffuncs.add:
-            dropped = [_drop_identity_wheres(arg, key) for arg in args]
-            return (
-                Call(Literal(op), tuple(arg for arg, _ in dropped)),
-                tuple(cond for _, conds in dropped for cond in conds),
-            )
-    return expression, ()
-
-
-def _conjunction(conds: tuple[Expression, ...]) -> Expression | None:
-    """The logical and of conds, or None if there are none."""
-    if not conds:
-        return None
-    conjunction = conds[0]
-    for cond in conds[1:]:
-        conjunction = Call(Literal(ffuncs.logical_and), (conjunction, cond))
-    return conjunction
-
-
 class NotationLowerer:
     """Lower each kernel block of a Glam IR function to a Finch Notation
     function."""
@@ -243,8 +209,8 @@ class NotationLowerer:
         """Loops over the indices of statement that fold its arg into the
         tensor it writes with op. A masked write, whose condition and value
         are written, writes its value under its condition. Given tns, the
-        loops write tns instead, and given index, they write its loop index
-        instead of arg."""
+        loops write tns instead, and given index, they write (arg, index)
+        tuples."""
         tns = statement.tns if tns is None else tns
         # The extent of each index is measured from the first tensor accessed
         # with it, preferring the tensors read.
@@ -271,7 +237,7 @@ class NotationLowerer:
             statement.arg if written is None else written[1], loops
         )
         if index is not None:
-            arg = loops[index]
+            arg = ntn.Call(ntn.Literal(ffuncs.make_tuple), (arg, loops[index]))
         scalar = self.scalars.get(id(statement))
 
         # Build the body based on if shortcircuiting is eligiblee
@@ -340,52 +306,44 @@ class NotationLowerer:
         return (*freezes, *self._thaw(alias, op), ntn.Increment(out, val))
 
     def _argmin_ftype(self, statement: Einsum) -> FiberTensorFType:
-        """The format of the temp holding the minimum an argmin statement
-        finds: the levels of the tensor it writes, filled with the identity
-        of min for its values."""
+        """The format of the temp an argmin statement reduces into: the levels
+        of the tensor it writes, filled with the identity of min for its
+        values and the fill of that tensor for its indices."""
         types = {alias: fmt.element_type for alias, fmt in self.ftypes.items()}
         key = init_value(ffuncs.min.ftype, element_type(statement.arg, types))
-        return with_fill(self.ftypes[statement.tns], key)
+        fmt = self.ftypes[statement.tns]
+        return with_fill(fmt, (key, fmt.fill_value.value))
 
     def _lower_argmin(self, statement: Einsum) -> tuple[ntn.NotationStatement, ...]:
-        """Reduce the arg of statement into its temp with min, then overwrite
-        its tensor with each index at which the arg equals that minimum, so
-        the last of tied indices is kept. Entries whose minimum is the
-        identity of min keep the fill. The comparisons use isequal, since
-        kernels run under @fastmath, where comparisons with Inf fail. Terms of
-        the arg which are the identity of min under a condition are skipped
-        under it instead, as they are never least."""
+        """Reduce the (value, index) tuples of statement into its temp with
+        minby, then write the index of each tuple into its tensor."""
         temp = self.argmin_temps[id(statement)]
-        key = self.ftypes[temp].fill_value.value
+        op = ntn.Literal(ffuncs.minby)
         (idx,) = reduced_idxs(statement)
-        arg, conds = _drop_identity_wheres(statement.arg, key)
-        reduce = Einsum(
-            Literal(ffuncs.min), temp, statement.idxs, arg, metadata=statement.metadata
+        freezes = tuple(
+            stmt
+            for read in expression_reads(statement.arg)
+            for stmt in self._freeze(read)
         )
-        minimum = Access(temp, statement.idxs)
-        reached = _conjunction(
-            (
-                *conds,
-                Call(Literal(ffuncs.same), (arg, minimum)),
-                Call(Literal(ffuncs.not_same), (minimum, Literal(key))),
-            )
+        fill = ntn.Literal(self.ftypes[temp].fill_value.value)
+        reduce = self._loop_nest(statement, None, op, None, temp, idx)
+        order = tuple(
+            loop
+            for loop in statement.get_metadata(LOOP_ORDER)
+            if loop in statement.idxs
         )
-        reads = tuple(
-            dict.fromkeys(
-                read for expr in (arg, *conds) for read in expression_reads(expr)
-            )
+        copy = Einsum(
+            Literal(ffuncs.overwrite),
+            statement.tns,
+            statement.idxs,
+            Call(Literal(ffuncs.last), (Access(temp, statement.idxs),)),
+            metadata=((LOOP_ORDER, order),),
         )
-        min_op = ntn.Literal(ffuncs.min)
-        mask = _conjunction(conds)
-        op = ntn.Literal(ffuncs.overwrite)
-        fill = ntn.Literal(self.ftypes[statement.tns].fill_value.value)
         return (
-            *(stmt for read in reads for stmt in self._freeze(read)),
-            *self._declare(temp, ntn.Literal(key), min_op),
-            self._loop_nest(reduce, None if mask is None else (mask, arg), min_op, key),
-            *self._freeze(temp),
-            *self._declare(statement.tns, fill, op),
-            self._loop_nest(reduce, (reached, arg), op, None, statement.tns, idx),
+            *freezes,
+            *self._declare(temp, fill, op),
+            reduce,
+            *self._lower_statement(copy, None),
         )
 
     def _lower_statement(

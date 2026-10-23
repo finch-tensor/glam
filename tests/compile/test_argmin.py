@@ -37,58 +37,33 @@ def _parents():
     )
 
 
-def test_argmin_reduces_the_minimum_into_a_temp():
+def test_argmin_reduces_value_index_tuples_into_a_temp():
     function = _lower(_parents())
 
     (temp,) = (arg for arg in function.args if "P_argmin" in arg.name)
-    # The minimum starts at the identity of min.
-    assert temp.type_.fill_value.value == math.inf
+    # The values start at the identity of min, and the indices at the fill of P.
+    assert temp.type_.fill_value.value == (math.inf, -1)
     (reduce,) = (
         node
         for node in PostOrderDFS(function.body)
-        if isinstance(node, ntn.Increment) and node.lhs.mode.op.val is ffuncs.min
+        if isinstance(node, ntn.Increment) and node.lhs.mode.op.val is ffuncs.minby
     )
-    assert reduce.lhs.tns.type == temp.type_
+    match reduce.rhs:
+        case ntn.Call(ntn.Literal(op), (_, ntn.Variable() as idx)):
+            assert op is ffuncs.make_tuple
+            assert idx.name.startswith("#i")
+        case _:
+            raise AssertionError(f"Expected a (value, index) tuple, got {reduce.rhs}")
 
 
-def test_argmin_writes_each_index_reaching_the_minimum():
+def test_argmin_writes_the_index_of_each_tuple():
     function = _lower(_parents())
 
-    (guard,) = (
+    (write,) = (
         node
         for node in PostOrderDFS(function.body)
-        if isinstance(node, ntn.If) and isinstance(node.body, ntn.Increment)
+        if isinstance(node, ntn.Increment)
+        and isinstance(node.rhs, ntn.Call)
+        and node.rhs.op.val is ffuncs.last
     )
-    calls = [
-        node.op.val for node in PostOrderDFS(guard.cond) if isinstance(node, ntn.Call)
-    ]
-    # The arg equals the minimum, which is not the identity of min.
-    assert ffuncs.same in calls
-    assert ffuncs.not_same in calls
-    write = guard.body
-    assert write.lhs.mode.op.val is ffuncs.overwrite
-    assert isinstance(write.rhs, ntn.Variable) and write.rhs.name.startswith("#i")
-
-
-
-def test_argmin_skips_terms_which_are_never_least():
-    """P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j]) skips I instead."""
-    I = Alias("I")
-    ftypes = {**FTYPES, I: fiber_ftype(("Dense", "SparseList"), np.False_)}
-    masked = Call(
-        Literal(ffuncs.where),
-        (Access(I, (i, j)), Literal(math.inf), Access(G, (i, j))),
-    )
-    body = Einsum(
-        Literal(argmin), P, (j,), Call(Literal(ffuncs.add), (Access(D, (i,)), masked))
-    )
-    (body,) = order_loops((body,))
-    function = NotationLowerer().lower_block(
-        (body,), (P,), ftypes, (reduction_init(body, ftypes),)
-    )
-
-    calls = [
-        node.op.val for node in PostOrderDFS(function.body) if isinstance(node, ntn.Call)
-    ]
-    assert ffuncs.where not in calls
-    assert ffuncs.logical_not in calls
+    assert write.lhs.mode.op.val == ffuncs.init_write(np.int64(-1))

@@ -218,8 +218,8 @@ def test_executor_runs_argmin(use_interpreter):
     executor = GlamExecutor(ARGMIN, use_interpreter=use_interpreter)
 
     result = executor({"G": [finch.asarray(G)], "D": [finch.asarray(D)]})
-    # Ties take the last index, and columns with no finite value keep the fill.
-    assert finch.to_numpy(result).tolist() == [1, 1, -1]
+    # Ties take the first index, and columns with no finite value keep the fill.
+    assert finch.to_numpy(result).tolist() == [0, 1, -1]
 
 
 DIAGONAL = """
