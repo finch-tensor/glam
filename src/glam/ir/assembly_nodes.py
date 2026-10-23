@@ -77,11 +77,13 @@ class Initialize(AssemblyNode):
 
 
 # The Julia kernels run outside of Finch kernels.
-CUSTOM_KERNELS = frozenset({"glam_transpose", "glam_out_degree", "glam_stored"})
+CUSTOM_KERNELS = frozenset(
+    {"glam_transpose", "glam_out_degree", "glam_stored", "glam_diagonal"}
+)
 
 
 @dataclass(frozen=True)
-class CustomKernelCall(AssemblyNode):
+class CustomConstructor(AssemblyNode):
     """Bind tns, of format ftype, to the result of the custom kernel name
     called on args, which allocates the result."""
 
@@ -260,7 +262,7 @@ class AssemblyPrinterContext:
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
                 return None
-            case CustomKernelCall(tns, name, args, _):
+            case CustomConstructor(tns, name, args, _):
                 self.exec(f"{feed}{self(tns)} = {name}({self._names(args)})")
                 return None
             case Release(tns, _, _):

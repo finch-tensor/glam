@@ -6,7 +6,7 @@ from ...ir.core_nodes import (
     Access,
     Alias,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
     Function,
@@ -48,8 +48,10 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return {tns} | {
                 variable for arg in (*idxs, val) for variable in get_variables_in_expr(arg)
             }
-        case Return(args) | CustomKernelCall(_, _, args):
+        case Return(args):
             return set(args)
+        case CustomConstructor(_, _, args):
+            return {variable for arg in args for variable in get_variables_in_expr(arg)}
         case Expression():
             return get_variables_in_expr(statement)
         case _:
@@ -63,7 +65,7 @@ def get_definitions_in_stmt(statement: Node) -> set[Alias]:
             Einsum(_, tns, _, _)
             | Allocation(tns, _)
             | IndexAssign(tns, _, _)
-            | CustomKernelCall(tns, _, _)
+            | CustomConstructor(tns, _, _)
         ):
             return {tns}
         case _:

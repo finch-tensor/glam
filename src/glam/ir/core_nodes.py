@@ -300,22 +300,21 @@ class Allocation(Tree):
     def children(self):
         return [self.tns, *self.args]
 
-# This isnt really a part of the IR its possible to lower 
-# regular einsums to this but we use this for simplicity
 @dataclass(eq=True, frozen=True)
-class CustomKernelCall(Tree):
-    """Bind tns to the result of the custom kernel name called on the tensors
-    args, which runs outside of Finch kernels."""
+class CustomConstructor(Tree):
+    """Bind tns to the result of the custom kernel name called on args, which
+    runs outside of Finch kernels. args are tensors or scalar expressions,
+    which ScalarExprHoisting turns into scalars."""
 
     tns: Alias
     name: Literal
-    args: tuple[Alias, ...]
+    args: tuple[Alias | Expression, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         tns = cast(Alias, children[0])
         name = cast(Literal, children[1])
-        args = cast(tuple[Alias, ...], children[2:])
+        args = cast(tuple[Alias | Expression, ...], children[2:])
         return cls(tns, name, tuple(args))
 
     @property
@@ -415,7 +414,7 @@ class CorePrinterContext:
                     f"{feed}{self(tns)} = Tensor({', '.join(self(arg) for arg in args)})"
                 )
                 return None
-            case CustomKernelCall(tns, name, args):
+            case CustomConstructor(tns, name, args):
                 self.exec(
                     f"{feed}{self(tns)} = {name.val}"
                     f"({', '.join(self(arg) for arg in args)})"

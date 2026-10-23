@@ -234,7 +234,7 @@ H: Tensor(Dense(SparseList(Element(1.0))))
 """
 
 
-def test_custom_kernel_calls_are_in_blocks_of_their_own():
+def test_custom_constructors_are_in_blocks_of_their_own():
     function, _ = GlamParser().parse_glam(
         """
         function f(G, H)
@@ -272,6 +272,6 @@ def test_copies_are_in_kernel_blocks():
     )
     transpose, between_formats, dense, _ = function.body.bodies
 
-    # Only custom kernel calls are computed outside of kernels, so copies are
+    # Only custom constructors are computed outside of kernels, so copies are
     # compiled to kernels whatever their formats.
     assert _kernel_blocks(function) == [[transpose, between_formats, dense]]

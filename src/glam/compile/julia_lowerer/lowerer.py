@@ -28,7 +28,7 @@ from ...ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -60,7 +60,7 @@ RESERVED_NAMES = frozenset(
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
         "finch_size", "glam_transpose", "glam_out_degree", "glam_stored",
-        "glam_stored_positions", "glam_pool", "glam_acquire", "glam_args",
+        "glam_stored_positions", "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
         "glam_compute_transpose", "GLAM_TRANSPOSES",
     }
@@ -289,7 +289,7 @@ class JuliaLowerer:
             return f"@isdefined({name}) && {call}"
         return call
 
-    def custom_kernel_call(self, node: CustomKernelCall) -> str:
+    def custom_constructor(self, node: CustomConstructor) -> str:
         args = ", ".join(self.get_or_create_julia_name(arg) for arg in node.args)
         return f"{self.assign(node.tns)} = {node.name}({args})"
 
@@ -346,8 +346,8 @@ class JuliaLowerer:
             case Initialize(tns, ftype, args):
                 dims = tuple(self.extent(arg) for arg in args)
                 return [f"{feed}{self.assign(tns)} = {jl_alloc_str(ftype, dims)}"]
-            case CustomKernelCall():
-                return [f"{feed}{self.custom_kernel_call(node)}"]
+            case CustomConstructor():
+                return [f"{feed}{self.custom_constructor(node)}"]
             case Release():
                 return [f"{feed}{self.release(node)}"]
             case While(cond, bodies):

@@ -4,13 +4,14 @@ from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser, SemanticError, SemanticWarning
+from glam.ir.operators import argmin
 from glam.ir.core_nodes import (
     Access,
     Alias,
     Break,
     Call,
     Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Function,
     IfElse,
@@ -295,6 +296,51 @@ def test_parser_rejects_mismatched_indices(statement):
             end
             """,
             {"D": MATRIX, "E": MATRIX},
+        )
+
+
+def test_parser_reads_returns_of_several_tensors():
+    program, _ = _parse(
+        """
+        function f(D, E)
+            return D, E
+        end
+        """,
+        {"D": VECTOR, "E": MATRIX},
+    )
+
+    (ret,) = program.body.bodies
+    assert ret == Return((Alias("D"), Alias("E")))
+
+
+def test_parser_reads_argmin_as_a_reduction():
+    program, _ = _parse(
+        """
+        function f(P, E)
+            P[i] argmin= E[i, j]
+            return P
+        end
+        """,
+        {"P": VECTOR, "E": MATRIX},
+    )
+
+    (update, _) = program.body.bodies
+    assert update.op.val is argmin
+
+
+@pytest.mark.parametrize(
+    "statement", ["Q[i, j] argmin= E[i, j]", "P[i] argmin= E[i, j] + E[k, i]"]
+)
+def test_parser_rejects_argmin_not_reducing_one_index(statement):
+    with pytest.raises(SemanticError, match="exactly one index"):
+        _parse(
+            f"""
+            function f(P, Q, E)
+                {statement}
+                return P
+            end
+            """,
+            {"P": VECTOR, "Q": MATRIX, "E": MATRIX},
         )
 
 
@@ -595,7 +641,7 @@ def test_writes_to_scalars_take_no_indices():
 SPARSE = "Tensor(Dense(SparseList(Element(0.0))))"
 
 
-def test_parser_reads_custom_kernel_calls():
+def test_parser_reads_custom_constructors():
     function, _ = GlamParser().parse_glam(
         f"""
         function f(G)
@@ -611,20 +657,38 @@ def test_parser_reads_custom_kernel_calls():
     )
 
     transpose, out_degree, _ = function.body.bodies
-    assert transpose == CustomKernelCall(Alias("G_T"), Literal("transpose"), (Alias("G"),))
-    assert out_degree == CustomKernelCall(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+    assert transpose == CustomConstructor(Alias("G_T"), Literal("transpose"), (Alias("G"),))
+    assert out_degree == CustomConstructor(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+
+
+def test_parser_reads_diagonal_of_a_scalar_expression():
+    function, _ = GlamParser().parse_glam(
+        f"""
+        function f(G)
+            I = diagonal(size(G, 0))
+            return I
+        end
+
+        G: {SPARSE}
+        I: Tensor(Dense(SparseList(Element(false))))
+        """
+    )
+
+    diagonal, _ = function.body.bodies
+    n = Call(Literal(size), (Alias("G"), Literal(0)))
+    assert diagonal == CustomConstructor(Alias("I"), Literal("diagonal"), (n,))
 
 
 @pytest.mark.parametrize(
     "call, match",
     [
-        ("G_T = reverse(G)", "not a custom kernel getter"),
+        ("G_T = reverse(G)", "not a custom constructor"),
         ("G_T = transpose(H)", "Undefined variable H"),
         ("T = transpose(G)", "T has no format"),
         ("G = transpose(G_T)", "Cannot recreate argument G"),
     ],
 )
-def test_parser_rejects_invalid_custom_kernel_calls(call, match):
+def test_parser_rejects_invalid_custom_constructors(call, match):
     with pytest.raises(SemanticError, match=match):
         GlamParser().parse_glam(
             f"""

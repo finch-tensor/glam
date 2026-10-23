@@ -13,7 +13,7 @@ from glam.ir.core_nodes import (
     Alias,
     Break,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     IfElse,
     Index,
@@ -162,10 +162,10 @@ def test_active_set_masks_bellman_ford():
     # When few entries of D changed, only those are copied, and otherwise all
     # of D is.
     A_i = Access(active.tns, (Index("i"),))
-    assert count_active == CustomKernelCall(
+    assert count_active == CustomConstructor(
         count_active.tns, Literal("stored"), (active.tns,)
     )
-    assert count_D == CustomKernelCall(count_D.tns, Literal("stored"), (Alias("D"),))
+    assert count_D == CustomConstructor(count_D.tns, Literal("stored"), (Alias("D"),))
     assert few_active == Einsum(
         Literal(ffuncs.overwrite),
         few_active.tns,
@@ -313,7 +313,7 @@ def test_active_set_copies_sparse_tensors_in_full():
     statements = list(_statements(loop.bodies))
     # The copy into D_prev does not choose a masked copy.
     assert not any(isinstance(body, IfElse) for body in statements)
-    assert not any(isinstance(body, CustomKernelCall) for body in statements)
+    assert not any(isinstance(body, CustomConstructor) for body in statements)
     D_i = Access(Alias("D"), (Index("i"),))
     assert any(
         isinstance(body, Einsum) and body.tns.name.startswith("#D_prev") and body.arg == D_i

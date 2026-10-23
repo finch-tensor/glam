@@ -67,7 +67,7 @@ from ...ir.core_nodes import (
     Break,
     Call,
     Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Function,
     IfElse,
@@ -82,7 +82,7 @@ from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
-from ..core_analyze.verify_custom_kernel_calls import STORED_FORMAT
+from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import Pass, GlamPassContext
 from ..utils import create_like, scalar_format
 
@@ -275,12 +275,12 @@ class ActiveSetPass(Pass[Function]):
         )
         return (create_like(active, source, ndim),)
 
-    def _stored(self, tns: Alias) -> tuple[CustomKernelCall, Access]:
+    def _stored(self, tns: Alias) -> tuple[CustomConstructor, Access]:
         """The count of the entries tns stores into a fresh scalar, and the
         scalar."""
         count = Alias(gensym(f"{tns.name}_stored"))
         self.formats[count] = STORED_FORMAT
-        return CustomKernelCall(count, Literal("stored"), (tns,)), Access(count, ())
+        return CustomConstructor(count, Literal("stored"), (tns,)), Access(count, ())
 
     def _copy_prev(
         self, arg: LoopDependentArg, active: Alias, val1: Literal

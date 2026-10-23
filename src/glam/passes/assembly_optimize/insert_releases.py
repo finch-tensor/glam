@@ -5,7 +5,14 @@ A tensor is held by the aliases bound to it. A kernel binds each produced alias
 to the argument it returns in its place, so a tensor may move to another alias.
 A tensor is released where no alias holding it is live, which is after the
 statement of its last read, or on entry to a branch or loop body which never
-reads it, or on exit from a loop.
+reads it, or on exit from a loop. A break has already released what is not
+live after its loop, so a loop which breaks releases on exit only when its
+condition fails:
+
+    while true
+        if cond else <releases on exit>; break end
+        ...
+    end
 
 Function arguments are borrowed from the caller, so they are never released.
 So are the transposes the caller provides, which a transpose may return. An
@@ -27,7 +34,7 @@ from ...ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -38,7 +45,7 @@ from ...ir.assembly_nodes import (
     While,
     kernels,
 )
-from ...ir.core_nodes import Alias
+from ...ir.core_nodes import Alias, Literal
 from ..passes import Pass, PassContext
 
 
@@ -48,6 +55,21 @@ class LoopTargets:
 
     break_live: frozenset[Alias]
     continue_live: frozenset[Alias]
+
+
+def breaks_loop(bodies: tuple[AssemblyNode, ...]) -> bool:
+    """Whether the bodies of a loop break out of it, and not only out of a
+    loop nested in it."""
+    return any(breaks(body) for body in bodies)
+
+
+def breaks(node: AssemblyNode) -> bool:
+    match node:
+        case Break():
+            return True
+        case IfElse(_, if_bodies, else_bodies):
+            return breaks_loop(if_bodies) or breaks_loop(else_bodies)
+    return False
 
 
 def scalar_aliases(scalar: Scalar) -> frozenset[Alias]:
@@ -87,7 +109,7 @@ def uses(node: AssemblyNode) -> frozenset[Alias]:
             return frozenset(node.live_args)
         case Initialize(_, _, args):
             return frozenset(arg for arg in args if isinstance(arg, Alias))
-        case CustomKernelCall(_, _, args, _):
+        case CustomConstructor(_, _, args, _):
             return frozenset(args)
     return frozenset()
 
@@ -96,7 +118,7 @@ def definitions(node: AssemblyNode) -> frozenset[Alias]:
     match node:
         case OpaqueFinchKernel():
             return frozenset(node.produced) | fresh_args(node)
-        case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
+        case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
             return frozenset((tns,))
     return frozenset()
 
@@ -175,7 +197,7 @@ def allocated_aliases(function: Function) -> frozenset[Alias]:
     allocated: set[Alias] = set()
     for node in statements(function):
         match node:
-            case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
+            case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
                 allocated.add(tns)
             case OpaqueFinchKernel():
                 allocated |= fresh_args(node)
@@ -188,7 +210,7 @@ def transposes(function: Function) -> tuple[Alias, ...]:
     return tuple(
         node.tns
         for node in statements(function)
-        if isinstance(node, CustomKernelCall) and node.name == "glam_transpose"
+        if isinstance(node, CustomConstructor) and node.name == "glam_transpose"
     )
 
 
@@ -255,7 +277,7 @@ class ReleaseInserter:
         match node:
             case OpaqueFinchKernel():
                 return self.kernel(node, live_out)
-            case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
+            case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
                 dead = (uses(node) - {tns} - live_out) | ({tns} - live_out)
                 return [node, *self.releases(dead)]
             case While(cond, bodies):
@@ -265,8 +287,12 @@ class ReleaseInserter:
                 # An alias live after the loop may first be bound in its body.
                 entry = self.releases(head - body_live - scalar_aliases(cond), True)
                 entry += self.releases((head - body_live) & scalar_aliases(cond))
-                loop = While(cond, (*entry, *self.bodies(bodies, head, body_targets)))
-                return [loop, *self.releases(head - live_out)]
+                loop_bodies = (*entry, *self.bodies(bodies, head, body_targets))
+                exit = self.releases(head - live_out)
+                if not exit or not breaks_loop(bodies):
+                    return [While(cond, loop_bodies), *exit]
+                check = IfElse(cond, (), (*exit, Break()))
+                return [While(Literal(True), (check, *loop_bodies))]
             case IfElse(cond, if_bodies, else_bodies):
                 if_live = bodies_live_in(if_bodies, live_out, targets)
                 else_live = bodies_live_in(else_bodies, live_out, targets)

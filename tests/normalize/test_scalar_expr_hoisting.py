@@ -9,6 +9,7 @@ from glam.ir.core_nodes import (
     Break,
     Call,
     Continue,
+    CustomConstructor,
     Einsum,
     IfElse,
     Literal,
@@ -166,3 +167,35 @@ def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
     assign_arg, _, assign_condition, _, _ = hoisted.body.bodies
     assert formats[assign_arg.tns] == fiber_ftype((), np.int64(0))
     assert formats[assign_condition.tns] == fiber_ftype((), np.bool_(False))
+
+
+def test_scalar_expr_hoisting_passes_custom_kernel_arguments_as_scalars():
+    hoisted, formats = _hoist(
+        """
+        function f(G, n)
+            I = diagonal(size(G, 0))
+            J = diagonal(n[])
+            return I
+        end
+
+        G: Tensor(Dense(SparseList(Element(Inf))))
+        n: Scalar(0)
+        I: Tensor(Dense(SparseList(Element(false))))
+        J: Tensor(Dense(SparseList(Element(false))))
+        """
+    )
+
+    define, diagonal, scalar_diagonal, _ = hoisted.body.bodies
+    (arg,) = diagonal.args
+    assert define == Einsum(
+        Literal(ffuncs.overwrite),
+        arg,
+        (),
+        Call(Literal(size), (Alias("G"), Literal(0))),
+    )
+    assert formats[arg].ndim == 0
+    assert diagonal == CustomConstructor(Alias("I"), Literal("diagonal"), (arg,))
+    # A scalar is passed as is.
+    assert scalar_diagonal == CustomConstructor(
+        Alias("J"), Literal("diagonal"), (Alias("n"),)
+    )

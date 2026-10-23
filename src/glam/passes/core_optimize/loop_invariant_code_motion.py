@@ -1,4 +1,4 @@
-"""Move tensor creations, transposes and custom kernel calls out of the loops
+"""Move tensor creations, transposes and custom constructors out of the loops
 they do not depend on, e.g. the allocation of the fresh alias of RemoveReadWriteOverlapPass in
 
     while cond
@@ -37,7 +37,7 @@ An allocation of T in a loop is moved right before the loop when
     3. no later iteration reads the created value: either nothing reads it,
        or the allocation is the only statement of the loop which writes T.
 
-A transpose T[idxs] = S[permuted idxs] or a custom kernel call T = f(S...)
+A transpose T[idxs] = S[permuted idxs] or a custom constructor T = f(S...)
 in a loop is moved right before the loop when
 
     1. the loop does not define any S,
@@ -45,7 +45,7 @@ in a loop is moved right before the loop when
        outside the loop, and
     3. T is not live on entry to the loop.
 
-Transposes and custom kernel calls have no side effects, so one may move
+Transposes and custom constructors have no side effects, so one may move
 out of a branch.
 Statements are moved one loop at a time until none moves, so they move out of
 nested loops too, and a transpose moves once the allocation of what it writes
@@ -66,7 +66,7 @@ from ...ir.core_nodes import (
     Allocation,
     Body,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
     Function,
@@ -160,13 +160,17 @@ def is_transpose(statement: Node) -> bool:
 
 
 def _invariant_sources(statement: Node) -> tuple[Alias, ...] | None:
-    """The tensors a transpose or custom kernel call reads, or None for the
+    """The tensors a transpose or custom constructor reads, or None for the
     other statements."""
     match statement:
         case Einsum(_, _, _, Access(source, _)) if is_transpose(statement):
             return (source,)
-        case CustomKernelCall(_, _, args):
-            return args
+        case CustomConstructor(_, _, args):
+            return tuple(
+                dict.fromkeys(
+                    variable for arg in args for variable in get_variables_in_expr(arg)
+                )
+            )
         case _:
             return None
 
@@ -199,7 +203,7 @@ def move_to_preheaders(
 
 
 class LoopInvariantCodeMotion(Pass[Function]):
-    """Pass that moves tensor creations, transposes and custom kernel calls
+    """Pass that moves tensor creations, transposes and custom constructors
     out of the loops they do not depend on."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
@@ -244,7 +248,7 @@ class LoopInvariantCodeMotion(Pass[Function]):
                         hoisted.setdefault(_preheader(loop).id, []).extend(
                             (*moved, statement)
                         )
-                    case Einsum(_, tns, _, _) | CustomKernelCall(tns, _, _) if (
+                    case Einsum(_, tns, _, _) | CustomConstructor(tns, _, _) if (
                         sources := _invariant_sources(statement)
                     ) is not None:
                         if (

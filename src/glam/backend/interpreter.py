@@ -16,7 +16,7 @@ from ..ir.assembly_nodes import (
     AssemblyNode,
     Break,
     Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -70,8 +70,8 @@ class GlamInterpreter:
             node.ftype, shape, self.runtime.release, raw, False
         )
 
-    def _custom_kernel_call(
-        self, node: CustomKernelCall, bindings: dict[Alias, Tensor]
+    def _custom_constructor(
+        self, node: CustomConstructor, bindings: dict[Alias, Tensor]
     ) -> None:
         if node.name == "glam_transpose":
             (source,) = node.args
@@ -164,8 +164,8 @@ class GlamInterpreter:
                 self._evaluate_kernel(node, bindings)
             case Initialize():
                 self._initialize(node, bindings)
-            case CustomKernelCall():
-                self._custom_kernel_call(node, bindings)
+            case CustomConstructor():
+                self._custom_constructor(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:

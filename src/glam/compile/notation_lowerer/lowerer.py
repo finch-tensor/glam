@@ -6,7 +6,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from finch import finch_notation as ntn
-from finch.algebra import TensorFType, ffuncs, ftype, is_dynamic, is_identity
+from finch.algebra import (
+    TensorFType,
+    ffuncs,
+    ftype,
+    init_value,
+    is_dynamic,
+    is_identity,
+)
 from finch.compile.lower import make_extent
 from finch.finch_assembly import AssemblyKernelFType
 from finch.symbolic import gensym
@@ -23,17 +30,21 @@ from ...ir.core_nodes import (
     IndexAssign,
     Literal,
 )
+from ...ir.formats import with_fill
+from ...ir.operators import argmin
 from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
 from ...passes.utils import (
     Statements,
     block_arguments,
+    element_type,
     expression_accesses,
     expression_idxs,
     expression_reads,
     get_op_from_einsum,
     masked_write,
+    reduced_idxs,
     reduction_init,
     shape_vars,
     statement_reads,
@@ -72,6 +83,40 @@ class NotationKernel:
     shape_vars: dict[Alias, tuple[Index | None, ...]]
 
 
+def _drop_identity_wheres(
+    expression: Expression, key: Any
+) -> tuple[Expression, tuple[Expression, ...]]:
+    """expression with each where(cond, key, val) or where(cond, val, key) it
+    adds replaced by val, and the conditions under which val is taken. Where
+    a condition fails, the sum is key, the identity of min, through +."""
+    match expression:
+        case Call(Literal(op), (cond, Literal(fallback), val)) if (
+            op is ffuncs.where and fallback == key
+        ):
+            return val, (Call(Literal(ffuncs.logical_not), (cond,)),)
+        case Call(Literal(op), (cond, val, Literal(fallback))) if (
+            op is ffuncs.where and fallback == key
+        ):
+            return val, (cond,)
+        case Call(Literal(op), args) if op is ffuncs.add:
+            dropped = [_drop_identity_wheres(arg, key) for arg in args]
+            return (
+                Call(Literal(op), tuple(arg for arg, _ in dropped)),
+                tuple(cond for _, conds in dropped for cond in conds),
+            )
+    return expression, ()
+
+
+def _conjunction(conds: tuple[Expression, ...]) -> Expression | None:
+    """The logical and of conds, or None if there are none."""
+    if not conds:
+        return None
+    conjunction = conds[0]
+    for cond in conds[1:]:
+        conjunction = Call(Literal(ffuncs.logical_and), (conjunction, cond))
+    return conjunction
+
+
 class NotationLowerer:
     """Lower each kernel block of a Glam IR function to a Finch Notation
     function."""
@@ -85,6 +130,10 @@ class NotationLowerer:
         self.modes: dict[Alias, ntn.AccessMode] = {}
         # The short-circuit scalar each statement reduces through, by id.
         self.scalars: dict[int, Alias] = {}
+        # The temp each argmin statement reduces into, by id, and the tensor
+        # each temp is written into.
+        self.argmin_temps: dict[int, Alias] = {}
+        self.argmin_outputs: dict[Alias, Alias] = {}
 
     def _freeze(self, alias: Alias) -> tuple[ntn.NotationStatement, ...]:
         match self.modes[alias]:
@@ -188,14 +237,19 @@ class NotationLowerer:
         written: tuple[Expression, Expression] | None,
         op: ntn.Literal,
         init: Any,
+        tns: Alias | None = None,
+        index: Index | None = None,
     ) -> ntn.NotationStatement:
         """Loops over the indices of statement that fold its arg into the
         tensor it writes with op. A masked write, whose condition and value
-        are written, writes its value under its condition."""
+        are written, writes its value under its condition. Given tns, the
+        loops write tns instead, and given index, they write its loop index
+        instead of arg."""
+        tns = statement.tns if tns is None else tns
         # The extent of each index is measured from the first tensor accessed
         # with it, preferring the tensors read.
         dims: dict[Index, ntn.Variable] = {}
-        lhs = Access(statement.tns, statement.idxs)
+        lhs = Access(tns, statement.idxs)
         for access in (*expression_accesses(statement.arg), lhs):
             for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
                 dims.setdefault(idx, dim)
@@ -208,7 +262,7 @@ class NotationLowerer:
             idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
         }
         out = ntn.Access(
-            self.slots[statement.tns],
+            self.slots[tns],
             ntn.Update(op),
             tuple(loops[idx] for idx in statement.idxs),
         )
@@ -216,11 +270,13 @@ class NotationLowerer:
         arg = self._pointwise(
             statement.arg if written is None else written[1], loops
         )
+        if index is not None:
+            arg = loops[index]
         scalar = self.scalars.get(id(statement))
 
         # Build the body based on if shortcircuiting is eligiblee
         if scalar is None:
-            body = self._write(statement, op, out, arg)
+            body = self._write(tns, op, out, arg)
         else:
             order, reduced = split_loop_order(statement, order)
             slot = self.slots[scalar]
@@ -231,14 +287,14 @@ class NotationLowerer:
                     *self._declare(scalar, ntn.Literal(init), op),
                     self._loops(reduced, loops, dims, reduce, masks),
                     *self._freeze(scalar),
-                    self._write(statement, op, out, result),
+                    self._write(tns, op, out, result),
                 )
             )
         return self._loops(order, loops, dims, body, masks)
 
     def _write(
         self,
-        statement: Einsum,
+        tns: Alias,
         op: ntn.Literal,
         out: ntn.Access,
         value: ntn.NotationExpression,
@@ -248,7 +304,7 @@ class NotationLowerer:
         with op changes nothing, the write is skipped for the fill. The check
         uses not_same, since kernels run under @fastmath, where != finds every
         value unequal to an Inf fill."""
-        fmt = self.ftypes[statement.tns]
+        fmt = self.ftypes[tns]
         fill = fmt.fill_value
         write = ntn.Increment(out, value)
         if (
@@ -283,11 +339,62 @@ class NotationLowerer:
         val = self._pointwise(statement.val, {})
         return (*freezes, *self._thaw(alias, op), ntn.Increment(out, val))
 
+    def _argmin_ftype(self, statement: Einsum) -> FiberTensorFType:
+        """The format of the temp holding the minimum an argmin statement
+        finds: the levels of the tensor it writes, filled with the identity
+        of min for its values."""
+        types = {alias: fmt.element_type for alias, fmt in self.ftypes.items()}
+        key = init_value(ffuncs.min.ftype, element_type(statement.arg, types))
+        return with_fill(self.ftypes[statement.tns], key)
+
+    def _lower_argmin(self, statement: Einsum) -> tuple[ntn.NotationStatement, ...]:
+        """Reduce the arg of statement into its temp with min, then overwrite
+        its tensor with each index at which the arg equals that minimum, so
+        the last of tied indices is kept. Entries whose minimum is the
+        identity of min keep the fill. The comparisons use isequal, since
+        kernels run under @fastmath, where comparisons with Inf fail. Terms of
+        the arg which are the identity of min under a condition are skipped
+        under it instead, as they are never least."""
+        temp = self.argmin_temps[id(statement)]
+        key = self.ftypes[temp].fill_value.value
+        (idx,) = reduced_idxs(statement)
+        arg, conds = _drop_identity_wheres(statement.arg, key)
+        reduce = Einsum(
+            Literal(ffuncs.min), temp, statement.idxs, arg, metadata=statement.metadata
+        )
+        minimum = Access(temp, statement.idxs)
+        reached = _conjunction(
+            (
+                *conds,
+                Call(Literal(ffuncs.same), (arg, minimum)),
+                Call(Literal(ffuncs.not_same), (minimum, Literal(key))),
+            )
+        )
+        reads = tuple(
+            dict.fromkeys(
+                read for expr in (arg, *conds) for read in expression_reads(expr)
+            )
+        )
+        min_op = ntn.Literal(ffuncs.min)
+        mask = _conjunction(conds)
+        op = ntn.Literal(ffuncs.overwrite)
+        fill = ntn.Literal(self.ftypes[statement.tns].fill_value.value)
+        return (
+            *(stmt for read in reads for stmt in self._freeze(read)),
+            *self._declare(temp, ntn.Literal(key), min_op),
+            self._loop_nest(reduce, None if mask is None else (mask, arg), min_op, key),
+            *self._freeze(temp),
+            *self._declare(statement.tns, fill, op),
+            self._loop_nest(reduce, (reached, arg), op, None, statement.tns, idx),
+        )
+
     def _lower_statement(
         self, statement: Einsum | IndexAssign, init: Any
     ) -> tuple[ntn.NotationStatement, ...]:
         if isinstance(statement, IndexAssign):
             return self._lower_index_assign(statement)
+        if statement.op.val is argmin:
+            return self._lower_argmin(statement)
         alias = statement.tns
         op = ntn.Literal(get_op_from_einsum(statement, init, self.ftypes))
         reads = expression_reads(statement.arg)
@@ -321,7 +428,15 @@ class NotationLowerer:
         self.shapes = {}
         self.modes = {}
         self.scalars = {}
+        self.argmin_temps = {}
+        self.argmin_outputs = {}
         for statement, init in statements:
+            if isinstance(statement, Einsum) and statement.op.val is argmin:
+                temp = Alias(gensym(f"{statement.tns.name}_argmin"))
+                self.ftypes[temp] = self._argmin_ftype(statement)
+                self.argmin_temps[id(statement)] = temp
+                self.argmin_outputs[temp] = statement.tns
+                continue
             order = statement.get_metadata(LOOP_ORDER)
             if order is not None and is_short_circuit_eligible(statement, init, order):
                 scalar = Alias(gensym("short_circuit"))
@@ -402,8 +517,11 @@ class NotationLowerer:
             dims = shape_vars(
                 statements, {alias: block_ftypes[alias] for alias in live_args}
             )
-            # Short-circuit scalars are kernel arguments the block never reads.
-            dims |= {alias: () for alias in self.ftypes.keys() - block_ftypes.keys()}
+            # Short-circuit scalars and argmin temps are kernel arguments the
+            # block never reads. Argmin temps are shaped like their tensor.
+            for alias in self.ftypes.keys() - block_ftypes.keys():
+                output = self.argmin_outputs.get(alias)
+                dims[alias] = () if output is None else dims[output]
             kernels[block.id] = NotationKernel(
                 function, dict(self.ftypes), live_args, produces, dims
             )

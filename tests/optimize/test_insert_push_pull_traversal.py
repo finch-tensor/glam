@@ -14,7 +14,7 @@ from glam.ir.core_nodes import (
     Alias,
     Allocation,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     IfElse,
     Index,
@@ -93,7 +93,7 @@ def _defining(bodies, prefix: str):
     return [
         body
         for body in bodies
-        if isinstance(body, (Einsum, CustomKernelCall))
+        if isinstance(body, (Einsum, CustomConstructor))
         and body.tns.name.startswith(prefix)
     ]
 
@@ -155,11 +155,11 @@ def test_bfs_costs_the_rows_of_g_by_the_out_degrees_of_the_frontier():
     function, context = _rewritten(bfs_prgm)
     bodies = _loop(function).bodies
     (frontier_stored,) = _defining(bodies, "#frontier_stored")
-    assert frontier_stored == CustomKernelCall(
+    assert frontier_stored == CustomConstructor(
         frontier_stored.tns, Literal("stored"), (frontier,)
     )
     (degree,) = _defining(bodies, "#G_degree")
-    assert degree == CustomKernelCall(degree.tns, Literal("out_degree"), (G,))
+    assert degree == CustomConstructor(degree.tns, Literal("out_degree"), (G,))
     # The out degrees of the rows of G the frontier visits, as a float.
     (degree_sum,) = _defining(bodies, "#push_pull_degree_sum")
     assert context.formats[degree_sum.tns] == DEGREE_SUM_FORMAT
@@ -196,7 +196,7 @@ def test_rows_no_filter_lets_through_cost_every_stored_entry():
     function, _ = _rewritten(_matrix_program("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
     bodies = _loop(function).bodies
     (h_stored,) = _defining(bodies, "#H_stored")
-    assert h_stored == CustomKernelCall(h_stored.tns, Literal("stored"), (H,))
+    assert h_stored == CustomConstructor(h_stored.tns, Literal("stored"), (H,))
     assert _defining(bodies, "#H_degree") == []
 
 
@@ -235,7 +235,7 @@ def test_transpose_of_a_dense_sparse_list_matrix_is_a_custom_kernel():
     (call,), fresh = transpose(Access(G, (i, j)), context.formats)
     assert fresh.name.startswith("#G_T")
     assert context.formats[fresh] == context.formats[G]
-    assert call == CustomKernelCall(fresh, Literal("transpose"), (G,))
+    assert call == CustomConstructor(fresh, Literal("transpose"), (G,))
 
 
 def test_transpose_of_a_dense_matrix_is_a_copy():
@@ -326,7 +326,7 @@ def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
     transposes = [
         body
         for body in executor.core_program.body.bodies
-        if isinstance(body, CustomKernelCall) and body.tns.name.startswith("#G_T")
+        if isinstance(body, CustomConstructor) and body.tns.name.startswith("#G_T")
     ]
     assert len(transposes) == 1
 

@@ -60,7 +60,7 @@ from ...ir.core_nodes import (
     Allocation,
     Body,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
     Function,
@@ -120,7 +120,7 @@ def transpose(
     fresh = Alias(gensym(f"{source.name}_T"))
     formats[fresh] = formats[source]
     if is_dense_sparse_list(formats[source]):
-        return (CustomKernelCall(fresh, Literal("transpose"), (source,)),), fresh
+        return (CustomConstructor(fresh, Literal("transpose"), (source,)),), fresh
     idx0, idx1 = matrix.idxs
     rows, rows_extent = _define_extent(source, 1, formats)
     cols, cols_extent = _define_extent(source, 0, formats)
@@ -320,7 +320,7 @@ class InsertPushPullTraversal(Pass[Function]):
         if tns not in self.stored:
             count = Alias(gensym(f"{tns.name}_stored"))
             self.formats[count] = COUNT_FORMAT
-            statements.append(CustomKernelCall(count, Literal("stored"), (tns,)))
+            statements.append(CustomConstructor(count, Literal("stored"), (tns,)))
             self.stored[tns] = _scalar(count)
         return self.stored[tns]
 
@@ -329,7 +329,7 @@ class InsertPushPullTraversal(Pass[Function]):
         if matrix not in self.degrees:
             degrees = Alias(gensym(f"{matrix.name}_degree"))
             self.formats[degrees] = OUT_DEGREE_FORMAT
-            call = CustomKernelCall(degrees, Literal("out_degree"), (matrix,))
+            call = CustomConstructor(degrees, Literal("out_degree"), (matrix,))
             statements.append(call)
             self.degrees[matrix] = degrees
         return self.degrees[matrix]

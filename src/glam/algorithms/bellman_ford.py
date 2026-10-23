@@ -3,8 +3,10 @@
 bellman_ford_prgm = """
 function bellman_ford_standard(G, source)
     D = Tensor(size(G, 0))
-    D[source[]] = 0.0
     D_old = Tensor(size(G, 0))
+    P = Tensor(size(G, 0))
+    
+    D[source[]] = 0.0
     t[] = 0
     changed[] = false
     while t[] < size(G, 0)
@@ -19,9 +21,13 @@ function bellman_ford_standard(G, source)
 
     if changed[]
         D[i] = -1
+        return D, P
     end
 
-    return D
+    I = diagonal(size(G, 0))
+    P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
+    P[source[]] = -1
+    return D, P
 end
 
 G: Tensor(Dense(SparseList(Element(Inf))))
@@ -30,6 +36,8 @@ t: Scalar(0)
 changed: Scalar(false)
 D: Tensor(Dense(Element(Inf)))
 D_old: Tensor(Dense(Element(Inf)))
+P: Tensor(Dense(Element(-1)))
+I: Tensor(Dense(SparseList(Element(false))))
 """
 
 

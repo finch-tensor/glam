@@ -9,7 +9,7 @@ from ...ir.core_nodes import (
     Body,
     Break,
     Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
     Function,
@@ -35,6 +35,8 @@ class ScalarExprHoisting(Pass[Function]):
        2. Arguments of Allocation and IndexAssign which are not literals
           or scalars, as the interpreter reads the former and Finch.jl
           kernels only index with literals or scalars
+       3. Arguments of CustomConstructor which are not tensors, as custom
+          kernels are called on tensors, so even a literal becomes a scalar
 
     The new aliases are scalars, which their assignments define, and their
     formats are added to the formats of the context.
@@ -59,7 +61,21 @@ class ScalarExprHoisting(Pass[Function]):
         statements.append(self._define(alias, argument))
         return Access(alias, ())
 
-    def _hoist_init_args(self, statement: Allocation | IndexAssign) -> list[Node]:
+    def _hoist_custom_kernel_arg(
+        self, argument: Alias | Expression, statements: list[Node]
+    ) -> Alias:
+        match argument:
+            case Alias():
+                return argument
+            case Access(alias, ()):
+                return alias
+        alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
+        statements.append(self._define(alias, argument))
+        return alias
+
+    def _hoist_init_args(
+        self, statement: Allocation | IndexAssign | CustomConstructor
+    ) -> list[Node]:
         statements: list[Node] = []
         match statement:
             case Allocation(tns, args):
@@ -69,6 +85,11 @@ class ScalarExprHoisting(Pass[Function]):
                 idxs = tuple(self._hoist(idx, statements) for idx in idxs)
                 val = self._hoist(val, statements)
                 statements.append(IndexAssign(tns, idxs, val))
+            case CustomConstructor(tns, name, args):
+                args = tuple(
+                    self._hoist_custom_kernel_arg(arg, statements) for arg in args
+                )
+                statements.append(CustomConstructor(tns, name, args))
         return statements
 
     def _rewrite(
@@ -122,10 +143,10 @@ class ScalarExprHoisting(Pass[Function]):
                     statements.append(statement)
                     falls_through = False
 
-                case Allocation() | IndexAssign():
+                case Allocation() | IndexAssign() | CustomConstructor():
                     statements.extend(self._hoist_init_args(statement))
 
-                case Einsum() | CustomKernelCall():
+                case Einsum():
                     statements.append(statement)
 
                 case _:

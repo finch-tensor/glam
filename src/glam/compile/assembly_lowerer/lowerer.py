@@ -26,11 +26,12 @@ from ..notation_lowerer import NotationKernel
 from .finchjl_compiler import ExtendedFinchJLCompiler
 
 
-# The Julia kernel of each custom kernel getter.
+# The Julia kernel of each custom constructor.
 JULIA_CUSTOM_KERNELS = {
     "transpose": "glam_transpose",
     "out_degree": "glam_out_degree",
     "stored": "glam_stored",
+    "diagonal": "glam_diagonal",
 }
 
 
@@ -80,8 +81,8 @@ class AssemblyLowerer:
                     self.ftypes[alias],
                     tuple(self._lower_scalar(arg) for arg in args),
                 )
-            case glm.CustomKernelCall(alias, Literal(name), args):
-                return asm.CustomKernelCall(
+            case glm.CustomConstructor(alias, Literal(name), args):
+                return asm.CustomConstructor(
                     alias, JULIA_CUSTOM_KERNELS[name], args, self.ftypes[alias]
                 )
             case glm.Break():

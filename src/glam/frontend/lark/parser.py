@@ -12,6 +12,7 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import LEVEL_FTYPES, fiber_ftype
+from ...ir.operators import argmin
 from finch.algebra import ffuncs
 from finch.compile import size
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
@@ -33,15 +34,20 @@ call_operators = {
     "min": ffuncs.min,
 }
 
+# Reductions an op= update may use. argmin= writes the reduced index at
+# which its expression is least.
+update_operators = {**reduction_ops, "argmin": argmin}
+
 # Attribute getters read an attribute of the tensor passed as their first
 # argument, the only place a tensor may appear without being indexed.
 attribute_getters = {
     "size": size,
 }
 
-# Custom kernel getters bind a whole tensor to an attribute of the tensor
-# passed to them, which a custom kernel computes outside of Finch kernels.
-custom_kernel_getters = frozenset({"transpose", "out_degree", "stored"})
+# Custom constructors bind a whole tensor built from the tensor or scalar
+# expression passed to them, which a custom kernel computes outside of Finch
+# kernels. VerifyCustomConstructors checks the argument each one takes.
+custom_constructors = frozenset({"transpose", "out_degree", "stored", "diagonal"})
 
 lark_parser = Lark(
     """
@@ -60,14 +66,14 @@ lark_parser = Lark(
     func_args: (TNS ",")* TNS?
     program: statement*
     block: statement*
-    statement: while | if_else | break | continue | return | create | custom_call | index_assign | einsum
+    statement: while | if_else | break | continue | return | create | custom_constructor | index_assign | einsum
     while: WHILE expr block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
     continue: CONTINUE
-    return: RETURN TNS
+    return: RETURN TNS ("," TNS)*
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
-    custom_call: TNS "=" FUNC_NAME "(" TNS ")"
+    custom_constructor: TNS "=" FUNC_NAME "(" call_arg ")"
     index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
@@ -195,6 +201,11 @@ class GlamParser:
             tuple(glm.Index(index.value) for index in indices),
             arg,
         )
+        extra = arg.get_idxs() - set(einsum.idxs)
+        if op.val is argmin and len(extra) != 1:
+            raise SemanticError(
+                f"argmin= to {tensor.value} must reduce over exactly one index"
+            )
         missing = set(einsum.idxs) - arg.get_idxs()
         # Assigning a literal to a created tensor is a tensor value init, which
         # sets each of its entries to the literal.
@@ -205,7 +216,6 @@ class GlamParser:
                 f"Indices {names} of {tensor.value} do not appear on the right-hand side"
             )
         # Only an op= update may reduce over indices.
-        extra = arg.get_idxs() - set(einsum.idxs)
         if extra and op.val is ffuncs.overwrite:
             names = ", ".join(sorted(idx.name for idx in extra))
             raise SemanticError(
@@ -312,6 +322,18 @@ class GlamParser:
             glm.Literal(attribute_getters[function.value]),
             (glm.Alias(tns.value), *params),
         )
+
+    def _parse_custom_constructor_arg(
+        self, function: Token, arg: Token | Tree
+    ) -> glm.Alias | glm.Expression:
+        """The argument of a custom constructor: a bare tensor or a
+        scalar expression."""
+        if function.value not in custom_constructors:
+            raise SemanticError(f"{function.value} is not a custom constructor")
+        if isinstance(arg, Token):
+            self.get_ndim(arg, function.value)
+            return glm.Alias(arg.value)
+        return self._parse_scalar_expr(arg)
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""
@@ -524,9 +546,10 @@ class GlamParser:
                     raise SemanticError("continue is only valid inside a loop")
                 return glm.Continue()
 
-            case Tree("return", [Token("RETURN", _), tns]):
-                self.get_ndim(tns, "return statement")
-                return glm.Return((glm.Alias(tns.value),))
+            case Tree("return", [Token("RETURN", _), *tnss]):
+                for tns in tnss:
+                    self.get_ndim(tns, "return statement")
+                return glm.Return(tuple(glm.Alias(tns.value) for tns in tnss))
 
             case Tree("create", [tns, Token("TENSOR", _), *args]):
                 if tns.value in self.arguments:
@@ -547,21 +570,15 @@ class GlamParser:
                 self.defined.add(tns.value)
                 return glm.Allocation(glm.Alias(tns.value), shape)
 
-            case Tree("custom_call", [tns, function, arg]):
-                if function.value not in custom_kernel_getters:
-                    raise SemanticError(
-                        f"{function.value} is not a custom kernel getter"
-                    )
+            case Tree("custom_constructor", [tns, function, Tree("call_arg", [arg])]):
                 if tns.value in self.arguments:
                     raise SemanticError(f"Cannot recreate argument {tns.value}")
                 if tns.value not in self.formats:
                     raise SemanticError(f"{tns.value} has no format")
-                self.get_ndim(arg, function.value)
+                parsed = self._parse_custom_constructor_arg(function, arg)
                 self.defined.add(tns.value)
-                return glm.CustomKernelCall(
-                    glm.Alias(tns.value),
-                    glm.Literal(function.value),
-                    (glm.Alias(arg.value),),
+                return glm.CustomConstructor(
+                    glm.Alias(tns.value), glm.Literal(function.value), (parsed,)
                 )
 
             case Tree("index_assign", [tns, *idxs, val]):
@@ -582,7 +599,7 @@ class GlamParser:
                 "einsum",
                 [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
             ):
-                op = self._make_operator(reduction_ops, op_token)
+                op = self._make_operator(update_operators, op_token)
                 return self._write(op, tns, idxs, expr_node, "update")
 
             case _:

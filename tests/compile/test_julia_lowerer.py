@@ -6,7 +6,7 @@ from glam.compile.julia_lowerer import JuliaLowerer, jl_alloc_str
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import (
     Break,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -56,7 +56,7 @@ def test_generator_translates_control_flow():
             While(
                 cond,
                 (
-                    CustomKernelCall(t, "glam_transpose", (G,), ftype),
+                    CustomConstructor(t, "glam_transpose", (G,), ftype),
                     IfElse(done, (Break(),), ()),
                 ),
             ),
