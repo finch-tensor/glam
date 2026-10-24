@@ -24,13 +24,13 @@ CUSTOM_KERNEL_FILES = (
     STORED_KERNELS,
     DIAGONAL_KERNELS,
 )
-JULIA_KERNELS = (*CUSTOM_KERNEL_FILES, BUFFER_KERNELS)
+JULIA_KERNELS = (BUFFER_KERNELS, *CUSTOM_KERNEL_FILES)
 
 
 @cache
 def _custom_kernels() -> Any:
     """The module the custom kernels are loaded into, loaded once."""
-    for path in CUSTOM_KERNEL_FILES:
+    for path in JULIA_KERNELS:
         jl.include(str(path))
     return jl
 

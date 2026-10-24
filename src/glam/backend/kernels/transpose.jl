@@ -2,11 +2,6 @@
 
 using SparseArrays
 
-# The transposes the caller provided for this call, each matrix keyed to its
-# transpose and each transpose to its matrix. glam_call fills it around the
-# driver.
-const GLAM_TRANSPOSES = IdDict{Any, Any}()
-
 # The transpose of A: the one the caller provided, or else a fresh one.
 function glam_transpose(A)
     haskey(GLAM_TRANSPOSES, A) && return GLAM_TRANSPOSES[A]
