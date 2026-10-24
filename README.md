@@ -155,7 +155,7 @@ a dict from the name of each argument to a list of its tensors:
 from glam.executor import GlamExecutor
 from glam.ir.formats import scalar
 
-executor = GlamExecutor(bfs_prgm, optimize=True, use_interpreter=False)
+executor = GlamExecutor(bfs_prgm, optimize="all", use_interpreter=False)
 levels = executor({"G": [G, G_T], "source": [scalar(0)]})
 ```
 
@@ -168,7 +168,9 @@ levels = executor({"G": [G, G_T], "source": [scalar(0)]})
 - Every argument must be given, and nothing else. A scalar must have its
   declared format, such as `scalar(0)` for `Scalar(0)`.
 
-`optimize=True` runs the optimizing pipeline. `use_interpreter=False` runs the
+`optimize` is a comma separated string of the optimizations to apply:
+`active-set`, `push-pull`, or `all` for both, such as `optimize="active-set"`.
+It defaults to `""`, which applies none. `use_interpreter=False` runs the
 program as a generated Julia module, whose `glam_call` function registers the
 provided transposes and calls the driver, so it never returns to Python until
 the program does. By default the program is run by the Python interpreter of
@@ -230,8 +232,8 @@ after warmup (SciPy is a single run), and every version matches SciPy's result.
 |---|---|
 | SciPy BFS | 11.26 ms |
 | GLAM push-only BFS | 2.11 ms |
-| GLAM auto push-pull BFS (`optimize=True`) | 5.26 ms |
-| GLAM auto push-pull BFS (`optimize=True`), `[G, G_T]` given | 2.39 ms |
+| GLAM auto push-pull BFS (`optimize="all"`) | 5.26 ms |
+| GLAM auto push-pull BFS (`optimize="all"`), `[G, G_T]` given | 2.39 ms |
 | GLAM manual push-pull BFS, G_T as input | 2.10 ms |
 | Handwritten push-pull BFS (Finch) | 0.97 ms |
 

@@ -51,26 +51,8 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 )
 
 
-CORE_STATIC_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    *NORMALIZATION_PIPELINE,
-    CopyPropagation(),
-    DeadCodeEliminationPass(),
-    LoopOrderingPass(),
-    IdentifyMasksPass(),
-    LivenessAnalysisPass(),
-    VerifyCustomConstructors(),
-)
-
-
-CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
-    *NORMALIZATION_PIPELINE,
-    LoopAnalysisPass(),
-    LoopDependenceAnalysisPass(),
-    ActiveSetPass(),
-    LoopAnalysisPass(),
-    LoopDependenceAnalysisPass(),
-    PushPullAnalysisPass(),
-    InsertPushPullTraversal(),
+# The passes after the optimizations, which every pipeline runs.
+FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
@@ -82,6 +64,45 @@ CORE_STATIC_WITH_OPT_PIPELINE: tuple[Pass[glm.Function], ...] = (
     VerifyCustomConstructors(),
 )
 
+
+ACTIVE_SET = "active-set"
+PUSH_PULL = "push-pull"
+OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL)
+
+
+def parse_optimizations(optimize: str) -> frozenset[str]:
+    """The optimizations a comma separated optimize string names, where all
+    names every optimization and an empty string none."""
+    names = {name.strip() for name in optimize.split(",") if name.strip()}
+    if "all" in names:
+        names = (names - {"all"}) | set(OPTIMIZATIONS)
+    unknown = names - set(OPTIMIZATIONS)
+    if unknown:
+        raise ValueError(
+            f"Unknown optimizations {sorted(unknown)}, expected all or any of "
+            f"{', '.join(OPTIMIZATIONS)}"
+        )
+    return frozenset(names)
+
+
+def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
+    """The core pipeline which applies optimizations."""
+    passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
+    if ACTIVE_SET in optimizations:
+        passes += [LoopAnalysisPass(), LoopDependenceAnalysisPass(), ActiveSetPass()]
+    if PUSH_PULL in optimizations:
+        passes += [
+            LoopAnalysisPass(),
+            LoopDependenceAnalysisPass(),
+            PushPullAnalysisPass(),
+            InsertPushPullTraversal(),
+        ]
+    return (*passes, *FINALIZATION_PIPELINE)
+
+
+CORE_STATIC_PIPELINE = core_pipeline(frozenset())
+CORE_STATIC_WITH_OPT_PIPELINE = core_pipeline(frozenset(OPTIMIZATIONS))
+
 # Run on the Finch Notation function of each kernel block independently.
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
 
@@ -91,17 +112,16 @@ class GlamExecutor:
     since every format is declared."""
 
     def __init__(
-        self, program: str, optimize: bool = False, use_interpreter: bool = True
+        self, program: str, optimize: str = "", use_interpreter: bool = True
     ):
-        """optimize selects CORE_STATIC_WITH_OPT_PIPELINE over CORE_STATIC_PIPELINE.
+        """optimize is a comma separated string of the optimizations to apply,
+        active-set and push-pull, or all of them with all.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
         until the program does.
         """
-        core_static_pipeline = (
-            CORE_STATIC_WITH_OPT_PIPELINE if optimize else CORE_STATIC_PIPELINE
-        )
+        core_static_pipeline = core_pipeline(parse_optimizations(optimize))
         self.source_program, self.formats = GlamParser().parse_glam(program)
         self.context = GlamPassContext(self.source_program, self.formats)
         self.core_program = run_pipeline(

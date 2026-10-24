@@ -6,6 +6,7 @@ function bellman_ford_standard(G, source)
     D_old = Tensor(size(G, 0))
     P = Tensor(size(G, 0))
     
+    D[i] = Inf
     D[source[]] = 0.0
     t[] = 0
     changed[] = false

@@ -321,7 +321,7 @@ def _csr(mat):
 @pytest.mark.parametrize("source", (DENSE_BFS, bfs_prgm))
 def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
     mat = _bfs_graph()
-    executor = GlamExecutor(source, optimize=True, use_interpreter=use_interpreter)
+    executor = GlamExecutor(source, optimize="all", use_interpreter=use_interpreter)
     # The transpose is moved out of the loop.
     transposes = [
         body
@@ -357,7 +357,7 @@ def test_executor_matches_numpy_for_matrix_chains(
     x = rng.random(n)
     executor = GlamExecutor(
         _matrix_program(statement, loop_dependent),
-        optimize=True,
+        optimize="all",
         use_interpreter=use_interpreter,
     )
     result = executor(

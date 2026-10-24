@@ -58,7 +58,7 @@ def bellman_ford_standard(G, source):
 
 def bellman_ford_standard_opt(G, source):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
-    executor = GlamExecutor(bellman_ford_prgm, optimize=True)
+    executor = GlamExecutor(bellman_ford_prgm, optimize="all")
     return executor({"G": [G], "source": [scalar(source)]})
 
 
@@ -127,7 +127,7 @@ def benchmark_variant(
     G,
     args,
     kernel_dump_dir=None,
-    optimize=False,
+    optimize="",
 ):
     """Time the first run and the steady-state runs of a GLAM program, called
     with G and the scalars args."""
@@ -202,7 +202,7 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_prgm,
         G,
         (source,),
-        optimize=True,
+        optimize="all",
         kernel_dump_dir=dump_dir("standard_opt"),
     )
     arr_glam_active, mean_active = benchmark_variant(

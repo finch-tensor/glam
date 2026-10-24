@@ -15,7 +15,12 @@ from glam.ir.core_nodes import (
     Return,
     While,
 )
-from glam.executor import GlamExecutor
+from glam.executor import (
+    ACTIVE_SET,
+    PUSH_PULL,
+    GlamExecutor,
+    parse_optimizations,
+)
 from glam.backend.interpreter import GlamInterpreter
 from glam.ir.formats import level_names, scalar
 
@@ -184,7 +189,9 @@ def test_executor_compiles_the_program_once(use_interpreter):
     assert executor.compiled is compiled
 
 
-@pytest.mark.parametrize("optimize", (False, True))
+@pytest.mark.parametrize(
+    "optimize", ("", "active-set", "push-pull", "active-set, push-pull", "all")
+)
 @pytest.mark.parametrize(
     "source, expected", ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0]))
 )
@@ -695,3 +702,24 @@ def test_julia_module_leaves_returned_storage_to_the_gc():
     assert len(pool) == 0
     second = executor({"A": [finch.asarray(np.array([5.0, 6.0]))]})
     assert finch.to_numpy(second).tolist() == [6.0, 7.0]
+
+
+@pytest.mark.parametrize(
+    "optimize, expected",
+    (
+        ("", frozenset()),
+        ("active-set", frozenset({ACTIVE_SET})),
+        ("push-pull,", frozenset({PUSH_PULL})),
+        (" push-pull , active-set ", frozenset({ACTIVE_SET, PUSH_PULL})),
+        ("all", frozenset({ACTIVE_SET, PUSH_PULL})),
+        ("all,active-set", frozenset({ACTIVE_SET, PUSH_PULL})),
+    ),
+)
+def test_optimize_strings_name_optimizations(optimize, expected):
+    assert parse_optimizations(optimize) == expected
+
+
+def test_unknown_optimizations_are_rejected():
+    with pytest.raises(ValueError, match="fusion"):
+        parse_optimizations("active-set,fusion")
+

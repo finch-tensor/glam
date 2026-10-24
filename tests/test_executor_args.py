@@ -96,7 +96,7 @@ def test_given_transpose_is_not_released_for_reuse(use_interpreter):
     np.testing.assert_array_equal(_dense(given), NON_SQUARE.T)
 
 
-@pytest.mark.parametrize("optimize", (False, True))
+@pytest.mark.parametrize("optimize", ("", "all"))
 def test_bfs_with_a_given_transpose_matches_without(use_interpreter, optimize):
     rng = np.random.default_rng(0)
     mat = sp.random(40, 40, density=0.08, random_state=rng, format="csr")

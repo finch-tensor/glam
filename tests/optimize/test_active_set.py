@@ -416,7 +416,7 @@ def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD_EARLY_EXIT, optimize=True, use_interpreter=use_interpreter
+        BELLMAN_FORD_EARLY_EXIT, optimize="all", use_interpreter=use_interpreter
     )
     result = executor({"G": [finch.asarray(weights)], "n": [scalar(n)]})
     assert "active_result" in str(executor.core_program)
@@ -433,7 +433,7 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD, optimize=True, use_interpreter=use_interpreter
+        BELLMAN_FORD, optimize="all", use_interpreter=use_interpreter
     )
     G = finch.asarray(weights)
     result = executor({"G": [G], "max_iter": [scalar(n)]})
