@@ -87,11 +87,8 @@ def parse_optimizations(optimize: str) -> frozenset[str]:
     return frozenset(names)
 
 
-def core_pipeline(
-    optimizations: frozenset[str], active_set_format: str = "dynamic"
-) -> tuple[Pass[glm.Function], ...]:
-    """The core pipeline which applies optimizations. active_set_format is
-    the format selection of ActiveSetPass: dense, sparse or dynamic."""
+def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
+    """The core pipeline which applies optimizations."""
     passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
     if ACTIVE_SET in optimizations:
         passes += [
@@ -99,7 +96,7 @@ def core_pipeline(
             LoopDependenceAnalysisPass(),
             ReusableCopiesAnalysisPass(),
             FixpointAnalysisPass(),
-            ActiveSetPass(active_set_format),
+            ActiveSetPass(),
         ]
     if PUSH_PULL in optimizations:
         passes += [
@@ -127,22 +124,15 @@ class GlamExecutor:
         program: str,
         optimize: str = "",
         use_interpreter: bool = True,
-        active_set_format: str = "dynamic",
     ):
         """optimize is a comma separated string of the optimizations to apply,
         active-set and push-pull, or all of them with all.
-
-        active_set_format picks the format of the active sets of the
-        active-set optimization: always dense, always sparse, or dynamic,
-        each iteration from the fraction of entries which changed.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
         until the program does.
         """
-        core_static_pipeline = core_pipeline(
-            parse_optimizations(optimize), active_set_format
-        )
+        core_static_pipeline = core_pipeline(parse_optimizations(optimize))
         self.source_program, self.formats = GlamParser().parse_glam(program)
         self.context = GlamPassContext(self.source_program, self.formats)
         self.core_program = run_pipeline(
