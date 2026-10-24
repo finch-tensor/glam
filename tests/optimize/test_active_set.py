@@ -13,6 +13,7 @@ from glam.ir.core_nodes import (
     Alias,
     Break,
     Call,
+    CustomConstructor,
     Einsum,
     IfElse,
     Index,
@@ -24,11 +25,12 @@ from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
-from glam.passes.core_optimize.active_set import ActiveSetPass
+from glam.passes.core_optimize.active_set import THRESHOLD, ActiveSetPass
 from glam.passes.core_optimize.loop_invariant_code_motion import (
     LoopInvariantCodeMotion,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
+from glam.passes.utils import masked_write
 from finch.compile import size
 
 BELLMAN_FORD = """
@@ -97,6 +99,13 @@ def _peeled(bodies):
     return tuple(iteration), loop
 
 
+SPARSE_INF = fiber_ftype(("SparseByteMap",), np.float64(math.inf))
+
+
+def _sizes(alias, ndim):
+    return tuple(Call(Literal(size), (alias, Literal(k))) for k in range(ndim))
+
+
 def test_active_set_masks_bellman_ford():
     function, rewritten, formats = _active_set(BELLMAN_FORD)
     original = _loop(function)
@@ -104,70 +113,122 @@ def test_active_set_masks_bellman_ford():
     D_i = Access(Alias("D"), (Index("i"),))
     D_j = Access(Alias("D"), (Index("j"),))
     G_ij = Access(Alias("G"), (Index("i"), Index("j")))
+    overwrite = Literal(ffuncs.overwrite)
+    inf, zero = Literal(math.inf), Literal(0)
 
-    # The peeled iteration initializes and copies D right before the unchanged
-    # statement, and the other aliases of the rewrite are initialized after
-    # it, as their creations are moved out of the loop.
-    size_D = (Call(Literal(size), (Alias("D"), Literal(0))),)
-    initialize_prev, copy_before, *rest = peeled
+    # The peeled iteration copies D, creates its dense and sparse active sets
+    # with a scalar extent, and sets its count of changed entries to Inf
+    # right before the unchanged statement. The other aliases of the rewrite
+    # are initialized after it, as their creations are moved out of the loop.
+    size_D = _sizes(Alias("D"), 1)
+    initialize_prev, copy_before, extent, init_dense, init_sparse, init_nnz, *rest = (
+        peeled
+    )
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
     assert initialize_prev == Allocation(prev, size_D)
     assert formats[prev] == DENSE_INF
-    assert copy_before == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
-    *statements, init_active, init_result, init_masked, init_merged = rest
+    assert copy_before == Einsum(overwrite, prev, (Index("i"),), D_i)
+    assert extent == Einsum(overwrite, extent.tns, (), size_D[0])
+    dense, sparse = init_dense.tns, init_sparse.tns
+    for initialize in (init_dense, init_sparse):
+        assert initialize == Allocation(initialize.tns, (Access(extent.tns, ()),))
+    assert formats[dense] == DENSE_INF
+    assert formats[sparse] == SPARSE_INF
+    nnz = init_nnz.tns
+    assert init_nnz == Einsum(overwrite, nnz, (), Literal(math.inf))
+    *statements, init_result_dense, init_result_sparse, init_new, init_merged = rest
     assert tuple(statements) == original.bodies
 
     assert not any(isinstance(body, Allocation) for body in loop.bodies)
-    active, copy, active_result, masked, merge, copy_back, *_ = loop.bodies
-    for initialize, alias in (
-        (init_active, active.tns),
-        (init_result, active_result.tns),
-        (init_masked, masked.tns),
-        (init_merged, merge.tns),
-    ):
-        assert initialize == Allocation(alias, size_D)
-    for alias in (active.tns, active_result.tns, masked.tns, merge.tns):
-        assert formats[alias] == DENSE_INF
-    inf, zero = Literal(math.inf), Literal(0)
-    assert active.idxs == (Index("i"),)
-    assert active.arg == Call(
-        Literal(ffuncs.where),
-        (Call(Literal(ffuncs.ne), (Access(prev, (Index("i"),)), D_i)), zero, inf),
+    flag, count, reflag, write, tree, copy_back, *_ = loop.bodies
+    use_dense = flag.tns
+    fraction = Call(Literal(ffuncs.truediv), (Access(nnz, ()), size_D[0]))
+    assert flag == Einsum(
+        overwrite, use_dense, (), Call(Literal(ffuncs.gt), (fraction, Literal(THRESHOLD)))
     )
-    A_i = Access(active.tns, (Index("i"),))
-    assert copy == Einsum(Literal(ffuncs.overwrite), prev, (Index("i"),), D_i)
+    assert reflag == flag
 
-    # G is loop invariant, so only D is swapped for its active set.
-    assert active_result.op == Literal(ffuncs.min)
-    assert active_result.idxs == (Index("j"),)
-    assert active_result.arg == Call(Literal(ffuncs.add), (A_i, G_ij))
-
-    R_j = Access(active_result.tns, (Index("j"),))
-    is_active = Call(Literal(ffuncs.ne), (R_j, inf))
-    assert masked.op == Literal(ffuncs.min)
-    assert masked.arg == Call(
-        Literal(ffuncs.add),
-        (Call(Literal(ffuncs.where), (is_active, zero, inf)), D_i, G_ij),
+    # The count is recounted after a dense iteration, and taken from the
+    # entries the sparse active set stores after a sparse one.
+    changed = Call(Literal(ffuncs.ne), (Access(prev, (Index("i"),)), D_i))
+    assert count.cond == Access(use_dense, ())
+    assert count.if_bodies == (
+        Einsum(overwrite, nnz, (), Literal(0.0)),
+        Einsum(Literal(ffuncs.add), nnz, (), changed),
     )
-    merged = merge.tns
-    assert merged.name.startswith("#D_merged")
-    assert merge == Einsum(
-        Literal(ffuncs.overwrite),
-        merged,
-        (Index("j"),),
-        Call(
-            Literal(ffuncs.where),
-            (is_active, Access(masked.tns, (Index("j"),)), D_j),
+    stored, take_stored = count.else_bodies
+    assert stored == CustomConstructor(stored.tns, Literal("stored"), (sparse,))
+    assert take_stored == Einsum(overwrite, nnz, (), Access(stored.tns, ()))
+
+    # The sparse branch copies D only where its active set marks a change.
+    mask = Call(Literal(ffuncs.where), (changed, zero, inf))
+    is_changed = Call(Literal(ffuncs.ne), (Access(sparse, (Index("i"),)), inf))
+    masked_copy = Call(
+        Literal(ffuncs.where), (is_changed, D_i, Access(prev, (Index("i"),)))
+    )
+    assert write == IfElse(
+        Access(use_dense, ()),
+        (
+            Einsum(overwrite, dense, (Index("i"),), mask),
+            Einsum(overwrite, prev, (Index("i"),), D_i),
+        ),
+        (
+            Einsum(overwrite, sparse, (Index("i"),), mask),
+            Einsum(overwrite, prev, (Index("i"),), masked_copy),
         ),
     )
+    assert masked_write(write.else_bodies[1]) is not None
+
+    for initialize in (init_result_dense, init_result_sparse, init_new, init_merged):
+        assert initialize == Allocation(initialize.tns, size_D)
+    assert formats[init_result_dense.tns] == DENSE_INF
+    assert formats[init_result_sparse.tns] == SPARSE_INF
+    for initialize in (init_new, init_merged):
+        assert formats[initialize.tns] == DENSE_INF
+
+    # G is loop invariant, so only D is swapped for its active set, and the
+    # active result is in the format of the active set read.
+    assert tree.cond == Access(use_dense, ())
+    merged = init_merged.tns
+    assert merged.name.startswith("#D_merged")
+    for branch, active, result in (
+        (tree.if_bodies, dense, init_result_dense.tns),
+        (tree.else_bodies, sparse, init_result_sparse.tns),
+    ):
+        active_result, masked, merge = branch
+        assert active_result == Einsum(
+            Literal(ffuncs.min),
+            result,
+            (Index("j"),),
+            Call(Literal(ffuncs.add), (Access(active, (Index("i"),)), G_ij)),
+        )
+        is_active = Call(Literal(ffuncs.ne), (Access(result, (Index("j"),)), inf))
+        assert masked == Einsum(
+            Literal(ffuncs.min),
+            init_new.tns,
+            (Index("j"),),
+            Call(
+                Literal(ffuncs.add),
+                (Call(Literal(ffuncs.where), (is_active, zero, inf)), D_i, G_ij),
+            ),
+        )
+        assert merge == Einsum(
+            overwrite,
+            merged,
+            (Index("j"),),
+            Call(
+                Literal(ffuncs.where),
+                (is_active, Access(init_new.tns, (Index("j"),)), D_j),
+            ),
+        )
     assert copy_back == Einsum(
-        Literal(ffuncs.overwrite), Alias("D"), (Index("j"),), Access(merged, (Index("j"),))
+        overwrite, Alias("D"), (Index("j"),), Access(merged, (Index("j"),))
     )
 
 
 def test_active_set_masks_every_loop_dependent_operand():
-    function, rewritten, _ = _active_set(
+    function, rewritten, formats = _active_set(
         """
         function f(n, iters)
             X = Tensor(n[])
@@ -199,19 +260,37 @@ def test_active_set_masks_every_loop_dependent_operand():
         Access(Alias("Y"), (Index("i"),)),
     ]
 
-    active_x, copy_x, active_y, copy_y, active_result, *_ = loop.bodies
-    assert active_result.op == Literal(ffuncs.add)
-    assert active_result.arg == Call(
-        Literal(ffuncs.mul),
-        (
-            Access(active_x.tns, (Index("i"),)),
-            Access(active_y.tns, (Index("i"),)),
-        ),
-    )
+    flag_x, _, _, write_x, flag_y, _, _, write_y, tree, *_ = loop.bodies
+    copy_x, copy_y = write_x.if_bodies[1], write_y.if_bodies[1]
     assert copy_x.tns == copy_x0.tns and copy_y.tns == copy_y0.tns
     assert copy_x.arg == copy_x0.arg and copy_y.arg == copy_y0.arg
     # val2 = 1 marks an active entry of the +/* semiring and val1 = 0 the rest.
-    assert active_x.arg.args[1:] == (Literal(1), Literal(0))
+    write_dense_x, _ = write_x.if_bodies
+    assert write_dense_x.arg.args[1:] == (Literal(1), Literal(0))
+
+    # One leaf per choice of active set for X and Y, whose active result is
+    # dense only when both active sets are.
+    dense_x, sparse_x = write_x.if_bodies[0].tns, write_x.else_bodies[0].tns
+    dense_y, sparse_y = write_y.if_bodies[0].tns, write_y.else_bodies[0].tns
+    assert tree.cond == Access(flag_x.tns, ())
+    leaves = []
+    for branch in (tree.if_bodies, tree.else_bodies):
+        (inner,) = branch
+        assert inner.cond == Access(flag_y.tns, ())
+        leaves += [inner.if_bodies, inner.else_bodies]
+    expected = [
+        (dense_x, dense_y), (dense_x, sparse_y), (sparse_x, dense_y), (sparse_x, sparse_y)
+    ]
+    results = []
+    for (active_result, *_), (active_x, active_y) in zip(leaves, expected):
+        assert active_result.op == Literal(ffuncs.add)
+        assert active_result.arg == Call(
+            Literal(ffuncs.mul),
+            (Access(active_x, (Index("i"),)), Access(active_y, (Index("i"),))),
+        )
+        results.append(active_result.tns)
+    assert results[0] != results[1]
+    assert results[1] == results[2] == results[3]
 
 
 def test_active_set_masks_matrix_operands():
@@ -234,33 +313,39 @@ def test_active_set_masks_matrix_operands():
         ),
     )
     peeled, loop = _peeled(rewritten.body.bodies)
-    initialize, copy = peeled[:2]
+    initialize, copy, _, _, init_dense, init_sparse = peeled[:6]
     assert copy.idxs == (Index("i"), Index("j"))
     assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
-    assert initialize == Allocation(
-        copy.tns, (Call(Literal(size), (Alias("X"), Literal(0))), Call(Literal(size), (Alias("X"), Literal(1))))
-    )
+    assert initialize == Allocation(copy.tns, _sizes(Alias("X"), 2))
     assert formats[copy.tns] == fiber_ftype(("Dense", "Dense"), np.float64(0.0))
-    active, copy_in_loop = loop.bodies[:2]
-    assert formats[active.tns] == fiber_ftype(
-        ("Dense", "Dense"), np.int64(0)
+    assert formats[init_dense.tns] == fiber_ftype(("Dense", "Dense"), np.int64(0))
+    assert formats[init_sparse.tns] == fiber_ftype(
+        ("Dense", "SparseByteMap"), np.int64(0)
     )
+    flag, _, _, write = loop.bodies[:4]
+    # The fraction of changed entries is over every entry of X.
+    fraction, _ = flag.arg.args
+    assert fraction.args[1] == Call(Literal(ffuncs.mul), _sizes(Alias("X"), 2))
+    assert write.if_bodies[0].tns == init_dense.tns
+    assert write.else_bodies[0].tns == init_sparse.tns
+    copy_in_loop = write.if_bodies[1]
     assert copy_in_loop.tns == copy.tns and copy_in_loop.arg == copy.arg
 
 
 def test_active_set_creates_aliases_above_the_statements_writing_them():
     _, rewritten, _ = _active_set(BELLMAN_FORD, hoist=False)
     _, loop = _peeled(rewritten.body.bodies)
-    for initialize, statement in zip(loop.bodies, loop.bodies[1:]):
-        if isinstance(initialize, Allocation):
-            assert statement.tns == initialize.tns
     created = [body.tns for body in loop.bodies if isinstance(body, Allocation)]
     assert [alias.name.split("#")[1] for alias in created] == [
-        "active",
-        "active_result",
+        "active_result_dense",
+        "active_result_sparse",
         "D_new",
         "D_merged",
     ]
+    # The creations come right before the branches which write them.
+    allocations = [body for body in loop.bodies if isinstance(body, Allocation)]
+    tree = loop.bodies[loop.bodies.index(allocations[-1]) + 1]
+    assert isinstance(tree, IfElse)
 
 
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
@@ -441,6 +526,22 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     assert "active_result" in str(executor.core_program)
     expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
     np.testing.assert_allclose(finch.to_numpy(result), expected)
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_runs_active_set_bellman_ford_on_a_chain(use_interpreter):
+    # One distance changes per iteration, under THRESHOLD of the vertices, so
+    # the iterations after the first write the sparse active set.
+    n = 300
+    weights = np.full((n, n), np.inf)
+    np.fill_diagonal(weights, 0.0)
+    weights[np.arange(n - 1), np.arange(1, n)] = 1.0
+
+    executor = GlamExecutor(
+        BELLMAN_FORD, optimize="all", use_interpreter=use_interpreter
+    )
+    result = executor({"G": [finch.asarray(weights)], "max_iter": [scalar(n)]})
+    np.testing.assert_allclose(finch.to_numpy(result), np.arange(n, dtype=float))
 
 
 def _statements(bodies):

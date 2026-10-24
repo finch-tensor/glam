@@ -146,7 +146,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_54bb5ccf20aa4132b446345ca9a72d3a(v0,v1,v2)
+    Finch.@finch_kernel function kernel_082dd64742784279bf7d81724eb750ef(v0,v1,v2)
         v2 .= 0
         v2[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v2,v0,v1
@@ -161,7 +161,7 @@ eval(let
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_3a7630fe4c57474abc44b3cc8eb42a3d(v0,v1,v2,v3)
+    Finch.@finch_kernel function kernel_368d05ece0b24c738a6e016f2aa5f869(v0,v1,v2,v3)
         v0[identity(v1[] + 1)] := true
         v3 .= 0
         v3[] <<Finch.initwrite(0)>>= finch_size(v2,0)
@@ -179,7 +179,7 @@ eval(let
         v3 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v4 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v5 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_204fea3162cb446d99405f6c6b12da24(v0,v1,v2,v3,v4,v5)
+    Finch.@finch_kernel function kernel_4bedd7bc4a18433d9eb7def8a2398e10(v0,v1,v2,v3,v4,v5)
         v3 .= 0
         v3[] <<Finch.initwrite(0)>>= 1
         v4 .= 0
@@ -204,7 +204,7 @@ eval(let
         v8 = 1
         v10 = 1
         v11 = 1
-    Finch.@finch_kernel function kernel_5f41f3d2ca904914930aa054b97b3c09(v0,v1,v2,v3,v4,v5,v6,v8,v10,v11)
+    Finch.@finch_kernel function kernel_7454ed0724fe42af9bd548a806d0da2c(v0,v1,v2,v3,v4,v5,v6,v8,v10,v11)
         for v12 = 1:v8
             v0[v12] |= (v1[v12] * v2[])
         end
@@ -240,17 +240,17 @@ function bfs(G, source)
     local _init_arg_130, frontier, _init_arg_131, visited, level_idx, fnz_count, _condition_133, _frontier_129
     glam_args = (G, source, )
     _init_arg_130 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_130, G, source, ) = kernel_54bb5ccf20aa4132b446345ca9a72d3a(G, source, _init_arg_130)
+    (_init_arg_130, G, source, ) = kernel_082dd64742784279bf7d81724eb750ef(G, source, _init_arg_130)
     frontier = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, fill(Bool(false), Int(_init_arg_130[]))), Int(_init_arg_130[]), Finch.PlusOneVector(zeros(Int64, 2)), zeros(Bool, Int(_init_arg_130[])), Finch.PlusOneVector(Int64[])))
     _init_arg_130 = glam_release!(_init_arg_130, glam_args)
     _init_arg_131 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_131, G, frontier, ) = kernel_3a7630fe4c57474abc44b3cc8eb42a3d(frontier, source, G, _init_arg_131)
+    (_init_arg_131, G, frontier, ) = kernel_368d05ece0b24c738a6e016f2aa5f869(frontier, source, G, _init_arg_131)
     visited = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, fill(Int64(0), Int(_init_arg_131[]))), Int(_init_arg_131[])))
     _init_arg_131 = glam_release!(_init_arg_131, glam_args)
     level_idx = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
     fnz_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
     _condition_133 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_condition_133, G, frontier, level_idx, visited, ) = kernel_204fea3162cb446d99405f6c6b12da24(G, frontier, visited, level_idx, fnz_count, _condition_133)
+    (_condition_133, G, frontier, level_idx, visited, ) = kernel_4bedd7bc4a18433d9eb7def8a2398e10(G, frontier, visited, level_idx, fnz_count, _condition_133)
     fnz_count = glam_release!(fnz_count, glam_args)
     while _condition_133[]
         _condition_133 = glam_release!(_condition_133, glam_args)
@@ -258,7 +258,7 @@ function bfs(G, source)
         fnz_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
         _condition_133 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
         glam_release!(frontier, glam_args)
-        (_condition_133, G, frontier, level_idx, visited, ) = kernel_5f41f3d2ca904914930aa054b97b3c09(visited, frontier, level_idx, G, _frontier_129, fnz_count, _condition_133, finch_size(frontier, 0), finch_size(G, 1), finch_size(_frontier_129, 0))
+        (_condition_133, G, frontier, level_idx, visited, ) = kernel_7454ed0724fe42af9bd548a806d0da2c(visited, frontier, level_idx, G, _frontier_129, fnz_count, _condition_133, finch_size(frontier, 0), finch_size(G, 1), finch_size(_frontier_129, 0))
         fnz_count = glam_release!(fnz_count, glam_args)
     end
     _condition_133 = glam_release!(_condition_133, glam_args)

@@ -73,9 +73,9 @@ from ...ir.core_nodes import (
 from ...ir.formats import fiber_ftype, level_names
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass, flatten_operands
-from ..core_normalize.scalar_expr_hoisting import INIT_ARG_ALIAS_PREFIX
 from ..passes import Pass, GlamPassContext
 from ..utils import (
+    define_extent,
     expression_accesses,
     expression_idxs,
     is_dense_sparse_list,
@@ -89,16 +89,6 @@ COUNT_FORMAT = fiber_ftype((), np.int64(0))
 OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
 # A float, so that dividing it by the rows of a matrix is not rounded.
 DEGREE_SUM_FORMAT = fiber_ftype((), np.float64(0.0))
-
-
-def _define_extent(
-    source: Alias, k: int, formats: dict[Alias, TensorFType]
-) -> tuple[Einsum, Access]:
-    """Define a scalar as the extent of dimension k of source."""
-    extent = Call(Literal(size), (source, Literal(k)))
-    alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-    formats[alias] = scalar_format(extent, formats)
-    return Einsum(Literal(ffuncs.overwrite), alias, (), extent), Access(alias, ())
 
 
 def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
@@ -122,8 +112,8 @@ def transpose(
     if is_dense_sparse_list(formats[source]):
         return (CustomConstructor(fresh, Literal("transpose"), (source,)),), fresh
     idx0, idx1 = matrix.idxs
-    rows, rows_extent = _define_extent(source, 1, formats)
-    cols, cols_extent = _define_extent(source, 0, formats)
+    rows, rows_extent = define_extent(source, 1, formats)
+    cols, cols_extent = define_extent(source, 0, formats)
     copy = Einsum(Literal(ffuncs.overwrite), fresh, (idx1, idx0), matrix)
     return (rows, cols, Allocation(fresh, (rows_extent, cols_extent)), copy), fresh
 

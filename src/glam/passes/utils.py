@@ -19,6 +19,7 @@ from finch.algebra import (
     promote_type,
 )
 from finch.compile import size
+from finch.symbolic import gensym
 from finch.tensor import FiberTensorFType
 
 from ..ir.core_nodes import (
@@ -37,6 +38,8 @@ from ..ir.core_nodes import (
 from ..ir.formats import fiber_ftype, level_names
 
 T = TypeVar("T")
+
+INIT_ARG_ALIAS_PREFIX = "init_arg"
 
 
 def expression_idxs(expression: Expression) -> tuple[Index, ...]:
@@ -183,6 +186,16 @@ def reduction_init(
     ):
         return None
     return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
+
+
+def define_extent(
+    source: Alias, k: int, formats: dict[Alias, TensorFType]
+) -> tuple[Einsum, Access]:
+    """Define a scalar as the extent of dimension k of source."""
+    extent = Call(Literal(size), (source, Literal(k)))
+    alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
+    formats[alias] = scalar_format(extent, formats)
+    return Einsum(Literal(ffuncs.overwrite), alias, (), extent), Access(alias, ())
 
 
 def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:

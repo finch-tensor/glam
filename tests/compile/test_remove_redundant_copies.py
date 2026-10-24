@@ -231,3 +231,26 @@ def test_two_produced_copies_of_one_alias_forward_once():
 
     assert statements == (compute, copy(D_old, T))
     assert returns == (T, D_old)
+
+
+def test_copy_between_produced_aliases_stays():
+    statements = (overwrite(Y, (i,), plus_one(X)), copy(D, Y))
+
+    assert run(*statements, produces=(D, Y))[:3] == (statements, (None, None), (D, Y))
+
+
+def test_copy_of_a_produced_argument_stays():
+    statements = (copy(D, Y),)
+
+    assert run(*statements, produces=(D, Y))[:3] == (statements, (None,), (D, Y))
+
+
+def test_copy_of_a_produced_alias_forwarded_from_a_temp_stays():
+    compute = overwrite(T, (i,), plus_one(X))
+
+    statements, _, returns, _, _ = run(
+        compute, copy(Y, T), copy(D, Y), produces=(D, Y)
+    )
+
+    assert statements == (compute, copy(D, T))
+    assert returns == (D, T)

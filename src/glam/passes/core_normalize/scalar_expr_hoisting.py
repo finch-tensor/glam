@@ -22,9 +22,7 @@ from ...ir.core_nodes import (
     While,
 )
 from ..passes import Pass, GlamPassContext
-from ..utils import scalar_format
-
-INIT_ARG_ALIAS_PREFIX = "init_arg"
+from ..utils import INIT_ARG_ALIAS_PREFIX, scalar_format
 
 
 class ScalarExprHoisting(Pass[Function]):
