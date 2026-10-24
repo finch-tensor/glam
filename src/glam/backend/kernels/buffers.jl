@@ -39,9 +39,12 @@ function glam_clear_pools!()
 end
 
 # Release tns unless it is one of the arguments the driver was called with,
-# or a transpose the caller provided.
+# or a transpose the caller provided. The driver binds the result, nothing, to
+# the released alias, so releasing it again does nothing.
 function glam_release!(tns, args::Tuple)
     any(arg -> arg === tns, args) && return nothing
     haskey(GLAM_TRANSPOSES, tns) || glam_release!(tns)
     return nothing
 end
+
+glam_release!(::Nothing, ::Tuple) = nothing

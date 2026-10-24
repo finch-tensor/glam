@@ -280,14 +280,11 @@ class JuliaLowerer:
         return f"glam_acquire(glam_alloc_{k}, GLAM_POOL_{k}, ({extents}))"
 
     def release(self, release: Release) -> str:
-        name = self.get_or_create_julia_name(release.tns)
-        call = f"glam_release!({name})"
-        if release.may_borrow:
-            self.releases_args = True
-            call = f"glam_release!({name}, glam_args)"
-        if release.maybe_unbound:
-            return f"@isdefined({name}) && {call}"
-        return call
+        """Release the tensor of release.tns unless the caller provided it,
+        and unbind release.tns, so releasing it again does nothing."""
+        self.releases_args = True
+        name = self.assign(release.tns)
+        return f"{name} = glam_release!({name}, glam_args)"
 
     def custom_constructor(self, node: CustomConstructor) -> str:
         args = ", ".join(self.get_or_create_julia_name(arg) for arg in node.args)
@@ -314,14 +311,7 @@ class JuliaLowerer:
         ]
         call = f"{block.kernel.func_name}({', '.join(call_args)})"
         produced = "".join(f"{self.assign(alias)}, " for alias in block.produced)
-        if not block.releases:
-            lines.append(f"{feed}({produced}) = {call}")
-            return lines
-        # The released storage is bound to aliases the call may rebind.
-        self.assigned["glam_results"] = None
-        lines.append(f"{feed}glam_results = {call}")
-        lines += [f"{feed}{self.release(release)}" for release in block.releases]
-        lines.append(f"{feed}({produced}) = glam_results")
+        lines.append(f"{feed}({produced}) = {call}")
         return lines
 
     def live_extent(self, block: OpaqueFinchKernel, live: list[Alias], idx) -> str:

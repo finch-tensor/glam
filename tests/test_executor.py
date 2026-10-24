@@ -670,7 +670,7 @@ def test_executor_rejects_custom_constructors_of_other_formats(call, formats):
 
 
 
-def test_julia_module_reuses_storage_python_releases():
+def test_julia_module_leaves_returned_storage_to_the_gc():
     executor = GlamExecutor(
         use_interpreter=False,
         program=
@@ -689,15 +689,9 @@ def test_julia_module_reuses_storage_python_releases():
     pool = module.GLAM_POOL_1
 
     first = executor({"A": [finch.asarray(np.array([1.0, 2.0]))]})
-    second = executor({"A": [finch.asarray(np.array([5.0, 6.0]))]})
-    # Storage Python holds is not reused.
     assert finch.to_numpy(first).tolist() == [2.0, 3.0]
-    assert finch.to_numpy(second).tolist() == [6.0, 7.0]
-    assert len(pool) == 0
 
     del first
-    assert len(pool) == 1
-    third = executor({"A": [finch.asarray(np.array([9.0, 9.0]))]})
     assert len(pool) == 0
-    assert finch.to_numpy(third).tolist() == [10.0, 10.0]
+    second = executor({"A": [finch.asarray(np.array([5.0, 6.0]))]})
     assert finch.to_numpy(second).tolist() == [6.0, 7.0]

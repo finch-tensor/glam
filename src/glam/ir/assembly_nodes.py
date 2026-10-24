@@ -49,13 +49,13 @@ class AssemblyTree(AssemblyNode, TermTree):
 class OpaqueFinchKernel(AssemblyNode):
     """A kernel block compiled to a Finch Julia kernel.
 
-    The kernel takes one tensor for each alias in arguments, in order, and
-    returns the tensors of produced. The kernel overwrites the aliases the
-    block defines before reading them, so those may be passed any storage of
-    the right shape; live_args holds the others. shape_vars names the dimensions
-    of each argument, so that equal names have equal extents. releases frees
-    the storage bound to its aliases before the call, once the call returns
-    and before produced is bound.
+    Finch kernels cannot allocate tensors so the input arguments include the
+    actual inputs as well as new tensors that need to be used within the kernel.
+
+        arguments: tensors the kernel expects as inputs
+        live_args: actual inputs that the kernel reads
+        produced: tensors that the kernel writes to and returns
+        shape_vars: shapes of tensors
     """
 
     kernel: FinchJLKernel
@@ -63,7 +63,6 @@ class OpaqueFinchKernel(AssemblyNode):
     live_args: tuple[Alias, ...]
     produced: tuple[Alias, ...]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
-    releases: tuple[Release, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -99,16 +98,12 @@ class CustomConstructor(AssemblyNode):
 
 @dataclass(frozen=True)
 class Release(AssemblyNode):
-    """Return the storage of tns to the free pool, as nothing reads it again.
-
-    If may_borrow, tns may hold an argument of the function, which is not
-    released. If maybe_unbound, tns may not be bound yet, so there is nothing
-    to release.
+    """Return the storage of tns to the free pool, as nothing reads it again,
+    and unbind tns. Releasing an unbound tns does nothing, so a tensor may be
+    released more than once.
     """
 
     tns: Alias
-    may_borrow: bool = False
-    maybe_unbound: bool = False
 
 
 @dataclass(frozen=True)
@@ -265,7 +260,7 @@ class AssemblyPrinterContext:
             case CustomConstructor(tns, name, args, _):
                 self.exec(f"{feed}{self(tns)} = {name}({self._names(args)})")
                 return None
-            case Release(tns, _, _):
+            case Release(tns):
                 self.exec(f"{feed}release({self(tns)})")
                 return None
             case While(cond, bodies):

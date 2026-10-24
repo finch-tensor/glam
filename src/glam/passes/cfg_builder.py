@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
+from ..ir import assembly_nodes as asm
 from ..ir.core_nodes import (
     Alias,
     Body,
@@ -80,9 +81,9 @@ class StructuredCFG(ControlFlowGraph):
         mapped.exit_block = mapped.blocks[self.exit_block.id]
         return mapped
 
-    def rebuild(self) -> tuple[Node, ...]:
+    def rebuild(self, while_=While, if_else=IfElse) -> tuple[Node, ...]:
         """The statements of the program, with its loops and branches rebuilt
-        as While and IfElse nodes."""
+        as while_ and if_else nodes."""
 
         def region(start: BasicBlock, stop: BasicBlock) -> tuple[Node, ...]:
             bodies: list[Node] = []
@@ -92,14 +93,14 @@ class StructuredCFG(ControlFlowGraph):
                     case LoopRegion(body, exit):
                         (cond,) = block.statements
                         loop_bodies = region(self.blocks[body], block)
-                        bodies.append(While(cond, loop_bodies))
+                        bodies.append(while_(cond, loop_bodies))
                         block = self.blocks[exit]
                     case BranchRegion(if_entry, else_entry, join):
                         (cond,) = block.statements
                         join_block = self.blocks[join]
                         if_bodies = region(self.blocks[if_entry], join_block)
                         else_bodies = region(self.blocks[else_entry], join_block)
-                        bodies.append(IfElse(cond, if_bodies, else_bodies))
+                        bodies.append(if_else(cond, if_bodies, else_bodies))
                         block = join_block
                     case None:
                         bodies.extend(block.statements)
@@ -304,6 +305,57 @@ class CoreCFGBuilder:
 
         builder.current_block = function_entry
         builder._build_block(function.body.bodies, None, None, function_exit)
+        if builder.current_block is not None:
+            builder.current_block.add_successor(function_exit)
+        function_exit.add_successor(cfg.exit_block)
+        return cfg
+
+
+class AssemblyCFGBuilder(CoreCFGBuilder):
+    """Build a control-flow graph from a Glam Assembly function, in which
+    each kernel, initialization and custom constructor is a block of its own."""
+
+    def _build(
+        self,
+        node: Node,
+        break_block: BasicBlock | None,
+        continue_block: BasicBlock | None,
+        return_block: BasicBlock,
+    ) -> None:
+        match node:
+            case asm.OpaqueFinchKernel() | asm.Initialize() | asm.CustomConstructor():
+                self._emit_isolated(node)
+            case asm.Release():
+                self._emit(node)
+            case asm.Return():
+                self._build_jump(node, return_block, "return")
+            case asm.Break():
+                self._build_jump(node, break_block, "break")
+            case asm.Continue():
+                self._build_jump(node, continue_block, "continue")
+            case asm.IfElse(cond, if_bodies, else_bodies):
+                self._build_if_else(
+                    cond, if_bodies, else_bodies, break_block, continue_block, return_block
+                )
+            case asm.While(cond, bodies):
+                self._build_loop(cond, bodies, return_block)
+            case _:
+                raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
+
+    @staticmethod
+    def build(function: asm.Function) -> StructuredCFG:
+        """Build a control-flow graph for a Glam Assembly function."""
+        builder = AssemblyCFGBuilder()
+        cfg = builder.cfg
+        cfg.name = function.name
+        cfg.args = function.args
+        cfg.block_name = str(function.name.val)
+        function_entry = cfg.new_block()
+        function_exit = cfg.new_block()
+        cfg.entry_block.add_successor(function_entry)
+
+        builder.current_block = function_entry
+        builder._build_block(function.bodies, None, None, function_exit)
         if builder.current_block is not None:
             builder.current_block.add_successor(function_exit)
         function_exit.add_successor(cfg.exit_block)

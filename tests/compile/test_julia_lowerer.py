@@ -109,12 +109,11 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
         (A,),
         (x,),
         {A: (i,), x: (i,)},
-        (Release(A, may_borrow=True),),
     )
     function = Function(
         Literal("f"),
         (A,),
-        (block, Release(t, maybe_unbound=True), Release(x), Return((x,))),
+        (block, Release(t), Release(x), Release(x), Return((x,))),
     )
 
     source = JuliaLowerer()(function, "M")
@@ -128,14 +127,13 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
     )
     assert driver == (
         "function f(A)\n"
-        "    local x, glam_results\n"
+        "    local x, t\n"
         "    glam_args = (A, )\n"
         "    x = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))\n"
-        "    glam_results = k(A, x)\n"
-        "    glam_release!(A, glam_args)\n"
-        "    (x, ) = glam_results\n"
-        "    @isdefined(t) && glam_release!(t)\n"
-        "    glam_release!(x)\n"
+        "    (x, ) = k(A, x)\n"
+        "    t = glam_release!(t, glam_args)\n"
+        "    x = glam_release!(x, glam_args)\n"
+        "    x = glam_release!(x, glam_args)\n"
         "    return (x, )\n"
         "end\n\n"
     )
