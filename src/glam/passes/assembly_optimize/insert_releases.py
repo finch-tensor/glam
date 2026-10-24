@@ -21,7 +21,8 @@ does nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
+from dataclasses import replace
 from functools import partial
 from operator import attrgetter
 
@@ -56,6 +57,28 @@ def kernel_sources(block: OpaqueFinchKernel) -> dict[Alias, Alias]:
 def fresh_args(block: OpaqueFinchKernel) -> frozenset[Alias]:
     """The arguments of block which are allocated for the call."""
     return frozenset(block.arguments) - frozenset(block.live_args)
+
+
+def owned(block: OpaqueFinchKernel, available: Container[Alias]) -> frozenset[Alias]:
+    """The arguments of block bound to a tensor the function owns and nothing
+    else holds, given the aliases available before the call."""
+    fresh = fresh_args(block)
+    return frozenset(
+        alias for alias in block.arguments if alias in fresh or alias in available
+    )
+
+
+def displaced(
+    block: OpaqueFinchKernel, available: Container[Alias]
+) -> frozenset[Alias]:
+    """The owned arguments of block which a produced alias of the same name
+    replaces with another argument, so the call drops their tensors."""
+    sources = frozenset(kernel_sources(block).values())
+    return frozenset(
+        alias
+        for alias in owned(block, available)
+        if alias in block.produced and alias not in sources
+    )
 
 
 def uses(node: AssemblyNode | Alias) -> frozenset[Alias]:
@@ -151,17 +174,16 @@ class AssemblyAvailability(DataFlowAnalysis):
 
     def kernel(self, block: OpaqueFinchKernel, available: dict[Alias, bool]) -> None:
         sources = kernel_sources(block)
-        fresh = fresh_args(block)
         live = self.live_after[id(block)]
-        owned = {alias for alias in block.arguments if alias in fresh or alias in available}
+        owns = owned(block, available)
         status: dict[Alias, bool] = {}
         for arg in block.arguments:
             bound = [alias for alias, source in sources.items() if source == arg]
             kept = arg not in block.produced
             if kept:
-                status[arg] = arg in owned and not bound
+                status[arg] = arg in owns and not bound
             holders = len(bound) + (kept and arg in live)
-            status.update(dict.fromkeys(bound, arg in owned and holders <= 1))
+            status.update(dict.fromkeys(bound, arg in owns and holders <= 1))
         for alias, is_available in status.items():
             if is_available:
                 available[alias] = True
@@ -289,6 +311,27 @@ def releases(aliases: Iterable[Alias]) -> list[Release]:
     return [Release(alias) for alias in sorted(aliases, key=attrgetter("name"))]
 
 
+def available_in(
+    block: BasicBlock, avail_out: dict[str, frozenset[Alias]]
+) -> frozenset[Alias]:
+    """The aliases available on every path into block."""
+    if not block.predecessors:
+        return frozenset()
+    return frozenset.intersection(
+        *(avail_out.get(pred.id, frozenset()) for pred in block.predecessors)
+    )
+
+
+def with_displaced(
+    statement: AssemblyNode, available: frozenset[Alias]
+) -> AssemblyNode:
+    """statement, with the tensors it displaces when it is a kernel."""
+    if not isinstance(statement, OpaqueFinchKernel):
+        return statement
+    dropped = sorted(displaced(statement, available), key=attrgetter("name"))
+    return replace(statement, displaced=tuple(dropped))
+
+
 def entry_releases(
     cfg: StructuredCFG,
     block: BasicBlock,
@@ -300,10 +343,7 @@ def entry_releases(
     conditions = [pred for pred in block.predecessors if pred.id in cfg.regions]
     if not conditions:
         return frozenset()
-    available = frozenset.intersection(
-        *(avail_out.get(pred.id, frozenset()) for pred in block.predecessors)
-    )
-    return available & frozenset().union(
+    return available_in(block, avail_out) & frozenset().union(
         *(to_release.get(pred.id, frozenset()) for pred in conditions)
     )
 
@@ -317,9 +357,10 @@ def block_with_releases(
     if block.id in cfg.regions:
         return list(block.statements)
     entry = entry_releases(cfg, block, to_release, avail_out)
+    available = available_in(block, avail_out)
     return [
         *releases(entry),
-        *block.statements,
+        *(with_displaced(statement, available) for statement in block.statements),
         *releases(to_release.get(block.id, frozenset())),
     ]
 

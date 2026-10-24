@@ -1,3 +1,4 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -62,13 +63,38 @@ def test_kernel_releases_an_argument_after_its_last_read():
     assert result.bodies == (first, second, Release(x), Return((y,)))
 
 
-def test_kernel_does_not_release_storage_its_result_displaces():
+def test_kernel_releases_storage_its_result_displaces():
     move = kernel((x, y), (x,), (x,), sources={x: y})
     init = Initialize(x, VECTOR, ())
 
     result = run(init, move, Return((x,)))
 
-    assert result.bodies == (init, move, Return((x,)))
+    assert result.bodies == (init, replace(move, displaced=(x,)), Return((x,)))
+
+
+def test_kernel_releases_storage_allocated_for_the_call_its_result_displaces():
+    move = kernel((A, x, y), (A,), (x,), sources={x: y})
+
+    result = run(move, Return((x,)))
+
+    assert result.bodies == (replace(move, displaced=(x,)), Return((x,)))
+
+
+def test_kernel_does_not_release_a_displaced_argument():
+    move = kernel((A, y), (A,), (A,), sources={A: y})
+
+    result = run(move, Return((A,)))
+
+    assert result.bodies == (move, Return((A,)))
+
+
+def test_kernel_does_not_release_a_displaced_tensor_another_alias_holds():
+    split = kernel((A, x), (A,), (x, y), sources={y: x})
+    move = kernel((x, B), (x,), (x,), sources={x: B})
+
+    result = run(split, move, Return((x, y)))
+
+    assert result.bodies == (split, move, Return((x, y)))
 
 
 def test_kernel_releases_storage_allocated_for_the_call_nothing_reads():

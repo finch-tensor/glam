@@ -56,6 +56,8 @@ class OpaqueFinchKernel(AssemblyNode):
         live_args: actual inputs that the kernel reads
         produced: tensors that the kernel writes to and returns
         shape_vars: shapes of tensors
+        displaced: arguments whose tensors the results of the call replace,
+            released to the free pool before the call
     """
 
     kernel: FinchJLKernel
@@ -63,6 +65,7 @@ class OpaqueFinchKernel(AssemblyNode):
     live_args: tuple[Alias, ...]
     produced: tuple[Alias, ...]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
+    displaced: tuple[Alias, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -248,7 +251,9 @@ class AssemblyPrinterContext:
                 return str(value).replace("\n", "")
             case Alias(name):
                 return str(name)
-            case OpaqueFinchKernel(kernel, arguments, _, produced, _):
+            case OpaqueFinchKernel(kernel, arguments, _, produced, _, displaced):
+                for alias in displaced:
+                    self.exec(f"{feed}release({self(alias)})")
                 self.exec(
                     f"{feed}{self._names(produced)} = "
                     f"{kernel.func_name}({self._names(arguments)})"

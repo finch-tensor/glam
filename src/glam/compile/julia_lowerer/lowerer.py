@@ -304,6 +304,12 @@ class JuliaLowerer:
             lines.append(
                 f"{feed}{self.assign(alias)} = {self.allocation(block, alias, dims)}"
             )
+        # The call reads the displaced tensors, but takes nothing from the
+        # pools, so they are pooled before it while still bound.
+        for alias in block.displaced:
+            self.releases_args = True
+            name = self.get_or_create_julia_name(alias)
+            lines.append(f"{feed}glam_release!({name}, glam_args)")
         call_args = [self.get_or_create_julia_name(alias) for alias in args]
         call_args += [
             f"finch_size({self.get_or_create_julia_name(args[pos])}, {axis})"

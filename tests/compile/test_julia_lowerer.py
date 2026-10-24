@@ -139,6 +139,37 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
     )
 
 
+def test_kernels_release_displaced_arguments_before_the_call():
+    A, x, t = Alias("A"), Alias("x"), Alias("t")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(A, x, t) = (t,)", dynamic_args=(), extents=()
+        ),
+        {A: vector, x: vector, t: vector},
+        (A, x),
+        (x,),
+        {A: (i,), x: (i,), t: (i,)},
+        (x,),
+    )
+    function = Function(Literal("f"), (A, x), (block, Return((x,))))
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert driver == (
+        "function f(A, x)\n"
+        "    local t\n"
+        "    glam_args = (A, x, )\n"
+        "    t = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))\n"
+        "    glam_release!(x, glam_args)\n"
+        "    (x, ) = k(A, x, t)\n"
+        "    return (x, )\n"
+        "end\n\n"
+    )
+
+
 def test_generator_renames_aliases_which_shadow_julia_names():
     generator = JuliaLowerer()
 
