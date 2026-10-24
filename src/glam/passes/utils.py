@@ -29,11 +29,13 @@ from ..ir.core_nodes import (
     CustomConstructor,
     Einsum,
     Expression,
+    IfElse,
     Index,
     IndexAssign,
     Allocation,
     Literal,
     Node,
+    While,
 )
 from ..ir.formats import fiber_ftype, level_names
 
@@ -81,6 +83,21 @@ def expression_reads(expression: Expression) -> tuple[Alias, ...]:
             )
         case _:
             return ()
+
+
+def nested_statements(bodies: tuple[Node, ...]) -> list[Node]:
+    """The statements of bodies and of the loops and branches nested in
+    them."""
+    statements: list[Node] = []
+    for statement in bodies:
+        statements.append(statement)
+        match statement:
+            case While(_, loop_bodies):
+                statements.extend(nested_statements(loop_bodies))
+            case IfElse(_, if_bodies, else_bodies):
+                statements.extend(nested_statements(if_bodies))
+                statements.extend(nested_statements(else_bodies))
+    return statements
 
 
 def expression_accesses(expression: Expression) -> list[Access]:

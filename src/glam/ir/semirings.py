@@ -12,3 +12,6 @@ SEMIRINGS: dict[tuple[Any, Any], tuple[Any, Any]] = {
     (ffuncs.max, ffuncs.add): (-math.inf, 0),
     (ffuncs.logical_or, ffuncs.logical_and): (False, True),
 }
+
+# Ops f with f(x, x) == x.
+IDEMPOTENT_OPS = frozenset({ffuncs.min, ffuncs.max, ffuncs.logical_or, ffuncs.logical_and})

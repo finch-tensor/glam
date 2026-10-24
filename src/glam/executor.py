@@ -24,6 +24,8 @@ from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
+from .passes.core_analyze.fixpoint_analysis import FixpointAnalysisPass
+from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
@@ -89,7 +91,13 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
     """The core pipeline which applies optimizations."""
     passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
     if ACTIVE_SET in optimizations:
-        passes += [LoopAnalysisPass(), LoopDependenceAnalysisPass(), ActiveSetPass()]
+        passes += [
+            LoopAnalysisPass(),
+            LoopDependenceAnalysisPass(),
+            ReusableCopiesAnalysisPass(),
+            FixpointAnalysisPass(),
+            ActiveSetPass(),
+        ]
     if PUSH_PULL in optimizations:
         passes += [
             LoopAnalysisPass(),
