@@ -4,14 +4,19 @@ again, so a later allocation of its format can reuse its storage.
 The pass builds the CFG of the function, in which each kernel, initialization
 and custom constructor is a block of its own, and runs two analyses on it:
 liveness, and the availability of the aliases bound to a tensor the function
-owns. We calculate releasable at the end of a basic block
+owns. We calculate releasable at the end of a basic block, and run a third,
+forward analysis of the aliases already released, to a fixed point:
 
     releasable[b] = available[b] - live[b]
-    to_release[b] = releasable[b] - ((∩ released_out[pred]) - defs[b])
-    released_out[b] = to_release[b] ∪ ((∩ released_out[pred]) - defs[b])
+    initialize released_out[b] = releasable[b]
+    released_in[b] = ∩ released_out[pred]
+    released_out[b] = releasable[b] ∪ (released_in[b] - defs[b])
+    to_release[b] = releasable[b] - (released_in[b] - defs[b])
 
 to_release is the tensors to be released in that block while released_out
-is the set of dead tensors that have been released so far.
+is the set of dead tensors that have been released so far. A release unbinds
+its alias, so releasing it again, on a path where it was released already,
+does nothing.
 """
 
 from __future__ import annotations
@@ -184,6 +189,52 @@ class AssemblyAvailability(DataFlowAnalysis):
         return "forward"
 
 
+class AssemblyReleased(DataFlowAnalysis):
+    """Forward dataflow analysis of the aliases released on every path, and
+    not bound again since.
+
+    Each block releases the aliases in releasable, keyed by its id, which is
+    also where the released aliases at its end start out, so they only grow
+    to a fixed point.
+    """
+
+    def __init__(
+        self, cfg: StructuredCFG, releasable: dict[str, frozenset[Alias]]
+    ):
+        super().__init__(cfg)
+        self.releasable = releasable
+        # The id of each block, keyed by the id of its statements, as a
+        # transfer is only given the statements.
+        self.block_ids = {
+            id(block.statements): block.id for block in cfg.blocks.values()
+        }
+        self.output_states = {
+            block.id: dict.fromkeys(releasable[block.id], True)
+            for block in cfg.blocks.values()
+        }
+
+    def stmt_str(self, stmt: AssemblyNode, state: dict[Alias, bool]) -> str:
+        return f"Released vars: {{{', '.join(map(str, state))}}} | Stmt: {stmt}"
+
+    def transfer(
+        self, stmts: list[AssemblyNode], state: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        released = state.copy()
+        for statement in stmts:
+            for alias in definitions(statement):
+                released.pop(alias, None)
+        released.update(dict.fromkeys(self.releasable[self.block_ids[id(stmts)]], True))
+        return released
+
+    def join(
+        self, state_1: dict[Alias, bool], state_2: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        return {alias: True for alias in state_1 if alias in state_2}
+
+    def direction(self) -> str:
+        return "forward"
+
+
 def liveness(cfg: StructuredCFG) -> dict[str, frozenset[Alias]]:
     """The aliases live at the end of each block, keyed by its id."""
     analysis = AssemblyLiveness(cfg)
@@ -213,39 +264,25 @@ def availability(
     }
 
 
-def released_by_predecessors(
-    block: BasicBlock, released_out: dict[str, frozenset[Alias]]
-) -> frozenset[Alias]:
-    """The aliases released on every path into block, none if a predecessor
-    is not walked yet."""
-    if not block.predecessors:
-        return frozenset()
-    if any(pred.id not in released_out for pred in block.predecessors):
-        return frozenset()
-    return frozenset.intersection(
-        *(released_out[pred.id] for pred in block.predecessors)
-    )
-
-
 def compute_to_release(
     cfg: StructuredCFG,
     live_out: dict[str, frozenset[Alias]],
     avail_out: dict[str, frozenset[Alias]],
 ) -> dict[str, frozenset[Alias]]:
     """The aliases released at the end of each block, keyed by its id."""
-    to_release: dict[str, frozenset[Alias]] = {}
-    # The aliases released and not bound again by the end of each block.
-    released_out: dict[str, frozenset[Alias]] = {}
-    for block in cfg.reverse_postorder():
-        released = released_by_predecessors(block, released_out) - block_definitions(
-            block
-        )
-        if block.id in cfg.jumps:
-            to_release[block.id] = frozenset()
-        else:
-            to_release[block.id] = avail_out[block.id] - live_out[block.id] - released
-        released_out[block.id] = released | to_release[block.id]
-    return to_release
+    releasable = {
+        block.id: frozenset()
+        if block.id in cfg.jumps
+        else avail_out[block.id] - live_out[block.id]
+        for block in cfg.blocks.values()
+    }
+    analysis = AssemblyReleased(cfg, releasable)
+    analysis.analyze()
+    return {
+        block.id: releasable[block.id]
+        - (frozenset(analysis.input_states[block.id]) - block_definitions(block))
+        for block in cfg.blocks.values()
+    }
 
 
 def releases(aliases: Iterable[Alias]) -> list[Release]:

@@ -141,6 +141,17 @@ def test_tensor_rebound_after_its_release_is_released_again():
     assert result.bodies == (init, Release(x), init, Release(x), Return((A,)))
 
 
+def test_loops_do_not_release_again_what_was_released_before_them():
+    init = Initialize(x, VECTOR, ())
+    read = kernel((x, y), (x,), (y,))
+    # The body only overwrites the condition c, an argument.
+    step = kernel((c,), (c,), (c,))
+
+    result = run(init, read, While(c, (step,)), Return((y,)), args=(c,))
+
+    assert result.bodies == (init, read, Release(x), While(c, (step,)), Return((y,)))
+
+
 def test_loops_release_on_entry_to_their_body_and_on_exit():
     # The body reads x, then overwrites the condition c.
     step = kernel((x, c), (x,), (x, c))
