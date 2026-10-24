@@ -456,6 +456,7 @@ def test_executor_assigns_sizes_to_scalars(use_interpreter):
     (
         ("C[i, j] = -1", [[-1.0, -1.0, -1.0], [-1.0, -1.0, -1.0]]),
         ("C[i, j] = 2.5", [[2.5, 2.5, 2.5], [2.5, 2.5, 2.5]]),
+        ("C[i, j] = 0.0", [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]),
     ),
 )
 def test_executor_runs_tensor_value_inits_over_the_shape_of_the_tensor(

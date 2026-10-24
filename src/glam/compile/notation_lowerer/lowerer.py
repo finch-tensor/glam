@@ -70,6 +70,17 @@ def _is_sparse(tns_type: TensorFType) -> bool:
     return not isinstance(lvl, ElementLevelFType)
 
 
+def _sets_fill(statement: Einsum, tns_type: TensorFType) -> bool:
+    """Whether statement sets every entry of its tensor, of format tns_type,
+    to the static fill of that format."""
+    fill = tns_type.fill_value
+    return (
+        statement.is_tensor_value_init
+        and not is_dynamic(fill)
+        and statement.arg.val == fill.value
+    )
+
+
 def swapped_live_args(
     live_args: tuple[Alias, ...], swaps: tuple[tuple[Alias, Alias], ...]
 ) -> tuple[Alias, ...]:
@@ -383,6 +394,9 @@ class NotationLowerer:
                 fill = fill.value
             prepare = self._declare(alias, ntn.Literal(fill), op)
         freezes = tuple(stmt for read in reads for stmt in self._freeze(read))
+        if _sets_fill(statement, self.ftypes[alias]):
+            # Declaring the tensor already sets every entry to its fill.
+            return (*freezes, *prepare)
         return (*freezes, *prepare, self._loop_nest(statement, written, op, init))
 
     def lower_block(

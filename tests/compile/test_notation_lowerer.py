@@ -158,3 +158,26 @@ def test_executor_transposes_against_the_storage_order():
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
 
     assert finch.to_numpy(executor({"G": [G_arg]})).tolist() == [[1.0, 3.0], [2.0, 4.0]]
+
+
+def test_tensor_value_init_of_the_fill_only_declares():
+    _, function, _ = _lower(
+        Einsum(Literal(ffuncs.overwrite), X, (i,), Literal(0.0)),
+        produces=(X,),
+        ftypes={X: VECTOR},
+    )
+
+    (declare,) = (n for n in function.body.bodies if isinstance(n, ntn.Declare))
+    assert declare.init.val == 0.0
+    assert not any(isinstance(n, ntn.Loop) for n in PostOrderDFS(function))
+
+
+def test_tensor_value_init_of_another_value_loops():
+    _, function, alias_slots = _lower(
+        Einsum(Literal(ffuncs.overwrite), X, (i,), Literal(1.0)),
+        produces=(X,),
+        ftypes={X: VECTOR},
+    )
+
+    assert any(isinstance(n, ntn.Loop) for n in PostOrderDFS(function))
+    assert _written(function) == [alias_slots[X]]
