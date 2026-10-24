@@ -19,56 +19,11 @@ constructors included.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 
-from ...ir.core_nodes import (
-    Access,
-    Alias,
-    Allocation,
-    Body,
-    Call,
-    CustomConstructor,
-    Einsum,
-    Expression,
-    Function,
-    IndexAssign,
-    Node,
-)
+from ...ir.core_nodes import Alias, Body, CustomConstructor, Function, Node
 from ..core_analyze.duplicate_constructors import DuplicateConstructorAnalysisPass
 from ..passes import GlamPassContext, Pass
-
-
-def rename(expression: Expression, renames: Mapping[Alias, Alias]) -> Expression:
-    match expression:
-        case Alias():
-            return renames.get(expression, expression)
-        case Access(tns, idxs):
-            return Access(
-                renames.get(tns, tns), tuple(rename(idx, renames) for idx in idxs)
-            )
-        case Call(op, args):
-            return Call(op, tuple(rename(arg, renames) for arg in args))
-        case _:
-            return expression
-
-
-def rename_reads(statement: Node, renames: Mapping[Alias, Alias]) -> Node:
-    """statement, reading the aliases renames maps instead of its keys."""
-    match statement:
-        case Einsum(_, _, _, arg):
-            return replace(statement, arg=rename(arg, renames))
-        case Allocation(_, args) | CustomConstructor(_, _, args):
-            return replace(statement, args=tuple(rename(arg, renames) for arg in args))
-        case IndexAssign(_, idxs, val):
-            return replace(
-                statement,
-                idxs=tuple(rename(idx, renames) for idx in idxs),
-                val=rename(val, renames),
-            )
-        case Expression():
-            return rename(statement, renames)
-        case _:
-            return statement
+from ..utils import rename_reads
 
 
 def eliminate(statements: list[Node], duplicates: Mapping[Alias, Alias]) -> list[Node]:

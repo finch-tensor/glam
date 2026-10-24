@@ -54,7 +54,7 @@ from .short_circuit import (
     short_circuit_ftype,
     split_loop_order,
 )
-from .remove_trailing_copies import remove_trailing_copies
+from .remove_redundant_copies import remove_redundant_copies
 
 # The name of the function each kernel block is lowered to.
 KERNEL_FUNCTION = "main"
@@ -70,17 +70,29 @@ def _is_sparse(tns_type: TensorFType) -> bool:
     return not isinstance(lvl, ElementLevelFType)
 
 
+def swapped_live_args(
+    live_args: tuple[Alias, ...], swaps: tuple[tuple[Alias, Alias], ...]
+) -> tuple[Alias, ...]:
+    """The aliases bound before the call of a kernel which reads live_args,
+    with the source B of each swap (A, B) in place of A, as A takes the
+    tensor of B before the call."""
+    renames = dict(swaps)
+    return tuple(dict.fromkeys(renames.get(alias, alias) for alias in live_args))
+
+
 @dataclass(frozen=True)
 class NotationKernel:
     """A kernel block lowered to a Finch Notation function, which takes one
     tensor for each alias in arguments, in order, and returns the tensors of
-    produced. live_args and shape_vars are as in OpaqueFinchKernel."""
+    produced. live_args, shape_vars and pre_buffer_swap are as in
+    OpaqueFinchKernel."""
 
     function: ntn.Function
     arguments: dict[Alias, TensorFType]
     live_args: tuple[Alias, ...]
     produced: tuple[Alias, ...]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
+    pre_buffer_swap: tuple[tuple[Alias, Alias], ...] = ()
 
 
 class NotationLowerer:
@@ -464,7 +476,7 @@ class NotationLowerer:
             aliases = dict.fromkeys(
                 (*block_arguments(statements, produces), *(s.tns for s in statements))
             )
-            statements, inits, returns, block_ftypes = remove_trailing_copies(
+            statements, inits, returns, block_ftypes, swaps = remove_redundant_copies(
                 statements,
                 tuple(reduction_init(s, ftypes) for s in statements),
                 produces,
@@ -481,6 +493,11 @@ class NotationLowerer:
                 output = self.argmin_outputs.get(alias)
                 dims[alias] = () if output is None else dims[output]
             kernels[block.id] = NotationKernel(
-                function, dict(self.ftypes), live_args, produces, dims
+                function,
+                dict(self.ftypes),
+                swapped_live_args(live_args, swaps),
+                produces,
+                dims,
+                swaps,
             )
         return kernels

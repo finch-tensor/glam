@@ -226,3 +226,33 @@ def test_tensors_live_in_two_aliases_are_never_released():
     result = run(split, read, Return((B,)))
 
     assert result.bodies == (split, read, Return((B,)))
+
+
+def test_swap_moves_ownership_of_its_source_to_its_destination():
+    # y takes the tensor of x before the call, and x the storage of y.
+    swap = replace(kernel((x, y), (x,), (x, y)), pre_buffer_swap=((y, x),))
+    init = Initialize(x, VECTOR, ())
+
+    result = run(init, swap, Return((x,)))
+
+    assert result.bodies == (init, swap, Release(y), Return((x,)))
+
+
+def test_swap_does_not_release_an_argument_its_destination_takes():
+    swap = replace(kernel((x, y), (x,), (x, y)), pre_buffer_swap=((y, x),))
+
+    result = run(swap, Return((x,)), args=(x,))
+
+    assert result.bodies == (swap, Return((x,)))
+
+
+def test_swap_whose_source_the_kernel_no_longer_takes_keeps_its_tensor():
+    # y takes the tensor of x, which the call rebinds to B.
+    swap = replace(
+        kernel((y, B), (x,), (x,), sources={x: B}), pre_buffer_swap=((y, x),)
+    )
+    init = Initialize(x, VECTOR, ())
+
+    result = run(init, swap, Return((x,)))
+
+    assert result.bodies == (init, swap, Release(y), Return((x,)))

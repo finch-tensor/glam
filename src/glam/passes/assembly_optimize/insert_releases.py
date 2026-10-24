@@ -59,13 +59,32 @@ def fresh_args(block: OpaqueFinchKernel) -> frozenset[Alias]:
     return frozenset(block.arguments) - frozenset(block.live_args)
 
 
+def swapped(block: OpaqueFinchKernel, available: Container[Alias]) -> frozenset[Alias]:
+    """The aliases bound to a tensor the function owns and nothing else holds
+    once the arguments of block are allocated and its buffers swapped, given
+    the aliases available before. A takes the tensor of B for each swap
+    (A, B), and B takes the storage allocated for A when it is an argument."""
+    fresh = fresh_args(block)
+    sources = [src for _, src in block.pre_buffer_swap]
+    before = frozenset(
+        alias
+        for alias in (*block.arguments, *sources)
+        if alias in fresh or alias in available
+    )
+    after = set(before)
+    for dst, src in block.pre_buffer_swap:
+        after -= {dst, src}
+        if src in before:
+            after.add(dst)
+        if src in block.arguments:
+            after.add(src)
+    return frozenset(after)
+
+
 def owned(block: OpaqueFinchKernel, available: Container[Alias]) -> frozenset[Alias]:
     """The arguments of block bound to a tensor the function owns and nothing
-    else holds, given the aliases available before the call."""
-    fresh = fresh_args(block)
-    return frozenset(
-        alias for alias in block.arguments if alias in fresh or alias in available
-    )
+    else holds when it is called, given the aliases available before."""
+    return frozenset(block.arguments) & swapped(block, available)
 
 
 def displaced(
@@ -100,7 +119,8 @@ def uses(node: AssemblyNode | Alias) -> frozenset[Alias]:
 def definitions(node: AssemblyNode) -> frozenset[Alias]:
     match node:
         case OpaqueFinchKernel():
-            return frozenset(node.produced) | fresh_args(node)
+            sources = frozenset(src for _, src in node.pre_buffer_swap)
+            return frozenset(node.produced) | fresh_args(node) | sources
         case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
             return frozenset((tns,))
     return frozenset()

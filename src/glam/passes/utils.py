@@ -4,6 +4,7 @@ of Einsums and their expressions, and helpers for rewriting kernel blocks."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Set
+from dataclasses import replace
 from typing import Any, TypeVar
 
 from finch.algebra import (
@@ -24,6 +25,7 @@ from ..ir.core_nodes import (
     Access,
     Alias,
     Call,
+    CustomConstructor,
     Einsum,
     Expression,
     Index,
@@ -368,3 +370,36 @@ def substitute(expression: Expression, access: Access, value: Expression) -> Exp
             return Call(op, tuple(substitute(arg, access, value) for arg in args))
         case _:
             return expression
+
+
+def rename(expression: Expression, renames: Mapping[Alias, Alias]) -> Expression:
+    match expression:
+        case Alias():
+            return renames.get(expression, expression)
+        case Access(tns, idxs):
+            return Access(
+                renames.get(tns, tns), tuple(rename(idx, renames) for idx in idxs)
+            )
+        case Call(op, args):
+            return Call(op, tuple(rename(arg, renames) for arg in args))
+        case _:
+            return expression
+
+
+def rename_reads(statement: Node, renames: Mapping[Alias, Alias]) -> Node:
+    """statement, reading the aliases renames maps instead of its keys."""
+    match statement:
+        case Einsum(_, _, _, arg):
+            return replace(statement, arg=rename(arg, renames))
+        case Allocation(_, args) | CustomConstructor(_, _, args):
+            return replace(statement, args=tuple(rename(arg, renames) for arg in args))
+        case IndexAssign(_, idxs, val):
+            return replace(
+                statement,
+                idxs=tuple(rename(idx, renames) for idx in idxs),
+                val=rename(val, renames),
+            )
+        case Expression():
+            return rename(statement, renames)
+        case _:
+            return statement

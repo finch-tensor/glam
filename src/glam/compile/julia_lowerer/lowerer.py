@@ -291,19 +291,40 @@ class JuliaLowerer:
         return f"{self.assign(node.tns)} = {node.name}({args})"
 
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
-        """Allocate the arguments block overwrites, then call its kernel."""
+        """Allocate the arguments block overwrites, swap the buffers of
+        block.pre_buffer_swap, then call its kernel."""
         lines = []
         args = tuple(block.arguments)
-        live = [alias for alias in args if alias in block.live_args]
+        # The kernel no longer takes the source of these swaps, so their
+        # destinations take its tensor and nothing is allocated for them.
+        taken = {
+            dst: src for dst, src in block.pre_buffer_swap if src not in block.arguments
+        }
+        for dst, src in taken.items():
+            name = self.get_or_create_julia_name(src)
+            lines.append(f"{feed}{self.assign(dst)} = {name}")
+        live = [alias for alias in args if alias in block.live_args or alias in taken]
+        swaps = dict(block.pre_buffer_swap)
         for alias in args:
-            if alias in block.live_args:
+            if alias in block.live_args or alias in taken:
                 continue
-            dims = tuple(
-                self.live_extent(block, live, idx) for idx in block.shape_vars[alias]
-            )
+            src = swaps.get(alias)
+            if src is not None:
+                name = self.get_or_create_julia_name(src)
+                ndim = len(block.shape_vars[alias])
+                dims = tuple(f"finch_size({name}, {axis})" for axis in range(ndim))
+            else:
+                dims = tuple(
+                    self.live_extent(block, live, idx)
+                    for idx in block.shape_vars[alias]
+                )
             lines.append(
                 f"{feed}{self.assign(alias)} = {self.allocation(block, alias, dims)}"
             )
+        for dst, src in block.pre_buffer_swap:
+            if src in block.arguments:
+                dst_name, src_name = self.assign(dst), self.assign(src)
+                lines.append(f"{feed}{dst_name}, {src_name} = {src_name}, {dst_name}")
         # The call reads the displaced tensors, but takes nothing from the
         # pools, so they are pooled before it while still bound.
         for alias in block.displaced:

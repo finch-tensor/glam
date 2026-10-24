@@ -170,6 +170,66 @@ def test_kernels_release_displaced_arguments_before_the_call():
     )
 
 
+def test_kernels_swap_buffers_after_allocating_the_destination():
+    D, D_old = Alias("D"), Alias("D_old")
+    i, j = Index("i"), Index("j")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(D_old, D) = (D, D_old)", dynamic_args=(), extents=()
+        ),
+        {D_old: vector, D: vector},
+        (D,),
+        (D, D_old),
+        {D_old: (j,), D: (i,)},
+        pre_buffer_swap=((D_old, D),),
+    )
+    function = Function(Literal("f"), (D,), (block, Return((D, D_old))))
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert driver == (
+        "function f(D)\n"
+        "    local D_old\n"
+        "    D_old = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), ))\n"
+        "    D_old, D = D, D_old\n"
+        "    (D, D_old, ) = k(D_old, D)\n"
+        "    return (D, D_old, )\n"
+        "end\n\n"
+    )
+
+
+def test_kernels_whose_swap_source_is_no_argument_take_its_tensor():
+    D, D_old, t = Alias("D"), Alias("D_old"), Alias("t")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(D_old, t) = (t,)", dynamic_args=(), extents=()
+        ),
+        {D_old: vector, t: vector},
+        (D,),
+        (D,),
+        {D_old: (i,), t: (i,)},
+        pre_buffer_swap=((D_old, D),),
+    )
+    function = Function(Literal("f"), (D,), (block, Return((D,))))
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert driver == (
+        "function f(D)\n"
+        "    local D_old, t\n"
+        "    D_old = D\n"
+        "    t = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D_old, 0), ))\n"
+        "    (D, ) = k(D_old, t)\n"
+        "    return (D, )\n"
+        "end\n\n"
+    )
+
+
 def test_generator_renames_aliases_which_shadow_julia_names():
     generator = JuliaLowerer()
 

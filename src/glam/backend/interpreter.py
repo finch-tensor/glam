@@ -102,12 +102,19 @@ class GlamInterpreter:
             for idx, dim in zip(compiled.shape_vars[alias], tensor.shape, strict=True):
                 if idx is not None:
                     shapes[idx] = int(dim)
+        swaps = dict(compiled.pre_buffer_swap)
         runtime = compiled.kernel.runtime
         tensors = {}
         for position, (alias, ftype) in enumerate(compiled.arguments.items()):
             if alias in bound:
                 continue
-            shape = tuple(shapes.get(idx, 1) for idx in compiled.shape_vars[alias])
+            if alias in swaps:
+                # The storage swapped with that of the source takes its shape.
+                shape = tuple(int(dim) for dim in bound[swaps[alias]].shape)
+            else:
+                shape = tuple(
+                    shapes.get(idx, 1) for idx in compiled.shape_vars[alias]
+                )
             pin_fill = position in compiled.kernel.dynamic_args
             lease = runtime.free_pool.acquire(ftype, shape, pin_fill)
             tensors[alias] = JuliaOwnedTensor(
@@ -123,7 +130,15 @@ class GlamInterpreter:
         bound = {
             alias: bindings[alias] for alias in compiled.live_args if alias in bindings
         }
+        for dst, src in compiled.pre_buffer_swap:
+            if src not in compiled.arguments:
+                # The kernel no longer takes src, so dst takes its tensor.
+                bound[dst] = bound.pop(src)
         bound |= self._materialize_unallocated_tensors(compiled, bound)
+        for dst, src in compiled.pre_buffer_swap:
+            if src in compiled.arguments:
+                bound[dst], bound[src] = bound[src], bound[dst]
+                bindings[src] = bound[src]
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
         bindings.update(zip(compiled.produced, results, strict=True))
 

@@ -53,6 +53,7 @@ class AssemblyLowerer:
             kernel.live_args,
             kernel.produced,
             kernel.shape_vars,
+            pre_buffer_swap=kernel.pre_buffer_swap,
         )
 
     @staticmethod
