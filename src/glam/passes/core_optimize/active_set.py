@@ -25,10 +25,7 @@ In block B1 every loop-dependent argument X[idxs] is copied into
 X_prev[idxs] = X[idxs] right before the active set eligible statement, its
 dense and sparse active sets are created, and its count of changed entries
 is set to X_nnz[] = Inf. The active sets are created in B1 rather than in
-B2, since an iteration of B2 reads the sparse active set of the last. Only
-a mix of dense and sparse active sets reads the dense ones, so a statement
-with a single loop-dependent argument has no dense active set, and its
-dense branch below only copies X.
+B2, since an iteration of B2 reads the sparse active set of the last.
 
 Then in block B2 we actually introduce active sets. Each X has a dense and a
 sparse active set, and an iteration writes the dense one when the fraction
@@ -50,26 +47,27 @@ of entries of X which changed exceeds THRESHOLD:
 The copy of the sparse branch is a masked write, so it only visits the
 entries active_sparse stores.
 
+This is the "dynamic" format selection of the pass. With "dense" or
+"sparse" every iteration writes the active set of that format instead, with
+no counts and no ifs on them.
+
 The sparse branch only runs after an iteration which wrote active_sparse, so
 its stored entries are the entries which changed in that iteration.
 
 Nested ifs on the choice of each X then pick a variant of the update for
-each combination of dense and sparse active sets. When every active set is
-dense, so many entries changed, masking saves no work and the statement runs
-unmasked:
-    A_merged[out] f= g(args...)
-and otherwise the update is masked by a sparse active result:
+each combination of dense and sparse active sets. Its active result is dense
+when every active set is, and sparse otherwise:
     active_result[out] f= g(args with each X replaced by its active set)
     A_new[out] f= g(where(active_result[out] != val1, val2, val1), args...)
     A_merged[out] = where(active_result[out] != val1, A_new[out], A[out])
-after which A[out] = A_merged[out]. The unmasked statement writes A_merged
-as it may read A.
+after which A[out] = A_merged[out].
 
 When the statement has a single loop-dependent argument X which
 FixpointAnalysisPass finds only moves in the direction of f, as in
 fixpoint computations, a changed entry of X replaces its last contribution
-to A, so the sparse update skips the active result and folds the
-contributions of the changed entries into A instead:
+to A, so the update skips the active result and folds the contributions
+of the changed entries, which its dense or sparse active set marks, into A
+instead:
     A_new[out] f= g(where(active[idxs] != val1, val2, val1), args...)
     A_merged[out] = f(A[out], A_new[out])
 
@@ -206,12 +204,6 @@ def _prev(arg: Access, reused: Einsum | None) -> Alias:
     return reused.tns
 
 
-def _has_dense_active_sets(marked: MarkedStatement) -> bool:
-    """Whether a leaf reads a dense active set: only a mix of dense and
-    sparse ones does, which needs two loop-dependent arguments."""
-    return len(marked.dependent_args) > 1
-
-
 def _scalar(alias: Alias) -> Access:
     return Access(alias, ())
 
@@ -220,8 +212,21 @@ def _call(op: Any, *args: Expression) -> Call:
     return Call(Literal(op), args)
 
 
+# How the pass picks the format of active sets: always dense, always
+# sparse, or each iteration from the fraction of entries which changed.
+FORMAT_SELECTIONS = ("dense", "sparse", "dynamic")
+
+
 class ActiveSetPass(Pass[Function]):
     """Pass that masks semiring Einsums in loops with active sets."""
+
+    def __init__(self, format_selection: str = "dynamic"):
+        if format_selection not in FORMAT_SELECTIONS:
+            raise ValueError(
+                f"Unknown format selection {format_selection}, expected one of"
+                f" {', '.join(FORMAT_SELECTIONS)}"
+            )
+        self.format_selection = format_selection
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
@@ -347,6 +352,8 @@ class ActiveSetPass(Pass[Function]):
                     )
                     for arg in marked.dependent_args:
                         statements.extend(self._create_active_sets(arg, marked))
+                        if self.format_selection != "dynamic":
+                            continue
                         self.formats[arg.nnz] = NNZ_FORMAT
                         statements.append(
                             Einsum(
@@ -386,16 +393,17 @@ class ActiveSetPass(Pass[Function]):
     def _create_active_sets(
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> list[Node]:
-        """The creations of the sparse active set of arg, and of its dense
-        one when the statement has a dense one. A later iteration reads them,
-        so their extents are scalars, which the lowering of a creation it
-        keeps takes."""
+        """The creations of the active sets of arg of the formats the format
+        selection uses. A later iteration reads them, so their extents are
+        scalars, which the lowering of a creation it keeps takes."""
         source = arg.access.tns
-        active_sets = [arg.sparse]
-        if _has_dense_active_sets(marked):
+        active_sets = []
+        if self.format_selection != "sparse":
             active_sets.append(arg.dense)
             self._create(arg.dense, source, marked.val1, DENSE_ACTIVE_SET_LEVELS)
-        self._create(arg.sparse, source, marked.val1, SPARSE_ACTIVE_SET_LEVELS)
+        if self.format_selection != "dense":
+            active_sets.append(arg.sparse)
+            self._create(arg.sparse, source, marked.val1, SPARSE_ACTIVE_SET_LEVELS)
         statements: list[Node] = []
         extents: list[Access] = []
         for k in range(self.formats[source].ndim):
@@ -444,34 +452,32 @@ class ActiveSetPass(Pass[Function]):
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> list[Node]:
         """The statements which write the dense or the sparse active set of
-        arg and copy arg to its prev alias. Without dense active sets, the
-        dense branch only copies arg."""
+        arg and copy arg to its prev alias. A dynamic format selection picks
+        the format from the fraction of entries which changed."""
         idxs = arg.access.idxs
         overwrite = Literal(ffuncs.overwrite)
-        statements: list[Node] = [
-            self._density_flag(arg),
-            self._count_changes(arg),
-            self._density_flag(arg),
-        ]
         changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
         mask = _call(ffuncs.where, changed, Literal(marked.val2), Literal(marked.val1))
         is_active = _call(ffuncs.ne, Access(arg.sparse, idxs), Literal(marked.val1))
         masked_copy = _call(ffuncs.where, is_active, arg.access, Access(arg.prev, idxs))
-        dense_branch: list[Node] = []
-        if _has_dense_active_sets(marked):
-            dense_branch.append(Einsum(overwrite, arg.dense, idxs, mask))
-        dense_branch.append(Einsum(overwrite, arg.prev, idxs, arg.access))
-        statements.append(
-            IfElse(
-                _scalar(arg.use_dense),
-                tuple(dense_branch),
-                (
-                    Einsum(overwrite, arg.sparse, idxs, mask),
-                    Einsum(overwrite, arg.prev, idxs, masked_copy),
-                ),
-            )
+        write_dense = (
+            Einsum(overwrite, arg.dense, idxs, mask),
+            Einsum(overwrite, arg.prev, idxs, arg.access),
         )
-        return statements
+        write_sparse = (
+            Einsum(overwrite, arg.sparse, idxs, mask),
+            Einsum(overwrite, arg.prev, idxs, masked_copy),
+        )
+        if self.format_selection == "dense":
+            return list(write_dense)
+        if self.format_selection == "sparse":
+            return list(write_sparse)
+        return [
+            self._density_flag(arg),
+            self._count_changes(arg),
+            self._density_flag(arg),
+            IfElse(_scalar(arg.use_dense), write_dense, write_sparse),
+        ]
 
     def _insert_active_set(
         self, statement: Einsum, marked: MarkedStatement
@@ -480,10 +486,16 @@ class ActiveSetPass(Pass[Function]):
         for arg in marked.dependent_args:
             statements.extend(self._write_active_sets(arg, marked))
 
+        result_dense = Alias(gensym("active_result_dense"))
         result_sparse = Alias(gensym("active_result_sparse"))
         new = Alias(gensym(f"{statement.tns.name}_new"))
         merged = Alias(gensym(f"{statement.tns.name}_merged"))
-        if not marked.relaxed:
+        # A relaxed update reads no active result.
+        if not marked.relaxed and self.format_selection != "sparse":
+            statements.extend(
+                self._create(result_dense, statement.tns, levels=DENSE_ACTIVE_SET_LEVELS)
+            )
+        if not marked.relaxed and self.format_selection != "dense":
             statements.extend(
                 self._create(result_sparse, statement.tns, levels=SPARSE_ACTIVE_SET_LEVELS)
             )
@@ -492,7 +504,7 @@ class ActiveSetPass(Pass[Function]):
         statements.extend(self._create(merged, statement.tns))
         statements.extend(
             self._combination_tree(
-                statement, marked, (result_sparse, new, merged), ()
+                statement, marked, (result_dense, result_sparse, new, merged), ()
             )
         )
         out = statement.idxs
@@ -505,27 +517,24 @@ class ActiveSetPass(Pass[Function]):
         self,
         statement: Einsum,
         marked: MarkedStatement,
-        outputs: tuple[Alias, Alias, Alias],
+        outputs: tuple[Alias, Alias, Alias, Alias],
         chosen: tuple[Alias, ...],
     ) -> tuple[Node, ...]:
         """Ifs on whether each argument after those of chosen wrote its dense
-        active set, with the update of statement at each leaf: unmasked into
-        the merged alias when every active set is dense, and masked by the
-        active sets written otherwise. chosen holds the active sets picked so
-        far."""
+        active set, with the update of statement masked by the active sets
+        written at each leaf. chosen holds the active sets picked so far."""
         depth = len(chosen)
         if depth == len(marked.dependent_args):
-            all_dense = all(
-                active == arg.dense for arg, active in zip(marked.dependent_args, chosen)
-            )
-            _, new, merged = outputs
-            if all_dense:
-                return (replace(statement, tns=merged),)
+            _, _, new, merged = outputs
             if marked.relaxed:
                 (active,) = chosen
                 return self._relaxed_update(statement, marked, active, new, merged)
             return self._masked_update(statement, marked, outputs, chosen)
         arg = marked.dependent_args[depth]
+        if self.format_selection == "dense":
+            return self._combination_tree(statement, marked, outputs, (*chosen, arg.dense))
+        if self.format_selection == "sparse":
+            return self._combination_tree(statement, marked, outputs, (*chosen, arg.sparse))
         return (
             IfElse(
                 _scalar(arg.use_dense),
@@ -561,16 +570,21 @@ class ActiveSetPass(Pass[Function]):
         self,
         statement: Einsum,
         marked: MarkedStatement,
-        outputs: tuple[Alias, Alias, Alias],
+        outputs: tuple[Alias, Alias, Alias, Alias],
         chosen: tuple[Alias, ...],
     ) -> tuple[Node, ...]:
         """Compute the update of statement on the entries the active sets of
-        chosen mark, through a sparse active result."""
+        chosen mark, into a dense active result if every active set is dense
+        and a sparse one otherwise."""
         call = statement.arg
         assert isinstance(call, Call)
         f_op, g_op = statement.op, call.op
         val1, val2 = Literal(marked.val1), Literal(marked.val2)
-        active_result, new, merged = outputs
+        result_dense, result_sparse, new, merged = outputs
+        all_dense = all(
+            active == arg.dense for arg, active in zip(marked.dependent_args, chosen)
+        )
+        active_result = result_dense if all_dense else result_sparse
 
         swapped_args = list(call.args)
         for arg, active in zip(marked.dependent_args, chosen):

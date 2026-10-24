@@ -61,8 +61,9 @@ function bellman_ford_standard(G, source)
     #condition#4[] overwrite= lt(t[], size(G, 0))
     while #condition#4[]
         D_old[i] overwrite= D[i]
-        #init_arg#16[] overwrite= size(D, 0)
-        #active_sparse#11 = Tensor(#init_arg#16[])
+        #init_arg#17[] overwrite= size(D, 0)
+        #active_dense#10 = Tensor(#init_arg#17[])
+        #active_sparse#11 = Tensor(#init_arg#17[])
         #D_nnz#8[] overwrite= inf
         D_new[j] min= add(D[i], G[i, j])
         D[i] min= D_new[i]
@@ -73,8 +74,8 @@ function bellman_ford_standard(G, source)
             break
         end
         #condition#4[] overwrite= lt(t[], size(G, 0))
-        #G_T#17 = transpose(G)
-        #G_degree#19 = out_degree(G)
+        #G_T#18 = transpose(G)
+        #G_degree#20 = out_degree(G)
         while #condition#4[]
             #D_use_dense#9[] overwrite= gt(truediv(#D_nnz#8[], size(D, 0)), 0.01)
             if #D_use_dense#9[]
@@ -85,36 +86,38 @@ function bellman_ford_standard(G, source)
             end
             #D_use_dense#9[] overwrite= gt(truediv(#D_nnz#8[], size(D, 0)), 0.01)
             if #D_use_dense#9[]
+                #active_dense#10[i] overwrite= where(ne(D_old[i], D[i]), 0, inf)
                 D_old[i] overwrite= D[i]
             else
                 #active_sparse#11[i] overwrite= where(ne(D_old[i], D[i]), 0, inf)
                 D_old[i] overwrite= where(ne(#active_sparse#11[i], inf), D[i], D_old[i])
             end
             if #D_use_dense#9[]
-                #push_pull_degree_sum#18[] add= where(ne(D[i], inf), #G_degree#19[i], 0.0)
-                #push_pull_cost#20[] overwrite= size(#G_T#17, 0)
-                #push_pull_cost#21[] overwrite= mul(min(size(D, 0), size(G, 0)), truediv(#push_pull_degree_sum#18[], max(min(size(D, 0), size(G, 0)), 1)))
-                #push_pull_condition#22[] overwrite= le(#push_pull_cost#20[], #push_pull_cost#21[])
-                if #push_pull_condition#22[]
-                    #D_new_merged#15[j] min= add(D[i], #G_T#17[j, i])
+                #push_pull_degree_sum#19[] add= where(logical_and(ne(where(ne(#active_dense#10[i], inf), 0, inf), inf), ne(D[i], inf)), #G_degree#20[i], 0.0)
+                #push_pull_cost#21[] overwrite= size(#G_T#18, 0)
+                #push_pull_cost#22[] overwrite= mul(min(min(size(#active_dense#10, 0), size(D, 0)), size(G, 0)), truediv(#push_pull_degree_sum#19[], max(min(min(size(#active_dense#10, 0), size(D, 0)), size(G, 0)), 1)))
+                #push_pull_condition#23[] overwrite= le(#push_pull_cost#21[], #push_pull_cost#22[])
+                if #push_pull_condition#23[]
+                    #D_new_new#15[j] min= add(where(ne(#active_dense#10[i], inf), 0, inf), D[i], #G_T#18[j, i])
                 else
-                    #D_new_merged#15[j] min= add(D[i], G[i, j])
+                    #D_new_new#15[j] min= add(where(ne(#active_dense#10[i], inf), 0, inf), D[i], G[i, j])
                 end
+                #D_new_merged#16[j] overwrite= min(D_new[j], #D_new_new#15[j])
             else
-                ##active_sparse#11_stored#24 = stored(#active_sparse#11)
-                #push_pull_degree_sum#25[] add= where(logical_and(ne(where(ne(#active_sparse#11[i], inf), 0, inf), inf), ne(D[i], inf)), #G_degree#19[i], 0.0)
-                #push_pull_cost#27[] overwrite= size(#G_T#17, 0)
-                #push_pull_cost#28[] overwrite= mul(min(min(##active_sparse#11_stored#24[], size(D, 0)), size(G, 0)), truediv(#push_pull_degree_sum#25[], max(min(min(##active_sparse#11_stored#24[], size(D, 0)), size(G, 0)), 1)))
-                #push_pull_condition#29[] overwrite= le(#push_pull_cost#27[], #push_pull_cost#28[])
-                if #push_pull_condition#29[]
-                    #D_new_new#14[j] min= add(where(ne(#active_sparse#11[i], inf), 0, inf), D[i], #G_T#17[j, i])
+                ##active_sparse#11_stored#25 = stored(#active_sparse#11)
+                #push_pull_degree_sum#26[] add= where(logical_and(ne(where(ne(#active_sparse#11[i], inf), 0, inf), inf), ne(D[i], inf)), #G_degree#20[i], 0.0)
+                #push_pull_cost#28[] overwrite= size(#G_T#18, 0)
+                #push_pull_cost#29[] overwrite= mul(min(min(##active_sparse#11_stored#25[], size(D, 0)), size(G, 0)), truediv(#push_pull_degree_sum#26[], max(min(min(##active_sparse#11_stored#25[], size(D, 0)), size(G, 0)), 1)))
+                #push_pull_condition#30[] overwrite= le(#push_pull_cost#28[], #push_pull_cost#29[])
+                if #push_pull_condition#30[]
+                    #D_new_new#15[j] min= add(where(ne(#active_sparse#11[i], inf), 0, inf), D[i], #G_T#18[j, i])
                 else
-                    #D_new_new#14[j] min= add(where(ne(#active_sparse#11[i], inf), 0, inf), D[i], G[i, j])
+                    #D_new_new#15[j] min= add(where(ne(#active_sparse#11[i], inf), 0, inf), D[i], G[i, j])
                 end
-                #D_new_merged#15[j] overwrite= min(D_new[j], #D_new_new#14[j])
+                #D_new_merged#16[j] overwrite= min(D_new[j], #D_new_new#15[j])
             end
-            D_new[j] overwrite= #D_new_merged#15[j]
-            D[i] min= #D_new_merged#15[i]
+            D_new[j] overwrite= #D_new_merged#16[j]
+            D[i] min= #D_new_merged#16[i]
             t[] add= 1
             changed[] logical_or= ne(D[i], D_old[i])
             #condition#5[] overwrite= logical_not(changed[])
