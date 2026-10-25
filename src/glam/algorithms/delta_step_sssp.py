@@ -53,6 +53,6 @@ G_l: Tensor(Dense(SparseList(Element(Inf))))
 G_h: Tensor(Dense(SparseList(Element(Inf))))
 D: Tensor(Dense(Element(Inf)))
 D_update: Tensor(Dense(Element(Inf)))
-D_mask: Tensor(Dense(Element(false)))
-D_visited: Tensor(Dense(Element(false)))
+D_mask: Tensor(SparseByteMap(Element(false)))
+D_visited: Tensor(SparseByteMap(Element(false)))
 """
