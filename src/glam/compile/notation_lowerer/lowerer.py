@@ -59,6 +59,16 @@ from .remove_redundant_copies import remove_redundant_copies
 # The name of the function each kernel block is lowered to.
 KERNEL_FUNCTION = "main"
 
+# Kernels run under @fastmath, where == and != treat every value as unequal
+# to Inf, so equality is lowered to same and not_same, which compare with
+# isequal.
+_FASTMATH_SAFE_OPS = {
+    ffuncs.eq: ffuncs.same,
+    ffuncs.equal: ffuncs.same,
+    ffuncs.ne: ffuncs.not_same,
+    ffuncs.not_equal: ffuncs.not_same,
+}
+
 
 def _is_sparse(tns_type: TensorFType) -> bool:
     """Whether the format tns_type stores only the entries written to it."""
@@ -151,7 +161,8 @@ class NotationLowerer:
         match ex:
             case Call(Literal(op), args):
                 return ntn.Call(
-                    ntn.Literal(op), tuple(self._pointwise(arg, loops) for arg in args)
+                    ntn.Literal(_FASTMATH_SAFE_OPS.get(op, op)),
+                    tuple(self._pointwise(arg, loops) for arg in args),
                 )
             case Access(alias, idxs):
                 return ntn.Unwrap(
