@@ -68,9 +68,24 @@ D[n[] - 1] = v[] * 2.0
 
 Expressions may call two kinds of functions.
 
-1. **Operators** (`equal`, `where`, `min`) apply to values. Every argument is
-   an expression, so tensors are passed indexed, such as
+1. **Operators** (`equal`, `where`, `min`, `max`, and the names of the
+   operators, such as `not`) apply to values. Every argument is an
+   expression, so tensors are passed indexed, such as
    `where(active_D[i], D[i], Inf)` or `min(s[], 0)`.
+
+   `first`, `second` and `secondi` are GraphBLAS multiplies, which only
+   apply where both operands are stored, that is, differ from the fill of
+   their tensor. `first(a, b)` is `a`, `second(a, b)` is `b`, and
+   `secondi(a, b)` is the first index of the access `b`, such as `k` in
+
+   ```
+   y[i] min= second(A[i, k], x[k])     # min.second
+   y[i] min= secondi(A[i, k], x[k])    # min.secondi, the least k
+   ```
+
+   `LowerStructuralOps` rewrites each into a `where` whose other branch is
+   the identity of the statement's op, or the fill of the tensor an
+   overwrite writes, so they are meant as the whole right-hand side.
 2. **Attribute getters** read an attribute of a tensor, which is passed
    unindexed as their first argument. `size(T, k)` is the extent of axis `k`
    of `T`, where `k` is an integer literal. It lowers to Finch's `dimension`.

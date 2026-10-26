@@ -31,7 +31,7 @@ from ...ir.core_nodes import (
     Literal,
 )
 from ...ir.formats import with_fill
-from ...ir.operators import argmin
+from ...ir.operators import argmin, index_of
 from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
@@ -159,6 +159,9 @@ class NotationLowerer:
         self, ex: Expression, loops: dict[Index, ntn.Variable]
     ) -> ntn.NotationExpression:
         match ex:
+            case Call(Literal(op), (Access(_, (idx, *_)),)) if op is index_of:
+                # The first index of the access, as a value.
+                return loops[idx]
             case Call(Literal(op), args):
                 return ntn.Call(
                     ntn.Literal(_FASTMATH_SAFE_OPS.get(op, op)),

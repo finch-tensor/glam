@@ -12,7 +12,7 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import LEVEL_FTYPES, fiber_ftype
-from ...ir.operators import argmin
+from ...ir.operators import argmin, first, second, secondi
 from finch.algebra import ffuncs
 from finch.compile import size
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
@@ -32,6 +32,12 @@ call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
     "min": ffuncs.min,
+    "max": ffuncs.max,
+    # GraphBLAS multiplies, which only apply where both operands are stored.
+    # LowerStructuralOps rewrites them into where calls.
+    "first": first,
+    "second": second,
+    "secondi": secondi,
 }
 
 # Reductions an op= update may use. argmin= writes the reduced index at
@@ -433,7 +439,12 @@ class GlamParser:
                             f"{arg.value} must be indexed in {function.value},"
                             " which is not an attribute getter"
                         )
-                operator = call_operators.get(function.value, function.value)
+                # Names of operators, such as not in not (a or b), which
+                # lexes as a call, are their operators too.
+                fallback = unary_ops if len(args) == 1 else nary_ops
+                operator = call_operators.get(
+                    function.value, fallback.get(function.value, function.value)
+                )
                 parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
                 return glm.Call(
                     glm.Literal(operator),

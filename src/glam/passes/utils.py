@@ -38,6 +38,7 @@ from ..ir.core_nodes import (
     While,
 )
 from ..ir.formats import fiber_ftype, level_names
+from ..ir.operators import index_of
 
 T = TypeVar("T")
 
@@ -392,10 +393,13 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
 
 
 def substitute(expression: Expression, access: Access, value: Expression) -> Expression:
-    """Replace each access in expression with value."""
+    """Replace each access in expression with value. The access an index_of
+    reads only gives its position, so it is only replaced by another access."""
     match expression:
         case Access() if expression == access:
             return value
+        case Call(Literal(op), _) if op is index_of and not isinstance(value, Access):
+            return expression
         case Call(op, args):
             return Call(op, tuple(substitute(arg, access, value) for arg in args))
         case _:

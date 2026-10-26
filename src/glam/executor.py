@@ -21,6 +21,7 @@ from .passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from .passes.core_analyze.verify_custom_constructors import VerifyCustomConstructors
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
+from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -44,6 +45,7 @@ from .passes.passes import (
 
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    LowerStructuralOps(),
     InferInplaceOps(),
     RemoveReadWriteOverlapPass(),
     LoopInvariantCodeMotion(),
