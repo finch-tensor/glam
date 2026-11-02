@@ -39,6 +39,25 @@ The user gives delta as the delta_stepping_delta metadata of the program.
 Otherwise delta is the mean magnitude of the elements of B other than its
 fill, or 1 when B has none, is all zero, or T_B reads several tensors.
 
+When T_B(x) = x ⊗ B for a semiring (⊕, ⊗) whose zero is the fill of B, the
+rewrite splits B ahead of the loop into its heavy edges B_H, those meeting
+the condition heavy which DeltaSteppingAnalysisPass derives with z3, and its
+light edges B_L, the rest, with the fill of B elsewhere. The fixpoint
+relaxes only B_L, as a heavy edge moves an entry out of its bucket, and B_H
+is relaxed once from the bucket after it. For x + B, heavy is delta <= B:
+
+    B_L[bidxs] = where(not heavy(B[bidxs], delta[]), B[bidxs], fill)
+    B_H[bidxs] = where(heavy(B[bidxs], delta[]), B[bidxs], fill)
+    ...
+        fixpoint(A_bucket)
+            A_new[out] ⊕= T_B_L(where(lo[] <= A_bucket[idxs] < hi[], A_bucket[idxs], identity))
+            A_bucket[out] ⊕= A_new[out]
+        end
+        A_new[out] ⊕= T_B_H(where(lo[] <= A_bucket[idxs] < hi[], A_bucket[idxs], identity))
+        A_bucket[out] ⊕= A_new[out]
+        A[out] ⊕= A_bucket[out]
+    ...
+
 When T_B only moves entries the other way under a precondition on B, the
 rewrite runs only if every element of B meets it, and the original loop
 runs otherwise.
@@ -184,7 +203,9 @@ class DeltaSteppingPass(Pass[Function]):
         step, near, far = BUCKET_OPS[candidate.intensive]
 
         int_format = fiber_ftype((), np.int64(0))
-        delta = self._scalar("delta", scalar_format(Access(tns, out), self.formats))
+        # The analysis names delta in the condition the heavy edges meet.
+        delta = Access(candidate.delta, ())
+        self.formats[candidate.delta] = scalar_format(Access(tns, out), self.formats)
         start = self._scalar("start", fiber_ftype((), dtype(candidate.identity)))
         bucket = self._scalar("bucket", int_format)
         remaining = self._scalar("remaining", int_format)
@@ -198,13 +219,6 @@ class DeltaSteppingPass(Pass[Function]):
         define_lo, lo = self._define("lo", bound)
         define_hi, hi = self._define("hi", next_bound)
 
-        def_extents: list[Node] = []
-        extents: list[Access] = []
-        for k in range(fmt.ndim):
-            definition, extent = define_extent(tns, k, self.formats)
-            def_extents.append(definition)
-            extents.append(extent)
-
         current, copied = Access(tns, out), Access(copy, out)
         copied_source = Access(copy, source.idxs)
         masked = _call(
@@ -215,13 +229,16 @@ class DeltaSteppingPass(Pass[Function]):
         )
         args = list(call.args)
         args[candidate.position] = masked
-        relax = FixpointLoop(
-            (copy,),
-            (
-                replace(reduction, arg=replace(call, args=tuple(args))),
-                replace(fold, tns=copy),
-            ),
-        )
+        split: list[Node] = []
+        heavy_relax: list[Node] = []
+        if candidate.weight is not None:
+            split, light, heavy = self._split(
+                call.args[candidate.weight], candidate.heavy
+            )
+            args[candidate.weight] = heavy
+            heavy_relax = self._relaxation(reduction, fold, copy, args)
+            args[candidate.weight] = light
+        relax = FixpointLoop((copy,), tuple(self._relaxation(reduction, fold, copy, args)))
         fill = Literal(fmt.fill_value.value)
         not_past = _call(near, current, bound)
         bucket_body = [
@@ -229,6 +246,7 @@ class DeltaSteppingPass(Pass[Function]):
             define_hi,
             _overwrite(copy, out, current),
             relax,
+            *heavy_relax,
             Einsum(f, tns, out, copied),
             Einsum(Literal(ffuncs.add), bucket.tns, (), Literal(1)),
             _overwrite(remaining.tns, (), Literal(0)),
@@ -241,11 +259,11 @@ class DeltaSteppingPass(Pass[Function]):
         ]
         statements = [
             *self._define_delta(delta, candidate.weights, dtype),
+            *split,
             Einsum(f, start.tns, (), current),
             _overwrite(bucket.tns, (), Literal(np.int64(0))),
             _overwrite(remaining.tns, (), Literal(np.int64(1))),
-            *def_extents,
-            Allocation(copy, tuple(extents)),
+            *self._allocate(copy, tns),
             *self._while(_call(ffuncs.gt, remaining, Literal(0)), bucket_body),
         ]
         if candidate.precondition is None:
@@ -286,6 +304,43 @@ class DeltaSteppingPass(Pass[Function]):
             Einsum(Literal(ffuncs.add), count.tns, (), stored),
             _overwrite(delta.tns, (), mean),
         ]
+
+    def _allocate(self, tns: Alias, source: Alias) -> list[Node]:
+        """The statements which allocate tns with the shape of source."""
+        statements: list[Node] = []
+        extents: list[Access] = []
+        for k in range(self.formats[source].ndim):
+            definition, extent = define_extent(source, k, self.formats)
+            statements.append(definition)
+            extents.append(extent)
+        return [*statements, Allocation(tns, tuple(extents))]
+
+    def _split(
+        self, weights: Access, heavy: Expression
+    ) -> tuple[list[Node], Access, Access]:
+        """The statements which split weights into its light edges, which
+        don't meet heavy, and its heavy edges, which do, and the two."""
+        fmt = self.formats[weights.tns]
+        fill = Literal(fmt.fill_value.value)
+        statements: list[Node] = []
+        accesses: list[Access] = []
+        for suffix, cond in (("L", _call(ffuncs.logical_not, heavy)), ("H", heavy)):
+            alias = Alias(gensym(f"{weights.tns.name}_{suffix}"))
+            self.formats[alias] = fmt
+            kept = _call(ffuncs.where, cond, weights, fill)
+            statements.extend(self._allocate(alias, weights.tns))
+            statements.append(_overwrite(alias, weights.idxs, kept))
+            accesses.append(Access(alias, weights.idxs))
+        light, heavy = accesses
+        return statements, light, heavy
+
+    @staticmethod
+    def _relaxation(
+        reduction: Einsum, fold: Einsum, copy: Alias, args: list[Expression]
+    ) -> list[Node]:
+        """A_new[out] ⊕= T_B(args), then A_bucket[out] ⊕= A_new[out]."""
+        call = replace(reduction.arg, args=tuple(args))
+        return [replace(reduction, arg=call), replace(fold, tns=copy)]
 
     @staticmethod
     def _in_bucket(

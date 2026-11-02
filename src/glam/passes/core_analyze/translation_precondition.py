@@ -21,6 +21,9 @@ from ...ir.core_nodes import Access, Alias, Call, Expression, Literal
 # The glam ops which to_z3 expresses.
 TO_Z3_OPS = frozenset({ffuncs.add, ffuncs.sub, ffuncs.mul, ffuncs.min, ffuncs.max})
 
+# How long eliminating x from a heavy claim may take.
+QE_TIMEOUT_MS = 1000
+
 # z3 op -> the glam op of the expression it becomes.
 FROM_Z3 = {
     z3.Z3_OP_LE: ffuncs.le,
@@ -107,12 +110,46 @@ def translation_precondition(
     if term is None:
         return False, None
     claim = x <= term if extensive else term <= x
-    goal = z3.Then("qe2", "simplify")(z3.ForAll([x], claim))
-    condition = goal.as_expr()
+    condition = z3.Then("qe2", "simplify")(z3.ForAll([x], claim)).as_expr()
     if z3.is_true(condition):
         return True, None
     if z3.is_false(condition):
         return False, None
-    accesses = {str(variable): access for access, variable in variables.items()}
-    precondition = from_z3(condition, accesses)
+    precondition = from_z3(condition, _accesses(variables))
     return precondition is not None, precondition
+
+
+
+def _accesses(variables: dict[Access, Any]) -> dict[str, Access]:
+    """The access of each z3 variable in variables, by its name."""
+    return {str(variable): access for access, variable in variables.items()}
+
+
+def heavy_condition(
+    translation: Expression, tns: Alias, delta: Access, extensive: bool
+) -> Expression | None:
+    """The condition on B and delta under which translation moves every
+    entry of tns by at least delta, up if extensive and down otherwise, so
+    an edge which meets it always leaves its bucket, or None if no edge can
+    for a positive delta."""
+    x = z3.Real("x")
+    variables: dict[Access, Any] = {delta: z3.Real("delta")}
+    term = to_z3(translation, tns, x, variables)
+    if term is None:
+        return None
+    width = variables[delta]
+    claim = x + width <= term if extensive else term <= x - width
+    # Eliminating x from a non-linear claim with delta as a parameter may
+    # not terminate.
+    eliminate = z3.TryFor(z3.Then("qe2", "simplify"), QE_TIMEOUT_MS)
+    try:
+        condition = eliminate(z3.ForAll([x], claim)).as_expr()
+    except z3.Z3Exception:
+        return None
+    solver = z3.Solver()
+    solver.add(condition, width > 0)
+    if solver.check() != z3.sat:
+        return None
+    if z3.is_true(condition):
+        return Literal(True)
+    return from_z3(condition, _accesses(variables))

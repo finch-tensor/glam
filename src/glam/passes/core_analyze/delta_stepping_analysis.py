@@ -20,6 +20,14 @@ Every operand of T_B other than A is loop invariant.
 
 T_B may only be extensive (or intensive) under a condition on B, such as
 B >= 0 for x + B, which the rewrite checks at runtime.
+
+When T_B(x) = x ⊗ B for a semiring (⊕, ⊗) whose zero is the fill of B, the
+rewrite splits B into light and heavy edges, as filling a dropped edge with
+the zero makes it contribute nothing. The heavy edges are those which z3
+proves move every entry by at least delta, and so out of its bucket, such as
+delta <= B for x + B, found by eliminating x from x + delta <= x ⊗ B. There
+are none for some semirings, as with min(x, B) under max, and then B is not
+split.
 """
 
 from __future__ import annotations
@@ -30,6 +38,7 @@ from typing import Any
 
 import numpy as np
 from finch.algebra import init_value
+from finch.symbolic import gensym
 from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
@@ -44,11 +53,11 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
-from ...ir.semirings import EXTENSIVE_OPS, IDEMPOTENT_OPS, INTENSIVE_OPS
+from ...ir.semirings import EXTENSIVE_OPS, IDEMPOTENT_OPS, INTENSIVE_OPS, SEMIRINGS
 from ..core_normalize.infer_inplace_ops import infer_inplace_op
 from ..passes import GlamPassContext, Pass
 from ..utils import expression_accesses
-from .translation_precondition import translation_precondition
+from .translation_precondition import heavy_condition, translation_precondition
 
 
 @dataclass
@@ -72,10 +81,44 @@ class DeltaCandidate:
     # B when T_B reads a single tensor other than A, whose mean weight the
     # rewrite takes as delta unless the user gives one, or None.
     weights: Access | None
+    # The delta the rewrite defines, which heavy names.
+    delta: Alias
+    # The position of B among the arguments of T_B when the rewrite splits it
+    # into light and heavy edges, and the condition on B and delta which the
+    # heavy ones meet, or None.
+    weight: int | None
+    heavy: Expression | None
 
 
 # The candidates, by the id of their FixpointLoop.
 DeltaCandidates = dict[int, DeltaCandidate]
+
+
+def _split(
+    call: Call,
+    tns: Alias,
+    position: int,
+    f: Any,
+    intensive: bool,
+    delta: Alias,
+    formats: Mapping[Alias, FiberTensorFType],
+) -> tuple[int | None, Expression | None]:
+    """The position of B and the condition its heavy edges meet when call
+    is x ⊗ B or B ⊗ x with x at position, B an access, and (f, ⊗) a semiring
+    whose zero is the fill of B, or None and None."""
+    if len(call.args) != 2 or (f, call.op.val) not in SEMIRINGS:
+        return None, None
+    weight = 1 - position
+    weights = call.args[weight]
+    if not isinstance(weights, Access) or len(set(weights.idxs)) != len(weights.idxs):
+        return None, None
+    zero, _ = SEMIRINGS[(f, call.op.val)]
+    if formats[weights.tns].fill_value.value != zero:
+        return None, None
+    heavy = heavy_condition(call, tns, Access(delta, ()), extensive=intensive)
+    if heavy is None:
+        return None, None
+    return weight, heavy
 
 
 def _match_loop(
@@ -137,8 +180,19 @@ def _match_loop(
     identity = init_value(f.val.ftype, formats[tns].element_type)
     others = {access for access in expression_accesses(call) if access.tns != tns}
     weights = next(iter(others)) if len(others) == 1 else None
+    delta = Alias(gensym("delta"))
+    weight, heavy = _split(call, tns, positions[0], f.val, intensive, delta, formats)
     return DeltaCandidate(
-        reduction, fold, positions[0], intensive, precondition, identity, weights
+        reduction,
+        fold,
+        positions[0],
+        intensive,
+        precondition,
+        identity,
+        weights,
+        delta,
+        weight,
+        heavy,
     )
 
 

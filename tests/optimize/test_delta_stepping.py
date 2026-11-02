@@ -17,6 +17,7 @@ from glam.ir.core_nodes import Access, Alias, Call, IfElse, Index, Literal
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
 from glam.passes.core_analyze.translation_precondition import (
+    heavy_condition,
     translation_precondition,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
@@ -127,6 +128,8 @@ def test_sssp_basic_is_rewritten_and_matches(use_interpreter):
     delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", use_interpreter=use_interpreter)
     # The rewrite runs behind a guard that the weights are non-negative.
     assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
+    # (min, +) is a semiring whose zero is the fill of G, so G is split.
+    assert "#G_L" in str(delta.core_program) and "#G_H" in str(delta.core_program)
     for seed in range(3):
         for negative in (False, True):
             weights = _weights(30, 0.15, seed, negative)
@@ -178,6 +181,8 @@ def test_widest_path_walks_buckets_downwards():
     # min is monotonic without a condition, so there is no guard.
     assert not any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
     assert "sub(#start" in str(delta.core_program)
+    # A heavy edge of min(x, G) can stay in its bucket, so G is not split.
+    assert "#G_L" not in str(delta.core_program)
     for seed in range(3):
         rng = np.random.default_rng(seed)
         widths = np.where(rng.random((25, 25)) < 0.2, rng.uniform(0.5, 9.0, (25, 25)), 0.0)
@@ -234,6 +239,7 @@ def test_longest_path_walks_buckets_downwards_behind_a_guard():
     delta = GlamExecutor(LONGEST_PATH, optimize="delta-step")
     # max is extensive, so x + G must be intensive, which needs G <= 0.
     assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
+    assert "#G_H" in str(delta.core_program)
     graph = fiber_ftype(("Dense", "Dense"), np.float64(-math.inf)).from_numpy
     for seed in range(3):
         for positive in (False, True):
@@ -254,6 +260,25 @@ def test_relaxation_is_a_candidate():
     assert str(candidate.precondition) == str(
         Call(Literal(ffuncs.le), (Literal(0), Access(Alias("G"), (Index("i"), Index("j")))))
     )
+
+
+@pytest.mark.parametrize(
+    "update, weight",
+    [("D[i] + G[i, j]", 1), ("G[i, j] + D[i]", 0), ("max(D[i], G[i, j])", None)],
+)
+def test_semiring_translations_split_their_weights(update, weight):
+    (candidate,) = _candidates(_relaxation(update)).values()
+    assert candidate.weight == weight
+
+
+def test_weights_whose_fill_is_not_the_zero_are_not_split():
+    # 0.0 is not the zero of (min, +), so a dropped edge would be an edge of
+    # weight 0.0.
+    source = _relaxation("D[i] + G[i, j]").replace(
+        "G: Tensor(Dense(Dense(Element(Inf))))", "G: Tensor(Dense(Dense(Element(0.0))))"
+    )
+    (candidate,) = _candidates(source).values()
+    assert candidate.weight is None
 
 
 @pytest.mark.parametrize(
@@ -322,3 +347,30 @@ def _op(op, *args):
 )
 def test_translation_precondition(translation, extensive, expected):
     assert translation_precondition(translation, X, extensive) == expected
+
+
+DELTA = Access(Alias("delta"), ())
+
+
+@pytest.mark.parametrize(
+    "translation, extensive, expected",
+    [
+        # x + delta <= x + B
+        (_op(ffuncs.add, XS, B), True, _op(ffuncs.le, DELTA, B)),
+        (_op(ffuncs.add, B, XS), True, _op(ffuncs.le, DELTA, B)),
+        # x + B <= x - delta
+        (
+            _op(ffuncs.add, XS, B),
+            False,
+            _op(ffuncs.le, B, _op(ffuncs.mul, Literal(-1), DELTA)),
+        ),
+        # min(x, B) is x for every large enough B.
+        (_op(ffuncs.min, XS, B), False, None),
+        (_op(ffuncs.max, XS, B), True, None),
+        (_op(ffuncs.mul, XS, B), True, None),
+        # An op z3 can't express.
+        (_op(ffuncs.truediv, XS, B), True, None),
+    ],
+)
+def test_heavy_condition(translation, extensive, expected):
+    assert heavy_condition(translation, X, DELTA, extensive) == expected
