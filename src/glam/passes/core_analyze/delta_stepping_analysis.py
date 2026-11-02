@@ -1,19 +1,25 @@
-"""Loops which relax a tensor towards a fixpoint, which DeltaSteppingPass
-rewrites to process their entries in buckets, as in
+"""Fixpoint loops which can be stratified, which DeltaSteppingPass rewrites
+to process their entries in buckets.
 
-    while cond
-        A_new[j] f= g(A[i], G[i, j])
-        A[j] f= A_new[j]
+For an idempotent op ⊕ and a translation T_B, such as T_B(x) = x ⊗ B or
+B ⊗ x, a fixed-point idempotent semiring einsum is
+
+    A = A ⊕ ⊕(T_B(A))
+
+which a fixpoint loop holding nothing but
+
+    fixpoint(A)
+        A_new[out] ⊕= T_B(A[idxs])
+        A[out] ⊕= A_new[out]
     end
 
-f and g must be monotonic set functions in opposite directions, so that an
-entry of A only ever moves by contributions of entries which are further
-along in the direction of f. Every other operand of g is loop invariant, and
-A and A_new are only written by these two statements. The loop may also
-hold scalar statements, such as the counter of its condition.
+computes. Such a loop can be stratified when ⊕ is intensive and T_B
+extensive, so that an entry of A only moves down by contributions of
+entries below it, or when ⊕ is extensive and T_B intensive, the reverse.
+Every operand of T_B other than A is loop invariant.
 
-g may only be monotonic when its operands meet a condition, such as + on
-non-negative operands, which the rewrite checks at runtime.
+T_B may only be extensive (or intensive) under a condition on B, such as
+B >= 0 for x + B, which the rewrite checks at runtime.
 """
 
 from __future__ import annotations
@@ -31,97 +37,65 @@ from ...ir.core_nodes import (
     Alias,
     Call,
     Einsum,
+    Expression,
     FixpointLoop,
     Function,
     IfElse,
-    Literal,
     Node,
     While,
 )
-from ...ir.semirings import MONOTONIC_OPS, NONNEGATIVE, OPPOSITE
+from ...ir.semirings import (
+    DECREASING,
+    EXTENSIVE_OPS,
+    IDEMPOTENT_OPS,
+    INCREASING,
+    INTENSIVE_OPS,
+)
 from ..core_normalize.infer_inplace_ops import infer_inplace_op
 from ..passes import GlamPassContext, Pass
-from ..utils import expression_accesses, nested_statements
-from .liveness_analysis import get_definitions_in_stmt
+from ..utils import expression_accesses
+from .translation_precondition import translation_precondition
 
 
 @dataclass
 class DeltaCandidate:
-    """A loop which DeltaSteppingPass rewrites."""
+    """A fixpoint loop which DeltaSteppingPass rewrites."""
 
-    # A_new[out] f= g(..., A[idxs], ...)
+    # A_new[out] ⊕= T_B(A[idxs])
     reduction: Einsum
-    # A[out] f= A_new[out]
+    # A[out] ⊕= A_new[out]
     fold: Einsum
-    # The position of A among the arguments of g.
+    # The position of A among the arguments of T_B.
     position: int
-    # The direction of f.
+    # The direction in which ⊕ moves the entries of A.
     direction: str
-    # The condition the operands of g must meet, or None.
-    condition: str | None
-    # The identity of f, which masked out entries of A contribute.
+    # The condition B must meet for T_B to move entries the other way, or
+    # None if it always does.
+    precondition: Expression | None
+    # The identity of ⊕, which masked out entries of A contribute.
     identity: Any
 
 
-# The candidates, by the id of their While or FixpointLoop.
+# The candidates, by the id of their FixpointLoop.
 DeltaCandidates = dict[int, DeltaCandidate]
 
 
-def _direction(op: Any) -> str | None:
-    """The direction in which op is monotonic without a condition."""
-    for direction, condition in MONOTONIC_OPS.get(op, ()):
-        if condition is None:
-            return direction
-    return None
-
-
-def _condition(op: Any, direction: str) -> tuple[bool, str | None]:
-    """Whether op is monotonic in direction, and the condition it needs."""
-    for op_direction, condition in MONOTONIC_OPS.get(op, ()):
-        if op_direction == direction:
-            return True, condition
-    return False, None
-
-
-def meets_condition(value: Any, condition: str) -> bool:
-    """Whether the literal value meets condition."""
-    if condition == NONNEGATIVE:
-        return value >= 0
-    return value <= 0
-
-
-def _tensor_statements(bodies: tuple[Node, ...]) -> list[Einsum] | None:
-    """The statements of bodies which don't write scalars, or None if bodies
-    hold anything but Einsums."""
-    if not all(isinstance(statement, Einsum) for statement in bodies):
-        return None
-    return [statement for statement in bodies if statement.idxs]
-
-
-def _is_written_elsewhere(
-    bodies: tuple[Node, ...], alias: Alias, writer: Node
-) -> bool:
-    """Whether a statement of bodies other than writer writes alias."""
-    return any(
-        statement is not writer and alias in get_definitions_in_stmt(statement)
-        for statement in nested_statements(bodies)
-    )
-
-
 def _match_loop(
-    bodies: tuple[Node, ...], formats: Mapping[Alias, FiberTensorFType]
+    loop: FixpointLoop, formats: Mapping[Alias, FiberTensorFType]
 ) -> DeltaCandidate | None:
-    """The candidate a loop with bodies is, or None."""
-    match _tensor_statements(bodies):
-        case [Einsum(arg=Call() as call) as reduction, Einsum() as written_fold]:
+    """The candidate loop is, or None."""
+    match loop.bodies:
+        case (Einsum(arg=Call() as call) as reduction, Einsum() as written_fold):
             pass
         case _:
             return None
-    # A[out] = f(A_new[out], A[out]) is the fold A[out] f= A_new[out].
+    # A[out] = ⊕(A_new[out], A[out]) is the fold A[out] ⊕= A_new[out].
     fold = infer_inplace_op(written_fold)
     tns, new, f = fold.tns, reduction.tns, reduction.op
     if (
-        reduction.is_inplace
+        not reduction.idxs
+        or reduction.is_inplace
+        or tns not in loop.tnss
         or fold.op != f
         or fold.arg != Access(new, fold.idxs)
         or [access.tns for access in expression_accesses(call)].count(tns) != 1
@@ -134,36 +108,29 @@ def _match_loop(
     ]
     if not positions:
         return None
-    # TODO: check that the loop runs to a fixpoint.
+    if new in {access.tns for access in expression_accesses(call)}:
+        return None
 
-    direction = _direction(f.val)
-    if direction is None:
+    if f.val not in IDEMPOTENT_OPS:
         return None
-    monotonic, condition = _condition(call.op.val, OPPOSITE[direction])
-    if not monotonic:
+    if f.val in INTENSIVE_OPS:
+        direction = DECREASING
+    elif f.val in EXTENSIVE_OPS:
+        direction = INCREASING
+    else:
         return None
-    if condition is not None and any(
-        isinstance(arg, Literal) and not meets_condition(arg.val, condition)
-        for arg in call.args
-    ):
+    holds, precondition = translation_precondition(
+        call, tns, extensive=direction == DECREASING
+    )
+    if not holds:
         return None
     if np.asarray(formats[tns].fill_value.value).dtype == np.bool_:
         return None
 
-    if _is_written_elsewhere(bodies, tns, written_fold) or _is_written_elsewhere(
-        bodies, new, reduction
-    ):
-        return None
-    invariant = {access.tns for access in expression_accesses(call)} - {tns}
-    if any(
-        alias in invariant
-        for statement in nested_statements(bodies)
-        for alias in get_definitions_in_stmt(statement)
-    ):
-        return None
-
     identity = init_value(f.val.ftype, formats[tns].element_type)
-    return DeltaCandidate(reduction, fold, positions[0], direction, condition, identity)
+    return DeltaCandidate(
+        reduction, fold, positions[0], direction, precondition, identity
+    )
 
 
 def _analyze(
@@ -173,10 +140,12 @@ def _analyze(
 ) -> None:
     for statement in bodies:
         match statement:
-            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
-                candidate = _match_loop(loop_bodies, formats)
+            case FixpointLoop(_, loop_bodies):
+                candidate = _match_loop(statement, formats)
                 if candidate is not None:
                     candidates[id(statement)] = candidate
+                _analyze(loop_bodies, formats, candidates)
+            case While(_, loop_bodies):
                 _analyze(loop_bodies, formats, candidates)
             case IfElse(_, if_bodies, else_bodies):
                 _analyze(if_bodies, formats, candidates)
@@ -184,7 +153,8 @@ def _analyze(
 
 
 class DeltaSteppingAnalysisPass(Pass[Function]):
-    """Pass that records the loops which DeltaSteppingPass rewrites."""
+    """Pass that records the fixpoint loops which DeltaSteppingPass
+    rewrites."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         candidates: DeltaCandidates = {}

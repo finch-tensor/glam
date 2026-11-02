@@ -16,19 +16,12 @@ SEMIRINGS: dict[tuple[Any, Any], tuple[Any, Any]] = {
 # Ops f with f(x, x) == x.
 IDEMPOTENT_OPS = frozenset({ffuncs.min, ffuncs.max, ffuncs.logical_or, ffuncs.logical_and})
 
-# Directions of monotonic set functions: f(S) only moves one way as S grows.
+# Ops f with f(x, y) <= x, which only move a value down.
+INTENSIVE_OPS = frozenset({ffuncs.min})
+
+# Ops f with x <= f(x, y), which only move a value up.
+EXTENSIVE_OPS = frozenset({ffuncs.max})
+
+# The directions in which a value moves.
 INCREASING = "increasing"
 DECREASING = "decreasing"
-OPPOSITE = {INCREASING: DECREASING, DECREASING: INCREASING}
-
-# Conditions which every operand must meet for an op to be monotonic.
-NONNEGATIVE = "nonnegative"
-NONPOSITIVE = "nonpositive"
-
-# op -> the (direction, condition) pairs under which op is monotonic, where a
-# condition of None always holds.
-MONOTONIC_OPS: dict[Any, tuple[tuple[str, str | None], ...]] = {
-    ffuncs.min: ((DECREASING, None),),
-    ffuncs.max: ((INCREASING, None),),
-    ffuncs.add: ((INCREASING, NONNEGATIVE), (DECREASING, NONPOSITIVE)),
-}

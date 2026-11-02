@@ -78,7 +78,6 @@ ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
 OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL)
 # Optimizations which all leaves out, and which must be named.
-# TODO: add delta-step to all once it checks that loops run to a fixpoint.
 DELTA_STEP = "delta-step"
 EXPERIMENTAL_OPTIMIZATIONS = (DELTA_STEP,)
 
