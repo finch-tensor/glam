@@ -79,6 +79,8 @@ def _match_loop(
     loop: FixpointLoop, formats: Mapping[Alias, FiberTensorFType]
 ) -> DeltaCandidate | None:
     """The candidate loop is, or None."""
+    # The loop holds the einsum and nothing else, as stratifying it would
+    # change what any other statement sees during the loop.
     match loop.bodies:
         case (Einsum(arg=Call() as call) as reduction, Einsum() as written_fold):
             pass
@@ -87,6 +89,10 @@ def _match_loop(
     # A[out] = ⊕(A_new[out], A[out]) is the fold A[out] ⊕= A_new[out].
     fold = infer_inplace_op(written_fold)
     tns, new, f = fold.tns, reduction.tns, reduction.op
+    # The statements compute A = A ⊕ ⊕(T_B(A)): the reduction overwrites the
+    # tensor A_new with ⊕(T_B(A)), the fold folds exactly A_new into A with
+    # the same ⊕, the loop is a fixpoint of A, and T_B is a function of a
+    # single entry of A.
     if (
         not reduction.idxs
         or reduction.is_inplace
@@ -96,6 +102,8 @@ def _match_loop(
         or [access.tns for access in expression_accesses(call)].count(tns) != 1
     ):
         return None
+    # A is an argument of T_B itself, as in A ⊗ B or B ⊗ A, which the rewrite
+    # masks to the entries of a bucket.
     positions = [
         position
         for position, arg in enumerate(call.args)
@@ -103,15 +111,23 @@ def _match_loop(
     ]
     if not positions:
         return None
+    # The loop only writes A and A_new, so B is loop invariant unless T_B
+    # reads A_new.
     if new in {access.tns for access in expression_accesses(call)}:
         return None
 
+    # ⊕ is idempotent and either intensive, moving entries down, or
+    # extensive, moving them up.
     if f.val not in IDEMPOTENT_OPS or f.val not in INTENSIVE_OPS | EXTENSIVE_OPS:
         return None
     intensive = f.val in INTENSIVE_OPS
+    # T_B moves entries the other way, x <= T_B(x) for an intensive ⊕ and
+    # T_B(x) <= x for an extensive one, always or under a precondition on B
+    # alone, which the rewrite checks at runtime.
     holds, precondition = translation_precondition(call, tns, extensive=intensive)
     if not holds:
         return None
+    # The buckets step through the values of A by delta, so A is numeric.
     if np.asarray(formats[tns].fill_value.value).dtype == np.bool_:
         return None
 
