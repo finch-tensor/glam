@@ -64,6 +64,7 @@ from ...ir.core_nodes import (
     Call,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IfElse,
     Literal,
@@ -117,11 +118,11 @@ class DeltaSteppingPass(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case While() if id(statement) in self.candidates:
+                case While() | FixpointLoop() if id(statement) in self.candidates:
                     statements.extend(
                         self._delta_step(statement, self.candidates[id(statement)])
                     )
-                case While(_, loop_bodies):
+                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     statements.append(
                         replace(statement, bodies=self._rewrite(loop_bodies))
                     )
@@ -192,7 +193,9 @@ class DeltaSteppingPass(Pass[Function]):
             return statements, checks[0]
         return statements, _call(ffuncs.logical_and, *checks)
 
-    def _delta_step(self, loop: While, candidate: DeltaCandidate) -> list[Node]:
+    def _delta_step(
+        self, loop: While | FixpointLoop, candidate: DeltaCandidate
+    ) -> list[Node]:
         reduction, fold = candidate.reduction, candidate.fold
         tns, new, out = fold.tns, reduction.tns, fold.idxs
         f = reduction.op

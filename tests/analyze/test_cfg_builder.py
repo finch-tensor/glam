@@ -1,11 +1,12 @@
 from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
+    Alias,
     Body,
     Break,
     Call,
-    Continue,
     Einsum,
+    FixpointLoop,
     Function,
     IndexAssign,
     Allocation,
@@ -20,7 +21,6 @@ def test_cfg_builder_models_control_flow():
             while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
-                    continue
                 else
                     break
                 end
@@ -40,11 +40,6 @@ def test_cfg_builder_models_control_flow():
     assert len(cfg.entry_block.successors) == 1
     assert cfg.exit_block.predecessors
 
-    continue_block = next(
-        block
-        for block in cfg.blocks.values()
-        if any(isinstance(statement, Continue) for statement in block.statements)
-    )
     break_block = next(
         block
         for block in cfg.blocks.values()
@@ -56,9 +51,7 @@ def test_cfg_builder_models_control_flow():
         if any(isinstance(statement, Return) for statement in block.statements)
     )
 
-    assert continue_block.successors
     assert break_block.successors
-    assert continue_block.successors != break_block.successors
     assert return_block.successors[0] in cfg.exit_block.predecessors
 
     condition_blocks = [
@@ -173,7 +166,6 @@ def test_control_flow_splits_kernel_blocks():
             while flag[]
                 if flag[]
                     t[] = t[] + 1
-                    continue
                 else
                     break
                 end
@@ -189,7 +181,7 @@ def test_control_flow_splits_kernel_blocks():
 
     init, loop, _ = function.body.bodies
     (branch,) = loop.bodies
-    increment, _ = branch.if_bodies
+    (increment,) = branch.if_bodies
     assert _kernel_blocks(function) == [[init], [increment]]
 
 
@@ -201,7 +193,6 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
             while flag[]
                 if flag[]
                     t[] = t[] + 1
-                    continue
                 else
                     if flag[]
                         return t
@@ -275,3 +266,34 @@ def test_copies_are_in_kernel_blocks():
     # Only custom constructors are computed outside of kernels, so copies are
     # compiled to kernels whatever their formats.
     assert _kernel_blocks(function) == [[transpose, between_formats, dense]]
+
+
+def test_cfg_builder_rebuilds_fixpoint_loops():
+    function, _ = GlamParser().parse_glam(
+        """
+        function f(A, B, N)
+            fixpoint(B)
+                B[i] min= A[i]
+                if N[] > 0
+                    break
+                end
+            end
+            return B
+        end
+
+        A: Tensor(Dense(Element(0.0)))
+        B: Tensor(Dense(Element(0.0)))
+        N: Scalar(0)
+        """
+    )
+
+    cfg = CoreCFGBuilder.build(function)
+
+    # The header holds the loop without its bodies.
+    (header,) = [
+        block
+        for block in cfg.blocks.values()
+        if any(isinstance(statement, FixpointLoop) for statement in block.statements)
+    ]
+    assert header.statements == [FixpointLoop((Alias("B"),), ())]
+    assert cfg.rebuild() == function.body.bodies

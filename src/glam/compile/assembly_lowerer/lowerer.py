@@ -88,8 +88,6 @@ class AssemblyLowerer:
                 )
             case glm.Break():
                 return asm.Break()
-            case glm.Continue():
-                return asm.Continue()
             case glm.Return(args):
                 return asm.Return(args)
             case _:
@@ -108,6 +106,11 @@ class AssemblyLowerer:
             match cfg.regions.get(block.id):
                 case LoopRegion(body, exit):
                     (cond,) = block.statements
+                    if isinstance(cond, glm.FixpointLoop):
+                        raise ValueError(
+                            "Fixpoint loops must be lowered by LowerFixpointLoops"
+                            " before assembly lowering"
+                        )
                     loop_bodies = self._rebuild_bodies(cfg, cfg.blocks[body], block)
                     bodies.append(asm.While(self._lower_scalar(cond), loop_bodies))
                     block = cfg.blocks[exit]

@@ -29,6 +29,7 @@ from ..ir.core_nodes import (
     CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     IfElse,
     Index,
     IndexAssign,
@@ -93,7 +94,7 @@ def nested_statements(bodies: tuple[Node, ...]) -> list[Node]:
     for statement in bodies:
         statements.append(statement)
         match statement:
-            case While(_, loop_bodies):
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                 statements.extend(nested_statements(loop_bodies))
             case IfElse(_, if_bodies, else_bodies):
                 statements.extend(nested_statements(if_bodies))

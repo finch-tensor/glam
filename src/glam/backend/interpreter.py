@@ -15,7 +15,6 @@ from .runtime import JL_RUNTIME, call_custom_kernel
 from ..ir.assembly_nodes import (
     AssemblyNode,
     Break,
-    Continue,
     CustomConstructor,
     Function,
     IfElse,
@@ -34,10 +33,6 @@ class _Return:
 
 
 class _Break:
-    pass
-
-
-class _Continue:
     pass
 
 
@@ -144,13 +139,13 @@ class GlamInterpreter:
 
     def _evaluate(
         self, node: AssemblyNode, bindings: dict[Alias, Tensor]
-    ) -> _Return | _Break | _Continue | None:
-        """Evaluate the program, there are three signals returned during the
-        evaluation: Return, Break and Continue.
+    ) -> _Return | _Break | None:
+        """Evaluate the program, there are two signals returned during the
+        evaluation: Return and Break.
 
         A signal stops evaluation of the statements after it, and is passed up
-        through the ast until a node acts on it. Control flows act on break and
-        continue while all nodes react to Return by returning the result back.
+        through the ast until a node acts on it. Loops act on break while all
+        nodes react to Return by returning the result back.
         """
         match node:
             case Function(_, _, bodies):
@@ -188,8 +183,6 @@ class GlamInterpreter:
                 return _Return(tuple(bindings[alias] for alias in args))
             case Break():
                 return _Break()
-            case Continue():
-                return _Continue()
             case _:
                 raise NotImplementedError(
                     f"GlamInterpreter cannot evaluate {type(node).__name__}"

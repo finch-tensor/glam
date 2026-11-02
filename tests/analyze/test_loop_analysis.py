@@ -67,14 +67,13 @@ def test_loop_info_finds_nested_loops():
     assert loop_info.get_loop_for_stmt(function.body.bodies[1]) is None
 
 
-def test_loop_info_tracks_break_and_continue():
+def test_loop_info_tracks_break():
     function, loop_info = _loop_info(
         """
         function f(A, B, M, N)
             while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
-                    continue
                 else
                     break
                 end

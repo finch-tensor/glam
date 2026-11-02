@@ -22,6 +22,7 @@ from .passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from .passes.core_analyze.verify_custom_constructors import VerifyCustomConstructors
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
+from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
@@ -57,13 +58,15 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 )
 
 
-# The passes after the optimizations, which every pipeline runs.
+# The passes after the optimizations, which every pipeline runs. Fixpoint
+# loops are lowered last, as the passes after only annotate or analyze.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
+    LowerFixpointLoops(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
     LivenessAnalysisPass(),

@@ -21,7 +21,17 @@ from collections.abc import Mapping
 
 from finch.algebra import TensorFType, ffuncs
 
-from ...ir.core_nodes import Access, Alias, Einsum, Function, IfElse, Literal, Node, While
+from ...ir.core_nodes import (
+    Access,
+    Alias,
+    Einsum,
+    FixpointLoop,
+    Function,
+    IfElse,
+    Literal,
+    Node,
+    While,
+)
 from ..passes import GlamPassContext, Pass
 from ..utils import nested_statements
 from .liveness_analysis import (
@@ -40,6 +50,8 @@ def _reads(statement: Node) -> set[Alias]:
     match statement:
         case While(cond, bodies):
             return get_variables_in_expr(cond) | _reads_all(bodies)
+        case FixpointLoop(tnss, bodies):
+            return set(tnss) | _reads_all(bodies)
         case IfElse(cond, if_bodies, else_bodies):
             return (
                 get_variables_in_expr(cond)
@@ -105,7 +117,7 @@ def _analyze(
 ) -> None:
     for statement in bodies:
         match statement:
-            case While(_, loop_bodies):
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                 _analyze_loop_body(loop_bodies, formats, reusable)
                 _analyze(loop_bodies, formats, reusable)
             case IfElse(_, if_bodies, else_bodies):

@@ -31,6 +31,7 @@ from ...ir.core_nodes import (
     Alias,
     Call,
     Einsum,
+    FixpointLoop,
     Function,
     IfElse,
     Literal,
@@ -62,7 +63,7 @@ class DeltaCandidate:
     identity: Any
 
 
-# The candidates, by the id of their While.
+# The candidates, by the id of their While or FixpointLoop.
 DeltaCandidates = dict[int, DeltaCandidate]
 
 
@@ -172,7 +173,7 @@ def _analyze(
 ) -> None:
     for statement in bodies:
         match statement:
-            case While(_, loop_bodies):
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                 candidate = _match_loop(loop_bodies, formats)
                 if candidate is not None:
                     candidates[id(statement)] = candidate

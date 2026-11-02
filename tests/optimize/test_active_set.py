@@ -14,6 +14,7 @@ from glam.ir.core_nodes import (
     Break,
     Call,
     Einsum,
+    FixpointLoop,
     IfElse,
     Index,
     Allocation,
@@ -477,24 +478,50 @@ def test_active_set_peels_loops_with_break_into_a_loop():
     assert any(isinstance(statement, Break) for statement in _statements(peeled))
 
 
-def test_active_set_skips_loops_with_continue():
-    source = _program(
-        """
-        D = Tensor(n[])
-        t[] = 0
-        while t[] < iters[]
-            D[j] min= D[i] + G[i, j]
-            t[] = t[] + 1
-            if t[] > 1
-                continue
-            end
-        end
-        return D
-        """,
-        D=VECTOR_INF,
+BELLMAN_FORD_FIXPOINT = """
+function bellman_ford_fixpoint(G)
+    D = Tensor(size(G, 0))
+    D[0] = 0.0
+    fixpoint(D)
+        D[j] min= D[i] + G[i, j]
+    end
+    return D
+end
+
+G: Tensor(Dense(Dense(Element(0.0))))
+D: Tensor(Dense(Element(Inf)))
+"""
+
+
+def test_active_set_peels_fixpoint_loops_into_a_fixpoint_loop():
+    _, rewritten, _ = _active_set(BELLMAN_FORD_FIXPOINT)
+
+    # The peeled iteration runs in a fixpoint loop over the same tensors,
+    # which breaks after the original loop.
+    (peeled,) = [
+        body for body in rewritten.body.bodies if isinstance(body, FixpointLoop)
+    ]
+    *_, loop, last = peeled.bodies
+    assert last == Break()
+    assert isinstance(loop, FixpointLoop)
+    assert peeled.tnss == loop.tnss == (Alias("D"),)
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_runs_active_set_bellman_ford_fixpoint(use_interpreter):
+    rng = np.random.default_rng(0)
+    n = 12
+    weights = rng.uniform(1.0, 5.0, (n, n))
+    weights[rng.random((n, n)) < 0.7] = np.inf
+    np.fill_diagonal(weights, 0.0)
+
+    executor = GlamExecutor(
+        BELLMAN_FORD_FIXPOINT, optimize="all", use_interpreter=use_interpreter
     )
-    function, rewritten, _ = _active_set(source)
-    assert rewritten is function
+    result = executor({"G": [finch.asarray(weights)]})
+    assert "active_result" in str(executor.core_program)
+    expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
+    np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
 @pytest.mark.parametrize("use_interpreter", (True, False))

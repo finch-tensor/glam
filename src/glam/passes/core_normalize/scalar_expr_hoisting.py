@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
@@ -8,10 +10,10 @@ from ...ir.core_nodes import (
     Alias,
     Body,
     Break,
-    Continue,
     CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IfElse,
     IndexAssign,
@@ -90,23 +92,15 @@ class ScalarExprHoisting(Pass[Function]):
                 statements.append(CustomConstructor(tns, name, args))
         return statements
 
-    def _rewrite(
-        self,
-        bodies: tuple[Node, ...],
-        loop_condition: tuple[Alias, Expression] | None = None,
-    ) -> tuple[tuple[Node, ...], bool]:
+    def _rewrite(self, bodies: tuple[Node, ...]) -> tuple[tuple[Node, ...], bool]:
         statements: list[Node] = []
         falls_through = True
         for statement in bodies:
             match statement:
                 case IfElse(condition, if_bodies, else_bodies):
                     alias = Alias(gensym("condition"))
-                    if_bodies, if_falls_through = self._rewrite(
-                        if_bodies, loop_condition
-                    )
-                    else_bodies, else_falls_through = self._rewrite(
-                        else_bodies, loop_condition
-                    )
+                    if_bodies, if_falls_through = self._rewrite(if_bodies)
+                    else_bodies, else_falls_through = self._rewrite(else_bodies)
                     statements.append(self._define(alias, condition))
                     statements.append(
                         IfElse(Access(alias, ()), if_bodies, else_bodies)
@@ -117,9 +111,7 @@ class ScalarExprHoisting(Pass[Function]):
 
                 case While(condition, loop_bodies):
                     alias = Alias(gensym("condition"))
-                    loop_bodies, loop_falls_through = self._rewrite(
-                        loop_bodies, (alias, condition)
-                    )
+                    loop_bodies, loop_falls_through = self._rewrite(loop_bodies)
                     if loop_falls_through:
                         loop_bodies = (
                             *loop_bodies,
@@ -128,14 +120,10 @@ class ScalarExprHoisting(Pass[Function]):
                     statements.append(self._define(alias, condition))
                     statements.append(While(Access(alias, ()), loop_bodies))
 
-                case Continue():
-                    # The enclosing while reads a precomputed condition alias,
-                    # so recompute it before jumping back to the loop header.
-                    # loop_condition is None outside loops.
-                    if loop_condition is not None:
-                        statements.append(self._define(*loop_condition))
-                    statements.append(statement)
-                    falls_through = False
+                # A fixpoint loop has no condition to hoist.
+                case FixpointLoop(_, loop_bodies):
+                    loop_bodies, _ = self._rewrite(loop_bodies)
+                    statements.append(replace(statement, bodies=loop_bodies))
 
                 case Break() | Return():
                     statements.append(statement)
