@@ -10,6 +10,7 @@ from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
+from .passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
 from .passes.core_analyze.duplicate_constructors import (
     DuplicateConstructorAnalysisPass,
 )
@@ -29,6 +30,7 @@ from .passes.core_analyze.fixpoint_analysis import FixpointAnalysisPass
 from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
+from .passes.core_optimize.delta_stepping import DeltaSteppingPass
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.duplicate_constructor_elimination import (
     DuplicateConstructorElimination,
@@ -72,19 +74,25 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
 OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL)
+# Optimizations which all leaves out, and which must be named.
+# TODO: add delta-step to all once it checks that loops run to a fixpoint.
+DELTA_STEP = "delta-step"
+EXPERIMENTAL_OPTIMIZATIONS = (DELTA_STEP,)
 
 
 def parse_optimizations(optimize: str) -> frozenset[str]:
     """The optimizations a comma separated optimize string names, where all
-    names every optimization and an empty string none."""
+    names every optimization but the experimental ones and an empty string
+    none."""
     names = {name.strip() for name in optimize.split(",") if name.strip()}
     if "all" in names:
         names = (names - {"all"}) | set(OPTIMIZATIONS)
-    unknown = names - set(OPTIMIZATIONS)
+    known = (*OPTIMIZATIONS, *EXPERIMENTAL_OPTIMIZATIONS)
+    unknown = names - set(known)
     if unknown:
         raise ValueError(
             f"Unknown optimizations {sorted(unknown)}, expected all or any of "
-            f"{', '.join(OPTIMIZATIONS)}"
+            f"{', '.join(known)}"
         )
     return frozenset(names)
 
@@ -92,6 +100,8 @@ def parse_optimizations(optimize: str) -> frozenset[str]:
 def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
     """The core pipeline which applies optimizations."""
     passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
+    if DELTA_STEP in optimizations:
+        passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
         passes += [
             LoopAnalysisPass(),
@@ -128,7 +138,8 @@ class GlamExecutor:
         use_interpreter: bool = True,
     ):
         """optimize is a comma separated string of the optimizations to apply,
-        active-set and push-pull, or all of them with all.
+        active-set and push-pull, or both with all, and the experimental
+        delta-step.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
