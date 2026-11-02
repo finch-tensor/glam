@@ -1,7 +1,7 @@
 # If D does not reach a fixpoint within size(G, 0) rounds then a negative
 # weight cycle exists and D is -1
 bellman_ford_prgm = """
-function bellman_ford_standard(G, source)
+function bellman_ford(G, source)
     D = Tensor(size(G, 0))
     P = Tensor(size(G, 0))
     D_new = Tensor(size(G, 0))
