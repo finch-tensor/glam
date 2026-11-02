@@ -16,6 +16,7 @@ from glam.ir.core_nodes import (
     Call,
     CustomConstructor,
     Einsum,
+    FixpointLoop,
     IfElse,
     Index,
     Literal,
@@ -85,7 +86,11 @@ def _rewritten(source: str):
 
 
 def _loop(function):
-    return next(body for body in function.body.bodies if isinstance(body, While))
+    return next(
+        body
+        for body in function.body.bodies
+        if isinstance(body, (While, FixpointLoop))
+    )
 
 
 def _defining(bodies, prefix: str):
