@@ -44,13 +44,7 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
-from ...ir.semirings import (
-    DECREASING,
-    EXTENSIVE_OPS,
-    IDEMPOTENT_OPS,
-    INCREASING,
-    INTENSIVE_OPS,
-)
+from ...ir.semirings import EXTENSIVE_OPS, IDEMPOTENT_OPS, INTENSIVE_OPS
 from ..core_normalize.infer_inplace_ops import infer_inplace_op
 from ..passes import GlamPassContext, Pass
 from ..utils import expression_accesses
@@ -67,8 +61,9 @@ class DeltaCandidate:
     fold: Einsum
     # The position of A among the arguments of T_B.
     position: int
-    # The direction in which ⊕ moves the entries of A.
-    direction: str
+    # Whether ⊕ is intensive, moving the entries of A down, rather than
+    # extensive.
+    intensive: bool
     # The condition B must meet for T_B to move entries the other way, or
     # None if it always does.
     precondition: Expression | None
@@ -111,17 +106,10 @@ def _match_loop(
     if new in {access.tns for access in expression_accesses(call)}:
         return None
 
-    if f.val not in IDEMPOTENT_OPS:
+    if f.val not in IDEMPOTENT_OPS or f.val not in INTENSIVE_OPS | EXTENSIVE_OPS:
         return None
-    if f.val in INTENSIVE_OPS:
-        direction = DECREASING
-    elif f.val in EXTENSIVE_OPS:
-        direction = INCREASING
-    else:
-        return None
-    holds, precondition = translation_precondition(
-        call, tns, extensive=direction == DECREASING
-    )
+    intensive = f.val in INTENSIVE_OPS
+    holds, precondition = translation_precondition(call, tns, extensive=intensive)
     if not holds:
         return None
     if np.asarray(formats[tns].fill_value.value).dtype == np.bool_:
@@ -129,7 +117,7 @@ def _match_loop(
 
     identity = init_value(f.val.ftype, formats[tns].element_type)
     return DeltaCandidate(
-        reduction, fold, positions[0], direction, precondition, identity
+        reduction, fold, positions[0], intensive, precondition, identity
     )
 
 

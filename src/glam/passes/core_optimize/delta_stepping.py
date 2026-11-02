@@ -69,7 +69,6 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.formats import fiber_ftype
-from ...ir.semirings import DECREASING, INCREASING
 from ..core_analyze.delta_stepping_analysis import (
     DeltaCandidate,
     DeltaSteppingAnalysisPass,
@@ -81,11 +80,11 @@ from ..utils import define_extent, scalar_format
 # TODO: choose delta from the program or its arguments.
 DELTA = 2
 
-# The direction of ⊕ -> the ops which step a bound towards later buckets,
+# Whether ⊕ is intensive -> the ops which step a bound towards later buckets,
 # check that a value is not before a bound, and check that it is before one.
 BUCKET_OPS = {
-    DECREASING: (ffuncs.add, ffuncs.ge, ffuncs.lt),
-    INCREASING: (ffuncs.sub, ffuncs.le, ffuncs.gt),
+    True: (ffuncs.add, ffuncs.ge, ffuncs.lt),
+    False: (ffuncs.sub, ffuncs.le, ffuncs.gt),
 }
 
 
@@ -178,7 +177,7 @@ class DeltaSteppingPass(Pass[Function]):
         source = call.args[candidate.position]
         fmt = self.formats[tns]
         dtype = np_dtype(fmt.element_type).type
-        step, near, far = BUCKET_OPS[candidate.direction]
+        step, near, far = BUCKET_OPS[candidate.intensive]
 
         int_format = fiber_ftype((), np.int64(0))
         delta = self._scalar("delta", scalar_format(Access(tns, out), self.formats))

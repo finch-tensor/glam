@@ -21,7 +21,3 @@ INTENSIVE_OPS = frozenset({ffuncs.min})
 
 # Ops f with x <= f(x, y), which only move a value up.
 EXTENSIVE_OPS = frozenset({ffuncs.max})
-
-# The directions in which a value moves.
-INCREASING = "increasing"
-DECREASING = "decreasing"

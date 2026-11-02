@@ -76,25 +76,21 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
-OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL)
-# Optimizations which all leaves out, and which must be named.
 DELTA_STEP = "delta-step"
-EXPERIMENTAL_OPTIMIZATIONS = (DELTA_STEP,)
+OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP)
 
 
 def parse_optimizations(optimize: str) -> frozenset[str]:
     """The optimizations a comma separated optimize string names, where all
-    names every optimization but the experimental ones and an empty string
-    none."""
+    names every optimization and an empty string none."""
     names = {name.strip() for name in optimize.split(",") if name.strip()}
     if "all" in names:
         names = (names - {"all"}) | set(OPTIMIZATIONS)
-    known = (*OPTIMIZATIONS, *EXPERIMENTAL_OPTIMIZATIONS)
-    unknown = names - set(known)
+    unknown = names - set(OPTIMIZATIONS)
     if unknown:
         raise ValueError(
             f"Unknown optimizations {sorted(unknown)}, expected all or any of "
-            f"{', '.join(known)}"
+            f"{', '.join(OPTIMIZATIONS)}"
         )
     return frozenset(names)
 
@@ -140,8 +136,7 @@ class GlamExecutor:
         use_interpreter: bool = True,
     ):
         """optimize is a comma separated string of the optimizations to apply,
-        active-set and push-pull, or both with all, and the experimental
-        delta-step.
+        active-set, push-pull and delta-step, or all of them with all.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
