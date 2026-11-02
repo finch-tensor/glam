@@ -13,7 +13,7 @@ the entries of A in buckets of width delta, walking from the start of A in
 the direction of ⊕, and runs the loop to a fixpoint on a copy of A whose
 entries outside the bucket are masked out:
 
-    delta[] = 2
+    delta[] = mean(|B[bidxs]| where B[bidxs] != fill)
     start[] ⊕= A[out]
     bucket[] = 0
     remaining[] = 1
@@ -34,6 +34,10 @@ entries outside the bucket are masked out:
 Bucket k holds the entries in [start + k * delta, start + (k + 1) * delta)
 when ⊕ is intensive, and in (start - (k + 1) * delta, start - k * delta]
 when ⊕ is extensive.
+
+The user gives delta as the delta_stepping_delta metadata of the program.
+Otherwise delta is the mean magnitude of the elements of B other than its
+fill, or 1 when B has none, is all zero, or T_B reads several tensors.
 
 When T_B only moves entries the other way under a precondition on B, the
 rewrite runs only if every element of B meets it, and the original loop
@@ -76,9 +80,8 @@ from ..core_analyze.delta_stepping_analysis import (
 from ..passes import GlamPassContext, Pass
 from ..utils import define_extent, scalar_format
 
-# The width of a bucket.
-# TODO: choose delta from the program or its arguments.
-DELTA = 2
+# The metadata key of the width of a bucket.
+DELTA_STEPPING_DELTA = "delta_stepping_delta"
 
 # Whether ⊕ is intensive -> the ops which step a bound towards later buckets,
 # check that a value is not before a bound, and check that it is before one.
@@ -105,6 +108,7 @@ class DeltaSteppingPass(Pass[Function]):
         if not self.candidates:
             return program
         self.formats = context.formats
+        self.delta = context.metadata.get(DELTA_STEPPING_DELTA)
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
         context.rebuild_cfg(program)
         return program
@@ -236,7 +240,7 @@ class DeltaSteppingPass(Pass[Function]):
             ),
         ]
         statements = [
-            _overwrite(delta.tns, (), Literal(dtype(DELTA))),
+            *self._define_delta(delta, candidate.weights, dtype),
             Einsum(f, start.tns, (), current),
             _overwrite(bucket.tns, (), Literal(np.int64(0))),
             _overwrite(remaining.tns, (), Literal(np.int64(1))),
@@ -248,6 +252,40 @@ class DeltaSteppingPass(Pass[Function]):
             return statements
         guard, ok = self._guard(candidate.precondition)
         return [*guard, *self._if(ok, statements, [loop])]
+
+    def _define_delta(
+        self, delta: Access, weights: Access | None, dtype: Any
+    ) -> list[Node]:
+        """The statements which define delta as the width the user gives, or
+        else the mean magnitude of the elements of weights other than its
+        fill."""
+        if self.delta is not None:
+            return [_overwrite(delta.tns, (), Literal(dtype(self.delta)))]
+        if weights is None:
+            return [_overwrite(delta.tns, (), Literal(dtype(1)))]
+        fmt = self.formats[weights.tns]
+        stored = _call(ffuncs.ne, weights, Literal(fmt.fill_value.value))
+        magnitude = _call(
+            ffuncs.where,
+            stored,
+            _call(ffuncs.abs, weights),
+            Literal(np_dtype(fmt.element_type).type(0)),
+        )
+        total = self._scalar("total", scalar_format(magnitude, self.formats))
+        count = self._scalar("count", fiber_ftype((), np.int64(0)))
+        # A zero delta never moves past the first bucket, and a zero total
+        # leaves no width to take the mean of.
+        mean = _call(
+            ffuncs.where,
+            _call(ffuncs.gt, total, Literal(0)),
+            _call(ffuncs.truediv, total, count),
+            Literal(dtype(1)),
+        )
+        return [
+            Einsum(Literal(ffuncs.add), total.tns, (), magnitude),
+            Einsum(Literal(ffuncs.add), count.tns, (), stored),
+            _overwrite(delta.tns, (), mean),
+        ]
 
     @staticmethod
     def _in_bucket(

@@ -140,6 +140,38 @@ def test_sssp_basic_is_rewritten_and_matches(use_interpreter):
                 np.testing.assert_allclose(actual, reference)
 
 
+@pytest.mark.parametrize(
+    "metadata", ({}, {"delta_stepping_delta": 0.5}, {"delta_stepping_delta": 100.0})
+)
+def test_sssp_delta_is_given_or_the_mean_weight(metadata):
+    base = GlamExecutor(SSSP_BASIC, optimize="")
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", metadata=metadata)
+    program = str(delta.core_program)
+    # Without a given delta, it is the mean of the weights of G.
+    assert ("truediv(#total" in program) == (not metadata)
+    for seed in range(3):
+        weights = _weights(30, 0.15, seed)
+        expected = _dense(base({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
+        actual = _dense(delta({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
+        np.testing.assert_allclose(actual, expected)
+
+
+def test_sssp_without_edges_steps_by_one():
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step")
+    weights = np.full((5, 5), math.inf)
+    actual = _dense(delta({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
+    np.testing.assert_allclose(actual, [0.0, math.inf, math.inf, math.inf, math.inf])
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    ({"delta": 1.0}, {"delta_stepping_delta": 0}, {"delta_stepping_delta": "2"}),
+)
+def test_invalid_metadata_is_rejected(metadata):
+    with pytest.raises(ValueError):
+        GlamExecutor(SSSP_BASIC, optimize="delta-step", metadata=metadata)
+
+
 def test_widest_path_walks_buckets_downwards():
     base = GlamExecutor(WIDEST_PATH, optimize="")
     delta = GlamExecutor(WIDEST_PATH, optimize="delta-step")

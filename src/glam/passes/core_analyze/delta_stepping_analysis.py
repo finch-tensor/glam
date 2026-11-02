@@ -69,6 +69,9 @@ class DeltaCandidate:
     precondition: Expression | None
     # The identity of ⊕, which masked out entries of A contribute.
     identity: Any
+    # B when T_B reads a single tensor other than A, whose mean weight the
+    # rewrite takes as delta unless the user gives one, or None.
+    weights: Access | None
 
 
 # The candidates, by the id of their FixpointLoop.
@@ -132,8 +135,10 @@ def _match_loop(
         return None
 
     identity = init_value(f.val.ftype, formats[tns].element_type)
+    others = {access for access in expression_accesses(call) if access.tns != tns}
+    weights = next(iter(others)) if len(others) == 1 else None
     return DeltaCandidate(
-        reduction, fold, positions[0], intensive, precondition, identity
+        reduction, fold, positions[0], intensive, precondition, identity, weights
     )
 
 
