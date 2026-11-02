@@ -9,13 +9,34 @@ from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from scipy.sparse.csgraph import shortest_path
 
-from glam.algorithms.delta_step_sssp import sssp_basic
 from glam.executor import NORMALIZATION_PIPELINE, GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import IfElse
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
 from glam.passes.passes import GlamPassContext, run_pipeline
+
+SSSP_BASIC = """
+function sssp_basic(G, source)
+    D = Tensor(size(G, 0))
+    D_new = Tensor(size(G, 0))
+    D[i] = Inf
+    D[source[]] = 0.0
+    t[] = 0
+    while t[] < size(G, 0)
+        D_new[j] min= D[i] + G[i, j]
+        D[i] = min(D_new[i], D[i])
+        t[] = t[] + 1
+    end
+    return D
+end
+
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
+t: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
+"""
 
 WIDEST_PATH = """
 function widest(G, source)
@@ -106,8 +127,8 @@ def _weights(n: int, p: float, seed: int, negative: bool = False) -> np.ndarray:
 
 @pytest.mark.parametrize("use_interpreter", (True, False), ids=("interpreter", "julia_module"))
 def test_sssp_basic_is_rewritten_and_matches(use_interpreter):
-    base = GlamExecutor(sssp_basic, optimize="", use_interpreter=use_interpreter)
-    delta = GlamExecutor(sssp_basic, optimize="delta-step", use_interpreter=use_interpreter)
+    base = GlamExecutor(SSSP_BASIC, optimize="", use_interpreter=use_interpreter)
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", use_interpreter=use_interpreter)
     # The rewrite runs behind a guard that the weights are non-negative.
     assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
     for seed in range(3):
