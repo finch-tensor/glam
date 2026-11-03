@@ -8,7 +8,6 @@ from glam.ir.core_nodes import (
     Alias,
     Break,
     Call,
-    Continue,
     CustomConstructor,
     Einsum,
     IfElse,
@@ -33,7 +32,7 @@ def test_scalar_expr_hoisting_materializes_if_and_while_conditions():
         function f(A, N)
             while A[] < N[]
                 if A[] < N[]
-                    continue
+                    A[] = A[] + 1
                 else
                     break
                 end
@@ -53,17 +52,15 @@ def test_scalar_expr_hoisting_materializes_if_and_while_conditions():
     assert isinstance(initial_condition, Einsum)
     assert initial_condition.tns == while_loop.cond.tns
 
-    if_condition, if_else = while_loop.bodies
+    if_condition, if_else, loop_condition = while_loop.bodies
     assert isinstance(if_else, IfElse)
     assert isinstance(if_else.cond, Access)
     assert if_condition.tns == if_else.cond.tns
-
-    # Continue recomputes the loop condition.
-    continue_condition, continue_ = if_else.if_bodies
-    assert isinstance(continue_condition, Einsum)
-    assert isinstance(continue_, Continue)
-    assert continue_condition.tns == while_loop.cond.tns
     assert isinstance(if_else.else_bodies[0], Break)
+
+    # The loop condition is recomputed on the back edge.
+    assert isinstance(loop_condition, Einsum)
+    assert loop_condition.tns == while_loop.cond.tns
 
 
 def test_scalar_expr_hoisting_refreshes_while_condition_on_back_edges():

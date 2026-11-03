@@ -27,7 +27,6 @@ from finch.tensor.level.sparse_list_level import SparseListLevelFType
 from ...ir.assembly_nodes import (
     AssemblyNode,
     Break,
-    Continue,
     CustomConstructor,
     Function,
     IfElse,
@@ -383,8 +382,6 @@ class JuliaLowerer:
                 return lines
             case Break():
                 return [f"{feed}break"]
-            case Continue():
-                return [f"{feed}continue"]
             case Return(args):
                 values = "".join(
                     f"{self.get_or_create_julia_name(alias)}, " for alias in args

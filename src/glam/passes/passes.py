@@ -35,16 +35,19 @@ class PassContext:
 class GlamPassContext(PassContext):
     """The context of a pipeline over a Glam IR program, which also holds
     the program's CFG and the format of each tensor argument and created
-    tensor. Passes which add tensors record their formats."""
+    tensor. Passes which add tensors record their formats, and passes which
+    the user can tune read their settings from metadata."""
 
     def __init__(
         self,
         program: Function,
         formats: Mapping[Alias, FiberTensorFType],
         args: tuple[Any, ...] | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ):
         super().__init__(args)
         self.formats = dict(formats)
+        self.metadata = dict(metadata or {})
         self._cfg = CoreCFGBuilder.build(program)
 
     @property

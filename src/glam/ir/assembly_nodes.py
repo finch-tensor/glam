@@ -161,13 +161,6 @@ class Break(AssemblyTree):
 
 
 @dataclass(frozen=True)
-class Continue(AssemblyTree):
-    @property
-    def children(self):
-        return []
-
-
-@dataclass(frozen=True)
 class Return(AssemblyTree):
     """Return aliases from the current function."""
 
@@ -294,8 +287,6 @@ class AssemblyPrinterContext:
             case Break():
                 self.exec(f"{feed}break")
                 return None
-            case Continue():
-                self.exec(f"{feed}continue")
                 return None
             case Return(args):
                 self.exec(f"{feed}return {self._names(args)}")

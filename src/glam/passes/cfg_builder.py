@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from finch.symbolic.dataflow import BasicBlock, ControlFlowGraph
 
@@ -12,9 +12,9 @@ from ..ir.core_nodes import (
     Alias,
     Body,
     Break,
-    Continue,
     CustomConstructor,
     Einsum,
+    FixpointLoop,
     Function,
     IfElse,
     IndexAssign,
@@ -28,7 +28,8 @@ from ..ir.core_nodes import (
 
 @dataclass(frozen=True)
 class LoopRegion:
-    """A while loop headed by the block which evaluates its condition. body
+    """A loop headed by the block which holds its condition, or for a
+    fixpoint loop the loop without its bodies. body
     is the id of the first block of the loop body, and exit that of the block
     after the loop."""
 
@@ -58,7 +59,7 @@ class StructuredCFG(ControlFlowGraph):
         self.args: tuple[Alias, ...] = ()
         # The region each condition block heads, keyed by the block's id.
         self.regions: dict[str, LoopRegion | BranchRegion] = {}
-        # The ids of the blocks which end with a break, continue or return.
+        # The ids of the blocks which end with a break or return.
         self.jumps: set[str] = set()
 
     def map_blocks(self, f: Callable[[BasicBlock], list]) -> StructuredCFG:
@@ -83,7 +84,7 @@ class StructuredCFG(ControlFlowGraph):
 
     def rebuild(self, while_=While, if_else=IfElse) -> tuple[Node, ...]:
         """The statements of the program, with its loops and branches rebuilt
-        as while_ and if_else nodes."""
+        as while_ and if_else nodes, and its fixpoint loops as FixpointLoops."""
 
         def region(start: BasicBlock, stop: BasicBlock) -> tuple[Node, ...]:
             bodies: list[Node] = []
@@ -91,9 +92,12 @@ class StructuredCFG(ControlFlowGraph):
             while block is not stop:
                 match self.regions.get(block.id):
                     case LoopRegion(body, exit):
-                        (cond,) = block.statements
+                        (header,) = block.statements
                         loop_bodies = region(self.blocks[body], block)
-                        bodies.append(while_(cond, loop_bodies))
+                        if isinstance(header, FixpointLoop):
+                            bodies.append(replace(header, bodies=loop_bodies))
+                        else:
+                            bodies.append(while_(header, loop_bodies))
                         block = self.blocks[exit]
                     case BranchRegion(if_entry, else_entry, join):
                         (cond,) = block.statements
@@ -187,13 +191,12 @@ class CoreCFGBuilder:
         self,
         bodies: tuple[Node, ...],
         break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
         return_block: BasicBlock,
     ) -> None:
         for statement in bodies:
             if self.current_block is None:
                 return
-            self._build(statement, break_block, continue_block, return_block)
+            self._build(statement, break_block, return_block)
 
     def _build_jump(self, node: Node, target: BasicBlock | None, name: str) -> None:
         if target is None:
@@ -209,7 +212,6 @@ class CoreCFGBuilder:
         if_bodies: tuple[Node, ...],
         else_bodies: tuple[Node, ...],
         break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
         return_block: BasicBlock,
     ) -> None:
         before_block = self._ensure_current_block()
@@ -228,13 +230,13 @@ class CoreCFGBuilder:
         condition_block.add_successor(else_block)
 
         self.current_block = if_block
-        self._build_block(if_bodies, break_block, continue_block, return_block)
+        self._build_block(if_bodies, break_block, return_block)
         if_reaches_after = self.current_block is not None
         if if_reaches_after:
             self.current_block.add_successor(after_block)
 
         self.current_block = else_block
-        self._build_block(else_bodies, break_block, continue_block, return_block)
+        self._build_block(else_bodies, break_block, return_block)
         else_reaches_after = self.current_block is not None
         if else_reaches_after:
             self.current_block.add_successor(after_block)
@@ -257,7 +259,7 @@ class CoreCFGBuilder:
         header_block.add_successor(after_block)
 
         self.current_block = loop_block
-        self._build_block(bodies, after_block, header_block, return_block)
+        self._build_block(bodies, after_block, return_block)
         if self.current_block is not None:
             self.current_block.add_successor(header_block)
         self.current_block = after_block
@@ -266,12 +268,11 @@ class CoreCFGBuilder:
         self,
         node: Node,
         break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
         return_block: BasicBlock,
     ) -> None:
         match node:
             case Body(bodies):
-                self._build_block(bodies, break_block, continue_block, return_block)
+                self._build_block(bodies, break_block, return_block)
             case Allocation() | CustomConstructor():
                 self._emit_isolated(node)
             case Einsum() | IndexAssign():
@@ -280,14 +281,16 @@ class CoreCFGBuilder:
                 self._build_jump(node, return_block, "return")
             case Break():
                 self._build_jump(node, break_block, "break")
-            case Continue():
-                self._build_jump(node, continue_block, "continue")
             case IfElse(cond, if_bodies, else_bodies):
                 self._build_if_else(
-                    cond, if_bodies, else_bodies, break_block, continue_block, return_block
+                    cond, if_bodies, else_bodies, break_block, return_block
                 )
             case While(cond, bodies):
                 self._build_loop(cond, bodies, return_block)
+            case FixpointLoop(_, bodies):
+                # The header holds the loop without its bodies, which rebuild
+                # fills back in.
+                self._build_loop(replace(node, bodies=()), bodies, return_block)
             case _:
                 raise NotImplementedError(f"Cannot build a CFG for {type(node).__name__}")
 
@@ -304,7 +307,7 @@ class CoreCFGBuilder:
         cfg.entry_block.add_successor(function_entry)
 
         builder.current_block = function_entry
-        builder._build_block(function.body.bodies, None, None, function_exit)
+        builder._build_block(function.body.bodies, None, function_exit)
         if builder.current_block is not None:
             builder.current_block.add_successor(function_exit)
         function_exit.add_successor(cfg.exit_block)
@@ -319,7 +322,6 @@ class AssemblyCFGBuilder(CoreCFGBuilder):
         self,
         node: Node,
         break_block: BasicBlock | None,
-        continue_block: BasicBlock | None,
         return_block: BasicBlock,
     ) -> None:
         match node:
@@ -331,11 +333,9 @@ class AssemblyCFGBuilder(CoreCFGBuilder):
                 self._build_jump(node, return_block, "return")
             case asm.Break():
                 self._build_jump(node, break_block, "break")
-            case asm.Continue():
-                self._build_jump(node, continue_block, "continue")
             case asm.IfElse(cond, if_bodies, else_bodies):
                 self._build_if_else(
-                    cond, if_bodies, else_bodies, break_block, continue_block, return_block
+                    cond, if_bodies, else_bodies, break_block, return_block
                 )
             case asm.While(cond, bodies):
                 self._build_loop(cond, bodies, return_block)
@@ -355,7 +355,7 @@ class AssemblyCFGBuilder(CoreCFGBuilder):
         cfg.entry_block.add_successor(function_entry)
 
         builder.current_block = function_entry
-        builder._build_block(function.bodies, None, None, function_exit)
+        builder._build_block(function.bodies, None, function_exit)
         if builder.current_block is not None:
             builder.current_block.add_successor(function_exit)
         function_exit.add_successor(cfg.exit_block)

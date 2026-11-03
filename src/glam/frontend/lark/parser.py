@@ -12,7 +12,13 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import LEVEL_FTYPES, fiber_ftype
-from ...ir.operators import argmin
+from ...ir.operators import argmin, first, second, secondi
+from ...passes.core_analyze.liveness_analysis import (
+    get_definitions_in_stmt,
+    get_variables_in_expr,
+    get_variables_in_stmt,
+)
+from ...passes.utils import nested_statements
 from finch.algebra import ffuncs
 from finch.compile import size
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
@@ -32,6 +38,12 @@ call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
     "min": ffuncs.min,
+    "max": ffuncs.max,
+    # GraphBLAS multiplies, which only apply where both operands are stored.
+    # LowerStructuralOps rewrites them into where calls.
+    "first": first,
+    "second": second,
+    "secondi": secondi,
 }
 
 # Reductions an op= update may use. argmin= writes the reduced index at
@@ -66,11 +78,11 @@ lark_parser = Lark(
     func_args: (TNS ",")* TNS?
     program: statement*
     block: statement*
-    statement: while | if_else | break | continue | return | create | custom_constructor | index_assign | einsum
+    statement: while | fixpoint | if_else | break | return | create | custom_constructor | index_assign | einsum
     while: WHILE expr block END
+    fixpoint: FIXPOINT "(" (TNS ("," TNS)*)? ")" block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
-    continue: CONTINUE
     return: RETURN TNS ("," TNS)*
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
     custom_constructor: TNS "=" FUNC_NAME "(" call_arg ")"
@@ -140,10 +152,10 @@ lark_parser = Lark(
     infinity_literal: INF | NEG_INF
 
     WHILE.-1: "while"
+    FIXPOINT.-1: "fixpoint"
     IF.-1: "if"
     ELSE.-1: "else"
     BREAK.-1: "break"
-    CONTINUE.-1: "continue"
     END.-1: "end"
     RETURN.-1: "return"
     TENSOR.2: "Tensor"
@@ -163,6 +175,28 @@ lark_parser = Lark(
 
 # Fill literals are stored with the numpy type of their elements.
 FILL_TYPES = {bool: np.bool_, int: np.int64, float: np.float64}
+
+
+def _reads(statement: glm.Node) -> set[glm.Alias]:
+    """The aliases statement reads, with the conditions of loops and branches."""
+    match statement:
+        case glm.While(cond, _) | glm.IfElse(cond, _, _):
+            return get_variables_in_expr(cond)
+        case _:
+            return get_variables_in_stmt(statement)
+
+
+def loop_carried(bodies: tuple[glm.Node, ...], defined_before: set[str]) -> list[str]:
+    """The names of the tensors defined before a loop over bodies which the
+    loop both reads and writes, sorted."""
+    statements = nested_statements(bodies)
+    reads = {alias.name for statement in statements for alias in _reads(statement)}
+    writes = {
+        alias.name
+        for statement in statements
+        for alias in get_definitions_in_stmt(statement)
+    }
+    return sorted(reads & writes & defined_before)
 
 
 class GlamParser:
@@ -433,7 +467,12 @@ class GlamParser:
                             f"{arg.value} must be indexed in {function.value},"
                             " which is not an attribute getter"
                         )
-                operator = call_operators.get(function.value, function.value)
+                # Names of operators, such as not in not (a or b), which
+                # lexes as a call, are their operators too.
+                fallback = unary_ops if len(args) == 1 else nary_ops
+                operator = call_operators.get(
+                    function.value, fallback.get(function.value, function.value)
+                )
                 parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
                 return glm.Call(
                     glm.Literal(operator),
@@ -514,6 +553,28 @@ class GlamParser:
                 return glm.While(bodies=self._parse_loop_block(loop_body), cond=cond)
 
             case Tree(
+                "fixpoint",
+                [Token("FIXPOINT", _), *tnss, Tree("block", loop_body), Token("END", _)],
+            ):
+                defined_before = set(self.defined)
+                for tns in tnss:
+                    self.get_ndim(tns, "fixpoint")
+                names = [tns.value for tns in tnss]
+                if len(set(names)) != len(names):
+                    raise SemanticError(f"fixpoint names a tensor twice: {', '.join(names)}")
+                bodies = self._parse_loop_block(loop_body)
+                if not names:
+                    names = loop_carried(bodies, defined_before)
+                    if not names:
+                        raise SemanticError(
+                            "fixpoint() has no tensors defined before the loop"
+                            " which the loop both reads and writes"
+                        )
+                return glm.FixpointLoop(
+                    tuple(glm.Alias(name) for name in names), bodies
+                )
+
+            case Tree(
                 "if_else",
                 [Token("IF", _), cond_tree, Tree("block", if_body), Token("END", _)],
             ):
@@ -540,11 +601,6 @@ class GlamParser:
                 if self.loop_depth == 0:
                     raise SemanticError("break is only valid inside a loop")
                 return glm.Break()
-
-            case Tree("continue", [Token("CONTINUE", _)]):
-                if self.loop_depth == 0:
-                    raise SemanticError("continue is only valid inside a loop")
-                return glm.Continue()
 
             case Tree("return", [Token("RETURN", _), *tnss]):
                 for tns in tnss:

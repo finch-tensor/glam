@@ -1,4 +1,6 @@
 from dataclasses import replace
+from numbers import Real
+from typing import Any
 
 from finch import finch_notation as ntn
 from finch.algebra import Tensor
@@ -10,6 +12,7 @@ from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
+from .passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
 from .passes.core_analyze.duplicate_constructors import (
     DuplicateConstructorAnalysisPass,
 )
@@ -21,6 +24,8 @@ from .passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from .passes.core_analyze.verify_custom_constructors import VerifyCustomConstructors
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
+from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
+from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -28,6 +33,10 @@ from .passes.core_analyze.fixpoint_analysis import FixpointAnalysisPass
 from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
+from .passes.core_optimize.delta_stepping import (
+    DELTA_STEPPING_DELTA,
+    DeltaSteppingPass,
+)
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.duplicate_constructor_elimination import (
     DuplicateConstructorElimination,
@@ -44,6 +53,7 @@ from .passes.passes import (
 
 
 NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
+    LowerStructuralOps(),
     InferInplaceOps(),
     RemoveReadWriteOverlapPass(),
     LoopInvariantCodeMotion(),
@@ -53,13 +63,15 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 )
 
 
-# The passes after the optimizations, which every pipeline runs.
+# The passes after the optimizations, which every pipeline runs. Fixpoint
+# loops are lowered last, as the passes after only annotate or analyze.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
+    LowerFixpointLoops(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
     LivenessAnalysisPass(),
@@ -69,7 +81,8 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
-OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL)
+DELTA_STEP = "delta-step"
+OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP)
 
 
 def parse_optimizations(optimize: str) -> frozenset[str]:
@@ -87,9 +100,33 @@ def parse_optimizations(optimize: str) -> frozenset[str]:
     return frozenset(names)
 
 
+# The metadata keys the passes read.
+METADATA_KEYS = (DELTA_STEPPING_DELTA,)
+
+
+def check_metadata(metadata: dict[str, Any]) -> None:
+    """Raise a ValueError unless metadata holds only known keys with valid
+    values."""
+    unknown = set(metadata) - set(METADATA_KEYS)
+    if unknown:
+        raise ValueError(
+            f"Unknown metadata {sorted(unknown)}, expected any of "
+            f"{', '.join(METADATA_KEYS)}"
+        )
+    delta = metadata.get(DELTA_STEPPING_DELTA)
+    if delta is not None and (
+        isinstance(delta, bool) or not isinstance(delta, Real) or not delta > 0
+    ):
+        raise ValueError(
+            f"{DELTA_STEPPING_DELTA} must be a positive number, got {delta!r}"
+        )
+
+
 def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
     """The core pipeline which applies optimizations."""
     passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
+    if DELTA_STEP in optimizations:
+        passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
         passes += [
             LoopAnalysisPass(),
@@ -124,17 +161,26 @@ class GlamExecutor:
         program: str,
         optimize: str = "",
         use_interpreter: bool = True,
+        metadata: dict[str, Any] | None = None,
     ):
         """optimize is a comma separated string of the optimizations to apply,
-        active-set and push-pull, or all of them with all.
+        active-set, push-pull and delta-step, or all of them with all.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
         until the program does.
+
+        metadata tunes the passes, with the keys
+            delta_stepping_delta: the width of the buckets of delta-step,
+                which otherwise is the mean weight of the graph.
         """
+        metadata = metadata or {}
+        check_metadata(metadata)
         core_static_pipeline = core_pipeline(parse_optimizations(optimize))
         self.source_program, self.formats = GlamParser().parse_glam(program)
-        self.context = GlamPassContext(self.source_program, self.formats)
+        self.context = GlamPassContext(
+            self.source_program, self.formats, metadata=metadata
+        )
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )

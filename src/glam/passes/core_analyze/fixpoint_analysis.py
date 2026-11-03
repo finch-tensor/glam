@@ -16,7 +16,16 @@ the contributions of the changed entries of X into the last value of A.
 
 from __future__ import annotations
 
-from ...ir.core_nodes import Alias, Einsum, Function, IfElse, Literal, Node, While
+from ...ir.core_nodes import (
+    Alias,
+    Einsum,
+    FixpointLoop,
+    Function,
+    IfElse,
+    Literal,
+    Node,
+    While,
+)
 from ...ir.semirings import IDEMPOTENT_OPS
 from ..passes import GlamPassContext, Pass
 from ..utils import nested_statements
@@ -57,7 +66,7 @@ def _analyze_loop_body(bodies: tuple[Node, ...], fixpoint: FixpointArgs) -> None
 def _analyze(bodies: tuple[Node, ...], fixpoint: FixpointArgs) -> None:
     for statement in bodies:
         match statement:
-            case While(_, loop_bodies):
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                 _analyze_loop_body(loop_bodies, fixpoint)
                 _analyze(loop_bodies, fixpoint)
             case IfElse(_, if_bodies, else_bodies):

@@ -9,6 +9,7 @@ from ...ir.core_nodes import (
     CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IndexAssign,
     Allocation,
@@ -50,6 +51,10 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             }
         case Return(args):
             return set(args)
+        # A fixpoint loop compares its tensors on entry and after each
+        # iteration, both at its header.
+        case FixpointLoop(tnss, _):
+            return set(tnss)
         case CustomConstructor(_, _, args):
             return {variable for arg in args for variable in get_variables_in_expr(arg)}
         case Expression():

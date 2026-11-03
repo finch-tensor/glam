@@ -1,5 +1,6 @@
 """Dump the Julia module GLAM compiles for a program: its Finch kernels and
-the driver function which runs them.
+the driver function which runs them, along with the core GLAM program and
+its formats right before it is lowered to assembly.
 
 Usage:
     python -m glam.utils.dump_kernels --algos bfs bellman_ford --optimize all
@@ -11,12 +12,18 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import math
 import pkgutil
 from pathlib import Path
+from typing import Any
+
+import numpy as np
+from finch.tensor import FiberTensorFType
 
 from glam import algorithms
 from glam.compile.julia_lowerer import JuliaLowerer
 from glam.executor import OPTIMIZATIONS, GlamExecutor, parse_optimizations
+from glam.ir.formats import level_names
 from glam.passes.assembly_optimize.insert_releases import InsertReleases
 from glam.passes.passes import PassContext
 
@@ -43,6 +50,35 @@ def module_file_stem(optimize: str) -> str:
     return "+".join(sorted(optimizations))
 
 
+def fill_literal(fill: Any) -> str:
+    """fill as a GLAM literal."""
+    if isinstance(fill, (bool, np.bool_)):
+        return "true" if fill else "false"
+    if isinstance(fill, (float, np.floating)) and math.isinf(fill):
+        return "Inf" if fill > 0 else "-Inf"
+    return str(fill)
+
+
+def format_declaration(fmt: FiberTensorFType) -> str:
+    """fmt the way a GLAM program declares it."""
+    fill = fill_literal(fmt.fill_value.value)
+    if fmt.ndim == 0:
+        return f"Scalar({fill})"
+    declaration = f"Element({fill})"
+    for level in reversed(level_names(fmt)):
+        declaration = f"{level}({declaration})"
+    return f"Tensor({declaration})"
+
+
+def core_source(executor: GlamExecutor) -> str:
+    """The core program of executor, followed by the formats of its tensors."""
+    formats = executor.context.formats
+    declarations = sorted(
+        f"{alias.name}: {format_declaration(fmt)}" for alias, fmt in formats.items()
+    )
+    return "\n".join([str(executor.core_program), "", *declarations, ""])
+
+
 def dump_kernels(
     prgm: str,
     optimize: str = "",
@@ -50,9 +86,9 @@ def dump_kernels(
     name: str | None = None,
 ) -> Path:
     """Compile prgm and write its Julia module to
-    out_dir/name/<module>.jl, where module is unoptimized without
-    optimizations, optimized with all of them, and else the optimizations
-    applied, joined by +.
+    out_dir/name/<module>.jl, and its core program to out_dir/name/<module>.glam,
+    where module is unoptimized without optimizations, optimized with all of
+    them, and else the optimizations applied, joined by +.
 
     name defaults to the function name of the program. Returns the path the
     module was written to.
@@ -64,6 +100,7 @@ def dump_kernels(
     module_name = f"Glam_{executor.compiled.name.val}"
     released = InsertReleases().run(executor.compiled, PassContext())
     path.write_text(JuliaLowerer()(released, module_name))
+    path.with_suffix(".glam").write_text(core_source(executor))
     return path
 
 
@@ -102,5 +139,6 @@ if __name__ == "__main__":
         programs.append((None, args.prgm.read_text()))
     for name, prgm in programs:
         path = dump_kernels(prgm, args.optimize, args.out_dir, name)
-        print(f"Dumped the Julia module to {path}")
+        print(f"Dumped the Julia module to {path} and the core program to"
+              f" {path.with_suffix('.glam')}")
 

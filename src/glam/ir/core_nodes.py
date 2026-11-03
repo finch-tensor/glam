@@ -203,6 +203,27 @@ class While(Tree):
 
 
 @dataclass(eq=True, frozen=True)
+class FixpointLoop(Tree):
+    """Run bodies until an iteration leaves every tensor of tnss unchanged.
+    The bodies run at least once."""
+
+    tnss: tuple[Alias, ...]
+    bodies: tuple[Node, ...]
+
+    @classmethod
+    def from_children(cls, *children: Term) -> Self:
+        if len(children) < 1:
+            raise ValueError("FixpointLoop expects at least 1 child (tensors)")
+        tnss = cast(tuple[Alias, ...], children[0])
+        bodies = cast(tuple[Node, ...], children[1:])
+        return cls(tuple(tnss), bodies)
+
+    @property
+    def children(self):
+        return [self.tnss, *self.bodies]
+
+
+@dataclass(eq=True, frozen=True)
 class IfElse(Tree):
     cond: Expression
     if_bodies: tuple[Node, ...]
@@ -224,13 +245,6 @@ class IfElse(Tree):
 
 @dataclass(eq=True, frozen=True)
 class Break(Tree):
-    @property
-    def children(self):
-        return []
-
-
-@dataclass(eq=True, frozen=True)
-class Continue(Tree):
     @property
     def children(self):
         return []
@@ -444,6 +458,14 @@ class CorePrinterContext:
                 self.exec(ctx_2.emit())
                 self.exec(f"{feed}end")
                 return None
+            case FixpointLoop(tnss, bodies):
+                self.exec(f"{feed}fixpoint({', '.join(self(tns) for tns in tnss)})")
+                ctx_2 = self.subblock()
+                for body in bodies:
+                    ctx_2(body)
+                self.exec(ctx_2.emit())
+                self.exec(f"{feed}end")
+                return None
             case IfElse(cond, if_bodies, else_bodies):
                 self.exec(f"{feed}if {self(cond)}")
                 if_ctx = self.subblock()
@@ -460,9 +482,6 @@ class CorePrinterContext:
                 return None
             case Break():
                 self.exec(f"{feed}break")
-                return None
-            case Continue():
-                self.exec(f"{feed}continue")
                 return None
             case Function(name, args, body):
                 args_str = ", ".join(self(arg) for arg in args)

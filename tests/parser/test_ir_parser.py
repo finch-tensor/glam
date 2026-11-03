@@ -10,9 +10,9 @@ from glam.ir.core_nodes import (
     Alias,
     Break,
     Call,
-    Continue,
     CustomConstructor,
     Einsum,
+    FixpointLoop,
     Function,
     IfElse,
     IndexAssign,
@@ -44,7 +44,6 @@ def test_parser_builds_control_flow_nodes():
             while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
-                    continue
                 else
                     break
                 end
@@ -62,11 +61,104 @@ def test_parser_builds_control_flow_nodes():
 
     if_else = while_loop.bodies[0]
     assert isinstance(if_else, IfElse)
-    einsum, continue_ = if_else.if_bodies
+    (einsum,) = if_else.if_bodies
     assert isinstance(einsum, Einsum)
     assert einsum.op.val is ffuncs.overwrite
-    assert isinstance(continue_, Continue)
     assert isinstance(if_else.else_bodies[0], Break)
+
+
+FIXPOINT_RELAX = """
+function relax(G, D)
+    D_new = Tensor(size(G, 0))
+    t[] = 0
+    fixpoint(%s)
+        D_new[j] min= D[i] + G[i, j]
+        D[i] min= D_new[i]
+        t[] = t[] + 1
+        if t[] > 10
+            break
+        end
+    end
+    return D
+end
+"""
+
+FIXPOINT_FORMATS = {"G": MATRIX, "D": VECTOR, "D_new": VECTOR, "t": INT}
+
+
+def test_parser_builds_fixpoint_loops():
+    program, _ = _parse(FIXPOINT_RELAX % "D, t", FIXPOINT_FORMATS)
+
+    _, _, loop, _ = program.body.bodies
+    assert isinstance(loop, FixpointLoop)
+    assert loop.tnss == (Alias("D"), Alias("t"))
+    assert isinstance(loop.bodies[-1], IfElse)
+    assert loop.bodies[-1].if_bodies == (Break(),)
+
+
+def test_parser_infers_the_loop_carried_tensors_of_fixpoint():
+    program, _ = _parse(FIXPOINT_RELAX % "", FIXPOINT_FORMATS)
+
+    # D, D_new and t are created before the loop and both read and written in
+    # it, while G is only read.
+    _, _, loop, _ = program.body.bodies
+    assert loop.tnss == (Alias("D"), Alias("D_new"), Alias("t"))
+
+
+@pytest.mark.parametrize(
+    ("tnss", "message"),
+    (("D, D", "twice"), ("E", "Undefined variable E")),
+)
+def test_parser_rejects_invalid_fixpoint_tensors(tnss, message):
+    with pytest.raises(SemanticError, match=message):
+        _parse(FIXPOINT_RELAX % tnss, FIXPOINT_FORMATS)
+
+
+def test_parser_rejects_fixpoint_tensors_created_in_the_loop():
+    with pytest.raises(SemanticError, match="Undefined variable E"):
+        _parse(
+            """
+            function f(D)
+                fixpoint(E)
+                    E = Tensor(size(D, 0))
+                    E[i] = D[i]
+                end
+                return D
+            end
+            """,
+            {"D": VECTOR, "E": VECTOR},
+        )
+
+
+def test_parser_rejects_fixpoint_without_loop_carried_tensors():
+    with pytest.raises(SemanticError, match="no tensors"):
+        _parse(
+            """
+            function f(D)
+                E = Tensor(size(D, 0))
+                fixpoint()
+                    E[i] = D[i]
+                end
+                return E
+            end
+            """,
+            {"D": VECTOR, "E": VECTOR},
+        )
+
+
+def test_parser_rejects_continue():
+    with pytest.raises(UnexpectedInput):
+        _parse(
+            """
+            function f(N)
+                while N[] > 0
+                    continue
+                end
+                return N
+            end
+            """,
+            {"N": INT},
+        )
 
 
 def test_parser_builds_bellman_ford_ir():

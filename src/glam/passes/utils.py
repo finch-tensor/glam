@@ -29,6 +29,7 @@ from ..ir.core_nodes import (
     CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     IfElse,
     Index,
     IndexAssign,
@@ -38,6 +39,7 @@ from ..ir.core_nodes import (
     While,
 )
 from ..ir.formats import fiber_ftype, level_names
+from ..ir.operators import index_of
 
 T = TypeVar("T")
 
@@ -92,7 +94,7 @@ def nested_statements(bodies: tuple[Node, ...]) -> list[Node]:
     for statement in bodies:
         statements.append(statement)
         match statement:
-            case While(_, loop_bodies):
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                 statements.extend(nested_statements(loop_bodies))
             case IfElse(_, if_bodies, else_bodies):
                 statements.extend(nested_statements(if_bodies))
@@ -392,10 +394,13 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
 
 
 def substitute(expression: Expression, access: Access, value: Expression) -> Expression:
-    """Replace each access in expression with value."""
+    """Replace each access in expression with value. The access an index_of
+    reads only gives its position, so it is only replaced by another access."""
     match expression:
         case Access() if expression == access:
             return value
+        case Call(Literal(op), _) if op is index_of and not isinstance(value, Access):
+            return expression
         case Call(op, args):
             return Call(op, tuple(substitute(arg, access, value) for arg in args))
         case _:
