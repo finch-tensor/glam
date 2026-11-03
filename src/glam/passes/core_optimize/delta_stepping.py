@@ -37,9 +37,8 @@ none, so each relaxation only visits the entries which changed:
     end
 
 As identity is the fill of F and R, a relaxation only does work for the
-entries F stores and a fold for the entries R stores. F is a SparseList,
-which doesn't store the identity a where writes, and R a SparseByteMap,
-which takes the writes of T_B in any order.
+entries F stores and a fold for the entries R stores. F and R are
+SparseByteMaps, which take writes in any order.
 
 Bucket k holds the entries in [start + k * delta, start + (k + 1) * delta)
 when ⊕ is intensive, and in (start - (k + 1) * delta, start - k * delta]
@@ -221,7 +220,7 @@ class DeltaSteppingPass(Pass[Function]):
         bucket = self._scalar("bucket", int_format)
         remaining = self._scalar("remaining", int_format)
         count = self._scalar("count", int_format)
-        frontier = self._sparse(f"{tns.name}_frontier", tns, "SparseList", identity)
+        frontier = self._sparse(f"{tns.name}_frontier", tns, "SparseByteMap", identity)
         reached = self._sparse(f"{tns.name}_reached", tns, "SparseByteMap", identity)
 
         bound = _call(step, start, _call(ffuncs.mul, bucket, delta))
@@ -321,7 +320,7 @@ class DeltaSteppingPass(Pass[Function]):
         cond: Expression | None = None,
     ) -> Einsum:
         """frontier[out] = value where value is in the bucket and cond holds,
-        and identity elsewhere, which a SparseList frontier doesn't store."""
+        and identity elsewhere."""
         kept = self._in_bucket(value, lo, hi, near, far)
         if cond is not None:
             kept = _call(ffuncs.logical_and, kept, cond)
