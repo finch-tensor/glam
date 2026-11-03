@@ -14,7 +14,7 @@ from glam.executor import NORMALIZATION_PIPELINE, GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from finch.algebra import ffuncs
 
-from glam.ir.core_nodes import Access, Alias, Call, IfElse, Index, Literal
+from glam.ir.core_nodes import Access, Alias, Body, Call, IfElse, Index, Literal
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
 from glam.passes.core_analyze.translation_precondition import (
@@ -195,6 +195,16 @@ def test_sssp_delta_is_given_or_the_mean_weight(metadata):
         expected = _dense(base({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
         actual = _dense(delta({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
         np.testing.assert_allclose(actual, expected)
+
+
+def test_sssp_splits_only_when_some_edge_is_heavy():
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step")
+    (guarded,) = [s for s in delta.core_program.body.bodies if isinstance(s, IfElse)]
+    (branch,) = [s for s in guarded.if_bodies if isinstance(s, IfElse)]
+    # When every edge is light the loop runs on G, and otherwise on G_L and G_H.
+    assert "eq(G[i, j], inf)" in str(Body(guarded.if_bodies))
+    assert "#G_L" not in str(Body(branch.if_bodies))
+    assert "#G_L" in str(Body(branch.else_bodies))
 
 
 def test_sssp_without_edges_steps_by_one():

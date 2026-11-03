@@ -57,6 +57,18 @@ delta <= B:
         A[out] ⊕= A_new[out]
     ...
 
+The split only pays off when B has heavy edges, so the rewrite first checks
+at runtime whether every edge is light, the fill of B aside, and runs the
+loop on B unsplit when it is:
+
+    light[] = true
+    light[] and= (B[bidxs] == fill) or not heavy(B[bidxs], delta[])
+    if light[]
+        the loop on B
+    else
+        the loop on B_L and B_H
+    end
+
 Bucket k holds the entries in [start + k * delta, start + (k + 1) * delta)
 when ⊕ is intensive, and in (start - (k + 1) * delta, start - k * delta]
 when ⊕ is extensive.
@@ -204,24 +216,82 @@ class DeltaSteppingPass(Pass[Function]):
         tns, out = fold.tns, fold.idxs
         f = reduction.op
         call = reduction.arg
-        source = call.args[candidate.position]
         fmt = self.formats[tns]
         dtype = np_dtype(fmt.element_type).type
-        step, near, far = BUCKET_OPS[candidate.intensive]
 
-        int_format = fiber_ftype((), np.int64(0))
         # The analysis names delta in the condition the heavy edges meet.
         delta = Access(candidate.delta, ())
         self.formats[candidate.delta] = scalar_format(Access(tns, out), self.formats)
         start = self._scalar("start", fiber_ftype((), dtype(candidate.identity)))
-        bucket = self._scalar("bucket", int_format)
-        remaining = self._scalar("remaining", int_format)
-        identity = Literal(dtype(candidate.identity))
         copy = Alias(gensym(f"{tns.name}_bucket"))
         self.formats[copy] = fmt
         masked = Alias(gensym(f"{tns.name}_masked"))
-        self.formats[masked] = with_fill(fmt, identity.val)
+        self.formats[masked] = with_fill(fmt, dtype(candidate.identity))
 
+        statements = [
+            *self._define_delta(delta, candidate.weights, dtype),
+            Einsum(f, start.tns, (), Access(tns, out)),
+            *self._allocate(copy, tns),
+            *self._allocate(masked, tns),
+        ]
+        if candidate.weight is None:
+            statements.extend(
+                self._buckets(candidate, delta, start, copy, masked, None, None)
+            )
+        else:
+            weights = call.args[candidate.weight]
+            split, light, heavy = self._split(weights, candidate.heavy)
+            fill = Literal(self.formats[weights.tns].fill_value.value)
+            # Every edge is light, so B needs no split.
+            check, all_light = self._guard(
+                _call(
+                    ffuncs.logical_or,
+                    _call(ffuncs.eq, weights, fill),
+                    _call(ffuncs.logical_not, candidate.heavy),
+                )
+            )
+            statements.extend(check)
+            statements.extend(
+                self._if(
+                    all_light,
+                    self._buckets(candidate, delta, start, copy, masked, None, None),
+                    [
+                        *split,
+                        *self._buckets(
+                            candidate, delta, start, copy, masked, light, heavy
+                        ),
+                    ],
+                )
+            )
+        if candidate.precondition is None:
+            return statements
+        guard, ok = self._guard(candidate.precondition)
+        return [*guard, *self._if(ok, statements, [loop])]
+
+    def _buckets(
+        self,
+        candidate: DeltaCandidate,
+        delta: Access,
+        start: Access,
+        copy: Alias,
+        masked: Alias,
+        light: Access | None,
+        heavy: Access | None,
+    ) -> list[Node]:
+        """The loop over the buckets of A, which relaxes B, or light inside
+        each bucket and heavy once it settles when B is split."""
+        reduction, fold = candidate.reduction, candidate.fold
+        tns, out = fold.tns, fold.idxs
+        f = reduction.op
+        call = reduction.arg
+        fmt = self.formats[tns]
+        dtype = np_dtype(fmt.element_type).type
+        identity = Literal(dtype(candidate.identity))
+        step, near, far = BUCKET_OPS[candidate.intensive]
+
+        int_format = fiber_ftype((), np.int64(0))
+        bucket = self._scalar("bucket", int_format)
+        remaining = self._scalar("remaining", int_format)
         bound = _call(step, start, _call(ffuncs.mul, bucket, delta))
         next_bound = _call(
             step, start, _call(ffuncs.mul, _call(ffuncs.add, bucket, Literal(1)), delta)
@@ -231,19 +301,16 @@ class DeltaSteppingPass(Pass[Function]):
 
         current, copied = Access(tns, out), Access(copy, out)
         args = list(call.args)
-        args[candidate.position] = Access(masked, source.idxs)
-        split: list[Node] = []
+        args[candidate.position] = Access(masked, call.args[candidate.position].idxs)
         heavy_relax: list[Node] = []
-        if candidate.weight is not None:
-            split, light, heavy = self._split(
-                call.args[candidate.weight], candidate.heavy
-            )
+        if heavy is not None:
             args[candidate.weight] = heavy
             heavy_relax = [
                 self._mask(masked, current, lo, hi, near, far, identity),
                 replace(reduction, arg=replace(call, args=tuple(args))),
-                fold,
+                replace(fold),
             ]
+        if light is not None:
             args[candidate.weight] = light
         relax = FixpointLoop(
             (copy,),
@@ -271,20 +338,11 @@ class DeltaSteppingPass(Pass[Function]):
                 _call(ffuncs.logical_and, not_past, _call(ffuncs.ne, current, fill)),
             ),
         ]
-        statements = [
-            *self._define_delta(delta, candidate.weights, dtype),
-            *split,
-            Einsum(f, start.tns, (), current),
+        return [
             _overwrite(bucket.tns, (), Literal(np.int64(0))),
             _overwrite(remaining.tns, (), Literal(np.int64(1))),
-            *self._allocate(copy, tns),
-            *self._allocate(masked, tns),
             *self._while(_call(ffuncs.gt, remaining, Literal(0)), bucket_body),
         ]
-        if candidate.precondition is None:
-            return statements
-        guard, ok = self._guard(candidate.precondition)
-        return [*guard, *self._if(ok, statements, [loop])]
 
     def _mask(
         self,
