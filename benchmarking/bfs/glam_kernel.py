@@ -16,20 +16,20 @@ from glam.ir.formats import scalar
 
 def bfs_push_only(G, n, source=0):
     """Run the parsed GLAM push-only BFS program."""
-    executor = GlamExecutor(bfs_prgm, optimize=False)
+    executor = GlamExecutor(bfs_prgm, optimize="")
     return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bfs_auto_push_pull(G, n, source=0):
     """Run the push-only program with InsertPushPullTraversal."""
-    executor = GlamExecutor(bfs_prgm, optimize=True)
+    executor = GlamExecutor(bfs_prgm, optimize="all")
     return executor({"G": [G], "source": [scalar(source)]})
 
 
 def bfs_auto_push_pull_given_transpose(G, G_T, n, source=0):
     """Run the push-only program with InsertPushPullTraversal, given G_T, so
     the transpose it takes of G returns G_T."""
-    executor = GlamExecutor(bfs_prgm, optimize=True)
+    executor = GlamExecutor(bfs_prgm, optimize="all")
     return executor({"G": [G, G_T], "source": [scalar(source)]})
 
 
@@ -83,7 +83,7 @@ def dump_kernels(executor, out_dir):
 
 def benchmark_variant(
     name, kernel, program, graphs, make_args, n, source, kernel_dump_dir=None,
-    optimize=False,
+    optimize="",
 ):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
@@ -147,25 +147,25 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_prgm,
             (G,),
             lambda: {"G": [G], "source": [scalar(source)]},
-            False,
+            "",
         ),
         (
-            "Auto push-pull (optimize=True)",
+            "Auto push-pull (optimize='all')",
             "auto_push_pull",
             bfs_auto_push_pull,
             bfs_prgm,
             (G,),
             lambda: {"G": [G], "source": [scalar(source)]},
-            True,
+            "all",
         ),
         (
-            "Auto push-pull, G_T given (optimize=True)",
+            "Auto push-pull, G_T given (optimize='all')",
             "auto_push_pull_given_transpose",
             bfs_auto_push_pull_given_transpose,
             bfs_prgm,
             (G, G_T),
             lambda: {"G": [G, G_T], "source": [scalar(source)]},
-            True,
+            "all",
         ),
     ]
     results = []

@@ -6,9 +6,10 @@ from ...ir.core_nodes import (
     Access,
     Alias,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IndexAssign,
     Allocation,
@@ -38,7 +39,7 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
 def get_variables_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases read by a CFG statement."""
     match statement:
-        case Einsum(_, tns, _, arg) if statement.is_inplace:
+        case Einsum(_, tns, _, arg) if statement.is_inplace or statement.is_tensor_value_init:
             return {tns} | get_variables_in_expr(arg)
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)
@@ -48,8 +49,14 @@ def get_variables_in_stmt(statement: Node) -> set[Alias]:
             return {tns} | {
                 variable for arg in (*idxs, val) for variable in get_variables_in_expr(arg)
             }
-        case Return(args) | CustomKernelCall(_, _, args):
+        case Return(args):
             return set(args)
+        # A fixpoint loop compares its tensors on entry and after each
+        # iteration, both at its header.
+        case FixpointLoop(tnss, _):
+            return set(tnss)
+        case CustomConstructor(_, _, args):
+            return {variable for arg in args for variable in get_variables_in_expr(arg)}
         case Expression():
             return get_variables_in_expr(statement)
         case _:
@@ -63,7 +70,7 @@ def get_definitions_in_stmt(statement: Node) -> set[Alias]:
             Einsum(_, tns, _, _)
             | Allocation(tns, _)
             | IndexAssign(tns, _, _)
-            | CustomKernelCall(tns, _, _)
+            | CustomConstructor(tns, _, _)
         ):
             return {tns}
         case _:

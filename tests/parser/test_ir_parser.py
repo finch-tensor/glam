@@ -4,14 +4,15 @@ from lark.exceptions import UnexpectedInput
 
 from finch.algebra import ffuncs
 from glam.frontend.lark.parser import GlamParser, SemanticError, SemanticWarning
+from glam.ir.operators import argmin
 from glam.ir.core_nodes import (
     Access,
     Alias,
     Break,
     Call,
-    Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
+    FixpointLoop,
     Function,
     IfElse,
     IndexAssign,
@@ -43,7 +44,6 @@ def test_parser_builds_control_flow_nodes():
             while M[] < N[]
                 if B[i] < A[i]
                     B[i] = A[i]
-                    continue
                 else
                     break
                 end
@@ -61,11 +61,104 @@ def test_parser_builds_control_flow_nodes():
 
     if_else = while_loop.bodies[0]
     assert isinstance(if_else, IfElse)
-    einsum, continue_ = if_else.if_bodies
+    (einsum,) = if_else.if_bodies
     assert isinstance(einsum, Einsum)
     assert einsum.op.val is ffuncs.overwrite
-    assert isinstance(continue_, Continue)
     assert isinstance(if_else.else_bodies[0], Break)
+
+
+FIXPOINT_RELAX = """
+function relax(G, D)
+    D_new = Tensor(size(G, 0))
+    t[] = 0
+    fixpoint(%s)
+        D_new[j] min= D[i] + G[i, j]
+        D[i] min= D_new[i]
+        t[] = t[] + 1
+        if t[] > 10
+            break
+        end
+    end
+    return D
+end
+"""
+
+FIXPOINT_FORMATS = {"G": MATRIX, "D": VECTOR, "D_new": VECTOR, "t": INT}
+
+
+def test_parser_builds_fixpoint_loops():
+    program, _ = _parse(FIXPOINT_RELAX % "D, t", FIXPOINT_FORMATS)
+
+    _, _, loop, _ = program.body.bodies
+    assert isinstance(loop, FixpointLoop)
+    assert loop.tnss == (Alias("D"), Alias("t"))
+    assert isinstance(loop.bodies[-1], IfElse)
+    assert loop.bodies[-1].if_bodies == (Break(),)
+
+
+def test_parser_infers_the_loop_carried_tensors_of_fixpoint():
+    program, _ = _parse(FIXPOINT_RELAX % "", FIXPOINT_FORMATS)
+
+    # D, D_new and t are created before the loop and both read and written in
+    # it, while G is only read.
+    _, _, loop, _ = program.body.bodies
+    assert loop.tnss == (Alias("D"), Alias("D_new"), Alias("t"))
+
+
+@pytest.mark.parametrize(
+    ("tnss", "message"),
+    (("D, D", "twice"), ("E", "Undefined variable E")),
+)
+def test_parser_rejects_invalid_fixpoint_tensors(tnss, message):
+    with pytest.raises(SemanticError, match=message):
+        _parse(FIXPOINT_RELAX % tnss, FIXPOINT_FORMATS)
+
+
+def test_parser_rejects_fixpoint_tensors_created_in_the_loop():
+    with pytest.raises(SemanticError, match="Undefined variable E"):
+        _parse(
+            """
+            function f(D)
+                fixpoint(E)
+                    E = Tensor(size(D, 0))
+                    E[i] = D[i]
+                end
+                return D
+            end
+            """,
+            {"D": VECTOR, "E": VECTOR},
+        )
+
+
+def test_parser_rejects_fixpoint_without_loop_carried_tensors():
+    with pytest.raises(SemanticError, match="no tensors"):
+        _parse(
+            """
+            function f(D)
+                E = Tensor(size(D, 0))
+                fixpoint()
+                    E[i] = D[i]
+                end
+                return E
+            end
+            """,
+            {"D": VECTOR, "E": VECTOR},
+        )
+
+
+def test_parser_rejects_continue():
+    with pytest.raises(UnexpectedInput):
+        _parse(
+            """
+            function f(N)
+                while N[] > 0
+                    continue
+                end
+                return N
+            end
+            """,
+            {"N": INT},
+        )
 
 
 def test_parser_builds_bellman_ford_ir():
@@ -213,6 +306,23 @@ def test_parser_reads_true_and_false():
 
 
 
+def test_parser_ignores_comments():
+    program, _ = _parse(
+        """
+        # Copies A.
+        function f(A)
+            # Allocate the copy.
+            C = Tensor(size(A, 0))
+            C[i] = A[i]
+            return C
+        end
+        """,
+        {"A": VECTOR, "C": VECTOR},
+    )
+
+    assert len(program.body.bodies) == 3
+
+
 def test_parser_reads_names_that_start_with_keywords():
     program, _ = _parse(
         """
@@ -261,7 +371,7 @@ def test_parser_builds_in_place_updates_over_the_same_indices():
     [
         "D[i, j] = E[i, i]",
         "D[i, j] min= E[i, i]",
-        "D[i, j] = 0.0",
+        "D[i, j] min= 0.0",
         "D[i, j] += E[k, k]",
         # Only op= may reduce.
         "D[i, j] = E[i, k] + E[k, j]",
@@ -274,6 +384,81 @@ def test_parser_rejects_mismatched_indices(statement):
             f"""
             function f(D, E)
                 {statement}
+                return D
+            end
+            """,
+            {"D": MATRIX, "E": MATRIX},
+        )
+
+
+def test_parser_reads_returns_of_several_tensors():
+    program, _ = _parse(
+        """
+        function f(D, E)
+            return D, E
+        end
+        """,
+        {"D": VECTOR, "E": MATRIX},
+    )
+
+    (ret,) = program.body.bodies
+    assert ret == Return((Alias("D"), Alias("E")))
+
+
+def test_parser_reads_argmin_as_a_reduction():
+    program, _ = _parse(
+        """
+        function f(P, E)
+            P[i] argmin= E[i, j]
+            return P
+        end
+        """,
+        {"P": VECTOR, "E": MATRIX},
+    )
+
+    (update, _) = program.body.bodies
+    assert update.op.val is argmin
+
+
+@pytest.mark.parametrize(
+    "statement", ["Q[i, j] argmin= E[i, j]", "P[i] argmin= E[i, j] + E[k, i]"]
+)
+def test_parser_rejects_argmin_not_reducing_one_index(statement):
+    with pytest.raises(SemanticError, match="exactly one index"):
+        _parse(
+            f"""
+            function f(P, Q, E)
+                {statement}
+                return P
+            end
+            """,
+            {"P": VECTOR, "Q": MATRIX, "E": MATRIX},
+        )
+
+
+@pytest.mark.parametrize("statement", ["D[i, j] = 0.0", "D[i, j] = -1"])
+def test_parser_reads_tensor_value_inits_of_created_tensors(statement):
+    program, _ = _parse(
+        f"""
+        function f(D, E)
+            {statement}
+            return D
+        end
+        """,
+        {"D": MATRIX, "E": MATRIX},
+    )
+
+    init, _ = program.body.bodies
+    assert init.is_tensor_value_init
+    assert not init.is_inplace
+
+
+def test_parser_rejects_tensor_value_inits_of_uncreated_tensors():
+    with pytest.raises(SemanticError, match="Undefined variable D"):
+        _parse(
+            """
+            function f(E)
+                D[i, j] = 0.0
                 return D
             end
             """,
@@ -366,7 +551,6 @@ def test_parser_applies_size_like_any_other_op():
         ("s[] += E[i, j]", {"s": FLOAT}),
         ("s[] = 0.0\ns[0] = 1.0", {"s": FLOAT}),
         # Index assignments take scalar positions and values.
-        ("D = Tensor(size(E, 0))\nD[i] = 1.0", {"D": VECTOR}),
         ("D = Tensor(size(E, 0))\nD[0] = E[i]", {"D": VECTOR}),
         ("D = Tensor(size(E, 0))\nD[n[]] = 1.0", {"D": VECTOR}),
         # Every written variable has a format.
@@ -549,7 +733,7 @@ def test_writes_to_scalars_take_no_indices():
 SPARSE = "Tensor(Dense(SparseList(Element(0.0))))"
 
 
-def test_parser_reads_custom_kernel_calls():
+def test_parser_reads_custom_constructors():
     function, _ = GlamParser().parse_glam(
         f"""
         function f(G)
@@ -565,20 +749,38 @@ def test_parser_reads_custom_kernel_calls():
     )
 
     transpose, out_degree, _ = function.body.bodies
-    assert transpose == CustomKernelCall(Alias("G_T"), Literal("transpose"), (Alias("G"),))
-    assert out_degree == CustomKernelCall(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+    assert transpose == CustomConstructor(Alias("G_T"), Literal("transpose"), (Alias("G"),))
+    assert out_degree == CustomConstructor(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+
+
+def test_parser_reads_diagonal_of_a_scalar_expression():
+    function, _ = GlamParser().parse_glam(
+        f"""
+        function f(G)
+            I = diagonal(size(G, 0))
+            return I
+        end
+
+        G: {SPARSE}
+        I: Tensor(Dense(SparseList(Element(false))))
+        """
+    )
+
+    diagonal, _ = function.body.bodies
+    n = Call(Literal(size), (Alias("G"), Literal(0)))
+    assert diagonal == CustomConstructor(Alias("I"), Literal("diagonal"), (n,))
 
 
 @pytest.mark.parametrize(
     "call, match",
     [
-        ("G_T = reverse(G)", "not a custom kernel getter"),
+        ("G_T = reverse(G)", "not a custom constructor"),
         ("G_T = transpose(H)", "Undefined variable H"),
         ("T = transpose(G)", "T has no format"),
         ("G = transpose(G_T)", "Cannot recreate argument G"),
     ],
 )
-def test_parser_rejects_invalid_custom_kernel_calls(call, match):
+def test_parser_rejects_invalid_custom_constructors(call, match):
     with pytest.raises(SemanticError, match=match):
         GlamParser().parse_glam(
             f"""

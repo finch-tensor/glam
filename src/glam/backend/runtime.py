@@ -16,15 +16,21 @@ JULIA_KERNELS_DIR = Path(__file__).with_name("kernels")
 TRANSPOSE_KERNELS = JULIA_KERNELS_DIR / "transpose.jl"
 OUT_DEGREE_KERNELS = JULIA_KERNELS_DIR / "out_degree.jl"
 STORED_KERNELS = JULIA_KERNELS_DIR / "stored.jl"
+DIAGONAL_KERNELS = JULIA_KERNELS_DIR / "diagonal.jl"
 BUFFER_KERNELS = JULIA_KERNELS_DIR / "buffers.jl"
-CUSTOM_KERNEL_FILES = (TRANSPOSE_KERNELS, OUT_DEGREE_KERNELS, STORED_KERNELS)
-JULIA_KERNELS = (*CUSTOM_KERNEL_FILES, BUFFER_KERNELS)
+CUSTOM_KERNEL_FILES = (
+    TRANSPOSE_KERNELS,
+    OUT_DEGREE_KERNELS,
+    STORED_KERNELS,
+    DIAGONAL_KERNELS,
+)
+JULIA_KERNELS = (BUFFER_KERNELS, *CUSTOM_KERNEL_FILES)
 
 
 @cache
 def _custom_kernels() -> Any:
     """The module the custom kernels are loaded into, loaded once."""
-    for path in CUSTOM_KERNEL_FILES:
+    for path in JULIA_KERNELS:
         jl.include(str(path))
     return jl
 

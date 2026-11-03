@@ -1,0 +1,88 @@
+function bellman_ford(G, source)
+    #init_arg#0[] overwrite= size(G, 0)
+    D = Tensor(#init_arg#0[])
+    #init_arg#1[] overwrite= size(G, 0)
+    P = Tensor(#init_arg#1[])
+    D[i] overwrite= inf
+    D[source[]] = 0.0
+    t[] overwrite= 0
+    #init_arg#20[] overwrite= size(D, 0)
+    #D_prev#19 = Tensor(#init_arg#20[])
+    #changed#18[] overwrite= True
+    while #changed#18[]
+        #D_prev#19[i0] overwrite= D[i0]
+        #D_prev#5[i] overwrite= D[i]
+        D_new[j] min= add(D[i], G[i, j])
+        D[i] min= D_new[i]
+        t[] add= 1
+        #condition#3[] overwrite= gt(t[], size(G, 0))
+        if #condition#3[]
+            D[i] overwrite= -1
+            return ('D', 'P')
+
+        end
+        #G_T#8 = transpose(G)
+        #G_degree#11 = out_degree(G)
+        #init_arg#17[] overwrite= size(D, 0)
+        #D_prev#16 = Tensor(#init_arg#17[])
+        #changed#15[] overwrite= True
+        while #changed#15[]
+            #D_prev#16[i0] overwrite= D[i0]
+            #active#6[i] overwrite= where(ne(#D_prev#5[i], D[i]), D[i], inf)
+            #D_prev#5[i] overwrite= where(ne(#active#6[i], inf), D[i], #D_prev#5[i])
+            ##active#6_stored#9 = stored(#active#6)
+            #push_pull_degree_sum#10[] add= where(ne(#active#6[i], inf), #G_degree#11[i], 0.0)
+            #push_pull_cost#12[] overwrite= size(#G_T#8, 0)
+            #push_pull_cost#13[] overwrite= mul(min(##active#6_stored#9[], size(G, 0)), truediv(#push_pull_degree_sum#10[], max(min(##active#6_stored#9[], size(G, 0)), 1)))
+            #push_pull_condition#14[] overwrite= le(#push_pull_cost#12[], #push_pull_cost#13[])
+            if #push_pull_condition#14[]
+                D_new[j] min= add(#active#6[i], #G_T#8[j, i])
+            else
+                D_new[j] min= add(#active#6[i], G[i, j])
+            end
+            D[i] min= D_new[i]
+            t[] add= 1
+            #condition#3[] overwrite= gt(t[], size(G, 0))
+            if #condition#3[]
+                D[i] overwrite= -1
+                return ('D', 'P')
+
+            end
+            #changed#15[] logical_or= ne(D[i0], #D_prev#16[i0])
+        end
+        break
+    end
+    #init_arg#4[] overwrite= size(G, 0)
+    I = diagonal(#init_arg#4)
+    P[j] argmin= add(D[i], where(I[i, j], inf, G[i, j]))
+    P[source[]] = -1
+    return ('D', 'P')
+
+end
+
+##active#6_stored#9: Scalar(0)
+#D_prev#16: Tensor(Dense(Element(Inf)))
+#D_prev#19: Tensor(Dense(Element(Inf)))
+#D_prev#5: Tensor(Dense(Element(Inf)))
+#G_T#8: Tensor(Dense(SparseList(Element(Inf))))
+#G_degree#11: Tensor(Dense(Element(0)))
+#active#6: Tensor(SparseByteMap(Element(Inf)))
+#changed#15: Scalar(false)
+#changed#18: Scalar(false)
+#condition#3: Scalar(false)
+#init_arg#0: Scalar(0)
+#init_arg#17: Scalar(0)
+#init_arg#1: Scalar(0)
+#init_arg#20: Scalar(0)
+#init_arg#4: Scalar(0)
+#push_pull_condition#14: Scalar(false)
+#push_pull_cost#12: Scalar(0)
+#push_pull_cost#13: Scalar(0.0)
+#push_pull_degree_sum#10: Scalar(0.0)
+D: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+I: Tensor(Dense(SparseList(Element(false))))
+P: Tensor(Dense(Element(-1)))
+source: Scalar(0)
+t: Scalar(0)

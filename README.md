@@ -68,9 +68,24 @@ D[n[] - 1] = v[] * 2.0
 
 Expressions may call two kinds of functions.
 
-1. **Operators** (`equal`, `where`, `min`) apply to values. Every argument is
-   an expression, so tensors are passed indexed, such as
+1. **Operators** (`equal`, `where`, `min`, `max`, and the names of the
+   operators, such as `not`) apply to values. Every argument is an
+   expression, so tensors are passed indexed, such as
    `where(active_D[i], D[i], Inf)` or `min(s[], 0)`.
+
+   `first`, `second` and `secondi` are GraphBLAS multiplies, which only
+   apply where both operands are stored, that is, differ from the fill of
+   their tensor. `first(a, b)` is `a`, `second(a, b)` is `b`, and
+   `secondi(a, b)` is the first index of the access `b`, such as `k` in
+
+   ```
+   y[i] min= second(A[i, k], x[k])     # min.second
+   y[i] min= secondi(A[i, k], x[k])    # min.secondi, the least k
+   ```
+
+   `LowerStructuralOps` rewrites each into a `where` whose other branch is
+   the identity of the statement's op, or the fill of the tensor an
+   overwrite writes, so they are meant as the whole right-hand side.
 2. **Attribute getters** read an attribute of a tensor, which is passed
    unindexed as their first argument. `size(T, k)` is the extent of axis `k`
    of `T`, where `k` is an integer literal. It lowers to Finch's `dimension`.
@@ -155,7 +170,7 @@ a dict from the name of each argument to a list of its tensors:
 from glam.executor import GlamExecutor
 from glam.ir.formats import scalar
 
-executor = GlamExecutor(bfs_prgm, optimize=True, use_interpreter=False)
+executor = GlamExecutor(bfs_prgm, optimize="all", use_interpreter=False)
 levels = executor({"G": [G, G_T], "source": [scalar(0)]})
 ```
 
@@ -168,7 +183,9 @@ levels = executor({"G": [G, G_T], "source": [scalar(0)]})
 - Every argument must be given, and nothing else. A scalar must have its
   declared format, such as `scalar(0)` for `Scalar(0)`.
 
-`optimize=True` runs the optimizing pipeline. `use_interpreter=False` runs the
+`optimize` is a comma separated string of the optimizations to apply:
+`active-set`, `push-pull`, or `all` for both, such as `optimize="active-set"`.
+It defaults to `""`, which applies none. `use_interpreter=False` runs the
 program as a generated Julia module, whose `glam_call` function registers the
 provided transposes and calls the driver, so it never returns to Python until
 the program does. By default the program is run by the Python interpreter of
@@ -230,8 +247,8 @@ after warmup (SciPy is a single run), and every version matches SciPy's result.
 |---|---|
 | SciPy BFS | 11.26 ms |
 | GLAM push-only BFS | 2.11 ms |
-| GLAM auto push-pull BFS (`optimize=True`) | 5.26 ms |
-| GLAM auto push-pull BFS (`optimize=True`), `[G, G_T]` given | 2.39 ms |
+| GLAM auto push-pull BFS (`optimize="all"`) | 5.26 ms |
+| GLAM auto push-pull BFS (`optimize="all"`), `[G, G_T]` given | 2.39 ms |
 | GLAM manual push-pull BFS, G_T as input | 2.10 ms |
 | Handwritten push-pull BFS (Finch) | 0.97 ms |
 

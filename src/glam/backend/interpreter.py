@@ -15,8 +15,7 @@ from .runtime import JL_RUNTIME, call_custom_kernel
 from ..ir.assembly_nodes import (
     AssemblyNode,
     Break,
-    Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -34,10 +33,6 @@ class _Return:
 
 
 class _Break:
-    pass
-
-
-class _Continue:
     pass
 
 
@@ -70,8 +65,8 @@ class GlamInterpreter:
             node.ftype, shape, self.runtime.release, raw, False
         )
 
-    def _custom_kernel_call(
-        self, node: CustomKernelCall, bindings: dict[Alias, Tensor]
+    def _custom_constructor(
+        self, node: CustomConstructor, bindings: dict[Alias, Tensor]
     ) -> None:
         if node.name == "glam_transpose":
             (source,) = node.args
@@ -102,12 +97,19 @@ class GlamInterpreter:
             for idx, dim in zip(compiled.shape_vars[alias], tensor.shape, strict=True):
                 if idx is not None:
                     shapes[idx] = int(dim)
+        swaps = dict(compiled.pre_buffer_swap)
         runtime = compiled.kernel.runtime
         tensors = {}
         for position, (alias, ftype) in enumerate(compiled.arguments.items()):
             if alias in bound:
                 continue
-            shape = tuple(shapes.get(idx, 1) for idx in compiled.shape_vars[alias])
+            if alias in swaps:
+                # The storage swapped with that of the source takes its shape.
+                shape = tuple(int(dim) for dim in bound[swaps[alias]].shape)
+            else:
+                shape = tuple(
+                    shapes.get(idx, 1) for idx in compiled.shape_vars[alias]
+                )
             pin_fill = position in compiled.kernel.dynamic_args
             lease = runtime.free_pool.acquire(ftype, shape, pin_fill)
             tensors[alias] = JuliaOwnedTensor(
@@ -123,19 +125,27 @@ class GlamInterpreter:
         bound = {
             alias: bindings[alias] for alias in compiled.live_args if alias in bindings
         }
+        for dst, src in compiled.pre_buffer_swap:
+            if src not in compiled.arguments:
+                # The kernel no longer takes src, so dst takes its tensor.
+                bound[dst] = bound.pop(src)
         bound |= self._materialize_unallocated_tensors(compiled, bound)
+        for dst, src in compiled.pre_buffer_swap:
+            if src in compiled.arguments:
+                bound[dst], bound[src] = bound[src], bound[dst]
+                bindings[src] = bound[src]
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
         bindings.update(zip(compiled.produced, results, strict=True))
 
     def _evaluate(
         self, node: AssemblyNode, bindings: dict[Alias, Tensor]
-    ) -> _Return | _Break | _Continue | None:
-        """Evaluate the program, there are three signals returned during the
-        evaluation: Return, Break and Continue.
+    ) -> _Return | _Break | None:
+        """Evaluate the program, there are two signals returned during the
+        evaluation: Return and Break.
 
         A signal stops evaluation of the statements after it, and is passed up
-        through the ast until a node acts on it. Control flows act on break and
-        continue while all nodes react to Return by returning the result back.
+        through the ast until a node acts on it. Loops act on break while all
+        nodes react to Return by returning the result back.
         """
         match node:
             case Function(_, _, bodies):
@@ -164,8 +174,8 @@ class GlamInterpreter:
                 self._evaluate_kernel(node, bindings)
             case Initialize():
                 self._initialize(node, bindings)
-            case CustomKernelCall():
-                self._custom_kernel_call(node, bindings)
+            case CustomConstructor():
+                self._custom_constructor(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:
@@ -173,8 +183,6 @@ class GlamInterpreter:
                 return _Return(tuple(bindings[alias] for alias in args))
             case Break():
                 return _Break()
-            case Continue():
-                return _Continue()
             case _:
                 raise NotImplementedError(
                     f"GlamInterpreter cannot evaluate {type(node).__name__}"

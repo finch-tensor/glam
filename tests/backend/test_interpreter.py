@@ -10,7 +10,6 @@ from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.backend.interpreter import GlamInterpreter
 from glam.ir.assembly_nodes import (
     Break,
-    Continue,
     Function,
     IfElse,
     Initialize,
@@ -59,7 +58,7 @@ def test_interpreter_evaluates_control_flow():
         (Alias("n"),),
         (
             kernel(),
-            While(condition, (kernel(), Continue())),
+            While(condition, (kernel(),)),
             IfElse(condition, (Break(),), (Return((condition,)),)),
         ),
     )

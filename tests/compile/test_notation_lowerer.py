@@ -158,3 +158,74 @@ def test_executor_transposes_against_the_storage_order():
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
 
     assert finch.to_numpy(executor({"G": [G_arg]})).tolist() == [[1.0, 3.0], [2.0, 4.0]]
+
+
+def test_tensor_value_init_of_the_fill_only_declares():
+    _, function, _ = _lower(
+        Einsum(Literal(ffuncs.overwrite), X, (i,), Literal(0.0)),
+        produces=(X,),
+        ftypes={X: VECTOR},
+    )
+
+    (declare,) = (n for n in function.body.bodies if isinstance(n, ntn.Declare))
+    assert declare.init.val == 0.0
+    assert not any(isinstance(n, ntn.Loop) for n in PostOrderDFS(function))
+
+
+def test_tensor_value_init_of_another_value_loops():
+    _, function, alias_slots = _lower(
+        Einsum(Literal(ffuncs.overwrite), X, (i,), Literal(1.0)),
+        produces=(X,),
+        ftypes={X: VECTOR},
+    )
+
+    assert any(isinstance(n, ntn.Loop) for n in PostOrderDFS(function))
+    assert _written(function) == [alias_slots[X]]
+
+
+def test_equality_is_lowered_to_isequal_comparisons():
+    _, function, _ = _lower(
+        Einsum(
+            Literal(ffuncs.overwrite),
+            X,
+            (i,),
+            Call(
+                Literal(ffuncs.logical_and),
+                (
+                    Call(Literal(ffuncs.ne), (Access(A, (i,)), Literal(np.inf))),
+                    Call(Literal(ffuncs.eq), (Access(A, (i,)), Literal(1.0))),
+                ),
+            ),
+        ),
+        produces=(X,),
+        ftypes={X: VECTOR, A: VECTOR},
+    )
+
+    ops = {
+        node.op.val for node in PostOrderDFS(function) if isinstance(node, ntn.Call)
+    }
+    assert {ffuncs.same, ffuncs.not_same} <= ops
+    assert not ops & {ffuncs.eq, ffuncs.ne}
+
+
+def test_executor_compares_against_inf_under_fastmath():
+    executor = GlamExecutor(
+        """
+        function f(A)
+            D = Tensor(size(A, 0))
+            D[i] = Inf
+            D[0] = 1.0
+            D[2] = 2.0
+            finite[] += D[i] != Inf
+            infinite[] += D[i] == Inf
+            return finite, infinite
+        end
+
+        A: Tensor(Dense(Element(0.0)))
+        D: Tensor(Dense(Element(Inf)))
+        finite: Scalar(0)
+        infinite: Scalar(0)
+        """
+    )
+    finite, infinite = executor({"A": [finch.asarray(np.zeros(4))]})
+    assert (finite.item(), infinite.item()) == (2, 2)

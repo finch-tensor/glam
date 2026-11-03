@@ -54,7 +54,6 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
                 if flag[]
                     x[] = x[] + 1
                     y[] = x[]
-                    continue
                 else
                     if flag[]
                         return x
@@ -88,9 +87,8 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
     (if_else,) = while_.bodies
     assert if_else.cond == flag
     # The two Einsums of the branch are one kernel block.
-    kernel, continue_ = if_else.if_bodies
+    (kernel,) = if_else.if_bodies
     assert kernel.kernel is kernels[block_ids[id(increment)]]
-    assert continue_ == asm.Continue()
     assert if_else.else_bodies == (
         asm.IfElse(flag, (asm.Return((x,)),), ()),
         asm.Break(),

@@ -31,38 +31,23 @@ def returns(node: AssemblyNode) -> Iterator[Return]:
                 yield from returns(body)
 
 
-def owned_returns(function: Function, owned: frozenset[Alias]) -> tuple[bool, ...]:
-    """Whether each value function returns is a tensor it allocated and
-    returns nowhere else, which the caller may release."""
-    rows = [
-        [alias in owned and ret.args.count(alias) == 1 for alias in ret.args]
-        for ret in returns(function)
-    ]
-    return tuple(all(column) for column in zip(*rows, strict=True))
-
-
 class GlamJuliaModule:
     """A Glam Assembly function compiled to a Julia module, called without
     returning to Python until the function returns.
 
     The module reuses the storage of the tensors it allocates, between and
-    across calls, through free pools. The tensors it returns go back to the
-    pools once Python releases them.
+    across calls, through free pools. The tensors it returns are left to the
+    Julia GC.
     """
 
     def __init__(self, function: Function, ftypes: dict[Alias, TensorFType]):
         self.module_name = f"GlamModule_{uuid.uuid4().hex}"
-        context = PassContext()
-        released = InsertReleases().run(function, context)
+        released = InsertReleases().run(function, PassContext())
         self.source = JuliaLowerer()(released, self.module_name)
         jl.seval(self.source)
         self.module = jl.seval(self.module_name)
         self.args = function.args
-        self.release_jl = self.module.glam_release_b
         self.return_ftypes = self._return_ftypes(function, ftypes)
-        self.owned_returns = owned_returns(
-            function, context.get_result(InsertReleases)
-        )
 
     @staticmethod
     def _return_ftypes(
@@ -77,20 +62,13 @@ class GlamJuliaModule:
             )
         return signatures.pop()
 
-    def release(self, tensor: JuliaOwnedTensor) -> None:
-        """Return the storage of a tensor the module returned to its pool."""
-        self.release_jl(tensor.raw_julia_obj)
-
     @staticmethod
     def keep(tensor: JuliaOwnedTensor) -> None:
         """Leave the storage of a returned tensor to the Julia GC."""
 
-    def _wrap_result(
-        self, ftype: TensorFType, raw: Any, owned: bool
-    ) -> JuliaOwnedTensor:
+    def _wrap_result(self, ftype: TensorFType, raw: Any) -> JuliaOwnedTensor:
         shape = tuple(int(dim) for dim in reversed(jl.size(raw)))
-        release = self.release if owned else self.keep
-        return JuliaOwnedTensor(ftype, shape, release, raw, False)
+        return JuliaOwnedTensor(ftype, shape, self.keep, raw, False)
 
     def __call__(self, *args, transposes: Mapping[Alias, Any] | None = None):
         """Run the driver on args. transposes holds the transposes provided
@@ -104,9 +82,7 @@ class GlamJuliaModule:
         jl_transposes = jl.Vector[jl.Any]([tensor_to_jl(tns) for _, tns in provided])
         raws = self.module.glam_call(jl_matrices, jl_transposes, *jl_args)
         values = tuple(
-            self._wrap_result(ftype, raw, owned)
-            for ftype, raw, owned in zip(
-                self.return_ftypes, raws, self.owned_returns, strict=True
-            )
+            self._wrap_result(ftype, raw)
+            for ftype, raw in zip(self.return_ftypes, raws, strict=True)
         )
         return values[0] if len(values) == 1 else values

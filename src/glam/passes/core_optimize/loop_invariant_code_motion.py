@@ -1,4 +1,4 @@
-"""Move tensor creations, transposes and custom kernel calls out of the loops
+"""Move tensor creations, elementwise maps and custom constructors out of the loops
 they do not depend on, e.g. the allocation of the fresh alias of RemoveReadWriteOverlapPass in
 
     while cond
@@ -37,16 +37,17 @@ An allocation of T in a loop is moved right before the loop when
     3. no later iteration reads the created value: either nothing reads it,
        or the allocation is the only statement of the loop which writes T.
 
-A transpose T[idxs] = S[permuted idxs] or a custom kernel call T = f(S...)
-in a loop is moved right before the loop when
+An elementwise map T[idxs] = e(S[...]...), such as a transpose
+T[idxs] = S[permuted idxs] or a mask T[idxs] = S[idxs] != fill, or a custom
+constructor T = f(S...) in a loop is moved right before the loop when
 
     1. the loop does not define any S,
     2. it is the only statement of the loop which defines T, so T is created
        outside the loop, and
     3. T is not live on entry to the loop.
 
-Transposes and custom kernel calls have no side effects, so one may move
-out of a branch.
+Elementwise maps and custom constructors have no side effects, so one may
+move out of a branch.
 Statements are moved one loop at a time until none moves, so they move out of
 nested loops too, and a transpose moves once the allocation of what it writes
 has.
@@ -66,7 +67,7 @@ from ...ir.core_nodes import (
     Allocation,
     Body,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
     Function,
@@ -144,29 +145,39 @@ def _extent_definitions(
     return definitions
 
 
-def is_transpose(statement: Node) -> bool:
-    """Whether statement copies a tensor with its indices permuted."""
+def _is_elementwise_map(statement: Node) -> bool:
+    """Whether statement writes each entry of a tensor from the entries of
+    other tensors at the same indices, reducing over none. Copies in storage
+    order are not, and stay where they are."""
     match statement:
-        case Einsum(Literal(op), tns, idxs, Access(source, source_idxs)):
+        case Einsum(Literal(op), tns, idxs, Access(_, source_idxs)) if (
+            source_idxs == idxs
+        ):
+            return False
+        case Einsum(Literal(op), tns, idxs, arg):
             return (
                 op is ffuncs.overwrite
-                and tns != source
+                and len(idxs) > 0
                 and len(set(idxs)) == len(idxs)
-                and sorted(idxs) == sorted(source_idxs)
-                and idxs != source_idxs
+                and arg.get_idxs() == set(idxs)
+                and tns not in get_variables_in_expr(arg)
             )
         case _:
             return False
 
 
 def _invariant_sources(statement: Node) -> tuple[Alias, ...] | None:
-    """The tensors a transpose or custom kernel call reads, or None for the
-    other statements."""
+    """The tensors an elementwise map or custom constructor reads, or None
+    for the other statements."""
     match statement:
-        case Einsum(_, _, _, Access(source, _)) if is_transpose(statement):
-            return (source,)
-        case CustomKernelCall(_, _, args):
-            return args
+        case Einsum(_, _, _, arg) if _is_elementwise_map(statement):
+            return tuple(get_variables_in_expr(arg))
+        case CustomConstructor(_, _, args):
+            return tuple(
+                dict.fromkeys(
+                    variable for arg in args for variable in get_variables_in_expr(arg)
+                )
+            )
         case _:
             return None
 
@@ -199,8 +210,8 @@ def move_to_preheaders(
 
 
 class LoopInvariantCodeMotion(Pass[Function]):
-    """Pass that moves tensor creations, transposes and custom kernel calls
-    out of the loops they do not depend on."""
+    """Pass that moves tensor creations, elementwise maps and custom
+    constructors out of the loops they do not depend on."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         while True:
@@ -244,7 +255,7 @@ class LoopInvariantCodeMotion(Pass[Function]):
                         hoisted.setdefault(_preheader(loop).id, []).extend(
                             (*moved, statement)
                         )
-                    case Einsum(_, tns, _, _) | CustomKernelCall(tns, _, _) if (
+                    case Einsum(_, tns, _, _) | CustomConstructor(tns, _, _) if (
                         sources := _invariant_sources(statement)
                     ) is not None:
                         if (

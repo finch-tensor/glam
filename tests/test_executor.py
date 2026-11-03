@@ -15,7 +15,13 @@ from glam.ir.core_nodes import (
     Return,
     While,
 )
-from glam.executor import GlamExecutor
+from glam.executor import (
+    ACTIVE_SET,
+    DELTA_STEP,
+    PUSH_PULL,
+    GlamExecutor,
+    parse_optimizations,
+)
 from glam.backend.interpreter import GlamInterpreter
 from glam.ir.formats import level_names, scalar
 
@@ -184,7 +190,9 @@ def test_executor_compiles_the_program_once(use_interpreter):
     assert executor.compiled is compiled
 
 
-@pytest.mark.parametrize("optimize", (False, True))
+@pytest.mark.parametrize(
+    "optimize", ("", "active-set", "push-pull", "active-set, push-pull", "all")
+)
 @pytest.mark.parametrize(
     "source, expected", ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0]))
 )
@@ -197,6 +205,73 @@ def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expec
         {"G": [_graph()], "source": [scalar(source)], "max_iter": [scalar(3)]}
     )
     assert finch.to_numpy(result).tolist() == expected
+
+
+ARGMIN = """
+    function argmin(G, D)
+        P = Tensor(size(G, 0))
+        P[j] argmin= G[i, j] + D[i]
+        return P
+    end
+
+    G: Tensor(Dense(Dense(Element(0.0))))
+    D: Tensor(Dense(Element(0.0)))
+    P: Tensor(Dense(Element(-1)))
+    """
+
+
+def test_executor_runs_argmin(use_interpreter):
+    G = np.array([[1.0, 3.0, INF], [0.0, 0.0, INF], [2.0, INF, INF]])
+    D = np.array([0.0, 1.0, 0.0])
+    executor = GlamExecutor(ARGMIN, use_interpreter=use_interpreter)
+
+    result = executor({"G": [finch.asarray(G)], "D": [finch.asarray(D)]})
+    # Ties take the first index, and columns with no finite value keep the fill.
+    assert finch.to_numpy(result).tolist() == [0, 1, -1]
+
+
+DIAGONAL = """
+    function f(G)
+        I = diagonal(size(G, 0))
+        return I
+    end
+
+    G: Tensor(Dense(Dense(Element(0.0))))
+    I: Tensor(Dense(SparseList(Element(false))))
+    """
+
+
+def test_executor_runs_diagonal(use_interpreter):
+    executor = GlamExecutor(DIAGONAL, use_interpreter=use_interpreter)
+
+    for n in (3, 5):
+        result = executor({"G": [finch.asarray(np.zeros((n, n)))]})
+        assert np.array_equal(_from_julia(result), np.eye(n, dtype=bool))
+
+
+MASKED_ARGMIN = """
+    function argmin(G, D)
+        I = diagonal(size(G, 0))
+        P = Tensor(size(G, 0))
+        P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
+        return P
+    end
+
+    G: Tensor(Dense(Dense(Element(0.0))))
+    D: Tensor(Dense(Element(0.0)))
+    I: Tensor(Dense(SparseList(Element(false))))
+    P: Tensor(Dense(Element(-1)))
+    """
+
+
+def test_executor_runs_argmin_masked_by_a_diagonal(use_interpreter):
+    # Each node ties with itself through the zero diagonal, which the mask skips.
+    G = np.array([[0.0, 1.0, INF], [INF, 0.0, 2.0], [INF, INF, 0.0]])
+    D = np.array([0.0, 1.0, 3.0])
+    executor = GlamExecutor(MASKED_ARGMIN, use_interpreter=use_interpreter)
+
+    result = executor({"G": [finch.asarray(G)], "D": [finch.asarray(D)]})
+    assert finch.to_numpy(result).tolist() == [-1, 0, 1]
 
 
 def test_executor_rejects_arguments_of_other_shapes():
@@ -377,6 +452,35 @@ def test_executor_assigns_sizes_to_scalars(use_interpreter):
     assert executor({"A": [finch.asarray(np.zeros((3, 4)))]}).item() == 34
 
 
+@pytest.mark.parametrize(
+    "statement, expected",
+    (
+        ("C[i, j] = -1", [[-1.0, -1.0, -1.0], [-1.0, -1.0, -1.0]]),
+        ("C[i, j] = 2.5", [[2.5, 2.5, 2.5], [2.5, 2.5, 2.5]]),
+        ("C[i, j] = 0.0", [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]),
+    ),
+)
+def test_executor_runs_tensor_value_inits_over_the_shape_of_the_tensor(
+    statement, expected, use_interpreter
+):
+    executor = GlamExecutor(
+        use_interpreter=use_interpreter,
+        program=f"""
+        function f(A)
+            C = Tensor(size(A, 0), 3)
+            {statement}
+            return C
+        end
+
+        A: Tensor(Dense(Element(0.0)))
+        C: Tensor(Dense(Dense(Element(0.0))))
+        """,
+    )
+    A = np.array([1.0, 2.0])
+
+    assert finch.to_numpy(executor({"A": [finch.asarray(A)]})).tolist() == expected
+
+
 def _csr(dense):
     """A Dense(SparseList) tensor of the rows of dense."""
     mat = sp.csr_matrix(dense)
@@ -411,7 +515,7 @@ def test_executor_transposes_outside_of_kernels(use_interpreter):
     )
 
     (transpose, _) = executor.compiled.bodies
-    assert isinstance(transpose, asm.CustomKernelCall)
+    assert isinstance(transpose, asm.CustomConstructor)
     assert transpose.name == "glam_transpose"
     assert list(asm.kernels(executor.compiled)) == []
     np.testing.assert_array_equal(_from_julia(executor({"G": [_csr(NON_SQUARE)]})), NON_SQUARE.T)
@@ -444,7 +548,7 @@ def test_executor_hoists_transposes_out_of_loops(use_interpreter):
     calls = [
         body
         for body in executor.compiled.bodies
-        if isinstance(body, asm.CustomKernelCall)
+        if isinstance(body, asm.CustomConstructor)
     ]
     assert [call.name for call in calls] == ["glam_transpose"]
     result = executor({"G": [_csr(NON_SQUARE)], "n": [scalar(3)]})
@@ -488,7 +592,7 @@ def test_executor_counts_out_degrees_outside_of_kernels(use_interpreter):
     )
 
     (out_degree, _) = executor.compiled.bodies
-    assert isinstance(out_degree, asm.CustomKernelCall)
+    assert isinstance(out_degree, asm.CustomConstructor)
     assert out_degree.name == "glam_out_degree"
     assert list(asm.kernels(executor.compiled)) == []
     np.testing.assert_array_equal(
@@ -527,7 +631,7 @@ def test_executor_counts_stored_entries_outside_of_kernels(use_interpreter):
     calls = [
         body
         for body in executor.compiled.bodies
-        if isinstance(body, asm.CustomKernelCall)
+        if isinstance(body, asm.CustomConstructor)
     ]
     assert {call.name for call in calls} == {"glam_stored"}
     assert _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})) == 5 + 10 * 4 + 100 * 3
@@ -548,9 +652,16 @@ def test_executor_counts_stored_entries_outside_of_kernels(use_interpreter):
         ("d = out_degree(G)", "d: Tensor(Dense(Element(0.0)))"),
         # out_degree writes integers with fill 0.
         ("d = out_degree(G)", "d: Tensor(Dense(Element(1)))"),
+        # transpose takes a matrix, not a scalar.
+        ("G_T = transpose(size(G, 0))", ""),
+        # diagonal takes a scalar, not a matrix.
+        ("I = diagonal(G)", "I: Tensor(Dense(SparseList(Element(false))))"),
+        # diagonal writes a Dense(SparseList) matrix of Bool with fill false.
+        ("I = diagonal(size(G, 0))", "I: Tensor(Dense(SparseList(Element(0.0))))"),
+        ("I = diagonal(size(G, 0))", "I: Tensor(Dense(Dense(Element(false))))"),
     ],
 )
-def test_executor_rejects_custom_kernel_calls_of_other_formats(call, formats):
+def test_executor_rejects_custom_constructors_of_other_formats(call, formats):
     out = call.split(" = ")[0]
     program = f"""
         function f(G, D)
@@ -568,7 +679,7 @@ def test_executor_rejects_custom_kernel_calls_of_other_formats(call, formats):
 
 
 
-def test_julia_module_reuses_storage_python_releases():
+def test_julia_module_leaves_returned_storage_to_the_gc():
     executor = GlamExecutor(
         use_interpreter=False,
         program=
@@ -587,15 +698,30 @@ def test_julia_module_reuses_storage_python_releases():
     pool = module.GLAM_POOL_1
 
     first = executor({"A": [finch.asarray(np.array([1.0, 2.0]))]})
-    second = executor({"A": [finch.asarray(np.array([5.0, 6.0]))]})
-    # Storage Python holds is not reused.
     assert finch.to_numpy(first).tolist() == [2.0, 3.0]
-    assert finch.to_numpy(second).tolist() == [6.0, 7.0]
-    assert len(pool) == 0
 
     del first
-    assert len(pool) == 1
-    third = executor({"A": [finch.asarray(np.array([9.0, 9.0]))]})
     assert len(pool) == 0
-    assert finch.to_numpy(third).tolist() == [10.0, 10.0]
+    second = executor({"A": [finch.asarray(np.array([5.0, 6.0]))]})
     assert finch.to_numpy(second).tolist() == [6.0, 7.0]
+
+
+@pytest.mark.parametrize(
+    "optimize, expected",
+    (
+        ("", frozenset()),
+        ("active-set", frozenset({ACTIVE_SET})),
+        ("push-pull,", frozenset({PUSH_PULL})),
+        (" push-pull , active-set ", frozenset({ACTIVE_SET, PUSH_PULL})),
+        ("all", frozenset({ACTIVE_SET, PUSH_PULL, DELTA_STEP})),
+        ("all,active-set", frozenset({ACTIVE_SET, PUSH_PULL, DELTA_STEP})),
+    ),
+)
+def test_optimize_strings_name_optimizations(optimize, expected):
+    assert parse_optimizations(optimize) == expected
+
+
+def test_unknown_optimizations_are_rejected():
+    with pytest.raises(ValueError, match="fusion"):
+        parse_optimizations("active-set,fusion")
+

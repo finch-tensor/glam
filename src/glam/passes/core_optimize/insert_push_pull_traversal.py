@@ -60,9 +60,10 @@ from ...ir.core_nodes import (
     Allocation,
     Body,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IfElse,
     Index,
@@ -73,9 +74,9 @@ from ...ir.core_nodes import (
 from ...ir.formats import fiber_ftype, level_names
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass, flatten_operands
-from ..core_normalize.scalar_expr_hoisting import INIT_ARG_ALIAS_PREFIX
 from ..passes import Pass, GlamPassContext
 from ..utils import (
+    define_extent,
     expression_accesses,
     expression_idxs,
     is_dense_sparse_list,
@@ -89,16 +90,6 @@ COUNT_FORMAT = fiber_ftype((), np.int64(0))
 OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
 # A float, so that dividing it by the rows of a matrix is not rounded.
 DEGREE_SUM_FORMAT = fiber_ftype((), np.float64(0.0))
-
-
-def _define_extent(
-    source: Alias, k: int, formats: dict[Alias, TensorFType]
-) -> tuple[Einsum, Access]:
-    """Define a scalar as the extent of dimension k of source."""
-    extent = Call(Literal(size), (source, Literal(k)))
-    alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-    formats[alias] = scalar_format(extent, formats)
-    return Einsum(Literal(ffuncs.overwrite), alias, (), extent), Access(alias, ())
 
 
 def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
@@ -120,10 +111,10 @@ def transpose(
     fresh = Alias(gensym(f"{source.name}_T"))
     formats[fresh] = formats[source]
     if is_dense_sparse_list(formats[source]):
-        return (CustomKernelCall(fresh, Literal("transpose"), (source,)),), fresh
+        return (CustomConstructor(fresh, Literal("transpose"), (source,)),), fresh
     idx0, idx1 = matrix.idxs
-    rows, rows_extent = _define_extent(source, 1, formats)
-    cols, cols_extent = _define_extent(source, 0, formats)
+    rows, rows_extent = define_extent(source, 1, formats)
+    cols, cols_extent = define_extent(source, 0, formats)
     copy = Einsum(Literal(ffuncs.overwrite), fresh, (idx1, idx0), matrix)
     return (rows, cols, Allocation(fresh, (rows_extent, cols_extent)), copy), fresh
 
@@ -187,7 +178,7 @@ class InsertPushPullTraversal(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case While(_, loop_bodies):
+                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     rewritten = self._rewrite(loop_bodies)
                     statements.append(replace(statement, bodies=rewritten))
                 case IfElse(_, if_bodies, else_bodies):
@@ -320,7 +311,7 @@ class InsertPushPullTraversal(Pass[Function]):
         if tns not in self.stored:
             count = Alias(gensym(f"{tns.name}_stored"))
             self.formats[count] = COUNT_FORMAT
-            statements.append(CustomKernelCall(count, Literal("stored"), (tns,)))
+            statements.append(CustomConstructor(count, Literal("stored"), (tns,)))
             self.stored[tns] = _scalar(count)
         return self.stored[tns]
 
@@ -329,7 +320,7 @@ class InsertPushPullTraversal(Pass[Function]):
         if matrix not in self.degrees:
             degrees = Alias(gensym(f"{matrix.name}_degree"))
             self.formats[degrees] = OUT_DEGREE_FORMAT
-            call = CustomKernelCall(degrees, Literal("out_degree"), (matrix,))
+            call = CustomConstructor(degrees, Literal("out_degree"), (matrix,))
             statements.append(call)
             self.degrees[matrix] = degrees
         return self.degrees[matrix]

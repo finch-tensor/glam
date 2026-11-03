@@ -81,6 +81,12 @@ class Mask:
     fill: Any
     when_fill: bool
 
+    @property
+    def cond(self) -> Expression:
+        """The condition under which the Einsum does work."""
+        op = ffuncs.eq if self.when_fill else ffuncs.ne
+        return Call(Literal(op), (self.access, Literal(self.fill)))
+
 
 def _is_noop(expression: Expression, op: Any) -> bool:
     """Whether expression is a known value that writing with op ignores."""

@@ -3,7 +3,7 @@ import pytest
 from glam.algorithms.bfs import bfs_prgm
 from glam.executor import NORMALIZATION_PIPELINE
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.core_nodes import Access, Alias, Einsum, Index, While
+from glam.ir.core_nodes import Access, Alias, Einsum, FixpointLoop, Index, While
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
@@ -35,7 +35,11 @@ def _analyzed(source: str):
 
 
 def _loop(function):
-    return next(body for body in function.body.bodies if isinstance(body, While))
+    return next(
+        body
+        for body in function.body.bodies
+        if isinstance(body, (While, FixpointLoop))
+    )
 
 
 def _statements(function):

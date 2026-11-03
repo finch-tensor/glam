@@ -12,14 +12,20 @@ additional features are:
     an index assignment, and not only at loop indices. Positions are 0-based,
     so each is shifted to Julia's 1-based indices as identity(position + 1),
     since Finch.jl reads a bare position + 1 as an offset of the tensor.
+
+    Indices as Values: A loop index read as a value, such as the index
+    argmin= writes, is shifted back to 0-based as (i - 1).
 """
 
 from __future__ import annotations
 
+from functools import partial
+
 from finch import finch_notation as ntn
+from finch.algebra import ffuncs
 from finch.compile_jl import compiler as jl_compiler
 from finch.compile_jl.compiler import FinchJLCompiler, FinchJLGenerator
-from finch.symbolic import PostOrderDFS
+from finch.symbolic import PostOrderDFS, PostWalk, Rewrite
 from finch.tensor import (
     FiberTensorFType,
     SparseByteMapLevelFType,
@@ -56,6 +62,32 @@ def _followed_reads(idx: ntn.Variable, body: ntn.NotationNode) -> list[ntn.Acces
     ]
 
 
+def _index_value(
+    arg: ntn.NotationExpression, loop_idxs: set[ntn.Variable]
+) -> ntn.NotationExpression:
+    """arg as a value, shifted to 0-based if it is a loop index."""
+    if arg not in loop_idxs:
+        return arg
+    return ntn.Call(ntn.Literal(ffuncs.sub), (arg, ntn.Literal(1)))
+
+
+def _shift_index_value(
+    loop_idxs: set[ntn.Variable], node: ntn.NotationNode
+) -> ntn.NotationNode | None:
+    match node:
+        case ntn.Call(op, args) if any(arg in loop_idxs for arg in args):
+            return ntn.Call(op, tuple(_index_value(arg, loop_idxs) for arg in args))
+        case ntn.Increment(lhs, rhs) if rhs in loop_idxs:
+            return ntn.Increment(lhs, _index_value(rhs, loop_idxs))
+    return None
+
+
+def _shift_index_values(prgm: ntn.NotationNode) -> ntn.NotationNode:
+    """prgm with each loop index read as a value shifted to 0-based."""
+    loop_idxs = {node.idx for node in PostOrderDFS(prgm) if isinstance(node, ntn.Loop)}
+    return Rewrite(PostWalk(partial(_shift_index_value, loop_idxs)))(prgm)
+
+
 class ExtendedFinchJLGenerator(FinchJLGenerator):
     """Julia generator that follows SparseByteMap reads along SparseList loops,
     and writes tensors at positions."""
@@ -70,7 +102,7 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
     def __call__(self, prgm):
         self.followed.clear()
         self.loop_idxs.clear()
-        return super().__call__(prgm)
+        return super().__call__(_shift_index_values(prgm))
 
     def generate_julia(self, prgm, nestingLvl=0):
         match prgm:
