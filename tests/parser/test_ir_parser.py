@@ -736,21 +736,26 @@ def test_parser_reads_custom_constructors():
         f"""
         function f(G)
             G_T = transpose(G)
-            d = out_degree(G_T)
-            return d
+            c = stored(G_T)
+            r = stored(G_T, 0)
+            return c, r
         end
 
         G: {SPARSE}
         G_T: {SPARSE}
-        d: Tensor(Dense(Element(0)))
+        c: Scalar(0.0)
+        r: Scalar(0.0)
         """
     )
 
-    transpose, out_degree, _ = function.body.bodies
+    transpose, stored, rows, _ = function.body.bodies
     assert transpose == CustomConstructor(
         Alias("G_T"), Literal("transpose"), (Alias("G"), Literal(1), Literal(0))
     )
-    assert out_degree == CustomConstructor(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+    assert stored == CustomConstructor(Alias("c"), Literal("stored"), (Alias("G_T"),))
+    assert rows == CustomConstructor(
+        Alias("r"), Literal("stored"), (Alias("G_T"), Literal(0))
+    )
 
 
 def test_parser_reads_transposes_of_tensors_by_their_axes():
@@ -806,7 +811,9 @@ def test_parser_reads_diagonal_of_a_scalar_expression():
         ("G_T = transpose(G, 1, 1)", "permutation"),
         ("G_T = transpose(G, 1, 0, 2)", "permutation"),
         ("G_T = transpose(G, 1, 0.0)", "integer literals"),
-        ("G_T = out_degree(G, 1)", "takes one argument"),
+        ("G_T = diagonal(G, 1)", "takes one argument"),
+        ("G_T = stored(G, 0, 1)", "at most one level"),
+        ("G_T = stored(G, 0.0)", "integer literal"),
     ],
 )
 def test_parser_rejects_invalid_custom_constructors(call, match):

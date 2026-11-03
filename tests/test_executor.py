@@ -602,33 +602,10 @@ def test_executor_stages_a_transposing_write_into_a_sparse_list(use_interpreter)
     np.testing.assert_array_equal(_from_julia(result), NON_SQUARE.T)
 
 
-def test_executor_counts_out_degrees_outside_of_kernels(use_interpreter):
-    executor = GlamExecutor(
-        use_interpreter=use_interpreter,
-        program=
-        """
-        function f(G)
-            out_degree = out_degree(G)
-            return out_degree
-        end
-
-        G: Tensor(Dense(SparseList(Element(false))))
-        out_degree: Tensor(Dense(Element(0)))
-        """
-    )
-
-    (out_degree, _) = executor.compiled.bodies
-    assert isinstance(out_degree, asm.CustomConstructor)
-    assert out_degree.name == "glam_out_degree"
-    assert list(asm.kernels(executor.compiled)) == []
-    np.testing.assert_array_equal(
-        _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})), [2, 1, 2]
-    )
-
-
-def test_executor_counts_stored_entries_outside_of_kernels(use_interpreter):
-    # NON_SQUARE stores 5 entries in G. F stores the 4 columns of G, each of
-    # which has an entry, and the dense D stores all 3 of its entries.
+def test_executor_counts_dimension_sizes_outside_of_kernels(use_interpreter):
+    # NON_SQUARE stores 5 entries in G, 5 / 3 per each of its 3 rows. F
+    # stores the 4 columns of G, each of which has an entry, and the dense D
+    # stores all 3 of its entries.
     executor = GlamExecutor(
         use_interpreter=use_interpreter,
         program=
@@ -640,17 +617,19 @@ def test_executor_counts_stored_entries_outside_of_kernels(use_interpreter):
             stored_G = stored(G)
             stored_F = stored(F)
             stored_D = stored(D)
-            total[] = stored_G[] + 10 * stored_F[] + 100 * stored_D[]
+            rows_G = stored(G, 0)
+            total[] = stored_G[] + 10 * stored_F[] + 100 * stored_D[] + 1000 * rows_G[]
             return total
         end
 
         G: Tensor(Dense(SparseList(Element(false))))
         F: Tensor(SparseByteMap(Element(false)))
         D: Tensor(Dense(Element(0)))
-        stored_G: Scalar(0)
-        stored_F: Scalar(0)
-        stored_D: Scalar(0)
-        total: Scalar(0)
+        stored_G: Scalar(0.0)
+        stored_F: Scalar(0.0)
+        stored_D: Scalar(0.0)
+        rows_G: Scalar(0.0)
+        total: Scalar(0.0)
         """
     )
 
@@ -659,25 +638,22 @@ def test_executor_counts_stored_entries_outside_of_kernels(use_interpreter):
         for body in executor.compiled.bodies
         if isinstance(body, asm.CustomConstructor)
     ]
-    assert {call.name for call in calls} == {"glam_stored"}
-    assert _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})) == 5 + 10 * 4 + 100 * 3
+    assert {call.name for call in calls} == {"glam_dimension_size"}
+    total = 5 / 3 + 10 * 4 + 100 * 3 + 1000 * 3
+    assert _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})) == pytest.approx(total)
 
 
 @pytest.mark.parametrize(
     "call, formats",
     [
         # stored writes an integer scalar with fill 0.
-        ("c = stored(G)", "c: Scalar(0.0)"),
+        ("c = stored(G)", "c: Scalar(0)"),
         # transpose takes a Dense(SparseList) matrix.
         ("G_T = transpose(D)", ""),
         # transpose keeps the format of the matrix.
         ("G_T = transpose(G)", "G_T: Tensor(Dense(SparseList(Element(1.0))))"),
-        # out_degree takes a Dense(SparseList) matrix.
-        ("d = out_degree(D)", "d: Tensor(Dense(Element(0)))"),
-        # out_degree writes a Dense vector of integers.
-        ("d = out_degree(G)", "d: Tensor(Dense(Element(0.0)))"),
-        # out_degree writes integers with fill 0.
-        ("d = out_degree(G)", "d: Tensor(Dense(Element(1)))"),
+        # stored counts one of the levels of its tensor.
+        ("c = stored(G, 2)", "c: Scalar(0.0)"),
         # transpose takes a matrix, not a scalar.
         ("G_T = transpose(size(G, 0))", ""),
         # diagonal takes a scalar, not a matrix.

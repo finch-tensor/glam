@@ -58,8 +58,9 @@ RESERVED_NAMES = frozenset(
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
-        "finch_size", "glam_transpose", "glam_has_transpose", "glam_out_degree", "glam_stored",
-        "glam_stored_positions", "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
+        "finch_size", "glam_transpose", "glam_has_transpose",
+        "glam_dimension_size", "glam_child_positions",
+        "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
         "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
     }
@@ -287,7 +288,10 @@ class JuliaLowerer:
 
     def custom_constructor(self, node: CustomConstructor) -> str:
         args = [self.get_or_create_julia_name(arg) for arg in node.args]
-        if node.perm:
+        if node.name == "glam_dimension_size":
+            # A stored count takes the 0-based level it counts, if any.
+            args.extend(map(str, node.perm))
+        elif node.perm:
             # A transpose takes its perm as a tuple of the 0-based axes.
             args.append(f"({', '.join(map(str, node.perm))},)")
         return f"{self.assign(node.tns)} = {node.name}({', '.join(args)})"

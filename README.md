@@ -101,16 +101,17 @@ Expressions may call two kinds of functions.
    ```
    P = transpose(X, 2, 0, 1)  # axis d of P is axis perm[d] of X, and P has its format
    G_T = transpose(G)       # the axes of G reversed, here transpose(G, 1, 0)
-   d = out_degree(G)        # G is Dense(SparseList), and d is Tensor(Dense(Element(0)))
    c = stored(X)            # the entries X stores, and c is Scalar(0)
+   r = stored(X, 0)         # the positions level 0 of X stores
    ```
 
    `transpose(X, perm...)` is `P[i_perm[0], ..., i_perm[n-1]] = X[i_0, ..., i_n-1]`
    for any tensor of two or more dimensions. It returns the transpose the
    caller provided for `X` by `perm`, if any, and otherwise copies `X` in a
    Finch kernel (see [Running programs](#running-programs)).
-   `stored` counts the entries of the innermost level of `X`: all of them for
-   a dense level, and the occupied ones for a sparse level.
+   `stored(X, d)` counts the positions level `d` of `X` stores, the innermost
+   level by default: every position under each position above it for a dense
+   level, and the occupied ones for a sparse level.
 
 ### Einsum statements
 
@@ -200,24 +201,26 @@ Glam Assembly.
 ## Optimizations
 
 **Push-pull traversal.** A reduction `A[...] f= g(...)` in a loop, where `g`
-intersects its operands, which are vectors and matrices, may be cheapest in a
-different loop order on each iteration, as in BFS. A matrix that can only be
-read in storage order fixes the order of its indices. This holds for a matrix
-the loop redefines, a matrix with no transpose, and a sparse output. Every
-loop order of the statement's indices that visits each fixed matrix in storage
-order is a candidate, as statements have few indices.
+intersects its operands, may be cheapest in a different loop order on each
+iteration, as in BFS. A tensor that can only be read in storage order fixes
+the order of its indices. This holds for a tensor the loop redefines and for
+the output, which is always written in storage order. Every loop order of the
+statement's indices that visits each fixed tensor in storage order is a
+candidate, as statements have few indices.
 
 At runtime, the program costs every candidate order and runs the statement in
-the cheapest one. Each level of an order costs the fewest entries
-any filter on its index lets through:
+the cheapest one. An order costs the product of its levels, and a level costs
+the least of the levels of the tensors its index reads, and at least 1. With
+each tensor read in the orientation the order visits it, its level costs:
 
-- a sparse vector costs its stored entries;
-- a dense vector costs its extent, an overestimate;
-- a matrix costs the rows the level above visits.
+- its extent when dense, an overestimate for a filter;
+- when sparse, the positions it stores per position the level above it
+  stores, e.g. the stored entries of a sparse vector, or the entries per row
+  of a Dense(SparseList) matrix.
 
-Reductions after the last written index short circuit, so they are free.
-Matrices read against their storage order are read through their transpose,
-which is computed once before the loop, or taken from the caller (see above).
+Tensors read against their storage order are read through a transpose for
+each orientation, which is computed once before the loop, or taken from the
+caller (see above).
 
 
 ## Benchmarks

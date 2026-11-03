@@ -5,9 +5,9 @@ its kernel takes and returns.
                              its axes, and P has its format
     f = has_transpose(X, 1, 0)
                              as transpose, and f is Scalar(false) of Bool
-    d = out_degree(G)        G is Dense(SparseList), and d is
-                             Dense(Element(0)) of Int64
-    c = stored(X)            X is any tensor, and c is Scalar(0) of Int64
+    c = stored(X)            X is any tensor, and c is Scalar(0.0) of Float64
+    c = stored(X, 1)         as stored, and the level is one of the levels
+                             of X
     I = diagonal(n)          n is a scalar, and I is
                              Dense(SparseList(Element(false))) of Bool
 """
@@ -22,14 +22,11 @@ from finch.algebra import TensorFType
 from ...ir.core_nodes import Alias, CustomConstructor, Function
 from ...ir.formats import fiber_ftype
 from ..passes import GlamPassContext, Pass
-from ..utils import is_dense_sparse_list, is_permutation, transpose_perm
+from ..utils import is_permutation, transpose_perm
 
 
-# The format of the out-degrees glam_out_degree returns.
-OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
-
-# The format of the count glam_stored returns.
-STORED_FORMAT = fiber_ftype((), np.int64(0))
+# The format of the positions per position glam_dimension_size returns.
+STORED_FORMAT = fiber_ftype((), np.float64(0.0))
 
 # The format of the flag glam_has_transpose returns.
 HAS_TRANSPOSE_FORMAT = fiber_ftype((), np.False_)
@@ -47,35 +44,37 @@ def verify_custom_constructor(
     if name in ("transpose", "has_transpose"):
         _verify_transpose(call, formats)
         return
+    if name == "stored":
+        _verify_stored(call, formats)
+        return
     (source,) = call.args
     out = formats[call.tns]
-    if name == "stored":
-        if out != STORED_FORMAT:
-            raise ValueError(
-                f"{call.tns.name} must be {STORED_FORMAT} to hold the stored"
-                f" count of {source.name}, but is {out}"
-            )
-        return
-    if name == "diagonal":
-        if formats[source].ndim != 0:
-            raise ValueError(
-                f"diagonal takes a scalar, but {source.name} is {formats[source]}"
-            )
-        if out != DIAGONAL_FORMAT:
-            raise ValueError(
-                f"{call.tns.name} must be {DIAGONAL_FORMAT} to hold a diagonal,"
-                f" but is {out}"
-            )
-        return
-    if not is_dense_sparse_list(formats[source]):
+    if formats[source].ndim != 0:
         raise ValueError(
-            f"{name} takes a Dense(SparseList) matrix, but {source.name} is"
-            f" {formats[source]}"
+            f"diagonal takes a scalar, but {source.name} is {formats[source]}"
         )
-    if name == "out_degree" and out != OUT_DEGREE_FORMAT:
+    if out != DIAGONAL_FORMAT:
         raise ValueError(
-            f"{call.tns.name} must be {OUT_DEGREE_FORMAT} to hold the out"
-            f" degrees of {source.name}, but is {out}"
+            f"{call.tns.name} must be {DIAGONAL_FORMAT} to hold a diagonal,"
+            f" but is {out}"
+        )
+
+
+def _verify_stored(
+    call: CustomConstructor, formats: Mapping[Alias, TensorFType]
+) -> None:
+    source, *levels = call.args
+    out = formats[call.tns]
+    if out != STORED_FORMAT:
+        raise ValueError(
+            f"{call.tns.name} must be {STORED_FORMAT} to hold the stored"
+            f" count of {source.name}, but is {out}"
+        )
+    ndim = formats[source].ndim
+    if any(not 0 <= level.val < ndim for level in levels):
+        raise ValueError(
+            f"stored takes a level of {source.name}, {formats[source]}, but got"
+            f" {levels[0].val}"
         )
 
 

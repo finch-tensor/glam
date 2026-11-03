@@ -87,7 +87,10 @@ class ScalarExprHoisting(Pass[Function]):
                 idxs = tuple(self._hoist(idx, statements) for idx in idxs)
                 val = self._hoist(val, statements)
                 statements.append(IndexAssign(tns, idxs, val))
-            case CustomConstructor(tns, Literal("transpose"), (source, *axes)):
+            case CustomConstructor(tns, Literal(name), (source, *axes)) if name in (
+                "transpose",
+                "stored",
+            ):
                 source = self._hoist_custom_kernel_arg(source, statements)
                 statements.append(replace(statement, args=(source, *axes)))
             case CustomConstructor(tns, name, args):

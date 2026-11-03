@@ -59,7 +59,7 @@ attribute_getters = {
 # Custom constructors bind a whole tensor built from the tensor or scalar
 # expression passed to them, which a custom kernel computes outside of Finch
 # kernels. VerifyCustomConstructors checks the argument each one takes.
-custom_constructors = frozenset({"transpose", "out_degree", "stored", "diagonal"})
+custom_constructors = frozenset({"transpose", "stored", "diagonal"})
 
 lark_parser = Lark(
     """
@@ -385,6 +385,23 @@ class GlamParser:
             )
         return make_transpose(glm.Alias(tns.value), source, perm)
 
+    def _parse_stored(
+        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+    ) -> glm.CustomConstructor:
+        """tns = stored(source) or stored(source, level), the positions level
+        of source stores, its innermost level by default."""
+        if len(axes) > 1:
+            raise SemanticError("stored takes a tensor and at most one level")
+        levels = tuple(self._parse_scalar_expr(axis) for axis in axes)
+        if not all(
+            isinstance(level, glm.Literal) and type(level.val) is int
+            for level in levels
+        ):
+            raise SemanticError("The level of stored must be an integer literal")
+        return glm.CustomConstructor(
+            glm.Alias(tns.value), glm.Literal("stored"), (source, *levels)
+        )
+
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""
         expr = self._parse_einsum_expr(tree)
@@ -652,6 +669,8 @@ class GlamParser:
                 self.defined.add(tns.value)
                 if function.value == "transpose":
                     return self._parse_transpose(tns, parsed, axes)
+                if function.value == "stored":
+                    return self._parse_stored(tns, parsed, axes)
                 if axes:
                     raise SemanticError(f"{function.value} takes one argument")
                 return glm.CustomConstructor(

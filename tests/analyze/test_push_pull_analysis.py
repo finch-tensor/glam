@@ -14,8 +14,8 @@ from glam.passes.core_analyze.push_pull_analysis import (
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
 
-i, j, k = Index("i"), Index("j"), Index("k")
-G, H, L = Alias("G"), Alias("H"), Alias("L")
+i, j, k, l = Index("i"), Index("j"), Index("k"), Index("l")
+G, H, L, T = Alias("G"), Alias("H"), Alias("L"), Alias("T")
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
@@ -133,11 +133,6 @@ def test_invariant_matrices_beside_a_loop_dependent_one_stay_free():
         ("Y[i] += B[i] * X[i]", {}),
         # The fills, 0.0, don't annihilate +, so + is not an intersection.
         ("Y[j] += B[i] + G[i, j]", {}),
-        # G has no transpose, so it is only read in storage order.
-        (
-            "Y[j] += B[i] * G[i, j]",
-            {"G": "Tensor(SparseList(SparseList(Element(0.0))))"},
-        ),
         # The loop dependent L fixes i before j, the only order G may take.
         ("Y[i] += G[i, j] * L[i, j] * B[j]", {}),
     ],
@@ -153,12 +148,18 @@ def test_statements_outside_of_loops_are_not_candidates():
     assert _orders(source) == [None]
 
 
-def test_valid_orders_visit_each_fixed_edge_in_storage_order():
+def test_valid_orders_visit_each_fixed_tensor_in_storage_order():
     assert valid_orders((i, j, k), ((j, k), (k, i))) == ((j, k, i),)
     assert valid_orders((i, j), ()) == ((i, j), (j, i))
+    assert valid_orders((i, j, k, l), ((i, j, k),)) == (
+        (i, j, k, l),
+        (i, j, l, k),
+        (i, l, j, k),
+        (l, i, j, k),
+    )
 
 
-def test_statements_writing_more_than_two_indices_are_not_candidates():
+def test_written_tensor_is_visited_in_storage_order():
     source = f"""
     function f(G, H, X, n)
         Y = Tensor(size(G, 0), size(H, 1), size(X, 0))
@@ -183,5 +184,54 @@ def test_statements_writing_more_than_two_indices_are_not_candidates():
         for body in _loop(function).bodies
         if isinstance(body, Einsum) and body.idxs == (i, j, k)
     ]
-    # Push-pull only reorders statements over vectors and matrices.
-    assert info.get_orders(statement) is None
+    # Y is written in storage order, so i, j and k come in that order.
+    assert info.get_orders(statement) == (
+        (Access(G, (i, l)), Access(H, (l, j))),
+        ((i, j, k, l), (i, j, l, k), (i, l, j, k), (l, i, j, k)),
+    )
+
+
+def _tensor_program(statement: str, loop_dependent: str = "") -> str:
+    """statement in a loop of n iterations over the 3-D tensor T, the matrix
+    G and the vector X."""
+    return f"""
+    function f(T, G, X, n)
+        B = Tensor(size(T, 0))
+        Y = Tensor(size(T, 0))
+        t[] = 0
+        while t[] < n[]
+            {statement}
+            B[i] = Y[i] + 1.0
+            {loop_dependent}
+            t[] = t[] + 1
+        end
+        return B
+    end
+
+    T: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+    G: {MATRIX}
+    B: {VECTOR}
+    X: {VECTOR}
+    Y: {VECTOR}
+    n: Scalar(0)
+    t: Scalar(0)
+    """
+
+
+def test_invariant_3d_tensor_runs_in_every_order():
+    (orders,) = _orders(_tensor_program("Y[i] += B[i] * T[i, j, k] * X[k]"))
+    assert orders == (
+        (Access(T, (i, j, k)),),
+        ((i, j, k), (i, k, j), (j, i, k), (j, k, i), (k, i, j), (k, j, i)),
+    )
+
+
+def test_loop_dependent_3d_tensor_is_visited_in_storage_order():
+    source = _tensor_program(
+        "Y[i] += T[i, j, k] * G[k, l] * X[l]", "T[i, j, k] = T[i, j, k] * 2.0"
+    )
+    (orders,) = _orders(source)
+    assert orders == (
+        (Access(G, (k, l)),),
+        ((i, j, k, l), (i, j, l, k), (i, l, j, k), (l, i, j, k)),
+    )

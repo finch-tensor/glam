@@ -2,17 +2,16 @@
 orders each may run in.
 
 A statement A[out] f= g(operands...) in a loop is a candidate when g merges
-its operands by intersection, each operand reads at most two indices, the
-write has at most two indices, and a loop invariant matrix it reads can be
-transposed. A Dense(SparseList) matrix is transposed by a custom kernel, and
-a Dense(Dense) matrix by a copy.
+its operands by intersection, each operand which reads several indices is an
+access of distinct indices, and it reads a loop invariant tensor of several
+dimensions.
 
-A matrix is fixed when it is only visited in storage order: it is loop
-dependent, cannot be transposed, or is the sparse matrix the statement
-writes. The other matrices are free, as each is read either directly or
-through its transpose. The statements have few indices, so every loop order
-of their indices is tried, and those which visit a fixed matrix against its
-storage order are rejected.
+A tensor of several dimensions is fixed when it is only visited in storage
+order: it is loop dependent, or is the tensor the statement writes. The
+other tensors are free, as each is read either directly or through a
+transpose. The statements have few indices, so every
+loop order of their indices is tried, and those which visit a fixed tensor
+against its storage order are rejected.
 """
 
 from __future__ import annotations
@@ -35,9 +34,8 @@ from ...ir.core_nodes import (
     Index,
     Literal,
 )
-from ...ir.formats import level_names
 from ..passes import Pass, GlamPassContext
-from ..utils import element_type, expression_idxs, is_dense_sparse_list
+from ..utils import element_type, expression_idxs
 from .loop_dependence_analysis import LoopDependenceAnalysisPass, LoopDependenceInfo
 
 # Candidates with more loop orders than this, or more indices than are cheap
@@ -90,63 +88,59 @@ def is_intersection_operand(
     return fill is not None and is_annihilator(g.ftype, fill)
 
 
-def is_transposable(fmt: TensorFType) -> bool:
-    """Whether a matrix of fmt has a transpose: by the transpose kernel for
-    Dense(SparseList), and by a copy for Dense(Dense)."""
-    return is_dense_sparse_list(fmt) or level_names(fmt) == ("Dense", "Dense")
-
-
-def _is_matrix(operand: Expression) -> bool:
-    return isinstance(operand, Access) and len(operand.idxs) == 2
+def _is_tensor(operand: Expression) -> bool:
+    """Whether operand reads a tensor of several dimensions."""
+    return isinstance(operand, Access) and len(operand.idxs) > 1
 
 
 def _has_valid_operands(
     statement: Einsum, formats: Mapping[Alias, TensorFType]
 ) -> bool:
-    """Whether g merges each operand by intersection, each operand reads at
-    most two indices, and each matrix reads two distinct indices."""
+    """Whether g merges each operand by intersection, and each operand which
+    reads several indices is an access of distinct indices."""
     g = statement.arg.op.val
     for operand in flatten_operands(statement.arg):
         idxs = expression_idxs(operand)
-        if not is_intersection_operand(g, operand, formats) or len(idxs) > 2:
+        if not is_intersection_operand(g, operand, formats):
             return False
-        if len(idxs) == 2 and not (_is_matrix(operand) and idxs[0] != idxs[1]):
+        if len(idxs) > 1 and not (_is_tensor(operand) and len(set(idxs)) == len(idxs)):
             return False
     return True
 
 
-def _edges(
-    statement: Einsum,
-    loop_dependent: Set[Alias],
-    formats: Mapping[Alias, TensorFType],
-) -> tuple[tuple[Access, ...], tuple[tuple[Index, Index], ...]]:
-    """The matrices of the free edges of statement, and the fixed edges, each
-    from the outer to the inner index of its storage order."""
+def _tensors(
+    statement: Einsum, loop_dependent: Set[Alias]
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]:
+    """The free tensors of statement, and the indices of each fixed tensor in
+    storage order."""
     free: list[Access] = []
-    fixed: list[tuple[Index, Index]] = []
+    fixed: list[tuple[Index, ...]] = []
     for operand in flatten_operands(statement.arg):
-        if not _is_matrix(operand):
+        if not _is_tensor(operand):
             continue
-        if operand.tns in loop_dependent or not is_transposable(formats[operand.tns]):
+        if operand.tns in loop_dependent:
             fixed.append(operand.idxs)
         else:
             free.append(operand)
-    write = formats[statement.tns]
-    if len(statement.idxs) == 2 and any(n != "Dense" for n in level_names(write)):
-        fixed.append(statement.idxs)
+    fixed.append(statement.idxs)
     return tuple(free), tuple(fixed)
 
 
-def _respects(order: tuple[Index, ...], fixed: tuple[tuple[Index, Index], ...]) -> bool:
-    """Whether order visits the outer index of each fixed edge first."""
-    return all(order.index(a) < order.index(b) for a, b in fixed)
+def _respects(order: tuple[Index, ...], fixed: tuple[tuple[Index, ...], ...]) -> bool:
+    """Whether order visits the indices of each fixed tensor in storage
+    order."""
+    for idxs in fixed:
+        positions = [order.index(idx) for idx in idxs]
+        if positions != sorted(positions):
+            return False
+    return True
 
 
 def valid_orders(
-    nodes: tuple[Index, ...], fixed: tuple[tuple[Index, Index], ...]
+    nodes: tuple[Index, ...], fixed: tuple[tuple[Index, ...], ...]
 ) -> tuple[tuple[Index, ...], ...]:
-    """The loop orders of nodes which visit each fixed edge in storage order,
-    in the order of permutations of nodes."""
+    """The loop orders of nodes which visit the indices of each fixed tensor
+    in storage order, in the order of permutations of nodes."""
     return tuple(order for order in permutations(nodes) if _respects(order, fixed))
 
 
@@ -155,9 +149,8 @@ def push_pull_orders(
     loop_dependence: LoopDependenceInfo,
     formats: Mapping[Alias, TensorFType],
 ) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]] | None:
-    """The matrices statement reads through either orientation and the loop
-    orders it may run in, written indices first, or None if it is not a
-    candidate."""
+    """The tensors statement reads in any orientation and the loop orders it
+    may run in, written indices first, or None if it is not a candidate."""
     if (
         not isinstance(statement, Einsum)
         or statement.op.val is ffuncs.overwrite
@@ -170,14 +163,13 @@ def push_pull_orders(
         dict.fromkeys((*statement.idxs, *expression_idxs(statement.arg)))
     )
     if (
-        len(statement.idxs) > 2
-        or len(set(statement.idxs)) != len(statement.idxs)
+        len(set(statement.idxs)) != len(statement.idxs)
         or len(nodes) != len(expression_idxs(statement.arg))
         or len(nodes) > MAX_INDICES
     ):
         return None
     loop_dependent = loop_dependence.get_loop_dependent_args(statement)
-    free, fixed = _edges(statement, loop_dependent, formats)
+    free, fixed = _tensors(statement, loop_dependent)
     orders = valid_orders(nodes, fixed)
     if not 1 < len(orders) <= MAX_VARIANTS:
         return None
@@ -186,14 +178,14 @@ def push_pull_orders(
 
 @dataclass
 class PushPullInfo:
-    """The free matrices and loop orders of each candidate."""
+    """The free tensors and loop orders of each candidate."""
 
     orders: dict[int, tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]]
 
     def get_orders(
         self, statement: Einsum
     ) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]] | None:
-        """The free matrices and loop orders of statement, if it is a
+        """The free tensors and loop orders of statement, if it is a
         candidate."""
         return self.orders.get(id(statement))
 

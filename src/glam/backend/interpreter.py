@@ -82,7 +82,7 @@ class GlamInterpreter:
             bindings[node.tns] = self.transposes[id(bindings[source]), node.perm]
             return
         args = [tensor_to_jl(bindings[arg]) for arg in node.args]
-        raw = call_custom_kernel(node.name, *args)
+        raw = call_custom_kernel(node.name, *args, *node.perm)
         # Python modes count from the last Julia axis.
         shape = tuple(int(dim) for dim in reversed(jl.size(raw)))
         bindings[node.tns] = JuliaOwnedTensor(

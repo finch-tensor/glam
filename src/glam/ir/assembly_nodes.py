@@ -88,8 +88,7 @@ CUSTOM_KERNELS = frozenset(
     {
         "glam_transpose",
         "glam_has_transpose",
-        "glam_out_degree",
-        "glam_stored",
+        "glam_dimension_size",
         "glam_diagonal",
     }
 )
@@ -99,7 +98,7 @@ CUSTOM_KERNELS = frozenset(
 class CustomConstructor(AssemblyNode):
     """Bind tns, of format ftype, to the result of the custom kernel name
     called on args, which allocates the result. A transpose also takes the
-    perm of its axes."""
+    perm of its axes, and a stored count the level it counts, if any."""
 
     tns: Alias
     name: str

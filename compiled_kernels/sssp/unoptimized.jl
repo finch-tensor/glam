@@ -83,42 +83,27 @@ end
 # The transpose of A by perm the caller provided.
 glam_transpose(A, perm) = GLAM_TRANSPOSES[A][perm]
 
-# Out-degrees the GLAM backend computes outside of Finch kernels.
+# Dimension sizes the GLAM backend computes outside of Finch kernels.
 
-# The out-degrees of the Dense(SparseList) matrix A, as a Dense vector of
-# Int64 with fill 0: row i holds ptr[i+1] - ptr[i] entries, so this reads only
-# the ptr vector instead of iterating over the matrix.
-function glam_out_degree(A)
-    ptr = A.lvl.lvl.ptr.data
-    n = A.lvl.shape
-    deg = Vector{Int64}(undef, n)
-    @inbounds for i in 1:n
-        deg[i] = ptr[i + 1] - ptr[i]
+# The positions level `level` of A stores per position of the level above
+# it, 0-based and the innermost level by default, as a Float64 scalar with
+# fill 0.0. This reads only the shape or ptr vector of the level.
+function glam_dimension_size(A, level = ndims(A) - 1)
+    lvl = A.lvl
+    for _ in 1:level
+        lvl = lvl.lvl
     end
-    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, deg), n))
+    return Finch.Tensor(Finch.ElementLevel(0.0, Float64[glam_child_positions(lvl)]))
 end
 
-# Stored entry counts the GLAM backend computes outside of Finch kernels.
+# The positions lvl stores per position of the level above it.
+glam_child_positions(lvl::Finch.DenseLevel) = lvl.shape
 
-# The number of entries the innermost level of A stores, as an Int64 scalar
-# with fill 0. A Dense level stores every position, and a sparse level the
-# positions its ptr vector spans, so this reads no index or value vector.
-function glam_stored(A)
-    n = glam_stored_positions(A.lvl, 1)
-    return Finch.Tensor(Finch.ElementLevel(0, Int64[n]))
-end
-
-glam_stored_positions(lvl::Finch.ElementLevel, n) = n
-
-function glam_stored_positions(lvl::Finch.DenseLevel, n)
-    return glam_stored_positions(lvl.lvl, n * lvl.shape)
-end
-
-function glam_stored_positions(
+function glam_child_positions(
     lvl::Union{Finch.SparseListLevel, Finch.SparseByteMapLevel, Finch.SparseHashLevel},
-    n,
 )
-    return glam_stored_positions(lvl.lvl, lvl.ptr[n + 1] - lvl.ptr[1])
+    ptr = lvl.ptr
+    return (ptr[end] - ptr[1]) / (length(ptr) - 1)
 end
 
 # Diagonals the GLAM backend builds outside of Finch kernels.
@@ -142,7 +127,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_17bc9ae7736746c0b562bd94ed2c6c55(v0,v1,v2)
+    Finch.@finch_kernel function kernel_a8d4292787cc4bf0a4ce1cebb969207e(v0,v1,v2)
         v2 .= 0
         v2[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v2,v0,v1
@@ -157,7 +142,7 @@ eval(let
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_c388e51bc01f45a4a8e90dc8600c7f65(v0,v1,v2,v3)
+    Finch.@finch_kernel function kernel_529a207685374d1393eae16c882ebd3d(v0,v1,v2,v3)
         v0 .= Inf
         v0[identity(v1[] + 1)] := 0.0
         v3 .= 0
@@ -173,7 +158,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v2 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_1de274ef69bc45e9aa151ab11715a25f(v0,v1,v2)
+    Finch.@finch_kernel function kernel_79038b14276642af9292ec84d9952f18(v0,v1,v2)
         v2 .= false
         v2[] <<Finch.initwrite(false)>>= true
         return v2,v0,v1
@@ -192,7 +177,7 @@ eval(let
         v5 = 1
         v7 = 1
         v9 = 1
-    Finch.@finch_kernel function kernel_ae8df5469eeb40abaf8248a65f168545(v0,v1,v2,v3,v4,v5,v7,v9)
+    Finch.@finch_kernel function kernel_b87ea345587a4aba8db2c887edee41f5(v0,v1,v2,v3,v4,v5,v7,v9)
         v2 .= Inf
         for v10 = 1:v5
             v2[v10] <<Finch.initwrite(Inf)>>= v0[v10]
@@ -227,20 +212,20 @@ function sssp(G, source)
     local _init_arg_284, D, _init_arg_288, _changed_286, _D_prev_287, D_new
     glam_args = (G, source, )
     _init_arg_284 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_284, G, source, ) = kernel_17bc9ae7736746c0b562bd94ed2c6c55(G, source, _init_arg_284)
+    (_init_arg_284, G, source, ) = kernel_a8d4292787cc4bf0a4ce1cebb969207e(G, source, _init_arg_284)
     D = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_284[]))), Int(_init_arg_284[])))
     _init_arg_284 = glam_release!(_init_arg_284, glam_args)
     _init_arg_288 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_288, D, G, ) = kernel_c388e51bc01f45a4a8e90dc8600c7f65(D, source, G, _init_arg_288)
+    (_init_arg_288, D, G, ) = kernel_529a207685374d1393eae16c882ebd3d(D, source, G, _init_arg_288)
     _init_arg_288 = glam_release!(_init_arg_288, glam_args)
     _changed_286 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_changed_286, D, G, ) = kernel_1de274ef69bc45e9aa151ab11715a25f(D, G, _changed_286)
+    (_changed_286, D, G, ) = kernel_79038b14276642af9292ec84d9952f18(D, G, _changed_286)
     while _changed_286[]
         _changed_286 = glam_release!(_changed_286, glam_args)
         _D_prev_287 = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         D_new = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         _changed_286 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_changed_286, D, G, ) = kernel_ae8df5469eeb40abaf8248a65f168545(D, G, _D_prev_287, D_new, _changed_286, finch_size(D, 0), finch_size(G, 1), finch_size(D_new, 0))
+        (_changed_286, D, G, ) = kernel_b87ea345587a4aba8db2c887edee41f5(D, G, _D_prev_287, D_new, _changed_286, finch_size(D, 0), finch_size(G, 1), finch_size(D_new, 0))
         _D_prev_287 = glam_release!(_D_prev_287, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end
