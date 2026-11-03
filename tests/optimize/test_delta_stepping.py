@@ -9,6 +9,7 @@ from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from scipy.sparse.csgraph import shortest_path
 
+from glam.algorithms import multi_source_sssp_prgm
 from glam.executor import NORMALIZATION_PIPELINE, GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from finch.algebra import ffuncs
@@ -139,6 +140,43 @@ def test_sssp_basic_is_rewritten_and_matches(use_interpreter):
             if not negative:
                 reference = shortest_path(
                     np.where(np.isfinite(weights), weights, 0), indices=0
+                )
+                np.testing.assert_allclose(actual, reference)
+
+
+def _sources(sources, n):
+    """A Dense(SparseList) tensor whose row k marks the vertex sources[k]."""
+    mat = sp.csr_matrix(
+        (np.ones(len(sources), dtype=bool), (range(len(sources)), sources)),
+        shape=(len(sources), n),
+    )
+    mat.indices = mat.indices.astype(np.int64)
+    mat.indptr = mat.indptr.astype(np.int64)
+    return finch.FiberTensor.from_scipy_csr(mat)
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False), ids=("interpreter", "julia_module"))
+def test_multi_source_sssp_is_rewritten_and_matches(use_interpreter):
+    base = GlamExecutor(multi_source_sssp_prgm, optimize="", use_interpreter=use_interpreter)
+    delta = GlamExecutor(
+        multi_source_sssp_prgm, optimize="delta-step", use_interpreter=use_interpreter
+    )
+    # The batch index of D leaves the loop a candidate, so it is rewritten
+    # and G is split as in single source SSSP.
+    assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
+    assert "#G_L" in str(delta.core_program) and "#G_H" in str(delta.core_program)
+    sources = [0, 3, 7]
+    for seed in range(3):
+        for negative in (False, True):
+            weights = _weights(30, 0.15, seed, negative)
+            args = {"G": [_csr_inf(weights)], "S": [_sources(sources, 30)]}
+            expected = _dense(base(args))
+            args = {"G": [_csr_inf(weights)], "S": [_sources(sources, 30)]}
+            actual = _dense(delta(args))
+            np.testing.assert_allclose(actual, expected)
+            if not negative:
+                reference = shortest_path(
+                    np.where(np.isfinite(weights), weights, 0), indices=sources
                 )
                 np.testing.assert_allclose(actual, reference)
 
