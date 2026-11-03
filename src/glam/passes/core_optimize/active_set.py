@@ -101,7 +101,7 @@ from ..core_analyze.loop_dependence_analysis import (
 )
 from ..passes import Pass, GlamPassContext
 from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysisPass
-from ..utils import create_like, define_extent
+from ..utils import clone, create_like, define_extent
 
 @dataclass
 class LoopDependentArg:
@@ -126,28 +126,6 @@ class MarkedStatement:
     # accumulator, so the update reads only the changed entries of its
     # single argument.
     fixpoint_fold: bool
-
-
-def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
-    """Return new statements equal to bodies, so no statement appears twice."""
-    statements: list[Node] = []
-    for statement in bodies:
-        match statement:
-            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
-                statements.append(replace(statement, bodies=_clone(loop_bodies)))
-            case IfElse(_, if_bodies, else_bodies):
-                statements.append(
-                    replace(
-                        statement,
-                        if_bodies=_clone(if_bodies),
-                        else_bodies=_clone(else_bodies),
-                    )
-                )
-            case _:
-                statements.append(replace(statement))
-    return tuple(statements)
-
-
 
 
 def _prev(arg: Access, reused: Einsum | None) -> Alias:
@@ -289,7 +267,7 @@ class ActiveSetPass(Pass[Function]):
                         # loop which breaks after it, so a break in it leaves the
                         # loop. A fixpoint loop always runs its first iteration,
                         # as its copy does.
-                        peeled_bodies = _clone(self._rewrite(loop_bodies, peeled=True))
+                        peeled_bodies = clone(self._rewrite(loop_bodies, peeled=True))
                         statements.append(
                             replace(statement, bodies=(*peeled_bodies, loop, Break()))
                         )

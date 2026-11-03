@@ -102,6 +102,26 @@ def nested_statements(bodies: tuple[Node, ...]) -> list[Node]:
     return statements
 
 
+def clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
+    """Return new statements equal to bodies, so no statement appears twice."""
+    statements: list[Node] = []
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                statements.append(replace(statement, bodies=clone(loop_bodies)))
+            case IfElse(_, if_bodies, else_bodies):
+                statements.append(
+                    replace(
+                        statement,
+                        if_bodies=clone(if_bodies),
+                        else_bodies=clone(else_bodies),
+                    )
+                )
+            case _:
+                statements.append(replace(statement))
+    return tuple(statements)
+
+
 def expression_accesses(expression: Expression) -> list[Access]:
     """The accesses of expression, in order of appearance."""
     match expression:

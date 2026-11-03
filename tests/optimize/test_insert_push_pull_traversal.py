@@ -69,6 +69,7 @@ fnz_count: Scalar(0)
 i, j, k = Index("i"), Index("j"), Index("k")
 G, H, T = Alias("G"), Alias("H"), Alias("T")
 frontier, visited = Alias("frontier"), Alias("visited")
+unvisited = Alias("unvisited")
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
@@ -187,7 +188,7 @@ def test_bfs_costs_every_level_by_its_tensors():
     assert pull.arg == Call(
         Literal(ffuncs.mul),
         (
-            _at_least_one(_min(_sizes(g_t, Literal(0)), _sizes(visited, Literal(0)))),
+            _at_least_one(_min(_sizes(g_t, Literal(0)), _sizes(unvisited, Literal(0)))),
             _at_least_one(_min(counts[frontier, 0], counts[g_t, 1])),
         ),
     )
@@ -197,7 +198,7 @@ def test_bfs_costs_every_level_by_its_tensors():
         Literal(ffuncs.mul),
         (
             _at_least_one(_min(counts[frontier, 0], _sizes(G, Literal(0)))),
-            _at_least_one(_min(counts[G, 1], _sizes(visited, Literal(0)))),
+            _at_least_one(_min(counts[G, 1], _sizes(unvisited, Literal(0)))),
         ),
     )
 

@@ -16,6 +16,9 @@ from .passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPa
 from .passes.core_analyze.duplicate_constructors import (
     DuplicateConstructorAnalysisPass,
 )
+from .passes.core_analyze.format_swapping_analysis import (
+    FormatSwappingAnalysisPass,
+)
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -43,6 +46,10 @@ from .passes.core_optimize.delta_stepping import (
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from .passes.core_optimize.duplicate_constructor_elimination import (
     DuplicateConstructorElimination,
+)
+from .passes.core_optimize.format_swapping import (
+    FORMAT_SWAP_DENSITY,
+    FormatSwapping,
 )
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
@@ -88,7 +95,8 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
 DELTA_STEP = "delta-step"
-OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP)
+FORMAT_SWAP = "format-swap"
+OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP, FORMAT_SWAP)
 
 
 def parse_optimizations(optimize: str) -> frozenset[str]:
@@ -107,7 +115,7 @@ def parse_optimizations(optimize: str) -> frozenset[str]:
 
 
 # The metadata keys the passes read.
-METADATA_KEYS = (DELTA_STEPPING_DELTA,)
+METADATA_KEYS = (DELTA_STEPPING_DELTA, FORMAT_SWAP_DENSITY)
 
 
 def check_metadata(metadata: dict[str, Any]) -> None:
@@ -126,11 +134,22 @@ def check_metadata(metadata: dict[str, Any]) -> None:
         raise ValueError(
             f"{DELTA_STEPPING_DELTA} must be a positive number, got {delta!r}"
         )
+    density = metadata.get(FORMAT_SWAP_DENSITY)
+    if density is not None and (
+        isinstance(density, bool)
+        or not isinstance(density, Real)
+        or not 0 < density <= 1
+    ):
+        raise ValueError(
+            f"{FORMAT_SWAP_DENSITY} must be a number in (0, 1], got {density!r}"
+        )
 
 
 def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
     """The core pipeline which applies optimizations."""
     passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
+    if FORMAT_SWAP in optimizations:
+        passes += [FormatSwappingAnalysisPass(), FormatSwapping()]
     if DELTA_STEP in optimizations:
         passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
@@ -218,7 +237,10 @@ class GlamExecutor:
         metadata: dict[str, Any] | None = None,
     ):
         """optimize is a comma separated string of the optimizations to apply,
-        active-set, push-pull and delta-step, or all of them with all.
+        active-set, push-pull, delta-step and format-swap, or all of them
+        with all. format-swap keeps a tensor declared with the formats
+        fmt1 | fmt2 in whichever suits its density in the loops writing it,
+        and otherwise each tensor has its first format.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
@@ -227,13 +249,20 @@ class GlamExecutor:
         metadata tunes the passes, with the keys
             delta_stepping_delta: the width of the buckets of delta-step,
                 which otherwise is the mean weight of the graph.
+            format_swap_density: the fraction of the entries of a tensor
+                which are not fill above which format-swap keeps it dense,
+                0.01 by default.
         """
         metadata = metadata or {}
         check_metadata(metadata)
         core_static_pipeline = core_pipeline(parse_optimizations(optimize))
-        self.source_program, self.formats = GlamParser().parse_glam(program)
+        parser = GlamParser()
+        self.source_program, self.formats = parser.parse_glam(program)
         self.context = GlamPassContext(
-            self.source_program, self.formats, metadata=metadata
+            self.source_program,
+            self.formats,
+            metadata=metadata,
+            alternate_formats=parser.alternate_formats,
         )
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context

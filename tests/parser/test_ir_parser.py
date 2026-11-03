@@ -829,3 +829,61 @@ def test_parser_rejects_invalid_custom_constructors(call, match):
             G_T: {SPARSE}
             """
         )
+
+
+SWAPPED = """
+function copy(A)
+    X = Tensor(size(A, 0), size(A, 1))
+    X[i, j] = A[i, j]
+    return X
+end
+"""
+
+DENSE_DENSE = "Tensor(Dense(Dense(Element(0.0))))"
+DENSE_SPARSE_LIST = "Tensor(Dense(SparseList(Element(0.0))))"
+
+
+def test_parser_keeps_every_format_of_a_tensor_declared_with_several():
+    parser = GlamParser()
+    declarations = f"A: {DENSE_DENSE}\nX: {DENSE_SPARSE_LIST} | {DENSE_DENSE}"
+    _, formats = parser.parse_glam(f"{SWAPPED}\n{declarations}")
+
+    # The first format is the format of X, and all of them are alternates.
+    assert level_names(formats[Alias("X")]) == ("Dense", "SparseList")
+    (fmts,) = parser.alternate_formats.values()
+    assert [level_names(fmt) for fmt in fmts] == [
+        ("Dense", "SparseList"),
+        ("Dense", "Dense"),
+    ]
+    assert list(parser.alternate_formats) == [Alias("X")]
+
+
+def test_parser_has_no_alternates_for_tensors_of_one_format():
+    parser = GlamParser()
+    parser.parse_glam(f"{SWAPPED}\nA: {DENSE_DENSE}\nX: {DENSE_DENSE}")
+    assert parser.alternate_formats == {}
+
+
+@pytest.mark.parametrize(
+    ("declaration", "message"),
+    (
+        (f"{DENSE_DENSE} | {DENSE_DENSE}", "lists a format twice"),
+        (f"{DENSE_DENSE} | {VECTOR}", "different dimensions"),
+    ),
+)
+def test_parser_rejects_invalid_alternate_formats(declaration, message):
+    with pytest.raises(SemanticError, match=message):
+        GlamParser().parse_glam(f"{SWAPPED}\nA: {DENSE_DENSE}\nX: {declaration}")
+
+
+def test_parser_rejects_alternate_formats_of_scalars():
+    program = """
+    function f(a)
+        b[] = a[]
+        return b
+    end
+    a: Scalar(0)
+    b: Scalar(0) | Scalar(0.0)
+    """
+    with pytest.raises(SemanticError, match="scalar, so it has one format"):
+        GlamParser().parse_glam(program)

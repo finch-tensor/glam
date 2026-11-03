@@ -64,7 +64,13 @@ from ...ir.formats import level_names
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import Pass, GlamPassContext
-from ..utils import expression_accesses, make_transpose, scalar_format, substitute
+from ..utils import (
+    expression_accesses,
+    make_transpose,
+    reduced_idxs,
+    scalar_format,
+    substitute,
+)
 from .loop_ordering import LOOP_ORDER
 
 # The perm of the axes of a tensor and the tensor it reads, by its source.
@@ -133,6 +139,24 @@ def einsum_variant_for_order(
     for access in expression_accesses(statement.arg):
         arg = substitute(arg, access, oriented(access, order, transposes))
     return _with_loop_order(replace(statement, arg=arg), order)
+
+
+def reduces_innermost(order: tuple[Index, ...], reduced: tuple[Index, ...]) -> bool:
+    """Whether the innermost indices of order are the reduced indices."""
+    return set(order[len(order) - len(reduced) :]) == set(reduced)
+
+
+def reduced_innermost_first(
+    statement: Einsum, orders: tuple[tuple[Index, ...], ...]
+) -> tuple[tuple[Index, ...], ...]:
+    """orders, those whose innermost indices are the indices statement
+    reduces first. Ties of cost pick the first order, so of loop orders of
+    equal cost one which reduces innermost runs, e.g. for the BFS frontier
+    update, which reduces i, (j, i) before (i, j)."""
+    reduced = reduced_idxs(statement)
+    innermost = [order for order in orders if reduces_innermost(order, reduced)]
+    rest = [order for order in orders if not reduces_innermost(order, reduced)]
+    return (*innermost, *rest)
 
 
 def _scalar(alias: Alias) -> Access:
@@ -207,6 +231,7 @@ class InsertPushPullTraversal(Pass[Function]):
             end
         """
         free, orders = self.push_pull.get_orders(statement)
+        orders = reduced_innermost_first(statement, orders)
         self.statement = statement
         self.transposes: dict[tuple[Alias, tuple[int, ...]], Alias] = {}
         self.stored: dict[tuple[Alias, int], Access] = {}
@@ -251,7 +276,8 @@ class InsertPushPullTraversal(Pass[Function]):
         self, costs: list[Expression], statements: list[Node]
     ) -> list[Alias]:
         """Flags of whether each cost but the last is the least, the first of
-        any ties. The last is taken when no other is. Appends to statements,
+        any ties, which reduces innermost. The last is taken when no other
+        is. Appends to statements,
         e.g. for three costs
 
             push_pull_cost_0[] = cost_0
