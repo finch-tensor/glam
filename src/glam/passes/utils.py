@@ -224,6 +224,25 @@ def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
     )
 
 
+def is_permutation(perm: tuple[int, ...], ndim: int) -> bool:
+    """Whether perm reorders the ndim axes of a tensor, other than leaving
+    them in place."""
+    return sorted(perm) == list(range(ndim)) and perm != tuple(range(ndim))
+
+
+def make_transpose(tns: Alias, source: Alias, perm: tuple[int, ...]) -> CustomConstructor:
+    """tns = transpose(source, perm), where axis d of tns is axis perm[d] of
+    source."""
+    return CustomConstructor(
+        tns, Literal("transpose"), (source, *(Literal(axis) for axis in perm))
+    )
+
+
+def transpose_perm(call: CustomConstructor) -> tuple[int, ...]:
+    """The perm of the transpose or has_transpose call."""
+    return tuple(arg.val for arg in call.args[1:])
+
+
 def is_dense_sparse_list(fmt: TensorFType) -> bool:
     """Whether fmt is a Dense(SparseList) matrix, the format the custom
     kernels take."""

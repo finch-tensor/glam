@@ -26,6 +26,7 @@ from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
 from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
+from .passes.core_normalize.lower_transposes import LowerTransposes
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -46,6 +47,7 @@ from .passes.core_optimize.duplicate_constructor_elimination import (
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
+from .passes.utils import is_permutation
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
@@ -65,14 +67,16 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 )
 
 
-# The passes after the optimizations, which every pipeline runs. Fixpoint
-# loops are lowered last, as the passes after only annotate or analyze.
+# The passes after the optimizations, which every pipeline runs. Transposes
+# and fixpoint loops are lowered last, as the passes after only annotate or
+# analyze.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
+    LowerTransposes(),
     LowerFixpointLoops(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
@@ -154,6 +158,54 @@ CORE_STATIC_WITH_OPT_PIPELINE = core_pipeline(frozenset(OPTIMIZATIONS))
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
 
 
+def _check_transpose(alias: glm.Alias, arg: Tensor, pair: Any) -> None:
+    """Raise a TypeError unless pair is (tensor, perm), the tensor being arg
+    with its axes permuted by perm."""
+    if not (
+        isinstance(pair, tuple) and len(pair) == 2 and isinstance(pair[0], Tensor)
+    ):
+        raise TypeError(
+            f"{alias.name} takes its tensor followed by (tensor, perm) pairs,"
+            f" got {pair!r}"
+        )
+    tensor, perm = pair
+    perm = tuple(perm)
+    if not is_permutation(perm, len(arg.shape)):
+        raise TypeError(
+            f"{perm} is not a permutation of the {len(arg.shape)} axes of"
+            f" {alias.name} other than the identity"
+        )
+    shape = tuple(arg.shape[axis] for axis in perm)
+    if tuple(tensor.shape) != shape:
+        raise TypeError(
+            f"The transpose {perm} of {alias.name} must have shape {shape},"
+            f" got {tuple(tensor.shape)}"
+        )
+    if tensor.ftype != arg.ftype:
+        raise TypeError(
+            f"The transpose {perm} of {alias.name} must have format {arg.ftype},"
+            f" got {tensor.ftype}"
+        )
+
+
+def transpose_table(
+    arg: Tensor, provided: list[tuple[Tensor, tuple[int, ...]]]
+) -> list[tuple[Tensor, tuple[int, ...], Tensor]]:
+    """The (source, perm, target) triples of the transposes of arg provided,
+    where target is source with its axes permuted by perm. Each of arg and the
+    tensors provided is a transpose of each other one."""
+    identity = tuple(range(len(arg.shape)))
+    tensors = [(arg, identity), *((tensor, tuple(perm)) for tensor, perm in provided)]
+    table = []
+    for source, source_perm in tensors:
+        inverse = {axis: d for d, axis in enumerate(source_perm)}
+        for target, target_perm in tensors:
+            if target is not source:
+                perm = tuple(inverse[axis] for axis in target_perm)
+                table.append((source, perm, target))
+    return table
+
+
 class GlamExecutor:
     """Entry point for a GLAM program, which is compiled ahead of its calls
     since every format is declared."""
@@ -195,8 +247,10 @@ class GlamExecutor:
         )
 
     def _split_args(
-        self, args: dict[str, list[Tensor]]
-    ) -> tuple[tuple[Tensor, ...], dict[glm.Alias, Tensor]]:
+        self, args: dict[str, list]
+    ) -> tuple[tuple[Tensor, ...], list[tuple[Tensor, tuple[int, ...], Tensor]]]:
+        """The tensor of each argument, and the transposes the caller provided,
+        as (source, perm, target) triples."""
         program = self.core_program
         name = program.name.val
         expected = [alias.name for alias in program.args]
@@ -205,46 +259,37 @@ class GlamExecutor:
                 f"{name} expects a dict of the arguments {expected}, got {args!r}"
             )
         values = []
-        transposes = {}
+        transposes = []
         for alias in program.args:
-            tensors = args[alias.name]
-            fmt = self.formats[alias]
-            self._check_arg(alias, tensors, fmt)
-            values.append(tensors[0])
-            if len(tensors) == 2:
-                transposes[alias] = tensors[1]
+            self._check_arg(alias, args[alias.name], self.formats[alias])
+            arg, *provided = args[alias.name]
+            values.append(arg)
+            transposes.extend(transpose_table(arg, provided))
         return tuple(values), transposes
 
     @staticmethod
     def _check_arg(alias: glm.Alias, tensors: list, fmt) -> None:
         """Raise a TypeError unless tensors is the tensor of the argument
-        alias of format fmt, followed by its transpose if it is a matrix."""
+        alias of format fmt, followed by (tensor, perm) pairs, each the tensor
+        with its axes permuted by perm."""
         if not isinstance(tensors, list) or not tensors:
             raise TypeError(f"{alias.name} must be a non-empty list of tensors")
-        if any(not isinstance(tensor, Tensor) for tensor in tensors):
-            raise TypeError(f"{alias.name} must be given Finch tensors")
-        if len(tensors) > (2 if fmt.ndim == 2 else 1):
-            raise TypeError(
-                f"{alias.name} takes one tensor, or a matrix and its transpose,"
-                f" got {len(tensors)}"
-            )
-        arg = tensors[0]
+        arg, *provided = tensors
+        if not isinstance(arg, Tensor):
+            raise TypeError(f"{alias.name} must be given a Finch tensor")
         if len(arg.shape) != fmt.ndim:
             raise TypeError(
                 f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
             )
         if fmt.ndim == 0 and arg.ftype != fmt:
             raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
-        if len(tensors) == 2 and tuple(tensors[1].shape) != tuple(arg.shape)[::-1]:
-            raise TypeError(
-                f"The transpose of {alias.name} must have shape"
-                f" {tuple(arg.shape)[::-1]}, got {tuple(tensors[1].shape)}"
-            )
-        if len(tensors) == 2 and tensors[1].ftype != arg.ftype:
-            raise TypeError(
-                f"The transpose of {alias.name} must have format {arg.ftype},"
-                f" got {tensors[1].ftype}"
-            )
+        perms = set()
+        for pair in provided:
+            _check_transpose(alias, arg, pair)
+            perm = tuple(pair[1])
+            if perm in perms:
+                raise TypeError(f"{alias.name} is given the transpose {perm} twice")
+            perms.add(perm)
 
     def _compile(self) -> asm.Function:
         program = self.core_program
@@ -264,7 +309,11 @@ class GlamExecutor:
         function = run_pipeline(NOTATION_PIPELINE, kernel.function, context)
         return replace(kernel, function=function)
 
-    def __call__(self, args: dict[str, list[Tensor]]):
+    def __call__(self, args: dict[str, list]):
+        """Run the program on args, which maps each argument to a list of its
+        tensor followed by any (tensor, perm) pairs, each the tensor with its
+        axes permuted by perm as transpose(arg, perm...) would. A transpose in
+        the program returns a provided one instead of computing it."""
         values, transposes = self._split_args(args)
         if self.julia_module is not None:
             return self.julia_module(*values, transposes=transposes)

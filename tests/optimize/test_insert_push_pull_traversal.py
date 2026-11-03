@@ -235,20 +235,15 @@ def test_dense_filters_cost_their_extent():
     )
 
 
-def test_transpose_of_a_dense_sparse_list_matrix_is_a_custom_kernel():
-    _, context = _rewritten(bfs_prgm)
+@pytest.mark.parametrize("level", ["SparseList", "Dense"])
+def test_transpose_of_a_matrix_is_a_custom_constructor(level):
+    _, context = _rewritten(DENSE_BFS.replace("Dense(SparseList(", f"Dense({level}("))
     (call,), fresh = transpose(Access(G, (i, j)), context.formats)
     assert fresh.name.startswith("#G_T")
     assert context.formats[fresh] == context.formats[G]
-    assert call == CustomConstructor(fresh, Literal("transpose"), (G,))
-
-
-def test_transpose_of_a_dense_matrix_is_a_copy():
-    _, context = _rewritten(DENSE_BFS.replace("Dense(SparseList(", "Dense(Dense("))
-    (*sizes, allocation, copy), fresh = transpose(Access(G, (i, j)), context.formats)
-    assert [size.arg.args[1] for size in sizes] == [Literal(1), Literal(0)]
-    assert allocation == Allocation(fresh, tuple(Access(s.tns, ()) for s in sizes))
-    assert copy == Einsum(Literal(ffuncs.overwrite), fresh, (j, i), Access(G, (i, j)))
+    assert call == CustomConstructor(
+        fresh, Literal("transpose"), (G, Literal(1), Literal(0))
+    )
 
 
 def test_variant_reads_the_transpose_of_matrices_against_storage_order():
@@ -327,13 +322,14 @@ def _csr(mat):
 def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
     mat = _bfs_graph()
     executor = GlamExecutor(source, optimize="all", use_interpreter=use_interpreter)
-    # The transpose is moved out of the loop.
-    transposes = [
+    # The transpose is moved out of the loop, where it is looked up or copied.
+    lookups = [
         body
         for body in executor.core_program.body.bodies
-        if isinstance(body, CustomConstructor) and body.tns.name.startswith("#G_T")
+        if isinstance(body, CustomConstructor)
+        and body.name == Literal("has_transpose")
     ]
-    assert len(transposes) == 1
+    assert len(lookups) == 1
 
     result = executor(
         {"G": [finch.FiberTensor.from_scipy_csr(mat)], "source": [scalar(0)]}

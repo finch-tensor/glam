@@ -18,7 +18,7 @@ from ...passes.core_analyze.liveness_analysis import (
     get_variables_in_expr,
     get_variables_in_stmt,
 )
-from ...passes.utils import nested_statements
+from ...passes.utils import is_permutation, make_transpose, nested_statements
 from finch.algebra import ffuncs
 from finch.compile import size
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
@@ -85,7 +85,7 @@ lark_parser = Lark(
     break: BREAK
     return: RETURN TNS ("," TNS)*
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
-    custom_constructor: TNS "=" FUNC_NAME "(" call_arg ")"
+    custom_constructor: TNS "=" FUNC_NAME "(" call_arg ("," call_arg)* ")"
     index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
@@ -331,11 +331,6 @@ class GlamParser:
                     levels, fill = (), self._parse_fill(fill_tree)
                 case _:
                     raise SyntaxError(f"Expected a format but got {decl}")
-            if len(levels) > 2:
-                raise SemanticError(
-                    f"{tns.value} has {len(levels)} dimensions, but only scalars,"
-                    " vectors and matrices are supported"
-                )
             if tns.value in self.formats:
                 raise SemanticError(f"{tns.value} has more than one format")
             self.formats[tns.value] = fiber_ftype(levels, fill)
@@ -368,6 +363,27 @@ class GlamParser:
             self.get_ndim(arg, function.value)
             return glm.Alias(arg.value)
         return self._parse_scalar_expr(arg)
+
+    def _parse_transpose(
+        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+    ) -> glm.CustomConstructor:
+        """tns = transpose(source, axes...), where axis d of tns is axis
+        axes[d] of source. Without axes, the axes of source are reversed."""
+        if not isinstance(source, glm.Alias):
+            raise SemanticError("transpose takes a tensor")
+        ndim = self.formats[source.name].ndim
+        perm = tuple(self._parse_scalar_expr(axis) for axis in axes)
+        if not all(
+            isinstance(axis, glm.Literal) and type(axis.val) is int for axis in perm
+        ):
+            raise SemanticError("The axes of transpose must be integer literals")
+        perm = tuple(axis.val for axis in perm) or tuple(reversed(range(ndim)))
+        if not is_permutation(perm, ndim):
+            raise SemanticError(
+                f"transpose of {source.name} takes a permutation of its {ndim}"
+                f" axes other than the identity, got {perm}"
+            )
+        return make_transpose(glm.Alias(tns.value), source, perm)
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
         """An expression of literals and scalars, without indices."""
@@ -626,13 +642,18 @@ class GlamParser:
                 self.defined.add(tns.value)
                 return glm.Allocation(glm.Alias(tns.value), shape)
 
-            case Tree("custom_constructor", [tns, function, Tree("call_arg", [arg])]):
+            case Tree("custom_constructor", [tns, function, *call_args]):
                 if tns.value in self.arguments:
                     raise SemanticError(f"Cannot recreate argument {tns.value}")
                 if tns.value not in self.formats:
                     raise SemanticError(f"{tns.value} has no format")
+                arg, *axes = (call_arg.children[0] for call_arg in call_args)
                 parsed = self._parse_custom_constructor_arg(function, arg)
                 self.defined.add(tns.value)
+                if function.value == "transpose":
+                    return self._parse_transpose(tns, parsed, axes)
+                if axes:
+                    raise SemanticError(f"{function.value} takes one argument")
                 return glm.CustomConstructor(
                     glm.Alias(tns.value), glm.Literal(function.value), (parsed,)
                 )

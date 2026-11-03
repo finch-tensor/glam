@@ -29,6 +29,7 @@ from .finchjl_compiler import ExtendedFinchJLCompiler
 # The Julia kernel of each custom constructor.
 JULIA_CUSTOM_KERNELS = {
     "transpose": "glam_transpose",
+    "has_transpose": "glam_has_transpose",
     "out_degree": "glam_out_degree",
     "stored": "glam_stored",
     "diagonal": "glam_diagonal",
@@ -81,6 +82,16 @@ class AssemblyLowerer:
                     alias,
                     self.ftypes[alias],
                     tuple(self._lower_scalar(arg) for arg in args),
+                )
+            case glm.CustomConstructor(alias, Literal(name), (source, *axes)) if (
+                name in ("transpose", "has_transpose")
+            ):
+                return asm.CustomConstructor(
+                    alias,
+                    JULIA_CUSTOM_KERNELS[name],
+                    (source,),
+                    self.ftypes[alias],
+                    tuple(axis.val for axis in axes),
                 )
             case glm.CustomConstructor(alias, Literal(name), args):
                 return asm.CustomConstructor(

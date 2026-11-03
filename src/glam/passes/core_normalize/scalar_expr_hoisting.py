@@ -36,7 +36,9 @@ class ScalarExprHoisting(Pass[Function]):
           or scalars, as the interpreter reads the former and Finch.jl
           kernels only index with literals or scalars
        3. Arguments of CustomConstructor which are not tensors, as custom
-          kernels are called on tensors, so even a literal becomes a scalar
+          kernels are called on tensors, so even a literal becomes a scalar.
+          The axes of a transpose stay literals, as they are fixed when
+          compiling.
 
     The new aliases are scalars, which their assignments define, and their
     formats are added to the formats of the context.
@@ -85,6 +87,9 @@ class ScalarExprHoisting(Pass[Function]):
                 idxs = tuple(self._hoist(idx, statements) for idx in idxs)
                 val = self._hoist(val, statements)
                 statements.append(IndexAssign(tns, idxs, val))
+            case CustomConstructor(tns, Literal("transpose"), (source, *axes)):
+                source = self._hoist_custom_kernel_arg(source, statements)
+                statements.append(replace(statement, args=(source, *axes)))
             case CustomConstructor(tns, name, args):
                 args = tuple(
                     self._hoist_custom_kernel_arg(arg, statements) for arg in args

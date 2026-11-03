@@ -57,7 +57,6 @@ from finch.symbolic import gensym
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
     Call,
     CustomConstructor,
@@ -76,10 +75,10 @@ from ...ir.semirings import SEMIRINGS
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass, flatten_operands
 from ..passes import Pass, GlamPassContext
 from ..utils import (
-    define_extent,
     expression_accesses,
     expression_idxs,
     is_dense_sparse_list,
+    make_transpose,
     scalar_format,
     substitute,
 )
@@ -104,19 +103,11 @@ def transpose(
     matrix: Access, formats: dict[Alias, TensorFType]
 ) -> tuple[tuple[Node, ...], Alias]:
     """The statements which create a transpose of the tensor matrix reads, and
-    the transpose. A Dense(SparseList) matrix is transposed by a custom
-    kernel, and any other by a copy. The format of the transpose is added to
-    formats."""
+    the transpose. The format of the transpose is added to formats."""
     source = matrix.tns
     fresh = Alias(gensym(f"{source.name}_T"))
     formats[fresh] = formats[source]
-    if is_dense_sparse_list(formats[source]):
-        return (CustomConstructor(fresh, Literal("transpose"), (source,)),), fresh
-    idx0, idx1 = matrix.idxs
-    rows, rows_extent = define_extent(source, 1, formats)
-    cols, cols_extent = define_extent(source, 0, formats)
-    copy = Einsum(Literal(ffuncs.overwrite), fresh, (idx1, idx0), matrix)
-    return (rows, cols, Allocation(fresh, (rows_extent, cols_extent)), copy), fresh
+    return (make_transpose(fresh, source, (1, 0)),), fresh
 
 
 def einsum_variant_for_order(

@@ -156,3 +156,32 @@ def test_statements_outside_of_loops_are_not_candidates():
 def test_valid_orders_visit_each_fixed_edge_in_storage_order():
     assert valid_orders((i, j, k), ((j, k), (k, i))) == ((j, k, i),)
     assert valid_orders((i, j), ()) == ((i, j), (j, i))
+
+
+def test_statements_writing_more_than_two_indices_are_not_candidates():
+    source = f"""
+    function f(G, H, X, n)
+        Y = Tensor(size(G, 0), size(H, 1), size(X, 0))
+        t[] = 0
+        while t[] < n[]
+            Y[i, j, k] += G[i, l] * H[l, j] * X[k]
+            t[] = t[] + 1
+        end
+        return Y
+    end
+
+    G: {MATRIX}
+    H: {MATRIX}
+    X: {VECTOR}
+    Y: Tensor(Dense(Dense(Dense(Element(0.0)))))
+    n: Scalar(0)
+    t: Scalar(0)
+    """
+    function, info = _analyzed(source)
+    (statement,) = [
+        body
+        for body in _loop(function).bodies
+        if isinstance(body, Einsum) and body.idxs == (i, j, k)
+    ]
+    # Push-pull only reorders statements over vectors and matrices.
+    assert info.get_orders(statement) is None

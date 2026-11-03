@@ -56,7 +56,7 @@ def test_generator_translates_control_flow():
             While(
                 cond,
                 (
-                    CustomConstructor(t, "glam_transpose", (G,), ftype),
+                    CustomConstructor(t, "glam_transpose", (G,), ftype, (1, 0)),
                     IfElse(done, (Break(),), ()),
                 ),
             ),
@@ -74,7 +74,7 @@ def test_generator_translates_control_flow():
         "    local done, _G_T_0\n"
         "    done = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))\n"
         "    while cond[]\n"
-        "        _G_T_0 = glam_transpose(G)\n"
+        "        _G_T_0 = glam_transpose(G, (1, 0,))\n"
         "        if done[]\n"
         "            break\n"
         "        end\n"
@@ -84,14 +84,13 @@ def test_generator_translates_control_flow():
     )
     # The wrapper provides the given transposes to the driver.
     assert wrapper == (
-        "function glam_call(matrices, transposes, args...)\n"
+        "function glam_call(sources, perms, targets, args...)\n"
         "    empty!(GLAM_TRANSPOSES)\n"
-        "    for (A, A_T) in zip(matrices, transposes)\n"
-        "        GLAM_TRANSPOSES[A] = A_T\n"
-        "        GLAM_TRANSPOSES[A_T] = A\n"
-        "    end\n"
+        "    empty!(GLAM_PROVIDED)\n"
+        "    glam_register_transposes!(sources, perms, targets)\n"
         "    results = f(args...)\n"
         "    empty!(GLAM_TRANSPOSES)\n"
+        "    empty!(GLAM_PROVIDED)\n"
         "    return results\n"
         "end\n\nend\n"
     )

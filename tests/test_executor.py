@@ -23,7 +23,7 @@ from glam.executor import (
     parse_optimizations,
 )
 from glam.backend.interpreter import GlamInterpreter
-from glam.ir.formats import level_names, scalar
+from glam.ir.formats import fiber_ftype, level_names, scalar
 
 INF = np.inf
 
@@ -514,10 +514,16 @@ def test_executor_transposes_outside_of_kernels(use_interpreter):
         """
     )
 
-    (transpose, _) = executor.compiled.bodies
-    assert isinstance(transpose, asm.CustomConstructor)
-    assert transpose.name == "glam_transpose"
-    assert list(asm.kernels(executor.compiled)) == []
+    # The provided transpose is looked up outside of kernels, and otherwise
+    # copied in a kernel.
+    (lookup, branch, _) = executor.compiled.bodies
+    assert lookup == asm.CustomConstructor(
+        lookup.tns, "glam_has_transpose", (Alias("G"),), lookup.ftype, (1, 0)
+    )
+    (transpose,) = branch.if_bodies
+    assert transpose == asm.CustomConstructor(
+        Alias("G_T"), "glam_transpose", (Alias("G"),), transpose.ftype, (1, 0)
+    )
     np.testing.assert_array_equal(_from_julia(executor({"G": [_csr(NON_SQUARE)]})), NON_SQUARE.T)
 
 
@@ -550,7 +556,7 @@ def test_executor_hoists_transposes_out_of_loops(use_interpreter):
         for body in executor.compiled.bodies
         if isinstance(body, asm.CustomConstructor)
     ]
-    assert [call.name for call in calls] == ["glam_transpose"]
+    assert [call.name for call in calls] == ["glam_has_transpose"]
     result = executor({"G": [_csr(NON_SQUARE)], "n": [scalar(3)]})
     np.testing.assert_array_equal(finch.to_numpy(result), 3.0 * NON_SQUARE.T)
 
@@ -574,6 +580,26 @@ def test_executor_transposes_dense_matrices_in_kernels(use_interpreter):
     assert len(list(asm.kernels(executor.compiled))) == 1
     result = executor({"G": [finch.asarray(NON_SQUARE)]})
     np.testing.assert_array_equal(finch.to_numpy(result), NON_SQUARE.T)
+
+
+def test_executor_stages_a_transposing_write_into_a_sparse_list(use_interpreter):
+    executor = GlamExecutor(
+        use_interpreter=use_interpreter,
+        program=
+        """
+        function f(G)
+            G_T = Tensor(size(G, 1), size(G, 0))
+            G_T[i, j] = G[j, i]
+            return G_T
+        end
+
+        G: Tensor(Dense(SparseList(Element(0.0))))
+        G_T: Tensor(Dense(SparseList(Element(0.0))))
+        """
+    )
+
+    result = executor({"G": [_csr(NON_SQUARE)]})
+    np.testing.assert_array_equal(_from_julia(result), NON_SQUARE.T)
 
 
 def test_executor_counts_out_degrees_outside_of_kernels(use_interpreter):
@@ -725,3 +751,51 @@ def test_unknown_optimizations_are_rejected():
     with pytest.raises(ValueError, match="fusion"):
         parse_optimizations("active-set,fusion")
 
+
+
+BATCHED_BELLMAN_FORD = """
+    function bellman_ford(W, D0, max_iter)
+        G = Tensor(size(W, 0), size(W, 1), size(W, 2))
+        G[b, i, j] = W[b, i, j]
+        D = Tensor(size(D0, 0), size(D0, 1))
+        D[b, i] = D0[b, i]
+        t[] = 0
+        while t[] < max_iter[]
+            D[b, j] min= D[b, i] + G[b, i, j]
+            t[] = t[] + 1
+        end
+        return D
+    end
+
+    W: Tensor(Dense(Dense(Dense(Element(Inf)))))
+    G: Tensor(Dense(Dense(SparseList(Element(Inf)))))
+    D0: Tensor(Dense(Dense(Element(Inf))))
+    D: Tensor(Dense(Dense(Element(Inf))))
+    max_iter: Scalar(0)
+    t: Scalar(0)
+    """
+
+
+@pytest.mark.parametrize("optimize", ("", "all"))
+def test_executor_runs_bellman_ford_on_a_batch_of_graphs(use_interpreter, optimize):
+    rng = np.random.default_rng(0)
+    weights = np.where(rng.random((3, 6, 6)) < 0.3, rng.random((3, 6, 6)), INF)
+    # The reduction overwrites D, so each vertex keeps its distance through
+    # a zero weight edge to itself.
+    weights[:, np.arange(6), np.arange(6)] = 0.0
+    initial = np.full((3, 6), INF)
+    initial[:, 0] = 0.0
+    executor = GlamExecutor(
+        BATCHED_BELLMAN_FORD, optimize=optimize, use_interpreter=use_interpreter
+    )
+    result = executor(
+        {
+            "W": [fiber_ftype(("Dense",) * 3, INF).from_numpy(weights)],
+            "D0": [fiber_ftype(("Dense",) * 2, INF).from_numpy(initial)],
+            "max_iter": [scalar(6)],
+        }
+    )
+    expected = initial.copy()
+    for _ in range(6):
+        expected = (expected[:, :, None] + weights).min(axis=1)
+    np.testing.assert_array_equal(_from_julia(result), expected)

@@ -321,6 +321,41 @@ def test_active_set_masks_matrix_operands():
     )
 
 
+def test_active_set_of_a_cube_is_dense_but_for_its_last_level():
+    _, rewritten, formats = _active_set(
+        """
+        function f(C, iters)
+            X = Tensor(size(C, 0), size(C, 1), size(C, 2))
+            Z = Tensor(size(C, 0))
+            X[b, i, j] = C[b, i, j]
+            t[] = 0
+            while t[] < iters[]
+                Z[b] += X[b, i, j] * C[b, i, j]
+                X[b, i, j] = min(X[b, i, j], 1.0)
+                t[] = t[] + 1
+            end
+            return Z
+        end
+
+        C: Tensor(Dense(Dense(Dense(Element(0.0)))))
+        X: Tensor(Dense(Dense(Dense(Element(0.0)))))
+        Z: Tensor(Dense(Element(0.0)))
+        iters: Scalar(0)
+        t: Scalar(0)
+        """
+    )
+    peeled, _ = _peeled(rewritten.body.bodies)
+    (active,) = [
+        statement.tns
+        for statement in peeled
+        if isinstance(statement, Allocation)
+        and statement.tns.name.startswith("#active#")
+    ]
+    assert formats[active] == fiber_ftype(
+        ("Dense", "Dense", "SparseByteMap"), np.False_
+    )
+
+
 def test_active_set_creates_aliases_above_the_statements_writing_them():
     _, rewritten, _ = _active_set(BELLMAN_FORD, hoist=False)
     _, loop = _peeled(rewritten.body.bodies)

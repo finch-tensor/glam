@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 from finch.algebra import TensorFType
@@ -70,17 +70,30 @@ class GlamJuliaModule:
         shape = tuple(int(dim) for dim in reversed(jl.size(raw)))
         return JuliaOwnedTensor(ftype, shape, self.keep, raw, False)
 
-    def __call__(self, *args, transposes: Mapping[Alias, Any] | None = None):
-        """Run the driver on args. transposes holds the transposes provided
-        for the matrix arguments, which a transpose of them returns."""
+    def __call__(
+        self,
+        *args,
+        transposes: Sequence[tuple[Any, tuple[int, ...], Any]] = (),
+    ):
+        """Run the driver on args. transposes holds the (source, perm, target)
+        triples of the transposes provided, which a transpose of source by
+        perm returns."""
         jl_args = [tensor_to_jl(arg) for arg in args]
-        # The matrices are passed as the very Julia objects the driver gets,
-        # since the transposes are looked up by identity.
-        bound = dict(zip(self.args, jl_args, strict=True))
-        provided = (transposes or {}).items()
-        jl_matrices = jl.Vector[jl.Any]([bound[alias] for alias, _ in provided])
-        jl_transposes = jl.Vector[jl.Any]([tensor_to_jl(tns) for _, tns in provided])
-        raws = self.module.glam_call(jl_matrices, jl_transposes, *jl_args)
+        # Each tensor is passed as one Julia object, the one the driver gets
+        # for an argument, since the transposes are looked up by identity.
+        jl_tensors = {id(arg): jl_arg for arg, jl_arg in zip(args, jl_args)}
+        for _, _, target in transposes:
+            if id(target) not in jl_tensors:
+                jl_tensors[id(target)] = tensor_to_jl(target)
+        sources = [jl_tensors[id(source)] for source, _, _ in transposes]
+        targets = [jl_tensors[id(target)] for _, _, target in transposes]
+        perms = [jl.Vector[jl.Int]([*perm]) for _, perm, _ in transposes]
+        raws = self.module.glam_call(
+            jl.Vector[jl.Any](sources),
+            jl.Vector[jl.Any](perms),
+            jl.Vector[jl.Any](targets),
+            *jl_args,
+        )
         values = tuple(
             self._wrap_result(ftype, raw)
             for ftype, raw in zip(self.return_ftypes, raws, strict=True)

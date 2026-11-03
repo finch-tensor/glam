@@ -31,7 +31,7 @@ t: Scalar(0)
 
 ### Formats
 
-GLAM supports scalars, 1D and 2D tensors. Every argument, every tensor the function creates, and every scalar it defines has one format.
+GLAM supports scalars and tensors of any number of dimensions. Every argument, every tensor the function creates, and every scalar it defines has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`) around an `Element` level holding the fill. The arguments a function is called with must
 have their declared formats.
 
@@ -99,13 +99,16 @@ Expressions may call two kinds of functions.
    computed outside of Finch kernels. Each is a statement of its own.
 
    ```
-   G_T = transpose(G)       # G is Dense(SparseList), and G_T has its format
+   P = transpose(X, 2, 0, 1)  # axis d of P is axis perm[d] of X, and P has its format
+   G_T = transpose(G)       # the axes of G reversed, here transpose(G, 1, 0)
    d = out_degree(G)        # G is Dense(SparseList), and d is Tensor(Dense(Element(0)))
    c = stored(X)            # the entries X stores, and c is Scalar(0)
    ```
 
-   `transpose` returns the transpose the caller provided for `G`, if any,
-   instead of computing it (see [Running programs](#running-programs)).
+   `transpose(X, perm...)` is `P[i_perm[0], ..., i_perm[n-1]] = X[i_0, ..., i_n-1]`
+   for any tensor of two or more dimensions. It returns the transpose the
+   caller provided for `X` by `perm`, if any, and otherwise copies `X` in a
+   Finch kernel (see [Running programs](#running-programs)).
    `stored` counts the entries of the innermost level of `X`: all of them for
    a dense level, and the occupied ones for a sparse level.
 
@@ -171,15 +174,18 @@ from glam.executor import GlamExecutor
 from glam.ir.formats import scalar
 
 executor = GlamExecutor(bfs_prgm, optimize="all", use_interpreter=False)
-levels = executor({"G": [G, G_T], "source": [scalar(0)]})
+levels = executor({"G": [G, (G_T, (1, 0))], "source": [scalar(0)]})
 ```
 
-- A scalar or vector argument takes one tensor, such as `[scalar(0)]`.
-- A matrix argument takes the matrix, `[G]`, or the matrix and its transpose,
-  `[G, G_T]`. The transpose must have the reversed shape and the format of the
-  matrix. A `transpose(G)` in the program then returns `G_T` instead of
-  computing it, and `transpose(G_T)` returns `G`. Provided transposes belong
-  to the caller and are never reused for other tensors.
+- A scalar argument takes one tensor, such as `[scalar(0)]`.
+- A tensor argument takes the tensor, `[X]`, followed by any number of its
+  transposes as `(tensor, perm)` pairs, such as `[G, (G_T, (1, 0))]` or
+  `[X, (P, (2, 0, 1)), (Q, (1, 0, 2))]`. Each must have the shape of `X` with
+  its axes permuted by `perm` and the format of `X`. A `transpose(X, perm...)`
+  in the program then returns the provided tensor instead of copying `X`, and
+  a transpose of a provided tensor returns `X` or another provided tensor when
+  the perms compose to it, such as `transpose(G_T)` returning `G`. Provided
+  transposes belong to the caller and are never reused for other tensors.
 - Every argument must be given, and nothing else. A scalar must have its
   declared format, such as `scalar(0)` for `Scalar(0)`.
 

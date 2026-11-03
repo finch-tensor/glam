@@ -597,8 +597,6 @@ def test_parser_rejects_invalid_creations(statements, formats):
         "E: Tensor(Dense(0.0))",
         "E: Tensor(Element(Dense(Element(0.0))))",
         "E: Tensor(Sparse(Pattern(false)))",
-        # Only scalars, vectors and matrices are supported.
-        "E: Tensor(Dense(Dense(Dense(Element(0.0)))))",
     ],
 )
 def test_parser_rejects_invalid_declarations(declarations):
@@ -749,8 +747,34 @@ def test_parser_reads_custom_constructors():
     )
 
     transpose, out_degree, _ = function.body.bodies
-    assert transpose == CustomConstructor(Alias("G_T"), Literal("transpose"), (Alias("G"),))
+    assert transpose == CustomConstructor(
+        Alias("G_T"), Literal("transpose"), (Alias("G"), Literal(1), Literal(0))
+    )
     assert out_degree == CustomConstructor(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+
+
+def test_parser_reads_transposes_of_tensors_by_their_axes():
+    function, _ = GlamParser().parse_glam(
+        """
+        function f(X)
+            P = transpose(X, 2, 0, 1)
+            Q = transpose(X)
+            return P
+        end
+
+        X: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+        P: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+        Q: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+        """
+    )
+
+    P, Q, _ = function.body.bodies
+    axes = (Literal(2), Literal(0), Literal(1))
+    assert P == CustomConstructor(Alias("P"), Literal("transpose"), (Alias("X"), *axes))
+    reversed_axes = (Literal(2), Literal(1), Literal(0))
+    assert Q == CustomConstructor(
+        Alias("Q"), Literal("transpose"), (Alias("X"), *reversed_axes)
+    )
 
 
 def test_parser_reads_diagonal_of_a_scalar_expression():
@@ -778,6 +802,11 @@ def test_parser_reads_diagonal_of_a_scalar_expression():
         ("G_T = transpose(H)", "Undefined variable H"),
         ("T = transpose(G)", "T has no format"),
         ("G = transpose(G_T)", "Cannot recreate argument G"),
+        ("G_T = transpose(G, 0, 1)", "permutation"),
+        ("G_T = transpose(G, 1, 1)", "permutation"),
+        ("G_T = transpose(G, 1, 0, 2)", "permutation"),
+        ("G_T = transpose(G, 1, 0.0)", "integer literals"),
+        ("G_T = out_degree(G, 1)", "takes one argument"),
     ],
 )
 def test_parser_rejects_invalid_custom_constructors(call, match):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +25,7 @@ from ..ir.assembly_nodes import (
     While,
 )
 from ..ir.core_nodes import Alias, Index, Literal
+from ..ir.formats import scalar
 
 
 @dataclass
@@ -44,8 +45,10 @@ class GlamInterpreter:
         # The runtime initialized tensors are released to.
         self.runtime = runtime
         # The transposes provided for the current call, keyed by the id of
-        # their matrix, and the matrices keyed by the id of their transpose.
-        self.transposes: dict[int, Tensor] = {}
+        # the tensor they transpose and the perm of its axes, and the tensors
+        # they hold, which keep their ids from being reused.
+        self.transposes: dict[tuple[int, tuple[int, ...]], Tensor] = {}
+        self.provided: dict[int, Tensor] = {}
 
     @staticmethod
     def _value(scalar: Scalar, bindings: dict[Alias, Tensor]) -> Any:
@@ -68,13 +71,16 @@ class GlamInterpreter:
     def _custom_constructor(
         self, node: CustomConstructor, bindings: dict[Alias, Tensor]
     ) -> None:
+        if node.name == "glam_has_transpose":
+            (source,) = node.args
+            found = (id(bindings[source]), node.perm) in self.transposes
+            bindings[node.tns] = scalar(found, False)
+            return
         if node.name == "glam_transpose":
             (source,) = node.args
-            provided = self.transposes.get(id(bindings[source]))
-            if provided is not None:
-                # The caller owns it, so it is bound as is and never released.
-                bindings[node.tns] = provided
-                return
+            # The caller owns it, so it is bound as is and never released.
+            bindings[node.tns] = self.transposes[id(bindings[source]), node.perm]
+            return
         args = [tensor_to_jl(bindings[arg]) for arg in node.args]
         raw = call_custom_kernel(node.name, *args)
         # Python modes count from the last Julia axis.
@@ -135,7 +141,22 @@ class GlamInterpreter:
                 bound[dst], bound[src] = bound[src], bound[dst]
                 bindings[src] = bound[src]
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
+        for alias, result in zip(compiled.produced, results, strict=True):
+            if id(bindings.get(alias)) in self.provided:
+                self._follow(bindings[alias], result)
         bindings.update(zip(compiled.produced, results, strict=True))
+
+    def _follow(self, old: Tensor, new: Tensor) -> None:
+        """Make the transposes provided for or by old, which a kernel returned
+        as new, those of new. A Julia kernel returns the tensors it is passed,
+        which keep their identity, but here each result is a new wrapper."""
+        self.transposes = {
+            (id(new) if source == id(old) else source, perm): (
+                new if target is old else target
+            )
+            for (source, perm), target in self.transposes.items()
+        }
+        self.provided[id(new)] = new
 
     def _evaluate(
         self, node: AssemblyNode, bindings: dict[Alias, Tensor]
@@ -203,15 +224,20 @@ class GlamInterpreter:
         self,
         function: Function,
         *args: Any,
-        transposes: Mapping[Alias, Tensor] | None = None,
+        transposes: Sequence[tuple[Tensor, tuple[int, ...], Tensor]] = (),
     ):
-        """Run function on args. transposes holds the transposes provided for
-        the matrix arguments, which a transpose of them returns."""
+        """Run function on args. transposes holds the (source, perm, target)
+        triples of the transposes provided, which a transpose of source by
+        perm returns."""
         bindings = dict(zip(function.args, args, strict=True))
-        self.transposes = {}
-        for alias, transpose in (transposes or {}).items():
-            self.transposes[id(bindings[alias])] = transpose
-            self.transposes[id(transpose)] = bindings[alias]
+        self.transposes = {
+            (id(source), tuple(perm)): target for source, perm, target in transposes
+        }
+        self.provided = {
+            id(tensor): tensor
+            for source, _, target in transposes
+            for tensor in (source, target)
+        }
         result = self._evaluate(function, bindings)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")
