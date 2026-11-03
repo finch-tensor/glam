@@ -27,26 +27,32 @@ its active set is created. The active sets are created in B1 rather than in
 B2, since their extents must be scalars for them to live across iterations.
 
 Then in block B2 we actually introduce active sets. Each X has a sparse
-active set, which only stores the entries of X which changed:
-    active[idxs] = where(X_prev[idxs] != X[idxs], val2, val1)
-    X_prev[idxs] = where(active[idxs] != val1, X[idxs], X_prev[idxs])
+boolean active set, which only stores the entries of X which changed:
+    active[idxs] = X_prev[idxs] != X[idxs]
+    X_prev[idxs] = where(active[idxs], X[idxs], X_prev[idxs])
 
 The copy is a masked write, so it only visits the entries active stores.
 
 The update then runs on the outputs the active sets reach, which a sparse
-active result marks:
-    active_result[out] f= g(args with each X replaced by its active set)
-    A_new[out] f= g(where(active_result[out] != val1, val2, val1), args...)
-    A_merged[out] = where(active_result[out] != val1, A_new[out], A[out])
-after which A[out] = A_merged[out].
+boolean active result marks. Every loop-invariant argument L is a tensor
+whose fill annihilates g, else the statement is left as is, so an output is
+reached when any X changes at an entry it reduces over where every L stores
+an entry, which a mask L_nonfill[idxs] = L[idxs] != val1 marks:
+    active_result[out] or= (active_X or active_Y ...) and L_nonfill ...
+    A_new[out] f= g(where(active_result[out], val2, val1), args...)
+    A_merged[out] = where(active_result[out], A_new[out], A[out])
+after which A[out] = A_merged[out]. LoopInvariantCodeMotion moves the masks
+out of the loop.
 
-When the statement has a single loop-dependent argument X which
-FixpointAnalysisPass finds only moves in the direction of f, as in
-fixpoint computations, a changed entry of X replaces its last contribution
-to A, so the update skips the active result and folds the contributions
-of the changed entries, which its active set marks, into A instead:
-    A_new[out] f= g(where(active[idxs] != val1, val2, val1), args...)
-    A_merged[out] = f(A[out], A_new[out])
+When the statement has a single loop-dependent argument X and
+IdentifyMonotonicSemiringEinsumExpr finds that its result is only folded
+into an accumulator, as in fixpoint computations, the accumulator already
+holds the contributions of the unchanged entries of X. The active set then
+holds the changed entries of X themselves, and val1 elsewhere, and the
+update skips the active result and reads it in place of X:
+    active[idxs] = where(X_prev[idxs] != X[idxs], X[idxs], val1)
+    X_prev[idxs] = where(active[idxs] != val1, X[idxs], X_prev[idxs])
+    A[out] f= g(active[idxs], other args...)
 
 A copy Y[idxs] = X[idxs] earlier in the loop body which
 ReusableCopiesAnalysisPass finds reusable by the statement is dropped, and
@@ -60,6 +66,7 @@ of the loop.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -85,7 +92,9 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import fiber_ftype, level_names, with_fill
 from ...ir.semirings import SEMIRINGS
-from ..core_analyze.fixpoint_analysis import FixpointAnalysisPass
+from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
+    IdentifyMonotonicSemiringEinsumExpr,
+)
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
@@ -113,9 +122,10 @@ class MarkedStatement:
     val1: Any
     val2: Any
     dependent_args: list[LoopDependentArg]
-    # Whether the update folds the changed entries of its single
-    # argument into the last value of the statement.
-    relaxed: bool
+    # Whether the result of the statement is only folded into an
+    # accumulator, so the update reads only the changed entries of its
+    # single argument.
+    fixpoint_fold: bool
 
 
 def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
@@ -154,13 +164,34 @@ def _call(op: Any, *args: Expression) -> Call:
     return Call(Literal(op), args)
 
 
+def _chain(op: Any, args: list[Expression]) -> Expression:
+    """The binary op applied left to right over args."""
+    result = args[0]
+    for arg in args[1:]:
+        result = _call(op, result, arg)
+    return result
+
+
+def _restricts(arg: Expression, val1: Any, formats: Mapping[Alias, Any]) -> bool:
+    """Whether arg is a tensor access whose fill annihilates g, so the
+    entries it does not store contribute nothing."""
+    if not isinstance(arg, Access):
+        return False
+    fmt = formats[arg.tns]
+    return (
+        fmt.ndim > 0
+        and len(set(arg.idxs)) == len(arg.idxs)
+        and fmt.fill_value.value == val1
+    )
+
+
 class ActiveSetPass(Pass[Function]):
     """Pass that masks semiring Einsums in loops with active sets."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
         self.reusable = context.get_result(ReusableCopiesAnalysisPass)
-        self.fixpoint = context.get_result(FixpointAnalysisPass)
+        self.fixpoint = context.get_result(IdentifyMonotonicSemiringEinsumExpr)
         self.formats = context.formats
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
@@ -190,7 +221,8 @@ class ActiveSetPass(Pass[Function]):
                         statement,
                         self.loop_dependence,
                         self.reusable.get(id(statement), {}),
-                        self.fixpoint.get(id(statement), set()),
+                        id(statement) in self.fixpoint,
+                        self.formats,
                     )
                     if marked is not None:
                         self.marked[id(statement)] = marked
@@ -205,12 +237,14 @@ class ActiveSetPass(Pass[Function]):
         statement: Einsum,
         loop_dependence: LoopDependenceInfo,
         reusable: dict[Alias, Einsum],
-        fixpoint: set[Alias],
+        fixpoint: bool,
+        formats: Mapping[Alias, Any],
     ) -> MarkedStatement | None:
         """Return how to mask statement, or None if it is left unchanged.
         reusable holds the copies statement may reuse, by the alias each
-        copies, and fixpoint the arguments which only move in the direction
-        of its reduction."""
+        copies, and fixpoint whether its result is only folded into an
+        accumulator. Outside the fast path, every loop-invariant argument must
+        be a tensor whose fill annihilates g."""
         if statement.is_inplace or not isinstance(statement.arg, Call):
             return None
         semiring = SEMIRINGS.get((statement.op.val, statement.arg.op.val))
@@ -231,8 +265,19 @@ class ActiveSetPass(Pass[Function]):
         ]
         if not dependent_args:
             return None
-        relaxed = len(dependent_args) == 1 and dependent_args[0].access.tns in fixpoint
-        return MarkedStatement(*semiring, dependent_args, relaxed)
+        fixpoint_fold = len(dependent_args) == 1 and fixpoint
+        val1, val2 = semiring
+        dependent = {arg.position for arg in dependent_args}
+        invariant = [
+            arg
+            for position, arg in enumerate(statement.arg.args)
+            if position not in dependent
+        ]
+        if not fixpoint_fold and not all(
+            _restricts(arg, val1, formats) for arg in invariant
+        ):
+            return None
+        return MarkedStatement(val1, val2, dependent_args, fixpoint_fold)
 
     def _rewrite(self, bodies: tuple[Node, ...], peeled: bool = False) -> tuple[Node, ...]:
         """Rewrite bodies, copying operands in a peeled iteration and masking otherwise."""
@@ -316,7 +361,8 @@ class ActiveSetPass(Pass[Function]):
         so its extents are scalars, which the lowering of a creation it keeps
         takes."""
         source = arg.access.tns
-        self._create(arg.active, source, marked.val1, ACTIVE_SET_LEVELS)
+        fill = marked.val1 if marked.fixpoint_fold else False
+        self._create(arg.active, source, fill, ACTIVE_SET_LEVELS)
         statements: list[Node] = []
         extents: list[Access] = []
         for k in range(self.formats[source].ndim):
@@ -331,12 +377,18 @@ class ActiveSetPass(Pass[Function]):
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> tuple[Einsum, Einsum]:
         """Write the active set of arg, and copy the entries it marks to the
-        prev alias of arg."""
+        prev alias of arg. On the fast path the active set holds the changed
+        entries of arg, and otherwise whether they changed."""
         idxs = arg.access.idxs
         overwrite = Literal(ffuncs.overwrite)
+        val1 = Literal(marked.val1)
         changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
-        mask = _call(ffuncs.where, changed, Literal(marked.val2), Literal(marked.val1))
-        is_active = _call(ffuncs.ne, Access(arg.active, idxs), Literal(marked.val1))
+        if marked.fixpoint_fold:
+            mask: Expression = _call(ffuncs.where, changed, arg.access, val1)
+            is_active: Expression = _call(ffuncs.ne, Access(arg.active, idxs), val1)
+        else:
+            mask = changed
+            is_active = Access(arg.active, idxs)
         masked_copy = _call(ffuncs.where, is_active, arg.access, Access(arg.prev, idxs))
         return (
             Einsum(overwrite, arg.active, idxs, mask),
@@ -349,78 +401,98 @@ class ActiveSetPass(Pass[Function]):
         statements: list[Node] = []
         for arg in marked.dependent_args:
             statements.extend(self._write_active_set(arg, marked))
+        # The fold of the result into its accumulator follows the statement,
+        # so the update needs no active result nor merge.
+        if marked.fixpoint_fold:
+            statements.append(self._masked_input_update(statement, marked))
+            return statements
 
         new = Alias(gensym(f"{statement.tns.name}_new"))
         merged = Alias(gensym(f"{statement.tns.name}_merged"))
         statements.extend(self._create(new, statement.tns))
         # The merge reads A, so it writes a fresh alias which is copied back.
         statements.extend(self._create(merged, statement.tns))
-        # A relaxed update reads no active result.
-        if marked.relaxed:
-            statements.extend(self._relaxed_update(statement, marked, new, merged))
-        else:
-            result = Alias(gensym("active_result"))
-            statements.extend(
-                self._create(result, statement.tns, levels=ACTIVE_SET_LEVELS)
-            )
-            statements.extend(
-                self._masked_update(statement, marked, result, new, merged)
-            )
+        nonfill_statements, nonfill = self._nonfill_masks(statement, marked)
+        statements.extend(nonfill_statements)
+        result = Alias(gensym("active_result"))
+        statements.extend(
+            self._create(result, statement.tns, False, ACTIVE_SET_LEVELS)
+        )
+        statements.extend(
+            self._masked_update(statement, marked, result, nonfill, new, merged)
+        )
         out = statement.idxs
         statements.append(
             Einsum(Literal(ffuncs.overwrite), statement.tns, out, Access(merged, out))
         )
         return statements
 
-    def _relaxed_update(
-        self,
-        statement: Einsum,
-        marked: MarkedStatement,
-        new: Alias,
-        merged: Alias,
-    ) -> tuple[Node, ...]:
-        """Compute the contributions of the entries of the single argument of
-        statement which its active set marks, and fold them into its last
-        value."""
+    def _masked_input_update(
+        self, statement: Einsum, marked: MarkedStatement
+    ) -> Einsum:
+        """The statement with its single loop-dependent argument replaced by
+        its active set, which holds its changed entries and val1 elsewhere."""
         call = statement.arg
         assert isinstance(call, Call)
         (arg,) = marked.dependent_args
-        val1, val2 = Literal(marked.val1), Literal(marked.val2)
-        is_changed = _call(ffuncs.ne, Access(arg.active, arg.access.idxs), val1)
-        mask = _call(ffuncs.where, is_changed, val2, val1)
-        out = statement.idxs
-        fold = Call(statement.op, (Access(statement.tns, out), Access(new, out)))
-        return (
-            Einsum(statement.op, new, out, Call(call.op, (mask, *call.args))),
-            Einsum(Literal(ffuncs.overwrite), merged, out, fold),
-        )
+        args = list(call.args)
+        args[arg.position] = Access(arg.active, arg.access.idxs)
+        return replace(statement, arg=Call(call.op, tuple(args)))
+
+    def _nonfill_masks(
+        self, statement: Einsum, marked: MarkedStatement
+    ) -> tuple[list[Node], list[Access]]:
+        """The statements writing the masks of the loop-invariant arguments of
+        statement, which mark the entries they store, and the accesses of the
+        masks."""
+        call = statement.arg
+        assert isinstance(call, Call)
+        dependent = {arg.position for arg in marked.dependent_args}
+        statements: list[Node] = []
+        masks: list[Access] = []
+        for position, arg in enumerate(call.args):
+            if position in dependent:
+                continue
+            assert isinstance(arg, Access)
+            mask = Alias(gensym(f"{arg.tns.name}_nonfill"))
+            statements.extend(self._create(mask, arg.tns, False))
+            is_stored = _call(ffuncs.ne, arg, Literal(marked.val1))
+            statements.append(Einsum(Literal(ffuncs.overwrite), mask, arg.idxs, is_stored))
+            masks.append(Access(mask, arg.idxs))
+        return statements, masks
 
     def _masked_update(
         self,
         statement: Einsum,
         marked: MarkedStatement,
         active_result: Alias,
+        nonfill: list[Access],
         new: Alias,
         merged: Alias,
     ) -> tuple[Node, ...]:
         """Compute the update of statement on the entries the active sets of
-        its arguments mark, which active_result marks."""
+        its arguments reach where the masks nonfill hold, which active_result
+        marks."""
         call = statement.arg
         assert isinstance(call, Call)
         f_op, g_op = statement.op, call.op
         val1, val2 = Literal(marked.val1), Literal(marked.val2)
-        swapped_args = list(call.args)
-        for arg in marked.dependent_args:
-            swapped_args[arg.position] = Access(arg.active, arg.access.idxs)
+        changed = [Access(arg.active, arg.access.idxs) for arg in marked.dependent_args]
+        reached = _chain(ffuncs.logical_and, [_chain(ffuncs.logical_or, changed), *nonfill])
 
         out = statement.idxs
-        is_output_active = _call(ffuncs.ne, Access(active_result, out), val1)
+        mark = Einsum(Literal(ffuncs.logical_or), active_result, out, reached)
+        # Without reduced indices the mark would fold into the last active
+        # result, so it overwrites it instead.
+        if mark.is_inplace:
+            mark = replace(mark, op=Literal(ffuncs.overwrite))
+        is_output_active = Access(active_result, out)
         mask = _call(ffuncs.where, is_output_active, val2, val1)
         merge = _call(
             ffuncs.where, is_output_active, Access(new, out), Access(statement.tns, out)
         )
         return (
-            Einsum(f_op, active_result, out, Call(g_op, tuple(swapped_args))),
+            mark,
             Einsum(f_op, new, out, Call(g_op, (mask, *call.args))),
             Einsum(Literal(ffuncs.overwrite), merged, out, merge),
         )

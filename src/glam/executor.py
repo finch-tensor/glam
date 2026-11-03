@@ -29,7 +29,9 @@ from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
-from .passes.core_analyze.fixpoint_analysis import FixpointAnalysisPass
+from .passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
+    IdentifyMonotonicSemiringEinsumExpr,
+)
 from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from .passes.core_optimize.active_set import ActiveSetPass
 from .passes.core_optimize.copy_propagation import CopyPropagation
@@ -132,7 +134,7 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             ReusableCopiesAnalysisPass(),
-            FixpointAnalysisPass(),
+            IdentifyMonotonicSemiringEinsumExpr(),
             ActiveSetPass(),
         ]
     if PUSH_PULL in optimizations:

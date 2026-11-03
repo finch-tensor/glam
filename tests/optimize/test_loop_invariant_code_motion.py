@@ -273,3 +273,37 @@ def test_transpose_whose_alias_the_loop_redefines_stays():
         """
     )
     assert len(_writes(_loop(moved.body.bodies).bodies, G_T)) == 2
+
+
+def test_elementwise_map_of_invariants_moves_out_of_the_loop():
+    _, moved = _move(
+        """
+        t[] = 0
+        while t[] < n[]
+            G_T = Tensor(size(G, 0), size(G, 1))
+            G_T[i, j] = G[i, j] != 0.0
+            X = Tensor(size(G, 0))
+            X[j] += A[i] * G_T[i, j]
+            t[] = t[] + 1
+        end
+        """
+    )
+    bodies = moved.body.bodies
+    assert len(_writes(bodies, G_T)) == 1
+    assert not _writes(_loop(bodies).bodies, G_T)
+
+
+def test_elementwise_map_of_what_the_loop_defines_stays():
+    _, moved = _move(
+        """
+        Y = Tensor(size(A, 0))
+        t[] = 0
+        while t[] < n[]
+            X = Tensor(size(A, 0))
+            X[i] = Y[i] != 0.0
+            Y[i] += X[i]
+            t[] = t[] + 1
+        end
+        """
+    )
+    assert _writes(_loop(moved.body.bodies).bodies, X)
