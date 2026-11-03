@@ -102,6 +102,26 @@ def nested_statements(bodies: tuple[Node, ...]) -> list[Node]:
     return statements
 
 
+def clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
+    """Return new statements equal to bodies, so no statement appears twice."""
+    statements: list[Node] = []
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                statements.append(replace(statement, bodies=clone(loop_bodies)))
+            case IfElse(_, if_bodies, else_bodies):
+                statements.append(
+                    replace(
+                        statement,
+                        if_bodies=clone(if_bodies),
+                        else_bodies=clone(else_bodies),
+                    )
+                )
+            case _:
+                statements.append(replace(statement))
+    return tuple(statements)
+
+
 def expression_accesses(expression: Expression) -> list[Access]:
     """The accesses of expression, in order of appearance."""
     match expression:
@@ -222,6 +242,25 @@ def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
     return Allocation(
         tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
     )
+
+
+def is_permutation(perm: tuple[int, ...], ndim: int) -> bool:
+    """Whether perm reorders the ndim axes of a tensor, other than leaving
+    them in place."""
+    return sorted(perm) == list(range(ndim)) and perm != tuple(range(ndim))
+
+
+def make_transpose(tns: Alias, source: Alias, perm: tuple[int, ...]) -> CustomConstructor:
+    """tns = transpose(source, perm), where axis d of tns is axis perm[d] of
+    source."""
+    return CustomConstructor(
+        tns, Literal("transpose"), (source, *(Literal(axis) for axis in perm))
+    )
+
+
+def transpose_perm(call: CustomConstructor) -> tuple[int, ...]:
+    """The perm of the transpose or has_transpose call."""
+    return tuple(arg.val for arg in call.args[1:])
 
 
 def is_dense_sparse_list(fmt: TensorFType) -> bool:

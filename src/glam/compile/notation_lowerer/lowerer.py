@@ -30,7 +30,7 @@ from ...ir.core_nodes import (
     IndexAssign,
     Literal,
 )
-from ...ir.formats import with_fill
+from ...ir.formats import byte_map_levels, fiber_ftype, level_names, with_fill
 from ...ir.operators import argmin, index_of
 from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_masks import MASKS
@@ -78,6 +78,23 @@ def _is_sparse(tns_type: TensorFType) -> bool:
     while isinstance(lvl, DenseLevelFType):
         lvl = lvl.lvl_t
     return not isinstance(lvl, ElementLevelFType)
+
+
+def _needs_staging(statement: Einsum, tns_type: TensorFType) -> bool:
+    """Whether statement declares its tensor, of format tns_type, and writes
+    it against its storage order, which a SparseList level cannot take."""
+    order = statement.get_metadata(LOOP_ORDER)
+    if (
+        order is None
+        or statement.is_inplace
+        or statement.is_tensor_value_init
+        or masked_write(statement) is not None
+        or not isinstance(tns_type, FiberTensorFType)
+        or "SparseList" not in level_names(tns_type)
+    ):
+        return False
+    positions = [order.index(idx) for idx in statement.idxs]
+    return positions != sorted(positions)
 
 
 def _sets_fill(statement: Einsum, tns_type: TensorFType) -> bool:
@@ -129,10 +146,13 @@ class NotationLowerer:
         self.modes: dict[Alias, ntn.AccessMode] = {}
         # The short-circuit scalar each statement reduces through, by id.
         self.scalars: dict[int, Alias] = {}
-        # The temp each argmin statement reduces into, by id, and the tensor
-        # each temp is written into.
+        # The temp each argmin statement reduces into, by id.
         self.argmin_temps: dict[int, Alias] = {}
-        self.argmin_outputs: dict[Alias, Alias] = {}
+        # The temp each statement writing against the storage order of its
+        # tensor writes instead, by id.
+        self.staged_temps: dict[int, Alias] = {}
+        # The tensor each argmin or staged temp is copied into.
+        self.temp_outputs: dict[Alias, Alias] = {}
 
     def _freeze(self, alias: Alias) -> tuple[ntn.NotationStatement, ...]:
         match self.modes[alias]:
@@ -398,20 +418,42 @@ class NotationLowerer:
             # A masked write reads its alias only at the entries it skips,
             # which keep their values, so the alias is not read.
             reads = tuple(read for read in reads if read != alias)
+        # A statement writing against the storage order of its tensor writes
+        # a temp, which takes writes in any order, and the temp is copied
+        # into its tensor in storage order.
+        temp = self.staged_temps.get(id(statement))
         if statement.is_inplace or written is not None:
             prepare = self._thaw(alias, op)
         elif init is not None:
-            prepare = self._declare(alias, ntn.Literal(init), op)
+            prepare = self._declare(
+                alias if temp is None else temp, ntn.Literal(init), op
+            )
         else:
             fill = self.ftypes[alias].fill_value
             if not is_dynamic(fill):
                 fill = fill.value
-            prepare = self._declare(alias, ntn.Literal(fill), op)
+            prepare = self._declare(
+                alias if temp is None else temp, ntn.Literal(fill), op
+            )
         freezes = tuple(stmt for read in reads for stmt in self._freeze(read))
         if _sets_fill(statement, self.ftypes[alias]):
             # Declaring the tensor already sets every entry to its fill.
             return (*freezes, *prepare)
-        return (*freezes, *prepare, self._loop_nest(statement, written, op, init))
+        if temp is None:
+            return (*freezes, *prepare, self._loop_nest(statement, written, op, init))
+        copy = Einsum(
+            Literal(ffuncs.overwrite),
+            alias,
+            statement.idxs,
+            Access(temp, statement.idxs),
+            metadata=((LOOP_ORDER, statement.idxs),),
+        )
+        return (
+            *freezes,
+            *prepare,
+            self._loop_nest(statement, None, op, init, temp),
+            *self._lower_statement(copy, None),
+        )
 
     def lower_block(
         self,
@@ -427,13 +469,25 @@ class NotationLowerer:
         self.modes = {}
         self.scalars = {}
         self.argmin_temps = {}
-        self.argmin_outputs = {}
+        self.staged_temps = {}
+        self.temp_outputs = {}
         for statement, init in statements:
             if isinstance(statement, Einsum) and statement.op.val is argmin:
                 temp = Alias(gensym(f"{statement.tns.name}_argmin"))
                 self.ftypes[temp] = self._argmin_ftype(statement)
                 self.argmin_temps[id(statement)] = temp
-                self.argmin_outputs[temp] = statement.tns
+                self.temp_outputs[temp] = statement.tns
+                continue
+            if isinstance(statement, Einsum) and _needs_staging(
+                statement, self.ftypes[statement.tns]
+            ):
+                fmt = self.ftypes[statement.tns]
+                temp = Alias(gensym(f"{statement.tns.name}_staged"))
+                self.ftypes[temp] = fiber_ftype(
+                    byte_map_levels(fmt.ndim), fmt.fill_value.value
+                )
+                self.staged_temps[id(statement)] = temp
+                self.temp_outputs[temp] = statement.tns
                 continue
             order = statement.get_metadata(LOOP_ORDER)
             if order is not None and is_short_circuit_eligible(statement, init, order):
@@ -515,10 +569,11 @@ class NotationLowerer:
             dims = shape_vars(
                 statements, {alias: block_ftypes[alias] for alias in live_args}
             )
-            # Short-circuit scalars and argmin temps are kernel arguments the
-            # block never reads. Argmin temps are shaped like their tensor.
+            # Short-circuit scalars and argmin and staged temps are kernel
+            # arguments the block never reads. The temps are shaped like
+            # their tensor.
             for alias in self.ftypes.keys() - block_ftypes.keys():
-                output = self.argmin_outputs.get(alias)
+                output = self.temp_outputs.get(alias)
                 dims[alias] = () if output is None else dims[output]
             kernels[block.id] = NotationKernel(
                 function,

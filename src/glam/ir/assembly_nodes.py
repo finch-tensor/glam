@@ -85,19 +85,26 @@ class Initialize(AssemblyNode):
 
 # The Julia kernels run outside of Finch kernels.
 CUSTOM_KERNELS = frozenset(
-    {"glam_transpose", "glam_out_degree", "glam_stored", "glam_diagonal"}
+    {
+        "glam_transpose",
+        "glam_has_transpose",
+        "glam_dimension_size",
+        "glam_diagonal",
+    }
 )
 
 
 @dataclass(frozen=True)
 class CustomConstructor(AssemblyNode):
     """Bind tns, of format ftype, to the result of the custom kernel name
-    called on args, which allocates the result."""
+    called on args, which allocates the result. A transpose also takes the
+    perm of its axes, and a stored count the level it counts, if any."""
 
     tns: Alias
     name: str
     args: tuple[Alias, ...]
     ftype: TensorFType
+    perm: tuple[int, ...] = ()
 
     def __post_init__(self):
         if self.name not in CUSTOM_KERNELS:
@@ -265,8 +272,9 @@ class AssemblyPrinterContext:
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
                 return None
-            case CustomConstructor(tns, name, args, _):
-                self.exec(f"{feed}{self(tns)} = {name}({self._names(args)})")
+            case CustomConstructor(tns, name, args, _, perm):
+                perm_str = f", {perm}" if perm else ""
+                self.exec(f"{feed}{self(tns)} = {name}({self._names(args)}{perm_str})")
                 return None
             case Release(tns):
                 self.exec(f"{feed}release({self(tns)})")

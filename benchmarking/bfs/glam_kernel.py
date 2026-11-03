@@ -30,7 +30,7 @@ def bfs_auto_push_pull_given_transpose(G, G_T, n, source=0):
     """Run the push-only program with InsertPushPullTraversal, given G_T, so
     the transpose it takes of G returns G_T."""
     executor = GlamExecutor(bfs_prgm, optimize="all")
-    return executor({"G": [G, G_T], "source": [scalar(source)]})
+    return executor({"G": [G, (G_T, (1, 0))], "source": [scalar(source)]})
 
 
 def load_soc_epinions1():
@@ -164,7 +164,7 @@ def run_benchmark(kernel_dump_dir=None):
             bfs_auto_push_pull_given_transpose,
             bfs_prgm,
             (G, G_T),
-            lambda: {"G": [G, G_T], "source": [scalar(source)]},
+            lambda: {"G": [G, (G_T, (1, 0))], "source": [scalar(source)]},
             "all",
         ),
     ]

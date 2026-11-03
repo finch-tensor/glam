@@ -597,8 +597,6 @@ def test_parser_rejects_invalid_creations(statements, formats):
         "E: Tensor(Dense(0.0))",
         "E: Tensor(Element(Dense(Element(0.0))))",
         "E: Tensor(Sparse(Pattern(false)))",
-        # Only scalars, vectors and matrices are supported.
-        "E: Tensor(Dense(Dense(Dense(Element(0.0)))))",
     ],
 )
 def test_parser_rejects_invalid_declarations(declarations):
@@ -738,19 +736,50 @@ def test_parser_reads_custom_constructors():
         f"""
         function f(G)
             G_T = transpose(G)
-            d = out_degree(G_T)
-            return d
+            c = stored(G_T)
+            r = stored(G_T, 0)
+            return c, r
         end
 
         G: {SPARSE}
         G_T: {SPARSE}
-        d: Tensor(Dense(Element(0)))
+        c: Scalar(0.0)
+        r: Scalar(0.0)
         """
     )
 
-    transpose, out_degree, _ = function.body.bodies
-    assert transpose == CustomConstructor(Alias("G_T"), Literal("transpose"), (Alias("G"),))
-    assert out_degree == CustomConstructor(Alias("d"), Literal("out_degree"), (Alias("G_T"),))
+    transpose, stored, rows, _ = function.body.bodies
+    assert transpose == CustomConstructor(
+        Alias("G_T"), Literal("transpose"), (Alias("G"), Literal(1), Literal(0))
+    )
+    assert stored == CustomConstructor(Alias("c"), Literal("stored"), (Alias("G_T"),))
+    assert rows == CustomConstructor(
+        Alias("r"), Literal("stored"), (Alias("G_T"), Literal(0))
+    )
+
+
+def test_parser_reads_transposes_of_tensors_by_their_axes():
+    function, _ = GlamParser().parse_glam(
+        """
+        function f(X)
+            P = transpose(X, 2, 0, 1)
+            Q = transpose(X)
+            return P
+        end
+
+        X: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+        P: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+        Q: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+        """
+    )
+
+    P, Q, _ = function.body.bodies
+    axes = (Literal(2), Literal(0), Literal(1))
+    assert P == CustomConstructor(Alias("P"), Literal("transpose"), (Alias("X"), *axes))
+    reversed_axes = (Literal(2), Literal(1), Literal(0))
+    assert Q == CustomConstructor(
+        Alias("Q"), Literal("transpose"), (Alias("X"), *reversed_axes)
+    )
 
 
 def test_parser_reads_diagonal_of_a_scalar_expression():
@@ -778,6 +807,13 @@ def test_parser_reads_diagonal_of_a_scalar_expression():
         ("G_T = transpose(H)", "Undefined variable H"),
         ("T = transpose(G)", "T has no format"),
         ("G = transpose(G_T)", "Cannot recreate argument G"),
+        ("G_T = transpose(G, 0, 1)", "permutation"),
+        ("G_T = transpose(G, 1, 1)", "permutation"),
+        ("G_T = transpose(G, 1, 0, 2)", "permutation"),
+        ("G_T = transpose(G, 1, 0.0)", "integer literals"),
+        ("G_T = diagonal(G, 1)", "takes one argument"),
+        ("G_T = stored(G, 0, 1)", "at most one level"),
+        ("G_T = stored(G, 0.0)", "integer literal"),
     ],
 )
 def test_parser_rejects_invalid_custom_constructors(call, match):
@@ -793,3 +829,61 @@ def test_parser_rejects_invalid_custom_constructors(call, match):
             G_T: {SPARSE}
             """
         )
+
+
+SWAPPED = """
+function copy(A)
+    X = Tensor(size(A, 0), size(A, 1))
+    X[i, j] = A[i, j]
+    return X
+end
+"""
+
+DENSE_DENSE = "Tensor(Dense(Dense(Element(0.0))))"
+DENSE_SPARSE_LIST = "Tensor(Dense(SparseList(Element(0.0))))"
+
+
+def test_parser_keeps_every_format_of_a_tensor_declared_with_several():
+    parser = GlamParser()
+    declarations = f"A: {DENSE_DENSE}\nX: {DENSE_SPARSE_LIST} | {DENSE_DENSE}"
+    _, formats = parser.parse_glam(f"{SWAPPED}\n{declarations}")
+
+    # The first format is the format of X, and all of them are alternates.
+    assert level_names(formats[Alias("X")]) == ("Dense", "SparseList")
+    (fmts,) = parser.alternate_formats.values()
+    assert [level_names(fmt) for fmt in fmts] == [
+        ("Dense", "SparseList"),
+        ("Dense", "Dense"),
+    ]
+    assert list(parser.alternate_formats) == [Alias("X")]
+
+
+def test_parser_has_no_alternates_for_tensors_of_one_format():
+    parser = GlamParser()
+    parser.parse_glam(f"{SWAPPED}\nA: {DENSE_DENSE}\nX: {DENSE_DENSE}")
+    assert parser.alternate_formats == {}
+
+
+@pytest.mark.parametrize(
+    ("declaration", "message"),
+    (
+        (f"{DENSE_DENSE} | {DENSE_DENSE}", "lists a format twice"),
+        (f"{DENSE_DENSE} | {VECTOR}", "different dimensions"),
+    ),
+)
+def test_parser_rejects_invalid_alternate_formats(declaration, message):
+    with pytest.raises(SemanticError, match=message):
+        GlamParser().parse_glam(f"{SWAPPED}\nA: {DENSE_DENSE}\nX: {declaration}")
+
+
+def test_parser_rejects_alternate_formats_of_scalars():
+    program = """
+    function f(a)
+        b[] = a[]
+        return b
+    end
+    a: Scalar(0)
+    b: Scalar(0) | Scalar(0.0)
+    """
+    with pytest.raises(SemanticError, match="scalar, so it has one format"):
+        GlamParser().parse_glam(program)

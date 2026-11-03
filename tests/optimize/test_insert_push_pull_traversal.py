@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import finch
 import numpy as np
 import pytest
@@ -27,10 +29,9 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
 from glam.passes.core_optimize.insert_push_pull_traversal import (
-    DEGREE_SUM_FORMAT,
     InsertPushPullTraversal,
-    free_levels,
     einsum_variant_for_order,
+    oriented_perm,
     transpose,
 )
 from glam.passes.core_optimize.loop_ordering import LOOP_ORDER
@@ -66,7 +67,9 @@ fnz_count: Scalar(0)
 """
 
 i, j, k = Index("i"), Index("j"), Index("k")
-G, H, frontier, visited = Alias("G"), Alias("H"), Alias("frontier"), Alias("visited")
+G, H, T = Alias("G"), Alias("H"), Alias("T")
+frontier, visited = Alias("frontier"), Alias("visited")
+unvisited = Alias("unvisited")
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
@@ -149,60 +152,62 @@ def _min(a, b):
     return Call(Literal(ffuncs.min), (a, b))
 
 
-def _pull_cost(bodies):
-    """Pulling visits each j, the fewer of the rows of the transpose of G and
-    the extent of visited, and reduces i for free."""
-    (g_t,) = _defining(bodies, "#G_T")
-    return _min(_sizes(g_t.tns, Literal(0)), _sizes(visited, Literal(0)))
+def _at_least_one(cost):
+    return Call(Literal(ffuncs.max), (cost, Literal(1)))
 
 
-def test_bfs_costs_the_rows_of_g_by_the_out_degrees_of_the_frontier():
-    function, context = _rewritten(bfs_prgm)
+def _transposes(bodies):
+    """The transposes bodies create, in order."""
+    return [
+        body.tns
+        for body in bodies
+        if isinstance(body, CustomConstructor) and body.name == Literal("transpose")
+    ]
+
+
+def _counts(bodies):
+    """The scalar each dimension size of bodies writes, by its tensor and
+    level."""
+    return {
+        (body.args[0], body.args[1].val): Access(body.tns, ())
+        for body in bodies
+        if isinstance(body, CustomConstructor) and body.name == Literal("stored")
+    }
+
+
+def test_bfs_costs_every_level_by_its_tensors():
+    function, _ = _rewritten(bfs_prgm)
     bodies = _loop(function).bodies
-    (frontier_stored,) = _defining(bodies, "#frontier_stored")
-    assert frontier_stored == CustomConstructor(
-        frontier_stored.tns, Literal("stored"), (frontier,)
-    )
-    (degree,) = _defining(bodies, "#G_degree")
-    assert degree == CustomConstructor(degree.tns, Literal("out_degree"), (G,))
-    # The out degrees of the rows of G the frontier visits, as a float.
-    (degree_sum,) = _defining(bodies, "#push_pull_degree_sum")
-    assert context.formats[degree_sum.tns] == DEGREE_SUM_FORMAT
-    assert degree_sum.arg == Call(
-        Literal(ffuncs.where),
-        (
-            Call(Literal(ffuncs.ne), (Access(frontier, (i,)), Literal(False))),
-            Access(degree.tns, (i,)),
-            Literal(0.0),
-        ),
-    )
+    (g_t,) = _transposes(bodies)
+    counts = _counts(bodies)
+    assert set(counts) == {(frontier, 0), (g_t, 1), (G, 1)}
     pull, push = _defining(bodies, "#push_pull_cost")
-    assert pull.arg == _pull_cost(bodies)
-    # Pushing visits the fewer of the frontier and the rows of G, then the
-    # fewer of the out degrees of the frontier per row visited and the
-    # vertices.
-    level_i = _min(Access(frontier_stored.tns, ()), _sizes(G, Literal(0)))
-    per_row = Call(
-        Literal(ffuncs.truediv),
+    # Pulling visits the fewer of the rows of the transpose of G and the
+    # vertices, then the fewer of the frontier and the entries of the
+    # transpose per row.
+    assert pull.arg == Call(
+        Literal(ffuncs.mul),
         (
-            Access(degree_sum.tns, ()),
-            Call(Literal(ffuncs.max), (level_i, Literal(1))),
+            _at_least_one(_min(_sizes(g_t, Literal(0)), _sizes(unvisited, Literal(0)))),
+            _at_least_one(_min(counts[frontier, 0], counts[g_t, 1])),
         ),
     )
+    # Pushing visits the fewer of the frontier and the rows of G, then the
+    # fewer of the entries of G per row and the vertices.
     assert push.arg == Call(
         Literal(ffuncs.mul),
-        (level_i, _min(per_row, _sizes(visited, Literal(0)))),
+        (
+            _at_least_one(_min(counts[frontier, 0], _sizes(G, Literal(0)))),
+            _at_least_one(_min(counts[G, 1], _sizes(unvisited, Literal(0)))),
+        ),
     )
 
 
-def test_rows_no_filter_lets_through_cost_every_stored_entry():
-    # Nothing filters j, so the sparse k of H costs its stored entries per
-    # row in every order which visits j before k.
+def test_only_sparse_levels_are_counted():
     function, _ = _rewritten(_matrix_program("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
-    bodies = _loop(function).bodies
-    (h_stored,) = _defining(bodies, "#H_stored")
-    assert h_stored == CustomConstructor(h_stored.tns, Literal("stored"), (H,))
-    assert _defining(bodies, "#H_degree") == []
+    counts = _counts(_loop(function).bodies)
+    assert (H, 1) in counts
+    assert (H, 0) not in counts
 
 
 def test_bfs_branches_to_the_cheaper_variant():
@@ -227,50 +232,40 @@ def test_dense_filters_cost_their_extent():
     # The dense frontier costs its extent too, without counting its entries.
     function, _ = _rewritten(DENSE_BFS)
     bodies = _loop(function).bodies
-    assert _defining(bodies, "#frontier_stored") == []
-    pull, push = _defining(bodies, "#push_pull_cost")
-    assert pull.arg == _pull_cost(bodies)
-    assert push.arg.args[0] == _min(
-        _sizes(frontier, Literal(0)), _sizes(G, Literal(0))
+    assert (frontier, 0) not in _counts(bodies)
+    _, push = _defining(bodies, "#push_pull_cost")
+    assert push.arg.args[0] == _at_least_one(
+        _min(_sizes(frontier, Literal(0)), _sizes(G, Literal(0)))
     )
 
 
-def test_transpose_of_a_dense_sparse_list_matrix_is_a_custom_kernel():
-    _, context = _rewritten(bfs_prgm)
-    (call,), fresh = transpose(Access(G, (i, j)), context.formats)
+@pytest.mark.parametrize("level", ["SparseList", "Dense"])
+def test_transpose_of_a_matrix_is_a_custom_constructor(level):
+    _, context = _rewritten(DENSE_BFS.replace("Dense(SparseList(", f"Dense({level}("))
+    call, fresh = transpose(G, (1, 0), context.formats)
     assert fresh.name.startswith("#G_T")
     assert context.formats[fresh] == context.formats[G]
-    assert call == CustomConstructor(fresh, Literal("transpose"), (G,))
-
-
-def test_transpose_of_a_dense_matrix_is_a_copy():
-    _, context = _rewritten(DENSE_BFS.replace("Dense(SparseList(", "Dense(Dense("))
-    (*sizes, allocation, copy), fresh = transpose(Access(G, (i, j)), context.formats)
-    assert [size.arg.args[1] for size in sizes] == [Literal(1), Literal(0)]
-    assert allocation == Allocation(fresh, tuple(Access(s.tns, ()) for s in sizes))
-    assert copy == Einsum(Literal(ffuncs.overwrite), fresh, (j, i), Access(G, (i, j)))
-
-
-def test_variant_reads_the_transpose_of_matrices_against_storage_order():
-    G_T, H_T = Alias("G_T"), Alias("H_T")
-    arg = Call(Literal(ffuncs.mul), (Access(G, (i, j)), Access(H, (j, k))))
-    statement = Einsum(Literal(ffuncs.add), Alias("Y"), (i,), arg)
-    variant = einsum_variant_for_order(statement, (j, i, k), {G: G_T, H: H_T})
-    assert variant.arg.args == (Access(G_T, (j, i)), Access(H, (j, k)))
-    assert variant.get_metadata(LOOP_ORDER) == (j, i, k)
+    assert call == CustomConstructor(
+        fresh, Literal("transpose"), (G, Literal(1), Literal(0))
+    )
 
 
 @pytest.mark.parametrize(
-    "order, writes, free",
-    [
-        ((j, i), (j,), {i}),
-        ((i, j), (j,), set()),
-        ((i, k), (), {i, k}),
-        ((j, i, k), (i,), {k}),
-    ],
+    "order, perm",
+    [((i, j, k), (0, 1, 2)), ((k, i, j), (2, 0, 1)), ((j, k, i), (1, 2, 0))],
 )
-def test_reductions_after_the_last_write_are_free(order, writes, free):
-    assert free_levels(order, writes) == free
+def test_oriented_perm_reads_the_axes_in_the_order_visited(order, perm):
+    assert oriented_perm(Access(T, (i, j, k)), order) == perm
+
+
+def test_variant_reads_the_transpose_of_tensors_against_storage_order():
+    G_T, H_T = Alias("G_T"), Alias("H_T")
+    arg = Call(Literal(ffuncs.mul), (Access(G, (i, j)), Access(H, (j, k))))
+    statement = Einsum(Literal(ffuncs.add), Alias("Y"), (i,), arg)
+    transposes = {(G, (1, 0)): G_T, (H, (1, 0)): H_T}
+    variant = einsum_variant_for_order(statement, (j, i, k), transposes)
+    assert variant.arg.args == (Access(G_T, (j, i)), Access(H, (j, k)))
+    assert variant.get_metadata(LOOP_ORDER) == (j, i, k)
 
 
 def test_invariant_matrices_dispatch_to_every_order():
@@ -303,6 +298,50 @@ def test_loop_dependent_matrix_is_visited_in_storage_order():
     ]
 
 
+def _tensor_program(loop_dependent: str = "") -> str:
+    """Y[i] += B[i] * T[i, j, k] * X[k] in a loop of n iterations which then
+    sets B to Y + 1, where T is a 3-D tensor and X an invariant vector."""
+    return f"""
+    function f(T, X, n)
+        B = Tensor(size(T, 0))
+        Y = Tensor(size(T, 0))
+        t[] = 0
+        while t[] < n[]
+            Y[i] += B[i] * T[i, j, k] * X[k]
+            B[i] = Y[i] + 1.0
+            {loop_dependent}
+            t[] = t[] + 1
+        end
+        return B
+    end
+
+    T: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+    B: {VECTOR}
+    X: {VECTOR}
+    Y: {VECTOR}
+    n: Scalar(0)
+    t: Scalar(0)
+    """
+
+
+def test_3d_tensor_is_read_through_a_transpose_per_orientation():
+    function, _ = _rewritten(_tensor_program())
+    bodies = _loop(function).bodies
+    # Every order but the storage order reads T through its own transpose.
+    created = [
+        body
+        for body in bodies
+        if isinstance(body, CustomConstructor) and body.name == Literal("transpose")
+    ]
+    perms = {tuple(axis.val for axis in body.args[1:]) for body in created}
+    assert perms == {(0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)}
+    for variant in _leaves(bodies):
+        order = variant.get_metadata(LOOP_ORDER)
+        (read,) = [a for a in expression_accesses(variant.arg) if len(a.idxs) == 3]
+        assert read.idxs == order
+        assert (read.tns == T) == (order == (i, j, k))
+
+
 def _bfs_graph(n: int = 60):
     rng = np.random.default_rng(0)
     mat = sp.random(n, n, density=0.05, random_state=rng, format="csr")
@@ -327,13 +366,14 @@ def _csr(mat):
 def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
     mat = _bfs_graph()
     executor = GlamExecutor(source, optimize="all", use_interpreter=use_interpreter)
-    # The transpose is moved out of the loop.
-    transposes = [
+    # The transpose is moved out of the loop, where it is looked up or copied.
+    lookups = [
         body
         for body in executor.core_program.body.bodies
-        if isinstance(body, CustomConstructor) and body.tns.name.startswith("#G_T")
+        if isinstance(body, CustomConstructor)
+        and body.name == Literal("has_transpose")
     ]
-    assert len(transposes) == 1
+    assert len(lookups) == 1
 
     result = executor(
         {"G": [finch.FiberTensor.from_scipy_csr(mat)], "source": [scalar(0)]}
@@ -381,4 +421,33 @@ def test_executor_matches_numpy_for_matrix_chains(
         b = b * (g @ (middle @ x)) + 1.0
         if loop_dependent:
             l = l * 0.5
+    np.testing.assert_allclose(finch.to_numpy(result), b)
+
+
+def _dense_dense_sparse_list(arr):
+    """arr as a Dense(Dense(SparseList)) tensor: the CSR matrix of its rows
+    of the last axis, with the dense level of those rows split in two."""
+    n0, n1, _ = arr.shape
+    rows = _csr(arr.reshape(n0 * n1, -1)).lvl
+    dimension = type(rows.dimension)
+    middle = replace(rows, dimension=dimension(n1))
+    return finch.FiberTensor(replace(rows, lvl=middle, dimension=dimension(n0)))
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_matches_numpy_for_3d_tensors(use_interpreter):
+    rng = np.random.default_rng(2)
+    n = 6
+    t = rng.random((n, n, n)) * (rng.random((n, n, n)) < 0.3)
+    x = rng.random(n)
+    executor = GlamExecutor(
+        _tensor_program(), optimize="all", use_interpreter=use_interpreter
+    )
+    result = executor(
+        {"T": [_dense_dense_sparse_list(t)], "X": [finch.asarray(x)], "n": [scalar(3)]}
+    )
+
+    b = np.zeros(n)
+    for _ in range(3):
+        b = b * np.einsum("ijk,k->i", t, x) + 1.0
     np.testing.assert_allclose(finch.to_numpy(result), b)

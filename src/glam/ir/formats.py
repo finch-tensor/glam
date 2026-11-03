@@ -50,6 +50,12 @@ def level_names(fmt: FiberTensorFType) -> tuple[str, ...]:
     return tuple(levels)
 
 
+def byte_map_levels(ndim: int) -> tuple[str, ...]:
+    """The levels of a tensor of ndim dimensions which may be written in any
+    order: Dense levels around an innermost SparseByteMap."""
+    return ("Dense",) * (ndim - 1) + ("SparseByteMap",)
+
+
 def with_fill(fmt: FiberTensorFType, fill: Any) -> FiberTensorFType:
     """fmt with fill held by its Element level, of the element type of fill."""
     return fiber_ftype(level_names(fmt), fill)

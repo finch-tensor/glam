@@ -58,10 +58,11 @@ RESERVED_NAMES = frozenset(
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
-        "finch_size", "glam_transpose", "glam_out_degree", "glam_stored",
-        "glam_stored_positions", "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
+        "finch_size", "glam_transpose", "glam_has_transpose",
+        "glam_dimension_size", "glam_child_positions",
+        "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
-        "glam_compute_transpose", "GLAM_TRANSPOSES",
+        "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
     }
 )  # fmt: skip
 
@@ -286,8 +287,14 @@ class JuliaLowerer:
         return f"{name} = glam_release!({name}, glam_args)"
 
     def custom_constructor(self, node: CustomConstructor) -> str:
-        args = ", ".join(self.get_or_create_julia_name(arg) for arg in node.args)
-        return f"{self.assign(node.tns)} = {node.name}({args})"
+        args = [self.get_or_create_julia_name(arg) for arg in node.args]
+        if node.name == "glam_dimension_size":
+            # A stored count takes the 0-based level it counts, if any.
+            args.extend(map(str, node.perm))
+        elif node.perm:
+            # A transpose takes its perm as a tuple of the 0-based axes.
+            args.append(f"({', '.join(map(str, node.perm))},)")
+        return f"{self.assign(node.tns)} = {node.name}({', '.join(args)})"
 
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
         """Allocate the arguments block overwrites, swap the buffers of
@@ -415,19 +422,19 @@ class JuliaLowerer:
 
     @staticmethod
     def wrapper(name: str) -> str:
-        """The function Python calls, which provides the transposes of
-        matrices to the driver called with args. The cache is emptied first
-        too, in case an earlier call raised."""
+        """The function Python calls, which registers the transposes the
+        caller provided, targets[k] being sources[k] with its axes permuted by
+        perms[k], for the driver called with args. The registry is emptied
+        first too, in case an earlier call raised."""
         return "\n".join(
             [
-                "function glam_call(matrices, transposes, args...)",
+                "function glam_call(sources, perms, targets, args...)",
                 f"{TAB}empty!(GLAM_TRANSPOSES)",
-                f"{TAB}for (A, A_T) in zip(matrices, transposes)",
-                f"{TAB * 2}GLAM_TRANSPOSES[A] = A_T",
-                f"{TAB * 2}GLAM_TRANSPOSES[A_T] = A",
-                f"{TAB}end",
+                f"{TAB}empty!(GLAM_PROVIDED)",
+                f"{TAB}glam_register_transposes!(sources, perms, targets)",
                 f"{TAB}results = {name}(args...)",
                 f"{TAB}empty!(GLAM_TRANSPOSES)",
+                f"{TAB}empty!(GLAM_PROVIDED)",
                 f"{TAB}return results",
                 "end",
             ]

@@ -90,7 +90,7 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
-from ...ir.formats import fiber_ftype, level_names, with_fill
+from ...ir.formats import byte_map_levels, fiber_ftype, with_fill
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
     IdentifyMonotonicSemiringEinsumExpr,
@@ -101,7 +101,7 @@ from ..core_analyze.loop_dependence_analysis import (
 )
 from ..passes import Pass, GlamPassContext
 from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysisPass
-from ..utils import create_like, define_extent
+from ..utils import clone, create_like, define_extent
 
 @dataclass
 class LoopDependentArg:
@@ -126,31 +126,6 @@ class MarkedStatement:
     # accumulator, so the update reads only the changed entries of its
     # single argument.
     fixpoint_fold: bool
-
-
-def _clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
-    """Return new statements equal to bodies, so no statement appears twice."""
-    statements: list[Node] = []
-    for statement in bodies:
-        match statement:
-            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
-                statements.append(replace(statement, bodies=_clone(loop_bodies)))
-            case IfElse(_, if_bodies, else_bodies):
-                statements.append(
-                    replace(
-                        statement,
-                        if_bodies=_clone(if_bodies),
-                        else_bodies=_clone(else_bodies),
-                    )
-                )
-            case _:
-                statements.append(replace(statement))
-    return tuple(statements)
-
-
-# The levels of the active sets of vectors and matrices, which only store the
-# entries that changed.
-ACTIVE_SET_LEVELS = {1: ("SparseByteMap",), 2: ("Dense", "SparseByteMap")}
 
 
 def _prev(arg: Access, reused: Einsum | None) -> Alias:
@@ -292,7 +267,7 @@ class ActiveSetPass(Pass[Function]):
                         # loop which breaks after it, so a break in it leaves the
                         # loop. A fixpoint loop always runs its first iteration,
                         # as its copy does.
-                        peeled_bodies = _clone(self._rewrite(loop_bodies, peeled=True))
+                        peeled_bodies = clone(self._rewrite(loop_bodies, peeled=True))
                         statements.append(
                             replace(statement, bodies=(*peeled_bodies, loop, Break()))
                         )
@@ -338,17 +313,17 @@ class ActiveSetPass(Pass[Function]):
         tns: Alias,
         source: Alias,
         fill: Any = None,
-        levels: dict[int, tuple[str, ...]] | None = None,
+        active: bool = False,
     ) -> tuple[Allocation, ...]:
         """The creation of tns in the format of source, with fill if given.
-        An active result takes the levels of levels for its number of dimensions
-        instead. When source is a scalar, so is tns, which needs no
+        An active set takes byte map levels instead, which only store the
+        entries that changed. When source is a scalar, so is tns, which needs no
         creation."""
         fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
-        if levels is not None:
-            fmt = fiber_ftype(levels.get(fmt.ndim, level_names(fmt)), fmt.fill_value.value)
+        if active and fmt.ndim > 0:
+            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fmt.fill_value.value)
         self.formats[tns] = fmt
         if fmt.ndim == 0:
             return ()
@@ -362,7 +337,7 @@ class ActiveSetPass(Pass[Function]):
         takes."""
         source = arg.access.tns
         fill = marked.val1 if marked.fixpoint_fold else False
-        self._create(arg.active, source, fill, ACTIVE_SET_LEVELS)
+        self._create(arg.active, source, fill, active=True)
         statements: list[Node] = []
         extents: list[Access] = []
         for k in range(self.formats[source].ndim):
@@ -416,7 +391,7 @@ class ActiveSetPass(Pass[Function]):
         statements.extend(nonfill_statements)
         result = Alias(gensym("active_result"))
         statements.extend(
-            self._create(result, statement.tns, False, ACTIVE_SET_LEVELS)
+            self._create(result, statement.tns, False, active=True)
         )
         statements.extend(
             self._masked_update(statement, marked, result, nonfill, new, merged)

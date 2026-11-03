@@ -15,15 +15,15 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 
 MATRIX = "Tensor(Dense(SparseList(Element(Inf))))"
 VECTOR = "Tensor(Dense(Element(Inf)))"
-DEGREES = "Tensor(Dense(Element(0)))"
+COUNT = "Scalar(0.0)"
 # The formats of the aliases the statements of a test may create.
 FORMATS = {
     "X": VECTOR,
     "Y": VECTOR,
     "G_T1": MATRIX,
     "G_T2": MATRIX,
-    "d1": DEGREES,
-    "d2": DEGREES,
+    "d1": COUNT,
+    "d2": COUNT,
 }
 PIPELINE = (DuplicateConstructorAnalysisPass(), DuplicateConstructorElimination())
 
@@ -89,20 +89,31 @@ def test_second_transpose_is_removed_and_its_reads_read_the_first():
     assert len(_reads(eliminated, Alias("G_T1"))) == 2
 
 
-def test_duplicate_out_degree_is_removed():
+def test_duplicate_stored_count_is_removed():
     _, eliminated = _eliminate(
         """
-        d1 = out_degree(G)
-        d2 = out_degree(G)
+        d1 = stored(G, 1)
+        d2 = stored(G, 1)
         X = Tensor(size(G, 0))
-        X[i] = A[i] + d1[i]
+        X[i] = A[i] + d1[]
         Y = Tensor(size(G, 0))
-        Y[i] = A[i] + d2[i]
+        Y[i] = A[i] + d2[]
         return X, Y
         """
     )
-    assert _constructors(eliminated, "out_degree") == [Alias("d1")]
+    assert _constructors(eliminated, "stored") == [Alias("d1")]
     assert "d2" not in str(eliminated)
+
+
+def test_stored_counts_of_different_levels_stay():
+    function, eliminated = _eliminate(
+        """
+        d1 = stored(G, 0)
+        d2 = stored(G, 1)
+        return d1, d2
+        """
+    )
+    assert eliminated == function
 
 
 def test_constructor_of_a_redefined_argument_stays():
@@ -170,8 +181,8 @@ def test_constructors_of_different_formats_stay():
 def test_returned_duplicate_stays():
     function, eliminated = _eliminate(
         """
-        d1 = out_degree(G)
-        d2 = out_degree(G)
+        d1 = stored(G)
+        d2 = stored(G)
         return d1, d2
         """
     )
@@ -183,4 +194,3 @@ def test_optimized_bellman_ford_transposes_g_once():
     context = GlamPassContext(function, formats)
     optimized = run_pipeline(CORE_STATIC_WITH_OPT_PIPELINE, function, context)
     assert len(_constructors(optimized, "transpose")) == 1
-    assert len(_constructors(optimized, "out_degree")) == 1
