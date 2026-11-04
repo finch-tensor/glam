@@ -7,11 +7,13 @@ function multi_source_bfs(G, S)
     unvisited = Tensor(size(S, 0), size(G, 0))
     frontier[k, j] = S[k, j]
     level_idx[] = 1
-    fixpoint(level)
+    nonempty[] or= frontier[k, i]
+    while nonempty[]
         level[k, i] = level[k, i] | (frontier[k, i] * level_idx[])
         unvisited[k, i] = level[k, i] == 0
         frontier[k, j] or= frontier[k, i] and G[i, j] and unvisited[k, j]
         level_idx[] = level_idx[] + 1
+        nonempty[] or= frontier[k, i]
     end
     return level
 end
@@ -22,4 +24,5 @@ frontier: Tensor(Dense(SparseByteMap(Element(false)))) | Tensor(Dense(Dense(Elem
 level: Tensor(Dense(Dense(Element(0))))
 unvisited: Tensor(Dense(Dense(Element(false))))
 level_idx: Scalar(0)
+nonempty: Scalar(false)
 """

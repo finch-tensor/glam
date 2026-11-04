@@ -204,8 +204,9 @@ class While(Tree):
 
 @dataclass(eq=True, frozen=True)
 class FixpointLoop(Tree):
-    """Run bodies until an iteration leaves every tensor of tnss unchanged.
-    The bodies run at least once."""
+    """Run bodies until an iteration leaves every tensor it reads before
+    writing, and which it writes, unchanged. tnss name the tensors whose
+    fixpoint is wanted. The bodies run at least once."""
 
     tnss: tuple[Alias, ...]
     bodies: tuple[Node, ...]

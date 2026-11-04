@@ -9,8 +9,10 @@ function bellman_ford(G, source)
     D[i] = Inf
     D[source[]] = 0.0
     t[] = 0
-    fixpoint(D)
+    changed[] = true
+    while changed[]
         D_new[j] min= D[i] + G[i, j]
+        changed[] or= D_new[i] < D[i]
         D[i] = min(D_new[i], D[i])
         t[] = t[] + 1
         # Negative cycle check
@@ -30,6 +32,7 @@ end
 G: Tensor(Dense(SparseList(Element(Inf))))
 source: Scalar(0)
 t: Scalar(0)
+changed: Scalar(false)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
 P: Tensor(Dense(Element(-1)))

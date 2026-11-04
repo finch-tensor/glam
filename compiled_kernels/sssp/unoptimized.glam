@@ -1,0 +1,23 @@
+function sssp(G, source)
+    #init_arg#0[] overwrite= size(G, 0)
+    D = Tensor(#init_arg#0[])
+    D[i] overwrite= inf
+    D[source[]] = 0.0
+    #changed#2[] overwrite= True
+    while #changed#2[]
+        #D_prev#3[i0] overwrite= D[i0]
+        D_new[j] min= add(D[i], G[i, j])
+        D[i] min= D_new[i]
+        #changed#2[] logical_or= ne(D[i0], #D_prev#3[i0])
+    end
+    return ('D',)
+
+end
+
+#D_prev#3: Tensor(Dense(Element(Inf)))
+#changed#2: Scalar(false)
+#init_arg#0: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)
