@@ -1,0 +1,30 @@
+function kcore(G, k)
+    degree[i] add= G[i, j]
+    remaining[i] overwrite= gt(degree[i], 0)
+    frontier[i] overwrite= logical_and(remaining[i], lt(degree[i], k[]))
+    frontier_count[] add= frontier[i]
+    #condition#86[] overwrite= gt(frontier_count[], 0)
+    while #condition#86[]
+        remaining[i] logical_and= logical_not(frontier[i])
+        delta[j] add= logical_and(frontier[i], G[i, j])
+        #degree#79[i] overwrite= where(remaining[i], sub(degree[i], delta[i]), 0)
+        degree[i] overwrite= #degree#79[i]
+        frontier[i] overwrite= logical_and(remaining[i], lt(#degree#79[i], k[]))
+        frontier_count[] add= frontier[i]
+        #condition#86[] overwrite= gt(frontier_count[], 0)
+    end
+    decomp[i] overwrite= where(remaining[i], k[], -1)
+    return ('decomp',)
+
+end
+
+#condition#86: Scalar(false)
+#degree#79: Tensor(Dense(Element(0)))
+G: Tensor(Dense(SparseList(Element(false))))
+decomp: Tensor(SparseList(Element(-1)))
+degree: Tensor(Dense(Element(0)))
+delta: Tensor(Dense(Element(0)))
+frontier: Tensor(SparseByteMap(Element(false)))
+frontier_count: Scalar(0)
+k: Scalar(0)
+remaining: Tensor(Dense(Element(false)))
