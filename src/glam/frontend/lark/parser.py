@@ -12,6 +12,13 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import LEVEL_FTYPES, fiber_ftype
+from ...ir.operators import argmin, first, second, secondi
+from ...passes.core_analyze.liveness_analysis import (
+    get_definitions_in_stmt,
+    get_variables_in_expr,
+    get_variables_in_stmt,
+)
+from ...passes.utils import is_permutation, make_transpose, nested_statements
 from finch.algebra import ffuncs
 from finch.compile import size
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
@@ -31,7 +38,17 @@ call_operators = {
     "equal": ffuncs.equal,
     "where": ffuncs.where,
     "min": ffuncs.min,
+    "max": ffuncs.max,
+    # GraphBLAS multiplies, which only apply where both operands are stored.
+    # LowerStructuralOps rewrites them into where calls.
+    "first": first,
+    "second": second,
+    "secondi": secondi,
 }
+
+# Reductions an op= update may use. argmin= writes the reduced index at
+# which its expression is least.
+update_operators = {**reduction_ops, "argmin": argmin}
 
 # Attribute getters read an attribute of the tensor passed as their first
 # argument, the only place a tensor may appear without being indexed.
@@ -39,9 +56,10 @@ attribute_getters = {
     "size": size,
 }
 
-# Custom kernel getters bind a whole tensor to an attribute of the tensor
-# passed to them, which a custom kernel computes outside of Finch kernels.
-custom_kernel_getters = frozenset({"transpose", "out_degree", "stored"})
+# Custom constructors bind a whole tensor built from the tensor or scalar
+# expression passed to them, which a custom kernel computes outside of Finch
+# kernels. VerifyCustomConstructors checks the argument each one takes.
+custom_constructors = frozenset({"transpose", "stored", "diagonal"})
 
 lark_parser = Lark(
     """
@@ -51,20 +69,23 @@ lark_parser = Lark(
     %import common.NEWLINE
     %ignore " " | NEWLINE
 
+    COMMENT: /#[^\\n]*/
+    %ignore COMMENT
+
     start: "function" FUNC_NAME "(" func_args ")" program END format_decls
 
     // Mechanism Block
     func_args: (TNS ",")* TNS?
     program: statement*
     block: statement*
-    statement: while | if_else | break | continue | return | create | custom_call | index_assign | einsum
+    statement: while | fixpoint | if_else | break | return | create | custom_constructor | index_assign | einsum
     while: WHILE expr block END
+    fixpoint: FIXPOINT "(" (TNS ("," TNS)*)? ")" block END
     if_else: IF expr block (ELSE block)? END
     break: BREAK
-    continue: CONTINUE
-    return: RETURN TNS
+    return: RETURN TNS ("," TNS)*
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
-    custom_call: TNS "=" FUNC_NAME "(" TNS ")"
+    custom_constructor: TNS "=" FUNC_NAME "(" call_arg ("," call_arg)* ")"
     index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
@@ -72,7 +93,8 @@ lark_parser = Lark(
 
     // Policy Block
     format_decls: format_decl*
-    format_decl: TNS ":" (TENSOR "(" format_spec ")" | SCALAR "(" fill ")")
+    format_decl: TNS ":" format (PIPE format)*
+    format: TENSOR "(" format_spec ")" | SCALAR "(" fill ")"
     format_spec: LEVEL "(" (format_spec | fill) ")"
     fill: bool_literal | int_literal | float_literal | infinity_literal
 
@@ -131,10 +153,10 @@ lark_parser = Lark(
     infinity_literal: INF | NEG_INF
 
     WHILE.-1: "while"
+    FIXPOINT.-1: "fixpoint"
     IF.-1: "if"
     ELSE.-1: "else"
     BREAK.-1: "break"
-    CONTINUE.-1: "continue"
     END.-1: "end"
     RETURN.-1: "return"
     TENSOR.2: "Tensor"
@@ -156,10 +178,39 @@ lark_parser = Lark(
 FILL_TYPES = {bool: np.bool_, int: np.int64, float: np.float64}
 
 
+def _reads(statement: glm.Node) -> set[glm.Alias]:
+    """The aliases statement reads, with the conditions of loops and branches."""
+    match statement:
+        case glm.While(cond, _) | glm.IfElse(cond, _, _):
+            return get_variables_in_expr(cond)
+        case _:
+            return get_variables_in_stmt(statement)
+
+
+def _is_pipe(child: Tree | Token) -> bool:
+    return isinstance(child, Token) and child.type == "PIPE"
+
+
+def loop_carried(bodies: tuple[glm.Node, ...], defined_before: set[str]) -> list[str]:
+    """The names of the tensors defined before a loop over bodies which the
+    loop both reads and writes, sorted."""
+    statements = nested_statements(bodies)
+    reads = {alias.name for statement in statements for alias in _reads(statement)}
+    writes = {
+        alias.name
+        for statement in statements
+        for alias in get_definitions_in_stmt(statement)
+    }
+    return sorted(reads & writes & defined_before)
+
+
 class GlamParser:
     def __init__(self):
         # The declared format of each variable.
         self.formats: dict[str, FiberTensorFType] = {}
+        # Every format of each variable declared with several, the first of
+        # which is its format in formats.
+        self.alternate_formats: dict[str, tuple[FiberTensorFType, ...]] = {}
         self.arguments: set[str] = set()
         # The arguments and the variables created so far.
         self.defined: set[str] = set()
@@ -183,9 +234,8 @@ class GlamParser:
         except KeyError as error:
             raise SemanticError(f"Unsupported operator: {token.value}") from error
 
-    @staticmethod
     def _make_einsum(
-        op: glm.Literal, tensor: Token, indices: list[Token], arg: glm.Expression
+        self, op: glm.Literal, tensor: Token, indices: list[Token], arg: glm.Expression
     ) -> glm.Einsum:
         einsum = glm.Einsum(
             op,
@@ -193,14 +243,21 @@ class GlamParser:
             tuple(glm.Index(index.value) for index in indices),
             arg,
         )
+        extra = arg.get_idxs() - set(einsum.idxs)
+        if op.val is argmin and len(extra) != 1:
+            raise SemanticError(
+                f"argmin= to {tensor.value} must reduce over exactly one index"
+            )
         missing = set(einsum.idxs) - arg.get_idxs()
-        if missing:
+        # Assigning a literal to a created tensor is a tensor value init, which
+        # sets each of its entries to the literal.
+        tensor_value_init = einsum.is_tensor_value_init and tensor.value in self.defined
+        if missing and not tensor_value_init:
             names = ", ".join(sorted(idx.name for idx in missing))
             raise SemanticError(
                 f"Indices {names} of {tensor.value} do not appear on the right-hand side"
             )
         # Only an op= update may reduce over indices.
-        extra = arg.get_idxs() - set(einsum.idxs)
         if extra and op.val is ffuncs.overwrite:
             names = ", ".join(sorted(idx.name for idx in extra))
             raise SemanticError(
@@ -266,30 +323,44 @@ class GlamParser:
         val = self._parse_einsum_expr(tree.children[0]).val
         return FILL_TYPES[type(val)](val)
 
+    def _parse_format(self, tns: Token, tree: Tree) -> FiberTensorFType:
+        """The format Tensor(spec) or Scalar(fill) gives tns."""
+        match tree.children:
+            case [Token("TENSOR", _), spec]:
+                levels, fill = self._parse_format_spec(spec)
+                if not levels:
+                    raise SemanticError(
+                        f"{tns.value} is a scalar, so its format is"
+                        " Scalar(fill), not Tensor(Element(fill))"
+                    )
+            case [Token("SCALAR", _), fill_tree]:
+                levels, fill = (), self._parse_fill(fill_tree)
+            case _:
+                raise SyntaxError(f"Expected a format but got {tree}")
+        return fiber_ftype(levels, fill)
+
     def _parse_formats(self, decls: list[Tree]) -> None:
-        """Record the format each declaration Tensor(spec) gives its tensor,
-        or Scalar(fill) gives its scalar."""
+        """Record the format each declaration gives its tensor, the first of
+        fmt1 | fmt2 | ..., and all of them when there are several."""
         for decl in decls:
-            match decl.children:
-                case [tns, Token("TENSOR", _), spec]:
-                    levels, fill = self._parse_format_spec(spec)
-                    if not levels:
-                        raise SemanticError(
-                            f"{tns.value} is a scalar, so its format is"
-                            " Scalar(fill), not Tensor(Element(fill))"
-                        )
-                case [tns, Token("SCALAR", _), fill_tree]:
-                    levels, fill = (), self._parse_fill(fill_tree)
-                case _:
-                    raise SyntaxError(f"Expected a format but got {decl}")
-            if len(levels) > 2:
-                raise SemanticError(
-                    f"{tns.value} has {len(levels)} dimensions, but only scalars,"
-                    " vectors and matrices are supported"
-                )
+            tns, *trees = (
+                child for child in decl.children if not _is_pipe(child)
+            )
             if tns.value in self.formats:
                 raise SemanticError(f"{tns.value} has more than one format")
-            self.formats[tns.value] = fiber_ftype(levels, fill)
+            fmts = tuple(self._parse_format(tns, tree) for tree in trees)
+            self.formats[tns.value] = fmts[0]
+            if len(fmts) == 1:
+                continue
+            if fmts[0].ndim == 0:
+                raise SemanticError(f"{tns.value} is a scalar, so it has one format")
+            if any(fmt.ndim != fmts[0].ndim for fmt in fmts):
+                raise SemanticError(
+                    f"The formats of {tns.value} have different dimensions"
+                )
+            if len(set(fmts)) != len(fmts):
+                raise SemanticError(f"{tns.value} lists a format twice")
+            self.alternate_formats[tns.value] = fmts
 
     def _parse_attribute_getter(self, function: Token, args: list) -> glm.Call:
         """getter(tns, ...), an attribute of the tensor tns."""
@@ -306,6 +377,56 @@ class GlamParser:
         return glm.Call(
             glm.Literal(attribute_getters[function.value]),
             (glm.Alias(tns.value), *params),
+        )
+
+    def _parse_custom_constructor_arg(
+        self, function: Token, arg: Token | Tree
+    ) -> glm.Alias | glm.Expression:
+        """The argument of a custom constructor: a bare tensor or a
+        scalar expression."""
+        if function.value not in custom_constructors:
+            raise SemanticError(f"{function.value} is not a custom constructor")
+        if isinstance(arg, Token):
+            self.get_ndim(arg, function.value)
+            return glm.Alias(arg.value)
+        return self._parse_scalar_expr(arg)
+
+    def _parse_transpose(
+        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+    ) -> glm.CustomConstructor:
+        """tns = transpose(source, axes...), where axis d of tns is axis
+        axes[d] of source. Without axes, the axes of source are reversed."""
+        if not isinstance(source, glm.Alias):
+            raise SemanticError("transpose takes a tensor")
+        ndim = self.formats[source.name].ndim
+        perm = tuple(self._parse_scalar_expr(axis) for axis in axes)
+        if not all(
+            isinstance(axis, glm.Literal) and type(axis.val) is int for axis in perm
+        ):
+            raise SemanticError("The axes of transpose must be integer literals")
+        perm = tuple(axis.val for axis in perm) or tuple(reversed(range(ndim)))
+        if not is_permutation(perm, ndim):
+            raise SemanticError(
+                f"transpose of {source.name} takes a permutation of its {ndim}"
+                f" axes other than the identity, got {perm}"
+            )
+        return make_transpose(glm.Alias(tns.value), source, perm)
+
+    def _parse_stored(
+        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+    ) -> glm.CustomConstructor:
+        """tns = stored(source) or stored(source, level), the positions level
+        of source stores, its innermost level by default."""
+        if len(axes) > 1:
+            raise SemanticError("stored takes a tensor and at most one level")
+        levels = tuple(self._parse_scalar_expr(axis) for axis in axes)
+        if not all(
+            isinstance(level, glm.Literal) and type(level.val) is int
+            for level in levels
+        ):
+            raise SemanticError("The level of stored must be an integer literal")
+        return glm.CustomConstructor(
+            glm.Alias(tns.value), glm.Literal("stored"), (source, *levels)
         )
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
@@ -378,8 +499,13 @@ class GlamParser:
                 return glm.Call(op, (left, right))
             case Tree("unary_expr" | "not_expr", [op, arg]):
                 arg = self._parse_einsum_expr(arg)
-                if op.value == "-" and isinstance(arg, glm.Literal) and arg.val == math.inf:
-                    return glm.Literal(-math.inf)
+                # A negated number is a literal, so -1 may init a tensor.
+                if (
+                    op.value == "-"
+                    and isinstance(arg, glm.Literal)
+                    and type(arg.val) in (int, float)
+                ):
+                    return glm.Literal(-arg.val)
                 op = self._make_operator(unary_ops, op)
                 return glm.Call(op, (arg,))
             case Tree("access", [tns, *idxs]):
@@ -401,7 +527,12 @@ class GlamParser:
                             f"{arg.value} must be indexed in {function.value},"
                             " which is not an attribute getter"
                         )
-                operator = call_operators.get(function.value, function.value)
+                # Names of operators, such as not in not (a or b), which
+                # lexes as a call, are their operators too.
+                fallback = unary_ops if len(args) == 1 else nary_ops
+                operator = call_operators.get(
+                    function.value, fallback.get(function.value, function.value)
+                )
                 parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
                 return glm.Call(
                     glm.Literal(operator),
@@ -459,6 +590,7 @@ class GlamParser:
                     )
                     for name in uncreated:
                         del self.formats[name]
+                        self.alternate_formats.pop(name, None)
 
                 return glm.Function(
                     name=glm.Literal(func_name),
@@ -480,6 +612,28 @@ class GlamParser:
             ):
                 cond = self._parse_einsum_expr(cond_tree)
                 return glm.While(bodies=self._parse_loop_block(loop_body), cond=cond)
+
+            case Tree(
+                "fixpoint",
+                [Token("FIXPOINT", _), *tnss, Tree("block", loop_body), Token("END", _)],
+            ):
+                defined_before = set(self.defined)
+                for tns in tnss:
+                    self.get_ndim(tns, "fixpoint")
+                names = [tns.value for tns in tnss]
+                if len(set(names)) != len(names):
+                    raise SemanticError(f"fixpoint names a tensor twice: {', '.join(names)}")
+                bodies = self._parse_loop_block(loop_body)
+                if not names:
+                    names = loop_carried(bodies, defined_before)
+                    if not names:
+                        raise SemanticError(
+                            "fixpoint() has no tensors defined before the loop"
+                            " which the loop both reads and writes"
+                        )
+                return glm.FixpointLoop(
+                    tuple(glm.Alias(name) for name in names), bodies
+                )
 
             case Tree(
                 "if_else",
@@ -509,14 +663,10 @@ class GlamParser:
                     raise SemanticError("break is only valid inside a loop")
                 return glm.Break()
 
-            case Tree("continue", [Token("CONTINUE", _)]):
-                if self.loop_depth == 0:
-                    raise SemanticError("continue is only valid inside a loop")
-                return glm.Continue()
-
-            case Tree("return", [Token("RETURN", _), tns]):
-                self.get_ndim(tns, "return statement")
-                return glm.Return((glm.Alias(tns.value),))
+            case Tree("return", [Token("RETURN", _), *tnss]):
+                for tns in tnss:
+                    self.get_ndim(tns, "return statement")
+                return glm.Return(tuple(glm.Alias(tns.value) for tns in tnss))
 
             case Tree("create", [tns, Token("TENSOR", _), *args]):
                 if tns.value in self.arguments:
@@ -537,21 +687,22 @@ class GlamParser:
                 self.defined.add(tns.value)
                 return glm.Allocation(glm.Alias(tns.value), shape)
 
-            case Tree("custom_call", [tns, function, arg]):
-                if function.value not in custom_kernel_getters:
-                    raise SemanticError(
-                        f"{function.value} is not a custom kernel getter"
-                    )
+            case Tree("custom_constructor", [tns, function, *call_args]):
                 if tns.value in self.arguments:
                     raise SemanticError(f"Cannot recreate argument {tns.value}")
                 if tns.value not in self.formats:
                     raise SemanticError(f"{tns.value} has no format")
-                self.get_ndim(arg, function.value)
+                arg, *axes = (call_arg.children[0] for call_arg in call_args)
+                parsed = self._parse_custom_constructor_arg(function, arg)
                 self.defined.add(tns.value)
-                return glm.CustomKernelCall(
-                    glm.Alias(tns.value),
-                    glm.Literal(function.value),
-                    (glm.Alias(arg.value),),
+                if function.value == "transpose":
+                    return self._parse_transpose(tns, parsed, axes)
+                if function.value == "stored":
+                    return self._parse_stored(tns, parsed, axes)
+                if axes:
+                    raise SemanticError(f"{function.value} takes one argument")
+                return glm.CustomConstructor(
+                    glm.Alias(tns.value), glm.Literal(function.value), (parsed,)
                 )
 
             case Tree("index_assign", [tns, *idxs, val]):
@@ -572,7 +723,7 @@ class GlamParser:
                 "einsum",
                 [Tree("increment", [Tree("access", [tns, *idxs]), op_token, expr_node])],
             ):
-                op = self._make_operator(reduction_ops, op_token)
+                op = self._make_operator(update_operators, op_token)
                 return self._write(op, tns, idxs, expr_node, "update")
 
             case _:
@@ -584,12 +735,17 @@ class GlamParser:
         self, program: str
     ) -> tuple[glm.Function, dict[glm.Alias, FiberTensorFType]]:
         """The function of program, and the format of each of its arguments
-        and of each tensor and scalar it defines."""
+        and of each tensor and scalar it defines. The formats of the variables
+        declared with several are left in alternate_formats."""
         self.formats = {}
+        self.alternate_formats = {}
         self.arguments = set()
         self.defined = set()
         self.loop_depth = 0
         tree = lark_parser.parse(program)
         function = self._parse_glam_body(tree)
         formats = {glm.Alias(name): fmt for name, fmt in self.formats.items()}
+        self.alternate_formats = {
+            glm.Alias(name): fmts for name, fmts in self.alternate_formats.items()
+        }
         return function, formats

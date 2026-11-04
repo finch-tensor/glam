@@ -6,6 +6,12 @@
 const GLAM_POOL_CAPACITY = 16
 const GLAM_POOLS = IdDict{Type, Vector}()
 
+# The transposes the caller provided for this call, keyed by the tensor they
+# transpose and then by the perm of its axes, and the provided tensors.
+# glam_call fills them around the driver.
+const GLAM_TRANSPOSES = IdDict{Any, Dict{Any, Any}}()
+const GLAM_PROVIDED = Base.IdSet{Any}()
+
 glam_pool(::Type{T}) where {T} = get!(Vector{T}, GLAM_POOLS, T)::Vector{T}
 
 # A pooled tensor whose Python modes have the extents dims, or else
@@ -25,10 +31,22 @@ function glam_release!(tns::T) where {T}
     return nothing
 end
 
-# Release tns unless it is one of the arguments the driver was called with,
-# or a transpose the caller provided.
-function glam_release!(tns, args::Tuple)
-    any(arg -> arg === tns, args) && return nothing
-    haskey(GLAM_TRANSPOSES, tns) || glam_release!(tns)
+# Drop every pooled tensor and every provided transpose. The pools are emptied
+# in place, since compiled drivers hold their pool vectors in constants.
+function glam_clear_pools!()
+    foreach(empty!, values(GLAM_POOLS))
+    empty!(GLAM_TRANSPOSES)
+    empty!(GLAM_PROVIDED)
     return nothing
 end
+
+# Release tns unless it is one of the arguments the driver was called with,
+# or a transpose the caller provided. The driver binds the result, nothing, to
+# the released alias, so releasing it again does nothing.
+function glam_release!(tns, args::Tuple)
+    any(arg -> arg === tns, args) && return nothing
+    tns in GLAM_PROVIDED || glam_release!(tns)
+    return nothing
+end
+
+glam_release!(::Nothing, ::Tuple) = nothing

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,8 +15,7 @@ from .runtime import JL_RUNTIME, call_custom_kernel
 from ..ir.assembly_nodes import (
     AssemblyNode,
     Break,
-    Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -26,6 +25,7 @@ from ..ir.assembly_nodes import (
     While,
 )
 from ..ir.core_nodes import Alias, Index, Literal
+from ..ir.formats import scalar
 
 
 @dataclass
@@ -37,10 +37,6 @@ class _Break:
     pass
 
 
-class _Continue:
-    pass
-
-
 class GlamInterpreter:
     """Evaluate Glam Assembly: control flow, initializations, and compiled
     kernels."""
@@ -49,8 +45,10 @@ class GlamInterpreter:
         # The runtime initialized tensors are released to.
         self.runtime = runtime
         # The transposes provided for the current call, keyed by the id of
-        # their matrix, and the matrices keyed by the id of their transpose.
-        self.transposes: dict[int, Tensor] = {}
+        # the tensor they transpose and the perm of its axes, and the tensors
+        # they hold, which keep their ids from being reused.
+        self.transposes: dict[tuple[int, tuple[int, ...]], Tensor] = {}
+        self.provided: dict[int, Tensor] = {}
 
     @staticmethod
     def _value(scalar: Scalar, bindings: dict[Alias, Tensor]) -> Any:
@@ -70,18 +68,21 @@ class GlamInterpreter:
             node.ftype, shape, self.runtime.release, raw, False
         )
 
-    def _custom_kernel_call(
-        self, node: CustomKernelCall, bindings: dict[Alias, Tensor]
+    def _custom_constructor(
+        self, node: CustomConstructor, bindings: dict[Alias, Tensor]
     ) -> None:
+        if node.name == "glam_has_transpose":
+            (source,) = node.args
+            found = (id(bindings[source]), node.perm) in self.transposes
+            bindings[node.tns] = scalar(found, False)
+            return
         if node.name == "glam_transpose":
             (source,) = node.args
-            provided = self.transposes.get(id(bindings[source]))
-            if provided is not None:
-                # The caller owns it, so it is bound as is and never released.
-                bindings[node.tns] = provided
-                return
+            # The caller owns it, so it is bound as is and never released.
+            bindings[node.tns] = self.transposes[id(bindings[source]), node.perm]
+            return
         args = [tensor_to_jl(bindings[arg]) for arg in node.args]
-        raw = call_custom_kernel(node.name, *args)
+        raw = call_custom_kernel(node.name, *args, *node.perm)
         # Python modes count from the last Julia axis.
         shape = tuple(int(dim) for dim in reversed(jl.size(raw)))
         bindings[node.tns] = JuliaOwnedTensor(
@@ -102,12 +103,19 @@ class GlamInterpreter:
             for idx, dim in zip(compiled.shape_vars[alias], tensor.shape, strict=True):
                 if idx is not None:
                     shapes[idx] = int(dim)
+        swaps = dict(compiled.pre_buffer_swap)
         runtime = compiled.kernel.runtime
         tensors = {}
         for position, (alias, ftype) in enumerate(compiled.arguments.items()):
             if alias in bound:
                 continue
-            shape = tuple(shapes.get(idx, 1) for idx in compiled.shape_vars[alias])
+            if alias in swaps:
+                # The storage swapped with that of the source takes its shape.
+                shape = tuple(int(dim) for dim in bound[swaps[alias]].shape)
+            else:
+                shape = tuple(
+                    shapes.get(idx, 1) for idx in compiled.shape_vars[alias]
+                )
             pin_fill = position in compiled.kernel.dynamic_args
             lease = runtime.free_pool.acquire(ftype, shape, pin_fill)
             tensors[alias] = JuliaOwnedTensor(
@@ -123,19 +131,42 @@ class GlamInterpreter:
         bound = {
             alias: bindings[alias] for alias in compiled.live_args if alias in bindings
         }
+        for dst, src in compiled.pre_buffer_swap:
+            if src not in compiled.arguments:
+                # The kernel no longer takes src, so dst takes its tensor.
+                bound[dst] = bound.pop(src)
         bound |= self._materialize_unallocated_tensors(compiled, bound)
+        for dst, src in compiled.pre_buffer_swap:
+            if src in compiled.arguments:
+                bound[dst], bound[src] = bound[src], bound[dst]
+                bindings[src] = bound[src]
         results = compiled.kernel(*(bound[alias] for alias in compiled.arguments))
+        for alias, result in zip(compiled.produced, results, strict=True):
+            if id(bindings.get(alias)) in self.provided:
+                self._follow(bindings[alias], result)
         bindings.update(zip(compiled.produced, results, strict=True))
+
+    def _follow(self, old: Tensor, new: Tensor) -> None:
+        """Make the transposes provided for or by old, which a kernel returned
+        as new, those of new. A Julia kernel returns the tensors it is passed,
+        which keep their identity, but here each result is a new wrapper."""
+        self.transposes = {
+            (id(new) if source == id(old) else source, perm): (
+                new if target is old else target
+            )
+            for (source, perm), target in self.transposes.items()
+        }
+        self.provided[id(new)] = new
 
     def _evaluate(
         self, node: AssemblyNode, bindings: dict[Alias, Tensor]
-    ) -> _Return | _Break | _Continue | None:
-        """Evaluate the program, there are three signals returned during the
-        evaluation: Return, Break and Continue.
+    ) -> _Return | _Break | None:
+        """Evaluate the program, there are two signals returned during the
+        evaluation: Return and Break.
 
         A signal stops evaluation of the statements after it, and is passed up
-        through the ast until a node acts on it. Control flows act on break and
-        continue while all nodes react to Return by returning the result back.
+        through the ast until a node acts on it. Loops act on break while all
+        nodes react to Return by returning the result back.
         """
         match node:
             case Function(_, _, bodies):
@@ -164,8 +195,8 @@ class GlamInterpreter:
                 self._evaluate_kernel(node, bindings)
             case Initialize():
                 self._initialize(node, bindings)
-            case CustomKernelCall():
-                self._custom_kernel_call(node, bindings)
+            case CustomConstructor():
+                self._custom_constructor(node, bindings)
             case Return(args):
                 for alias in args:
                     if alias not in bindings:
@@ -173,8 +204,6 @@ class GlamInterpreter:
                 return _Return(tuple(bindings[alias] for alias in args))
             case Break():
                 return _Break()
-            case Continue():
-                return _Continue()
             case _:
                 raise NotImplementedError(
                     f"GlamInterpreter cannot evaluate {type(node).__name__}"
@@ -195,15 +224,20 @@ class GlamInterpreter:
         self,
         function: Function,
         *args: Any,
-        transposes: Mapping[Alias, Tensor] | None = None,
+        transposes: Sequence[tuple[Tensor, tuple[int, ...], Tensor]] = (),
     ):
-        """Run function on args. transposes holds the transposes provided for
-        the matrix arguments, which a transpose of them returns."""
+        """Run function on args. transposes holds the (source, perm, target)
+        triples of the transposes provided, which a transpose of source by
+        perm returns."""
         bindings = dict(zip(function.args, args, strict=True))
-        self.transposes = {}
-        for alias, transpose in (transposes or {}).items():
-            self.transposes[id(bindings[alias])] = transpose
-            self.transposes[id(transpose)] = bindings[alias]
+        self.transposes = {
+            (id(source), tuple(perm)): target for source, perm, target in transposes
+        }
+        self.provided = {
+            id(tensor): tensor
+            for source, _, target in transposes
+            for tensor in (source, target)
+        }
         result = self._evaluate(function, bindings)
         if not isinstance(result, _Return):
             raise RuntimeError(f"{function.name.val} completed without returning")

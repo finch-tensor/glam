@@ -4,6 +4,7 @@ of Einsums and their expressions, and helpers for rewriting kernel blocks."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Set
+from dataclasses import replace
 from typing import Any, TypeVar
 
 from finch.algebra import (
@@ -18,23 +19,31 @@ from finch.algebra import (
     promote_type,
 )
 from finch.compile import size
+from finch.symbolic import gensym
 from finch.tensor import FiberTensorFType
 
 from ..ir.core_nodes import (
     Access,
     Alias,
     Call,
+    CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
+    IfElse,
     Index,
     IndexAssign,
     Allocation,
     Literal,
     Node,
+    While,
 )
 from ..ir.formats import fiber_ftype, level_names
+from ..ir.operators import index_of
 
 T = TypeVar("T")
+
+INIT_ARG_ALIAS_PREFIX = "init_arg"
 
 
 def expression_idxs(expression: Expression) -> tuple[Index, ...]:
@@ -78,6 +87,41 @@ def expression_reads(expression: Expression) -> tuple[Alias, ...]:
             return ()
 
 
+def nested_statements(bodies: tuple[Node, ...]) -> list[Node]:
+    """The statements of bodies and of the loops and branches nested in
+    them."""
+    statements: list[Node] = []
+    for statement in bodies:
+        statements.append(statement)
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                statements.extend(nested_statements(loop_bodies))
+            case IfElse(_, if_bodies, else_bodies):
+                statements.extend(nested_statements(if_bodies))
+                statements.extend(nested_statements(else_bodies))
+    return statements
+
+
+def clone(bodies: tuple[Node, ...]) -> tuple[Node, ...]:
+    """Return new statements equal to bodies, so no statement appears twice."""
+    statements: list[Node] = []
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                statements.append(replace(statement, bodies=clone(loop_bodies)))
+            case IfElse(_, if_bodies, else_bodies):
+                statements.append(
+                    replace(
+                        statement,
+                        if_bodies=clone(if_bodies),
+                        else_bodies=clone(else_bodies),
+                    )
+                )
+            case _:
+                statements.append(replace(statement))
+    return tuple(statements)
+
+
 def expression_accesses(expression: Expression) -> list[Access]:
     """The accesses of expression, in order of appearance."""
     match expression:
@@ -89,14 +133,37 @@ def expression_accesses(expression: Expression) -> list[Access]:
             return []
 
 
+def masked_write(statement: Node) -> tuple[Expression, Expression] | None:
+    """The condition and value of a masked write X[idxs] = where(cond, val,
+    X[idxs]), which writes val only where cond holds, and None for any other
+    statement. Neither cond nor val may read X, and cond reads at least one
+    of idxs, so that it is checked inside a loop."""
+    match statement:
+        case Einsum(
+            Literal(op),
+            tns,
+            idxs,
+            Call(Literal(where), (cond, val, Access() as fallback)),
+        ) if (
+            op is ffuncs.overwrite
+            and where is ffuncs.where
+            and fallback == Access(tns, idxs)
+            and tns not in (*expression_reads(cond), *expression_reads(val))
+            and expression_idxs(cond) # the condition needs to be indexable inside the loop
+        ):
+            return cond, val
+    return None
+
+
 def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
     """The aliases statement reads, in order of first appearance. In-place
-    updates and index assignments read the alias they write."""
+    updates and index assignments read the alias they write, and tensor value
+    inits read its shape."""
     match statement:
         case IndexAssign(tns, idxs, val):
             reads = (alias for arg in (*idxs, val) for alias in expression_reads(arg))
             return tuple(dict.fromkeys((tns, *reads)))
-        case Einsum(_, tns, _, arg) if statement.is_inplace:
+        case Einsum(_, tns, _, arg) if statement.is_inplace or statement.is_tensor_value_init:
             return tuple(dict.fromkeys((tns, *expression_reads(arg))))
         case Einsum(_, _, _, arg):
             return expression_reads(arg)
@@ -160,11 +227,40 @@ def reduction_init(
     return init_value(statement.op.val.ftype, ftypes[statement.tns].element_type)
 
 
+def define_extent(
+    source: Alias, k: int, formats: dict[Alias, TensorFType]
+) -> tuple[Einsum, Access]:
+    """Define a scalar as the extent of dimension k of source."""
+    extent = Call(Literal(size), (source, Literal(k)))
+    alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
+    formats[alias] = scalar_format(extent, formats)
+    return Einsum(Literal(ffuncs.overwrite), alias, (), extent), Access(alias, ())
+
+
 def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
     """Create tns with the shape of source, which has ndim dimensions."""
     return Allocation(
         tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
     )
+
+
+def is_permutation(perm: tuple[int, ...], ndim: int) -> bool:
+    """Whether perm reorders the ndim axes of a tensor, other than leaving
+    them in place."""
+    return sorted(perm) == list(range(ndim)) and perm != tuple(range(ndim))
+
+
+def make_transpose(tns: Alias, source: Alias, perm: tuple[int, ...]) -> CustomConstructor:
+    """tns = transpose(source, perm), where axis d of tns is axis perm[d] of
+    source."""
+    return CustomConstructor(
+        tns, Literal("transpose"), (source, *(Literal(axis) for axis in perm))
+    )
+
+
+def transpose_perm(call: CustomConstructor) -> tuple[int, ...]:
+    """The perm of the transpose or has_transpose call."""
+    return tuple(arg.val for arg in call.args[1:])
 
 
 def is_dense_sparse_list(fmt: TensorFType) -> bool:
@@ -181,8 +277,13 @@ def get_op_from_einsum(
 ) -> Any:
     """The op statement writes its tensor with; init is the init of a reducing
     Einsum. Pointwise Einsums store into a fresh tensor, with init_write of its
-    fill, or overwrite when the fill is dynamic."""
-    if statement.is_inplace or init is not None:
+    fill, or overwrite when the fill is dynamic. Masked writes keep the
+    entries they skip, so they overwrite."""
+    if (
+        statement.is_inplace
+        or init is not None
+        or masked_write(statement) is not None
+    ):
         return statement.op.val
     fill = ftypes[statement.tns].fill_value
     if is_dynamic(fill):
@@ -216,7 +317,7 @@ def statement_dims(
     """Combine the dimensions statement writes with op. Dimensions the arg
     lacks are None."""
     dims = _expression_dims(statement.arg, op, dim_bindings)
-    if statement.is_inplace:
+    if statement.is_inplace or statement.is_tensor_value_init:
         current = dim_bindings[statement.tns]
         for idx, dim in zip(statement.idxs, current, strict=True):
             dims[idx] = op(dims[idx], dim) if idx in dims else dim
@@ -332,11 +433,47 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
 
 
 def substitute(expression: Expression, access: Access, value: Expression) -> Expression:
-    """Replace each access in expression with value."""
+    """Replace each access in expression with value. The access an index_of
+    reads only gives its position, so it is only replaced by another access."""
     match expression:
         case Access() if expression == access:
             return value
+        case Call(Literal(op), _) if op is index_of and not isinstance(value, Access):
+            return expression
         case Call(op, args):
             return Call(op, tuple(substitute(arg, access, value) for arg in args))
         case _:
             return expression
+
+
+def rename(expression: Expression, renames: Mapping[Alias, Alias]) -> Expression:
+    match expression:
+        case Alias():
+            return renames.get(expression, expression)
+        case Access(tns, idxs):
+            return Access(
+                renames.get(tns, tns), tuple(rename(idx, renames) for idx in idxs)
+            )
+        case Call(op, args):
+            return Call(op, tuple(rename(arg, renames) for arg in args))
+        case _:
+            return expression
+
+
+def rename_reads(statement: Node, renames: Mapping[Alias, Alias]) -> Node:
+    """statement, reading the aliases renames maps instead of its keys."""
+    match statement:
+        case Einsum(_, _, _, arg):
+            return replace(statement, arg=rename(arg, renames))
+        case Allocation(_, args) | CustomConstructor(_, _, args):
+            return replace(statement, args=tuple(rename(arg, renames) for arg in args))
+        case IndexAssign(_, idxs, val):
+            return replace(
+                statement,
+                idxs=tuple(rename(idx, renames) for idx in idxs),
+                val=rename(val, renames),
+            )
+        case Expression():
+            return rename(statement, renames)
+        case _:
+            return statement

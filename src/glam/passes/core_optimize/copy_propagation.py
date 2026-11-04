@@ -17,6 +17,7 @@ DeadCodeEliminationPass.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from finch.algebra import ffuncs
 from finch.symbolic.dataflow import DataFlowAnalysis
@@ -57,7 +58,7 @@ def propagate(statement: Node, copies: Copies) -> Node:
         case Einsum(op, tns, idxs, arg):
             # Don't make statement read the alias it writes.
             copies = {dst: src for dst, src in copies.items() if src != tns}
-            return Einsum(op, tns, idxs, _rename(arg, copies))
+            return replace(statement, arg=_rename(arg, copies))
         case Expression():
             return _rename(statement, copies)
         case _:

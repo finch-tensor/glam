@@ -12,3 +12,12 @@ SEMIRINGS: dict[tuple[Any, Any], tuple[Any, Any]] = {
     (ffuncs.max, ffuncs.add): (-math.inf, 0),
     (ffuncs.logical_or, ffuncs.logical_and): (False, True),
 }
+
+# Ops f with f(x, x) == x.
+IDEMPOTENT_OPS = frozenset({ffuncs.min, ffuncs.max, ffuncs.logical_or, ffuncs.logical_and})
+
+# Ops f with f(x, y) <= x, which only move a value down.
+INTENSIVE_OPS = frozenset({ffuncs.min})
+
+# Ops f with x <= f(x, y), which only move a value up.
+EXTENSIVE_OPS = frozenset({ffuncs.max})

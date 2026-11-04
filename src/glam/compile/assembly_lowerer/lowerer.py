@@ -26,11 +26,12 @@ from ..notation_lowerer import NotationKernel
 from .finchjl_compiler import ExtendedFinchJLCompiler
 
 
-# The Julia kernel of each custom kernel getter.
+# The Julia kernel of each custom constructor.
 JULIA_CUSTOM_KERNELS = {
     "transpose": "glam_transpose",
-    "out_degree": "glam_out_degree",
-    "stored": "glam_stored",
+    "has_transpose": "glam_has_transpose",
+    "stored": "glam_dimension_size",
+    "diagonal": "glam_diagonal",
 }
 
 
@@ -52,6 +53,7 @@ class AssemblyLowerer:
             kernel.live_args,
             kernel.produced,
             kernel.shape_vars,
+            pre_buffer_swap=kernel.pre_buffer_swap,
         )
 
     @staticmethod
@@ -80,14 +82,22 @@ class AssemblyLowerer:
                     self.ftypes[alias],
                     tuple(self._lower_scalar(arg) for arg in args),
                 )
-            case glm.CustomKernelCall(alias, Literal(name), args):
-                return asm.CustomKernelCall(
+            case glm.CustomConstructor(alias, Literal(name), (source, *axes)) if (
+                name in ("transpose", "has_transpose", "stored")
+            ):
+                return asm.CustomConstructor(
+                    alias,
+                    JULIA_CUSTOM_KERNELS[name],
+                    (source,),
+                    self.ftypes[alias],
+                    tuple(axis.val for axis in axes),
+                )
+            case glm.CustomConstructor(alias, Literal(name), args):
+                return asm.CustomConstructor(
                     alias, JULIA_CUSTOM_KERNELS[name], args, self.ftypes[alias]
                 )
             case glm.Break():
                 return asm.Break()
-            case glm.Continue():
-                return asm.Continue()
             case glm.Return(args):
                 return asm.Return(args)
             case _:
@@ -106,6 +116,11 @@ class AssemblyLowerer:
             match cfg.regions.get(block.id):
                 case LoopRegion(body, exit):
                     (cond,) = block.statements
+                    if isinstance(cond, glm.FixpointLoop):
+                        raise ValueError(
+                            "Fixpoint loops must be lowered by LowerFixpointLoops"
+                            " before assembly lowering"
+                        )
                     loop_bodies = self._rebuild_bodies(cfg, cfg.blocks[body], block)
                     bodies.append(asm.While(self._lower_scalar(cond), loop_bodies))
                     block = cfg.blocks[exit]

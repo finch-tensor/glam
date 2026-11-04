@@ -1,34 +1,23 @@
-# Transposes the GLAM backend runs outside of Finch kernels.
+# Transposes the caller provided, which the GLAM backend looks up outside of
+# Finch kernels. A transpose which was not provided is computed by a copy in
+# a Finch kernel instead.
 
-using SparseArrays
-
-# The transposes the caller provided for this call, each matrix keyed to its
-# transpose and each transpose to its matrix. glam_call fills it around the
-# driver.
-const GLAM_TRANSPOSES = IdDict{Any, Any}()
-
-# The transpose of A: the one the caller provided, or else a fresh one.
-function glam_transpose(A)
-    haskey(GLAM_TRANSPOSES, A) && return GLAM_TRANSPOSES[A]
-    return glam_compute_transpose(A)
+# Register the transposes the caller provided for this call: targets[k] is
+# sources[k] with its axes permuted by perms[k], 0-based axes as in GLAM.
+function glam_register_transposes!(sources, perms, targets)
+    for (A, perm, P) in zip(sources, perms, targets)
+        get!(Dict{Any, Any}, GLAM_TRANSPOSES, A)[Tuple(perm)] = P
+        push!(GLAM_PROVIDED, P)
+    end
+    return nothing
 end
 
-# Transpose a Dense(SparseList) matrix with SparseArrays: view it as a
-# SparseMatrixCSC, transpose that, which SparseArrays does with halfperm!,
-# and view the result as a Dense(SparseList) matrix again. The ptr and idx
-# vectors are 0-based in a PlusOneVector, as the kernels take them, and
-# 1-based in a SparseMatrixCSC, so they are shifted on the way in and out.
-function glam_compute_transpose(A)
-    sparse_lvl = A.lvl.lvl
-    n = A.lvl.shape
-    m = sparse_lvl.shape
-    S = SparseMatrixCSC(
-        m, n, sparse_lvl.ptr.data .+ 1, sparse_lvl.idx.data .+ 1, sparse_lvl.lvl.val
-    )
-    T = copy(transpose(S))
-    lvl = Finch.ElementLevel(Finch.fill_value(A), T.nzval)
-    lvl = Finch.SparseListLevel(
-        lvl, n, Finch.PlusOneVector(T.colptr .- 1), Finch.PlusOneVector(T.rowval .- 1)
-    )
-    return Finch.Tensor(Finch.DenseLevel(lvl, m))
+# Whether the caller provided A with its axes permuted by perm, as a Bool
+# scalar.
+function glam_has_transpose(A, perm)
+    found = haskey(get(GLAM_TRANSPOSES, A, Dict{Any, Any}()), perm)
+    return Finch.Tensor(Finch.ElementLevel(false, Bool[found]))
 end
+
+# The transpose of A by perm the caller provided.
+glam_transpose(A, perm) = GLAM_TRANSPOSES[A][perm]

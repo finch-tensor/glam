@@ -9,10 +9,7 @@ from scipy.sparse.csgraph import shortest_path
 import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
-from glam.algorithms.bellman_ford import (
-    bellman_ford_manual_opt_prgm,
-    bellman_ford_prgm,
-)
+from glam.algorithms.bellman_ford import bellman_ford_prgm
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
@@ -56,19 +53,17 @@ active_sets_have_values: Scalar(false)
 def bellman_ford_standard(G, source):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(bellman_ford_prgm)
-    return executor({"G": [G], "source": [scalar(source)]})
+    # The program returns D and the parents P; only D is compared.
+    distances, _ = executor({"G": [G], "source": [scalar(source)]})
+    return distances
 
 
 def bellman_ford_standard_opt(G, source):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
-    executor = GlamExecutor(bellman_ford_prgm, optimize=True)
-    return executor({"G": [G], "source": [scalar(source)]})
-
-
-def bellman_ford_activeset_pass(G, source):
-    """Run the GLAM program the optimize pipeline produces for Bellman-Ford."""
-    executor = GlamExecutor(bellman_ford_manual_opt_prgm)
-    return executor({"G": [G], "source": [scalar(source)]})
+    executor = GlamExecutor(bellman_ford_prgm, optimize="all")
+    # The program returns D and the parents P; only D is compared.
+    distances, _ = executor({"G": [G], "source": [scalar(source)]})
+    return distances
 
 
 def bellman_ford_activeset(G, source, max_iter):
@@ -136,7 +131,7 @@ def benchmark_variant(
     G,
     args,
     kernel_dump_dir=None,
-    optimize=False,
+    optimize="",
 ):
     """Time the first run and the steady-state runs of a GLAM program, called
     with G and the scalars args."""
@@ -211,16 +206,8 @@ def run_benchmark(kernel_dump_dir=None):
         bellman_ford_prgm,
         G,
         (source,),
-        optimize=True,
+        optimize="all",
         kernel_dump_dir=dump_dir("standard_opt"),
-    )
-    arr_glam_pass, mean_pass = benchmark_variant(
-        "Optimize pipeline output",
-        bellman_ford_activeset_pass,
-        bellman_ford_manual_opt_prgm,
-        G,
-        (source,),
-        kernel_dump_dir=dump_dir("activeset_pass"),
     )
     arr_glam_active, mean_active = benchmark_variant(
         "Active-set",
@@ -236,11 +223,9 @@ def run_benchmark(kernel_dump_dir=None):
     print("=" * 70)
     standard_vs_scipy = np.allclose(arr_glam_std, scipy_dists, equal_nan=True)
     opt_vs_scipy = np.allclose(arr_glam_opt, scipy_dists, equal_nan=True)
-    pass_vs_scipy = np.allclose(arr_glam_pass, scipy_dists, equal_nan=True)
     active_vs_scipy = np.allclose(arr_glam_active, scipy_dists, equal_nan=True)
     print(f"  Standard GLAM matches SciPy:   {standard_vs_scipy}")
     print(f"  Standard + pass matches SciPy: {opt_vs_scipy}")
-    print(f"  Pass output matches SciPy:     {pass_vs_scipy}")
     print(f"  Active-set GLAM matches SciPy: {active_vs_scipy}")
 
     print("\n" + "=" * 70)
@@ -250,7 +235,6 @@ def run_benchmark(kernel_dump_dir=None):
         ("SciPy sparse BF:", scipy_time),
         (f"Standard GLAM ({converge_iters} iters):", mean_std),
         (f"Standard + active set pass ({converge_iters} iters):", mean_opt),
-        ("Active set pass output:", mean_pass),
         (f"Active-set GLAM ({converge_iters} iters):", mean_active),
     ):
         print(f"  {label:<38} {mean:8.2f} ms")

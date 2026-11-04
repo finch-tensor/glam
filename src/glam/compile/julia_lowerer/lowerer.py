@@ -27,8 +27,7 @@ from finch.tensor.level.sparse_list_level import SparseListLevelFType
 from ...ir.assembly_nodes import (
     AssemblyNode,
     Break,
-    Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -59,10 +58,11 @@ RESERVED_NAMES = frozenset(
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
-        "finch_size", "glam_transpose", "glam_out_degree", "glam_stored",
-        "glam_stored_positions", "glam_pool", "glam_acquire", "glam_args",
+        "finch_size", "glam_transpose", "glam_has_transpose",
+        "glam_dimension_size", "glam_child_positions",
+        "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
-        "glam_compute_transpose", "GLAM_TRANSPOSES",
+        "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
     }
 )  # fmt: skip
 
@@ -280,33 +280,63 @@ class JuliaLowerer:
         return f"glam_acquire(glam_alloc_{k}, GLAM_POOL_{k}, ({extents}))"
 
     def release(self, release: Release) -> str:
-        name = self.get_or_create_julia_name(release.tns)
-        call = f"glam_release!({name})"
-        if release.may_borrow:
-            self.releases_args = True
-            call = f"glam_release!({name}, glam_args)"
-        if release.maybe_unbound:
-            return f"@isdefined({name}) && {call}"
-        return call
+        """Release the tensor of release.tns unless the caller provided it,
+        and unbind release.tns, so releasing it again does nothing."""
+        self.releases_args = True
+        name = self.assign(release.tns)
+        return f"{name} = glam_release!({name}, glam_args)"
 
-    def custom_kernel_call(self, node: CustomKernelCall) -> str:
-        args = ", ".join(self.get_or_create_julia_name(arg) for arg in node.args)
-        return f"{self.assign(node.tns)} = {node.name}({args})"
+    def custom_constructor(self, node: CustomConstructor) -> str:
+        args = [self.get_or_create_julia_name(arg) for arg in node.args]
+        if node.name == "glam_dimension_size":
+            # A stored count takes the 0-based level it counts, if any.
+            args.extend(map(str, node.perm))
+        elif node.perm:
+            # A transpose takes its perm as a tuple of the 0-based axes.
+            args.append(f"({', '.join(map(str, node.perm))},)")
+        return f"{self.assign(node.tns)} = {node.name}({', '.join(args)})"
 
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
-        """Allocate the arguments block overwrites, then call its kernel."""
+        """Allocate the arguments block overwrites, swap the buffers of
+        block.pre_buffer_swap, then call its kernel."""
         lines = []
         args = tuple(block.arguments)
-        live = [alias for alias in args if alias in block.live_args]
+        # The kernel no longer takes the source of these swaps, so their
+        # destinations take its tensor and nothing is allocated for them.
+        taken = {
+            dst: src for dst, src in block.pre_buffer_swap if src not in block.arguments
+        }
+        for dst, src in taken.items():
+            name = self.get_or_create_julia_name(src)
+            lines.append(f"{feed}{self.assign(dst)} = {name}")
+        live = [alias for alias in args if alias in block.live_args or alias in taken]
+        swaps = dict(block.pre_buffer_swap)
         for alias in args:
-            if alias in block.live_args:
+            if alias in block.live_args or alias in taken:
                 continue
-            dims = tuple(
-                self.live_extent(block, live, idx) for idx in block.shape_vars[alias]
-            )
+            src = swaps.get(alias)
+            if src is not None:
+                name = self.get_or_create_julia_name(src)
+                ndim = len(block.shape_vars[alias])
+                dims = tuple(f"finch_size({name}, {axis})" for axis in range(ndim))
+            else:
+                dims = tuple(
+                    self.live_extent(block, live, idx)
+                    for idx in block.shape_vars[alias]
+                )
             lines.append(
                 f"{feed}{self.assign(alias)} = {self.allocation(block, alias, dims)}"
             )
+        for dst, src in block.pre_buffer_swap:
+            if src in block.arguments:
+                dst_name, src_name = self.assign(dst), self.assign(src)
+                lines.append(f"{feed}{dst_name}, {src_name} = {src_name}, {dst_name}")
+        # The call reads the displaced tensors, but takes nothing from the
+        # pools, so they are pooled before it while still bound.
+        for alias in block.displaced:
+            self.releases_args = True
+            name = self.get_or_create_julia_name(alias)
+            lines.append(f"{feed}glam_release!({name}, glam_args)")
         call_args = [self.get_or_create_julia_name(alias) for alias in args]
         call_args += [
             f"finch_size({self.get_or_create_julia_name(args[pos])}, {axis})"
@@ -314,14 +344,7 @@ class JuliaLowerer:
         ]
         call = f"{block.kernel.func_name}({', '.join(call_args)})"
         produced = "".join(f"{self.assign(alias)}, " for alias in block.produced)
-        if not block.releases:
-            lines.append(f"{feed}({produced}) = {call}")
-            return lines
-        # The released storage is bound to aliases the call may rebind.
-        self.assigned["glam_results"] = None
-        lines.append(f"{feed}glam_results = {call}")
-        lines += [f"{feed}{self.release(release)}" for release in block.releases]
-        lines.append(f"{feed}({produced}) = glam_results")
+        lines.append(f"{feed}({produced}) = {call}")
         return lines
 
     def live_extent(self, block: OpaqueFinchKernel, live: list[Alias], idx) -> str:
@@ -346,8 +369,8 @@ class JuliaLowerer:
             case Initialize(tns, ftype, args):
                 dims = tuple(self.extent(arg) for arg in args)
                 return [f"{feed}{self.assign(tns)} = {jl_alloc_str(ftype, dims)}"]
-            case CustomKernelCall():
-                return [f"{feed}{self.custom_kernel_call(node)}"]
+            case CustomConstructor():
+                return [f"{feed}{self.custom_constructor(node)}"]
             case Release():
                 return [f"{feed}{self.release(node)}"]
             case While(cond, bodies):
@@ -366,8 +389,6 @@ class JuliaLowerer:
                 return lines
             case Break():
                 return [f"{feed}break"]
-            case Continue():
-                return [f"{feed}continue"]
             case Return(args):
                 values = "".join(
                     f"{self.get_or_create_julia_name(alias)}, " for alias in args
@@ -401,19 +422,19 @@ class JuliaLowerer:
 
     @staticmethod
     def wrapper(name: str) -> str:
-        """The function Python calls, which provides the transposes of
-        matrices to the driver called with args. The cache is emptied first
-        too, in case an earlier call raised."""
+        """The function Python calls, which registers the transposes the
+        caller provided, targets[k] being sources[k] with its axes permuted by
+        perms[k], for the driver called with args. The registry is emptied
+        first too, in case an earlier call raised."""
         return "\n".join(
             [
-                "function glam_call(matrices, transposes, args...)",
+                "function glam_call(sources, perms, targets, args...)",
                 f"{TAB}empty!(GLAM_TRANSPOSES)",
-                f"{TAB}for (A, A_T) in zip(matrices, transposes)",
-                f"{TAB * 2}GLAM_TRANSPOSES[A] = A_T",
-                f"{TAB * 2}GLAM_TRANSPOSES[A_T] = A",
-                f"{TAB}end",
+                f"{TAB}empty!(GLAM_PROVIDED)",
+                f"{TAB}glam_register_transposes!(sources, perms, targets)",
                 f"{TAB}results = {name}(args...)",
                 f"{TAB}empty!(GLAM_TRANSPOSES)",
+                f"{TAB}empty!(GLAM_PROVIDED)",
                 f"{TAB}return results",
                 "end",
             ]

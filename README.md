@@ -31,7 +31,7 @@ t: Scalar(0)
 
 ### Formats
 
-GLAM supports scalars, 1D and 2D tensors. Every argument, every tensor the function creates, and every scalar it defines has one format.
+GLAM supports scalars and tensors of any number of dimensions. Every argument, every tensor the function creates, and every scalar it defines has one format.
 `Tensor(...)` nests Finch.jl levels (`Dense`, `SparseList`, `SparseByteMap`) around an `Element` level holding the fill. The arguments a function is called with must
 have their declared formats.
 
@@ -68,9 +68,24 @@ D[n[] - 1] = v[] * 2.0
 
 Expressions may call two kinds of functions.
 
-1. **Operators** (`equal`, `where`, `min`) apply to values. Every argument is
-   an expression, so tensors are passed indexed, such as
+1. **Operators** (`equal`, `where`, `min`, `max`, and the names of the
+   operators, such as `not`) apply to values. Every argument is an
+   expression, so tensors are passed indexed, such as
    `where(active_D[i], D[i], Inf)` or `min(s[], 0)`.
+
+   `first`, `second` and `secondi` are GraphBLAS multiplies, which only
+   apply where both operands are stored, that is, differ from the fill of
+   their tensor. `first(a, b)` is `a`, `second(a, b)` is `b`, and
+   `secondi(a, b)` is the first index of the access `b`, such as `k` in
+
+   ```
+   y[i] min= second(A[i, k], x[k])     # min.second
+   y[i] min= secondi(A[i, k], x[k])    # min.secondi, the least k
+   ```
+
+   `LowerStructuralOps` rewrites each into a `where` whose other branch is
+   the identity of the statement's op, or the fill of the tensor an
+   overwrite writes, so they are meant as the whole right-hand side.
 2. **Attribute getters** read an attribute of a tensor, which is passed
    unindexed as their first argument. `size(T, k)` is the extent of axis `k`
    of `T`, where `k` is an integer literal. It lowers to Finch's `dimension`.
@@ -84,15 +99,19 @@ Expressions may call two kinds of functions.
    computed outside of Finch kernels. Each is a statement of its own.
 
    ```
-   G_T = transpose(G)       # G is Dense(SparseList), and G_T has its format
-   d = out_degree(G)        # G is Dense(SparseList), and d is Tensor(Dense(Element(0)))
+   P = transpose(X, 2, 0, 1)  # axis d of P is axis perm[d] of X, and P has its format
+   G_T = transpose(G)       # the axes of G reversed, here transpose(G, 1, 0)
    c = stored(X)            # the entries X stores, and c is Scalar(0)
+   r = stored(X, 0)         # the positions level 0 of X stores
    ```
 
-   `transpose` returns the transpose the caller provided for `G`, if any,
-   instead of computing it (see [Running programs](#running-programs)).
-   `stored` counts the entries of the innermost level of `X`: all of them for
-   a dense level, and the occupied ones for a sparse level.
+   `transpose(X, perm...)` is `P[i_perm[0], ..., i_perm[n-1]] = X[i_0, ..., i_n-1]`
+   for any tensor of two or more dimensions. It returns the transpose the
+   caller provided for `X` by `perm`, if any, and otherwise copies `X` in a
+   Finch kernel (see [Running programs](#running-programs)).
+   `stored(X, d)` counts the positions level `d` of `X` stores, the innermost
+   level by default: every position under each position above it for a dense
+   level, and the occupied ones for a sparse level.
 
 ### Einsum statements
 
@@ -155,20 +174,25 @@ a dict from the name of each argument to a list of its tensors:
 from glam.executor import GlamExecutor
 from glam.ir.formats import scalar
 
-executor = GlamExecutor(bfs_prgm, optimize=True, use_interpreter=False)
-levels = executor({"G": [G, G_T], "source": [scalar(0)]})
+executor = GlamExecutor(bfs_prgm, optimize="all", use_interpreter=False)
+levels = executor({"G": [G, (G_T, (1, 0))], "source": [scalar(0)]})
 ```
 
-- A scalar or vector argument takes one tensor, such as `[scalar(0)]`.
-- A matrix argument takes the matrix, `[G]`, or the matrix and its transpose,
-  `[G, G_T]`. The transpose must have the reversed shape and the format of the
-  matrix. A `transpose(G)` in the program then returns `G_T` instead of
-  computing it, and `transpose(G_T)` returns `G`. Provided transposes belong
-  to the caller and are never reused for other tensors.
+- A scalar argument takes one tensor, such as `[scalar(0)]`.
+- A tensor argument takes the tensor, `[X]`, followed by any number of its
+  transposes as `(tensor, perm)` pairs, such as `[G, (G_T, (1, 0))]` or
+  `[X, (P, (2, 0, 1)), (Q, (1, 0, 2))]`. Each must have the shape of `X` with
+  its axes permuted by `perm` and the format of `X`. A `transpose(X, perm...)`
+  in the program then returns the provided tensor instead of copying `X`, and
+  a transpose of a provided tensor returns `X` or another provided tensor when
+  the perms compose to it, such as `transpose(G_T)` returning `G`. Provided
+  transposes belong to the caller and are never reused for other tensors.
 - Every argument must be given, and nothing else. A scalar must have its
   declared format, such as `scalar(0)` for `Scalar(0)`.
 
-`optimize=True` runs the optimizing pipeline. `use_interpreter=False` runs the
+`optimize` is a comma separated string of the optimizations to apply:
+`active-set`, `push-pull`, or `all` for both, such as `optimize="active-set"`.
+It defaults to `""`, which applies none. `use_interpreter=False` runs the
 program as a generated Julia module, whose `glam_call` function registers the
 provided transposes and calls the driver, so it never returns to Python until
 the program does. By default the program is run by the Python interpreter of
@@ -177,24 +201,26 @@ Glam Assembly.
 ## Optimizations
 
 **Push-pull traversal.** A reduction `A[...] f= g(...)` in a loop, where `g`
-intersects its operands, which are vectors and matrices, may be cheapest in a
-different loop order on each iteration, as in BFS. A matrix that can only be
-read in storage order fixes the order of its indices. This holds for a matrix
-the loop redefines, a matrix with no transpose, and a sparse output. Every
-loop order of the statement's indices that visits each fixed matrix in storage
-order is a candidate, as statements have few indices.
+intersects its operands, may be cheapest in a different loop order on each
+iteration, as in BFS. A tensor that can only be read in storage order fixes
+the order of its indices. This holds for a tensor the loop redefines and for
+the output, which is always written in storage order. Every loop order of the
+statement's indices that visits each fixed tensor in storage order is a
+candidate, as statements have few indices.
 
 At runtime, the program costs every candidate order and runs the statement in
-the cheapest one. Each level of an order costs the fewest entries
-any filter on its index lets through:
+the cheapest one. An order costs the product of its levels, and a level costs
+the least of the levels of the tensors its index reads, and at least 1. With
+each tensor read in the orientation the order visits it, its level costs:
 
-- a sparse vector costs its stored entries;
-- a dense vector costs its extent, an overestimate;
-- a matrix costs the rows the level above visits.
+- its extent when dense, an overestimate for a filter;
+- when sparse, the positions it stores per position the level above it
+  stores, e.g. the stored entries of a sparse vector, or the entries per row
+  of a Dense(SparseList) matrix.
 
-Reductions after the last written index short circuit, so they are free.
-Matrices read against their storage order are read through their transpose,
-which is computed once before the loop, or taken from the caller (see above).
+Tensors read against their storage order are read through a transpose for
+each orientation, which is computed once before the loop, or taken from the
+caller (see above).
 
 
 ## Benchmarks
@@ -230,8 +256,8 @@ after warmup (SciPy is a single run), and every version matches SciPy's result.
 |---|---|
 | SciPy BFS | 11.26 ms |
 | GLAM push-only BFS | 2.11 ms |
-| GLAM auto push-pull BFS (`optimize=True`) | 5.26 ms |
-| GLAM auto push-pull BFS (`optimize=True`), `[G, G_T]` given | 2.39 ms |
+| GLAM auto push-pull BFS (`optimize="all"`) | 5.26 ms |
+| GLAM auto push-pull BFS (`optimize="all"`), `[G, G_T]` given | 2.39 ms |
 | GLAM manual push-pull BFS, G_T as input | 2.10 ms |
 | Handwritten push-pull BFS (Finch) | 0.97 ms |
 

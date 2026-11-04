@@ -6,7 +6,7 @@ from glam.compile.julia_lowerer import JuliaLowerer, jl_alloc_str
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import (
     Break,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
@@ -56,7 +56,7 @@ def test_generator_translates_control_flow():
             While(
                 cond,
                 (
-                    CustomKernelCall(t, "glam_transpose", (G,), ftype),
+                    CustomConstructor(t, "glam_transpose", (G,), ftype, (1, 0)),
                     IfElse(done, (Break(),), ()),
                 ),
             ),
@@ -74,7 +74,7 @@ def test_generator_translates_control_flow():
         "    local done, _G_T_0\n"
         "    done = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))\n"
         "    while cond[]\n"
-        "        _G_T_0 = glam_transpose(G)\n"
+        "        _G_T_0 = glam_transpose(G, (1, 0,))\n"
         "        if done[]\n"
         "            break\n"
         "        end\n"
@@ -84,14 +84,13 @@ def test_generator_translates_control_flow():
     )
     # The wrapper provides the given transposes to the driver.
     assert wrapper == (
-        "function glam_call(matrices, transposes, args...)\n"
+        "function glam_call(sources, perms, targets, args...)\n"
         "    empty!(GLAM_TRANSPOSES)\n"
-        "    for (A, A_T) in zip(matrices, transposes)\n"
-        "        GLAM_TRANSPOSES[A] = A_T\n"
-        "        GLAM_TRANSPOSES[A_T] = A\n"
-        "    end\n"
+        "    empty!(GLAM_PROVIDED)\n"
+        "    glam_register_transposes!(sources, perms, targets)\n"
         "    results = f(args...)\n"
         "    empty!(GLAM_TRANSPOSES)\n"
+        "    empty!(GLAM_PROVIDED)\n"
         "    return results\n"
         "end\n\nend\n"
     )
@@ -109,12 +108,11 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
         (A,),
         (x,),
         {A: (i,), x: (i,)},
-        (Release(A, may_borrow=True),),
     )
     function = Function(
         Literal("f"),
         (A,),
-        (block, Release(t, maybe_unbound=True), Release(x), Return((x,))),
+        (block, Release(t), Release(x), Release(x), Return((x,))),
     )
 
     source = JuliaLowerer()(function, "M")
@@ -128,15 +126,105 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
     )
     assert driver == (
         "function f(A)\n"
-        "    local x, glam_results\n"
+        "    local x, t\n"
         "    glam_args = (A, )\n"
         "    x = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))\n"
-        "    glam_results = k(A, x)\n"
-        "    glam_release!(A, glam_args)\n"
-        "    (x, ) = glam_results\n"
-        "    @isdefined(t) && glam_release!(t)\n"
-        "    glam_release!(x)\n"
+        "    (x, ) = k(A, x)\n"
+        "    t = glam_release!(t, glam_args)\n"
+        "    x = glam_release!(x, glam_args)\n"
+        "    x = glam_release!(x, glam_args)\n"
         "    return (x, )\n"
+        "end\n\n"
+    )
+
+
+def test_kernels_release_displaced_arguments_before_the_call():
+    A, x, t = Alias("A"), Alias("x"), Alias("t")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(A, x, t) = (t,)", dynamic_args=(), extents=()
+        ),
+        {A: vector, x: vector, t: vector},
+        (A, x),
+        (x,),
+        {A: (i,), x: (i,), t: (i,)},
+        (x,),
+    )
+    function = Function(Literal("f"), (A, x), (block, Return((x,))))
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert driver == (
+        "function f(A, x)\n"
+        "    local t\n"
+        "    glam_args = (A, x, )\n"
+        "    t = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))\n"
+        "    glam_release!(x, glam_args)\n"
+        "    (x, ) = k(A, x, t)\n"
+        "    return (x, )\n"
+        "end\n\n"
+    )
+
+
+def test_kernels_swap_buffers_after_allocating_the_destination():
+    D, D_old = Alias("D"), Alias("D_old")
+    i, j = Index("i"), Index("j")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(D_old, D) = (D, D_old)", dynamic_args=(), extents=()
+        ),
+        {D_old: vector, D: vector},
+        (D,),
+        (D, D_old),
+        {D_old: (j,), D: (i,)},
+        pre_buffer_swap=((D_old, D),),
+    )
+    function = Function(Literal("f"), (D,), (block, Return((D, D_old))))
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert driver == (
+        "function f(D)\n"
+        "    local D_old\n"
+        "    D_old = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), ))\n"
+        "    D_old, D = D, D_old\n"
+        "    (D, D_old, ) = k(D_old, D)\n"
+        "    return (D, D_old, )\n"
+        "end\n\n"
+    )
+
+
+def test_kernels_whose_swap_source_is_no_argument_take_its_tensor():
+    D, D_old, t = Alias("D"), Alias("D_old"), Alias("t")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(D_old, t) = (t,)", dynamic_args=(), extents=()
+        ),
+        {D_old: vector, t: vector},
+        (D,),
+        (D,),
+        {D_old: (i,), t: (i,)},
+        pre_buffer_swap=((D_old, D),),
+    )
+    function = Function(Literal("f"), (D,), (block, Return((D,))))
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+
+    assert driver == (
+        "function f(D)\n"
+        "    local D_old, t\n"
+        "    D_old = D\n"
+        "    t = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D_old, 0), ))\n"
+        "    (D, ) = k(D_old, t)\n"
+        "    return (D, )\n"
         "end\n\n"
     )
 

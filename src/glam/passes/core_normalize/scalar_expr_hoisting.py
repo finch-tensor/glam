@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
@@ -8,10 +10,10 @@ from ...ir.core_nodes import (
     Alias,
     Body,
     Break,
-    Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IfElse,
     IndexAssign,
@@ -22,9 +24,7 @@ from ...ir.core_nodes import (
     While,
 )
 from ..passes import Pass, GlamPassContext
-from ..utils import scalar_format
-
-INIT_ARG_ALIAS_PREFIX = "init_arg"
+from ..utils import INIT_ARG_ALIAS_PREFIX, scalar_format
 
 
 class ScalarExprHoisting(Pass[Function]):
@@ -35,6 +35,10 @@ class ScalarExprHoisting(Pass[Function]):
        2. Arguments of Allocation and IndexAssign which are not literals
           or scalars, as the interpreter reads the former and Finch.jl
           kernels only index with literals or scalars
+       3. Arguments of CustomConstructor which are not tensors, as custom
+          kernels are called on tensors, so even a literal becomes a scalar.
+          The axes of a transpose stay literals, as they are fixed when
+          compiling.
 
     The new aliases are scalars, which their assignments define, and their
     formats are added to the formats of the context.
@@ -59,7 +63,21 @@ class ScalarExprHoisting(Pass[Function]):
         statements.append(self._define(alias, argument))
         return Access(alias, ())
 
-    def _hoist_init_args(self, statement: Allocation | IndexAssign) -> list[Node]:
+    def _hoist_custom_kernel_arg(
+        self, argument: Alias | Expression, statements: list[Node]
+    ) -> Alias:
+        match argument:
+            case Alias():
+                return argument
+            case Access(alias, ()):
+                return alias
+        alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
+        statements.append(self._define(alias, argument))
+        return alias
+
+    def _hoist_init_args(
+        self, statement: Allocation | IndexAssign | CustomConstructor
+    ) -> list[Node]:
         statements: list[Node] = []
         match statement:
             case Allocation(tns, args):
@@ -69,25 +87,28 @@ class ScalarExprHoisting(Pass[Function]):
                 idxs = tuple(self._hoist(idx, statements) for idx in idxs)
                 val = self._hoist(val, statements)
                 statements.append(IndexAssign(tns, idxs, val))
+            case CustomConstructor(tns, Literal(name), (source, *axes)) if name in (
+                "transpose",
+                "stored",
+            ):
+                source = self._hoist_custom_kernel_arg(source, statements)
+                statements.append(replace(statement, args=(source, *axes)))
+            case CustomConstructor(tns, name, args):
+                args = tuple(
+                    self._hoist_custom_kernel_arg(arg, statements) for arg in args
+                )
+                statements.append(CustomConstructor(tns, name, args))
         return statements
 
-    def _rewrite(
-        self,
-        bodies: tuple[Node, ...],
-        loop_condition: tuple[Alias, Expression] | None = None,
-    ) -> tuple[tuple[Node, ...], bool]:
+    def _rewrite(self, bodies: tuple[Node, ...]) -> tuple[tuple[Node, ...], bool]:
         statements: list[Node] = []
         falls_through = True
         for statement in bodies:
             match statement:
                 case IfElse(condition, if_bodies, else_bodies):
                     alias = Alias(gensym("condition"))
-                    if_bodies, if_falls_through = self._rewrite(
-                        if_bodies, loop_condition
-                    )
-                    else_bodies, else_falls_through = self._rewrite(
-                        else_bodies, loop_condition
-                    )
+                    if_bodies, if_falls_through = self._rewrite(if_bodies)
+                    else_bodies, else_falls_through = self._rewrite(else_bodies)
                     statements.append(self._define(alias, condition))
                     statements.append(
                         IfElse(Access(alias, ()), if_bodies, else_bodies)
@@ -98,9 +119,7 @@ class ScalarExprHoisting(Pass[Function]):
 
                 case While(condition, loop_bodies):
                     alias = Alias(gensym("condition"))
-                    loop_bodies, loop_falls_through = self._rewrite(
-                        loop_bodies, (alias, condition)
-                    )
+                    loop_bodies, loop_falls_through = self._rewrite(loop_bodies)
                     if loop_falls_through:
                         loop_bodies = (
                             *loop_bodies,
@@ -109,23 +128,19 @@ class ScalarExprHoisting(Pass[Function]):
                     statements.append(self._define(alias, condition))
                     statements.append(While(Access(alias, ()), loop_bodies))
 
-                case Continue():
-                    # The enclosing while reads a precomputed condition alias,
-                    # so recompute it before jumping back to the loop header.
-                    # loop_condition is None outside loops.
-                    if loop_condition is not None:
-                        statements.append(self._define(*loop_condition))
-                    statements.append(statement)
-                    falls_through = False
+                # A fixpoint loop has no condition to hoist.
+                case FixpointLoop(_, loop_bodies):
+                    loop_bodies, _ = self._rewrite(loop_bodies)
+                    statements.append(replace(statement, bodies=loop_bodies))
 
                 case Break() | Return():
                     statements.append(statement)
                     falls_through = False
 
-                case Allocation() | IndexAssign():
+                case Allocation() | IndexAssign() | CustomConstructor():
                     statements.extend(self._hoist_init_args(statement))
 
-                case Einsum() | CustomKernelCall():
+                case Einsum():
                     statements.append(statement)
 
                 case _:

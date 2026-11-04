@@ -10,6 +10,7 @@ requires-python = '>=3.12,<3.14'
 dependencies = [
     "lark (>=1.3.1,<2.0.0)",
     "finch-tensor",
+    "z3-solver (>=5.3.3.0,<6.0.0.0)",
 ]
 
 [tool.poetry]

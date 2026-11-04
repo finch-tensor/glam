@@ -1,70 +1,48 @@
 """Release each tensor a Glam Assembly function allocates once nothing reads it
 again, so a later allocation of its format can reuse its storage.
 
-A tensor is held by the aliases bound to it. A kernel binds each produced alias
-to the argument it returns in its place, so a tensor may move to another alias.
-A tensor is released where no alias holding it is live, which is after the
-statement of its last read, or on entry to a branch or loop body which never
-reads it, or on exit from a loop.
+The pass builds the CFG of the function, in which each kernel, initialization
+and custom constructor is a block of its own, and runs two analyses on it:
+liveness, and the availability of the aliases bound to a tensor the function
+owns. We calculate releasable at the end of a basic block, and run a third,
+forward analysis of the aliases already released, to a fixed point:
 
-Function arguments are borrowed from the caller, so they are never released.
-So are the transposes the caller provides, which a transpose may return. An
-alias which may hold an argument or an allocated tensor is released unless
-it holds one of the arguments the function was called with or a provided
-transpose. A tensor live in two aliases at once is never released,
-nor any alias it moves to.
+    releasable[b] = available[b] - live[b]
+    initialize released_out[b] = releasable[b]
+    released_in[b] = ∩ released_out[pred]
+    released_out[b] = releasable[b] ∪ (released_in[b] - defs[b])
+    to_release[b] = releasable[b] - (released_in[b] - defs[b])
+
+to_release is the tensors to be released in that block while released_out
+is the set of dead tensors that have been released so far. A release unbinds
+its alias, so releasing it again, on a path where it was released already,
+does nothing.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, replace
+from collections.abc import Container, Iterable
+from dataclasses import replace
+from functools import partial
 from operator import attrgetter
 
 from finch.compile_jl.analyze import returned_argument_positions
+from finch.symbolic.dataflow import BasicBlock, DataFlowAnalysis
 
 from ...ir.assembly_nodes import (
     AssemblyNode,
-    Break,
-    Continue,
-    CustomKernelCall,
+    CustomConstructor,
     Function,
     IfElse,
     Initialize,
     OpaqueFinchKernel,
     Release,
     Return,
-    Scalar,
     While,
-    kernels,
 )
 from ...ir.core_nodes import Alias
+from ..cfg_builder import AssemblyCFGBuilder, StructuredCFG
 from ..passes import Pass, PassContext
-
-
-@dataclass(frozen=True)
-class LoopTargets:
-    """The aliases live where a break and a continue of a loop jump to."""
-
-    break_live: frozenset[Alias]
-    continue_live: frozenset[Alias]
-
-
-def scalar_aliases(scalar: Scalar) -> frozenset[Alias]:
-    return frozenset((scalar,)) if isinstance(scalar, Alias) else frozenset()
-
-
-def statements(node: AssemblyNode) -> Iterator[AssemblyNode]:
-    """The statements of node, in program order."""
-    match node:
-        case Function(_, _, bodies) | While(_, bodies):
-            for body in bodies:
-                yield from statements(body)
-        case IfElse(_, if_bodies, else_bodies):
-            for body in (*if_bodies, *else_bodies):
-                yield from statements(body)
-        case _:
-            yield node
 
 
 def kernel_sources(block: OpaqueFinchKernel) -> dict[Alias, Alias]:
@@ -81,13 +59,59 @@ def fresh_args(block: OpaqueFinchKernel) -> frozenset[Alias]:
     return frozenset(block.arguments) - frozenset(block.live_args)
 
 
-def uses(node: AssemblyNode) -> frozenset[Alias]:
+def swapped(block: OpaqueFinchKernel, available: Container[Alias]) -> frozenset[Alias]:
+    """The aliases bound to a tensor the function owns and nothing else holds
+    once the arguments of block are allocated and its buffers swapped, given
+    the aliases available before. A takes the tensor of B for each swap
+    (A, B), and B takes the storage allocated for A when it is an argument."""
+    fresh = fresh_args(block)
+    sources = [src for _, src in block.pre_buffer_swap]
+    before = frozenset(
+        alias
+        for alias in (*block.arguments, *sources)
+        if alias in fresh or alias in available
+    )
+    after = set(before)
+    for dst, src in block.pre_buffer_swap:
+        after -= {dst, src}
+        if src in before:
+            after.add(dst)
+        if src in block.arguments:
+            after.add(src)
+    return frozenset(after)
+
+
+def owned(block: OpaqueFinchKernel, available: Container[Alias]) -> frozenset[Alias]:
+    """The arguments of block bound to a tensor the function owns and nothing
+    else holds when it is called, given the aliases available before."""
+    return frozenset(block.arguments) & swapped(block, available)
+
+
+def displaced(
+    block: OpaqueFinchKernel, available: Container[Alias]
+) -> frozenset[Alias]:
+    """The owned arguments of block which a produced alias of the same name
+    replaces with another argument, so the call drops their tensors."""
+    sources = frozenset(kernel_sources(block).values())
+    return frozenset(
+        alias
+        for alias in owned(block, available)
+        if alias in block.produced and alias not in sources
+    )
+
+
+def uses(node: AssemblyNode | Alias) -> frozenset[Alias]:
+    """The aliases a CFG statement reads, conditions included."""
     match node:
+        case Alias():
+            return frozenset((node,))
         case OpaqueFinchKernel():
             return frozenset(node.live_args)
         case Initialize(_, _, args):
             return frozenset(arg for arg in args if isinstance(arg, Alias))
-        case CustomKernelCall(_, _, args, _):
+        case CustomConstructor(_, _, args, _):
+            return frozenset(args)
+        case Return(args):
             return frozenset(args)
     return frozenset()
 
@@ -95,233 +119,283 @@ def uses(node: AssemblyNode) -> frozenset[Alias]:
 def definitions(node: AssemblyNode) -> frozenset[Alias]:
     match node:
         case OpaqueFinchKernel():
-            return frozenset(node.produced) | fresh_args(node)
-        case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
+            sources = frozenset(src for _, src in node.pre_buffer_swap)
+            return frozenset(node.produced) | fresh_args(node) | sources
+        case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
             return frozenset((tns,))
     return frozenset()
 
 
-def live_in(
-    node: AssemblyNode, live_out: frozenset[Alias], targets: LoopTargets | None
-) -> frozenset[Alias]:
-    """The aliases live before node, given those live after it."""
-    match node:
-        case While():
-            return loop_head(node, live_out)
-        case IfElse(cond, if_bodies, else_bodies):
-            return (
-                scalar_aliases(cond)
-                | bodies_live_in(if_bodies, live_out, targets)
-                | bodies_live_in(else_bodies, live_out, targets)
-            )
-        case Break():
-            return targets.break_live
-        case Continue():
-            return targets.continue_live
-        case Return(args):
-            return frozenset(args)
-    return (live_out - definitions(node)) | uses(node)
+def block_definitions(block: BasicBlock) -> frozenset[Alias]:
+    return frozenset().union(*map(definitions, block.statements))
 
 
-def bodies_live_in(
-    bodies: tuple[AssemblyNode, ...],
-    live_out: frozenset[Alias],
-    targets: LoopTargets | None,
-) -> frozenset[Alias]:
-    live = live_out
-    for body in reversed(bodies):
-        live = live_in(body, live, targets)
-    return live
-
-
-def loop_head(loop: While, live_out: frozenset[Alias]) -> frozenset[Alias]:
-    """The aliases live where loop tests its condition."""
-    head = scalar_aliases(loop.cond) | live_out
-    while True:
-        body_live = bodies_live_in(loop.bodies, head, LoopTargets(live_out, head))
-        new_head = head | body_live
-        if new_head == head:
-            return head
-        head = new_head
-
-
-def moves(function: Function) -> list[tuple[Alias, Alias]]:
-    """The (source, destination) of each move of a tensor between aliases."""
-    return [
-        (source, alias)
-        for block in kernels(function)
-        for alias, source in kernel_sources(block).items()
-        if source != alias
-    ]
-
-
-def moved_closure(
-    aliases: Iterable[Alias], edges: list[tuple[Alias, Alias]]
-) -> frozenset[Alias]:
-    """aliases with every alias their tensors may move to."""
-    closure = set(aliases)
-    changed = True
-    while changed:
-        changed = False
-        for source, alias in edges:
-            if source in closure and alias not in closure:
-                closure.add(alias)
-                changed = True
-    return frozenset(closure)
-
-
-def allocated_aliases(function: Function) -> frozenset[Alias]:
-    """The aliases bound to a tensor the function allocates."""
-    allocated: set[Alias] = set()
-    for node in statements(function):
-        match node:
-            case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
-                allocated.add(tns)
-            case OpaqueFinchKernel():
-                allocated |= fresh_args(node)
-    return frozenset(allocated)
-
-
-def transposes(function: Function) -> tuple[Alias, ...]:
-    """The aliases bound to a transpose, which may be one the caller
-    provided."""
-    return tuple(
-        node.tns
-        for node in statements(function)
-        if isinstance(node, CustomKernelCall) and node.name == "glam_transpose"
+def cfg_aliases(cfg: StructuredCFG) -> frozenset[Alias]:
+    """The aliases the function of cfg binds or reads."""
+    return frozenset(cfg.args).union(
+        *(
+            definitions(statement) | uses(statement)
+            for block in cfg.blocks.values()
+            for statement in block.statements
+        )
     )
 
 
-def sorted_aliases(aliases: Iterable[Alias]) -> list[Alias]:
-    return sorted(aliases, key=attrgetter("name"))
+class AssemblyLiveness(DataFlowAnalysis):
+    """Backward dataflow analysis of the aliases live in a Glam Assembly CFG."""
+
+    def stmt_str(self, stmt: AssemblyNode, state: dict[Alias, bool]) -> str:
+        return f"Live vars: {{{', '.join(map(str, state))}}} | Stmt: {stmt}"
+
+    def transfer(
+        self, stmts: list[AssemblyNode], state: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        live = state.copy()
+        for statement in reversed(stmts):
+            for alias in definitions(statement):
+                live.pop(alias, None)
+            live.update(dict.fromkeys(uses(statement), True))
+        return live
+
+    def join(
+        self, state_1: dict[Alias, bool], state_2: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        return state_1 | state_2
+
+    def direction(self) -> str:
+        return "backward"
 
 
-class ReleaseInserter:
-    """Insert the releases into a function, given the aliases never released."""
+class AssemblyAvailability(DataFlowAnalysis):
+    """Forward dataflow analysis of the aliases bound to a tensor the function
+    owns on every path.
 
-    def __init__(self, function: Function, unmanaged: frozenset[Alias]):
-        self.function = function
-        edges = moves(function)
-        borrowed = (*function.args, *transposes(function))
-        self.borrowed = moved_closure(borrowed, edges)
-        self.owned = moved_closure(allocated_aliases(function), edges)
-        self.unmanaged = unmanaged
-        # Aliases found holding one tensor at once, which must not be released.
-        self.shared: set[Alias] = set()
+    Nothing is available where the function starts. Every other block starts
+    out with every alias available, so the blocks a back edge leaves are not
+    taken to make nothing available before they are walked. live_after holds
+    the aliases live after each kernel, keyed by its id, as an argument a
+    kernel moves to a produced alias still holds the tensor too.
+    """
 
-    def releases(
-        self, aliases: Iterable[Alias], maybe_unbound: bool = False
-    ) -> list[Release]:
-        """The releases of the tensors aliases hold, which nothing reads again."""
-        return [
-            Release(alias, alias in self.borrowed, maybe_unbound)
-            for alias in sorted_aliases(aliases)
-            if alias in self.owned and alias not in self.unmanaged
-        ]
-
-    def kernel(
-        self, block: OpaqueFinchKernel, live_out: frozenset[Alias]
-    ) -> list[AssemblyNode]:
-        # The aliases bound after the call to the tensor each argument holds.
-        holders = {
-            alias: set() if alias in block.produced else {alias}
-            for alias in block.arguments
+    def __init__(
+        self,
+        cfg: StructuredCFG,
+        aliases: frozenset[Alias],
+        live_after: dict[int, frozenset[Alias]],
+    ):
+        super().__init__(cfg)
+        self.live_after = live_after
+        self.output_states = {
+            block.id: dict.fromkeys(aliases, True) for block in cfg.blocks.values()
         }
-        for alias, source in kernel_sources(block).items():
-            holders[source].add(alias)
-        fresh = fresh_args(block)
-        dead: list[Alias] = []
-        allocated: list[Release] = []
-        for alias in block.arguments:
-            live_holders = holders[alias] & live_out
-            if len(live_holders) > 1:
-                self.shared |= live_holders
-            elif not live_holders and alias in fresh:
-                # Storage allocated for the call is held by no other alias.
-                allocated.append(Release(alias))
-            elif not live_holders:
-                dead.append(alias)
-        releases = sorted(
-            (*allocated, *self.releases(dead)), key=attrgetter("tns.name")
-        )
-        return [replace(block, releases=tuple(releases))]
 
-    def statement(
-        self,
-        node: AssemblyNode,
-        live_out: frozenset[Alias],
-        targets: LoopTargets | None,
-    ) -> list[AssemblyNode]:
-        match node:
-            case OpaqueFinchKernel():
-                return self.kernel(node, live_out)
-            case Initialize(tns, _, _) | CustomKernelCall(tns, _, _, _):
-                dead = (uses(node) - {tns} - live_out) | ({tns} - live_out)
-                return [node, *self.releases(dead)]
-            case While(cond, bodies):
-                head = loop_head(node, live_out)
-                body_targets = LoopTargets(live_out, head)
-                body_live = bodies_live_in(bodies, head, body_targets)
-                # An alias live after the loop may first be bound in its body.
-                entry = self.releases(head - body_live - scalar_aliases(cond), True)
-                entry += self.releases((head - body_live) & scalar_aliases(cond))
-                loop = While(cond, (*entry, *self.bodies(bodies, head, body_targets)))
-                return [loop, *self.releases(head - live_out)]
-            case IfElse(cond, if_bodies, else_bodies):
-                if_live = bodies_live_in(if_bodies, live_out, targets)
-                else_live = bodies_live_in(else_bodies, live_out, targets)
-                entry = scalar_aliases(cond) | if_live | else_live
-                return [
-                    IfElse(
-                        cond,
-                        (
-                            *self.releases(entry - if_live),
-                            *self.bodies(if_bodies, live_out, targets),
-                        ),
-                        (
-                            *self.releases(entry - else_live),
-                            *self.bodies(else_bodies, live_out, targets),
-                        ),
-                    )
-                ]
-        return [node]
+    def stmt_str(self, stmt: AssemblyNode, state: dict[Alias, bool]) -> str:
+        return f"Available vars: {{{', '.join(map(str, state))}}} | Stmt: {stmt}"
 
-    def bodies(
-        self,
-        bodies: tuple[AssemblyNode, ...],
-        live_out: frozenset[Alias],
-        targets: LoopTargets | None,
-    ) -> tuple[AssemblyNode, ...]:
-        outs = []
-        live = live_out
-        for body in reversed(bodies):
-            outs.append(live)
-            live = live_in(body, live, targets)
-        return tuple(
-            statement
-            for body, out in zip(bodies, reversed(outs), strict=True)
-            for statement in self.statement(body, out, targets)
-        )
+    def kernel(self, block: OpaqueFinchKernel, available: dict[Alias, bool]) -> None:
+        sources = kernel_sources(block)
+        live = self.live_after[id(block)]
+        owns = owned(block, available)
+        status: dict[Alias, bool] = {}
+        for arg in block.arguments:
+            bound = [alias for alias, source in sources.items() if source == arg]
+            kept = arg not in block.produced
+            if kept:
+                status[arg] = arg in owns and not bound
+            holders = len(bound) + (kept and arg in live)
+            status.update(dict.fromkeys(bound, arg in owns and holders <= 1))
+        for alias, is_available in status.items():
+            if is_available:
+                available[alias] = True
+            else:
+                available.pop(alias, None)
 
-    def __call__(self) -> Function:
-        bodies = self.bodies(self.function.bodies, frozenset(), None)
-        return replace(self.function, bodies=bodies)
+    def transfer(
+        self, stmts: list[AssemblyNode], state: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        available = state.copy()
+        for statement in stmts:
+            match statement:
+                case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
+                    available[tns] = True
+                case OpaqueFinchKernel():
+                    self.kernel(statement, available)
+        return available
+
+    def join(
+        self, state_1: dict[Alias, bool], state_2: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        return {alias: True for alias in state_1 if alias in state_2}
+
+    def direction(self) -> str:
+        return "forward"
+
+
+class AssemblyReleased(DataFlowAnalysis):
+    """Forward dataflow analysis of the aliases released on every path, and
+    not bound again since.
+
+    Each block releases the aliases in releasable, keyed by its id, which is
+    also where the released aliases at its end start out, so they only grow
+    to a fixed point.
+    """
+
+    def __init__(
+        self, cfg: StructuredCFG, releasable: dict[str, frozenset[Alias]]
+    ):
+        super().__init__(cfg)
+        self.releasable = releasable
+        # The id of each block, keyed by the id of its statements, as a
+        # transfer is only given the statements.
+        self.block_ids = {
+            id(block.statements): block.id for block in cfg.blocks.values()
+        }
+        self.output_states = {
+            block.id: dict.fromkeys(releasable[block.id], True)
+            for block in cfg.blocks.values()
+        }
+
+    def stmt_str(self, stmt: AssemblyNode, state: dict[Alias, bool]) -> str:
+        return f"Released vars: {{{', '.join(map(str, state))}}} | Stmt: {stmt}"
+
+    def transfer(
+        self, stmts: list[AssemblyNode], state: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        released = state.copy()
+        for statement in stmts:
+            for alias in definitions(statement):
+                released.pop(alias, None)
+        released.update(dict.fromkeys(self.releasable[self.block_ids[id(stmts)]], True))
+        return released
+
+    def join(
+        self, state_1: dict[Alias, bool], state_2: dict[Alias, bool]
+    ) -> dict[Alias, bool]:
+        return {alias: True for alias in state_1 if alias in state_2}
+
+    def direction(self) -> str:
+        return "forward"
+
+
+def liveness(cfg: StructuredCFG) -> dict[str, frozenset[Alias]]:
+    """The aliases live at the end of each block, keyed by its id."""
+    analysis = AssemblyLiveness(cfg)
+    analysis.analyze()
+    # In a backward analysis the input state holds at the end of the block.
+    return {
+        block_id: frozenset(state) for block_id, state in analysis.input_states.items()
+    }
+
+
+def availability(
+    cfg: StructuredCFG, live_out: dict[str, frozenset[Alias]]
+) -> dict[str, frozenset[Alias]]:
+    """The aliases bound to a tensor the function owns at the end of each
+    block, on every path, keyed by its id."""
+    live_after = {
+        id(statement): live_out[block.id]
+        for block in cfg.blocks.values()
+        for statement in block.statements
+        if isinstance(statement, OpaqueFinchKernel)
+    }
+    aliases = cfg_aliases(cfg)
+    analysis = AssemblyAvailability(cfg, aliases, live_after)
+    analysis.analyze()
+    return {
+        block_id: frozenset(state) for block_id, state in analysis.output_states.items()
+    }
+
+
+def compute_to_release(
+    cfg: StructuredCFG,
+    live_out: dict[str, frozenset[Alias]],
+    avail_out: dict[str, frozenset[Alias]],
+) -> dict[str, frozenset[Alias]]:
+    """The aliases released at the end of each block, keyed by its id."""
+    releasable = {
+        block.id: frozenset()
+        if block.id in cfg.jumps
+        else avail_out[block.id] - live_out[block.id]
+        for block in cfg.blocks.values()
+    }
+    analysis = AssemblyReleased(cfg, releasable)
+    analysis.analyze()
+    return {
+        block.id: releasable[block.id]
+        - (frozenset(analysis.input_states[block.id]) - block_definitions(block))
+        for block in cfg.blocks.values()
+    }
+
+
+def releases(aliases: Iterable[Alias]) -> list[Release]:
+    return [Release(alias) for alias in sorted(aliases, key=attrgetter("name"))]
+
+
+def available_in(
+    block: BasicBlock, avail_out: dict[str, frozenset[Alias]]
+) -> frozenset[Alias]:
+    """The aliases available on every path into block."""
+    if not block.predecessors:
+        return frozenset()
+    return frozenset.intersection(
+        *(avail_out.get(pred.id, frozenset()) for pred in block.predecessors)
+    )
+
+
+def with_displaced(
+    statement: AssemblyNode, available: frozenset[Alias]
+) -> AssemblyNode:
+    """statement, with the tensors it displaces when it is a kernel."""
+    if not isinstance(statement, OpaqueFinchKernel):
+        return statement
+    dropped = sorted(displaced(statement, available), key=attrgetter("name"))
+    return replace(statement, displaced=tuple(dropped))
+
+
+def entry_releases(
+    cfg: StructuredCFG,
+    block: BasicBlock,
+    to_release: dict[str, frozenset[Alias]],
+    avail_out: dict[str, frozenset[Alias]],
+) -> frozenset[Alias]:
+    """The releases of the condition blocks block follows, made at its start,
+    of the aliases available on every path into block."""
+    conditions = [pred for pred in block.predecessors if pred.id in cfg.regions]
+    if not conditions:
+        return frozenset()
+    return available_in(block, avail_out) & frozenset().union(
+        *(to_release.get(pred.id, frozenset()) for pred in conditions)
+    )
+
+
+def block_with_releases(
+    cfg: StructuredCFG,
+    to_release: dict[str, frozenset[Alias]],
+    avail_out: dict[str, frozenset[Alias]],
+    block: BasicBlock,
+) -> list[AssemblyNode]:
+    if block.id in cfg.regions:
+        return list(block.statements)
+    entry = entry_releases(cfg, block, to_release, avail_out)
+    available = available_in(block, avail_out)
+    return [
+        *releases(entry),
+        *(with_displaced(statement, available) for statement in block.statements),
+        *releases(to_release.get(block.id, frozenset())),
+    ]
 
 
 class InsertReleases(Pass[Function]):
-    """Insert the releases of the tensors a function allocates. Its result is
-    the aliases which only ever hold tensors the function allocates and are
-    released by this pass, so a caller may release those it returns."""
+    """Insert the releases of the tensors a function allocates."""
 
     def run(self, program: Function, context: PassContext) -> Function:
-        unmanaged: frozenset[Alias] = frozenset()
-        while True:
-            inserter = ReleaseInserter(program, unmanaged)
-            result = inserter()
-            if inserter.shared <= unmanaged:
-                break
-            unmanaged = moved_closure(unmanaged | inserter.shared, moves(program))
-        context.set_result(
-            self, inserter.owned - inserter.borrowed - inserter.unmanaged
+        cfg = AssemblyCFGBuilder.build(program)
+        live_out = liveness(cfg)
+        avail_out = availability(cfg, live_out)
+        to_release = compute_to_release(cfg, live_out, avail_out)
+        released = cfg.map_blocks(
+            partial(block_with_releases, cfg, to_release, avail_out)
         )
-        return result
+        return Function(
+            program.name, program.args, released.rebuild(While, IfElse)
+        )

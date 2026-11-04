@@ -81,7 +81,7 @@ def test_mask_is_inserted_below_the_loop_the_read_depends_on():
         ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
-    assert _outer_mask(function) == (ffuncs.ne, slots[X], False)
+    assert _outer_mask(function) == (ffuncs.not_same, slots[X], False)
 
 
 def test_no_mask_inside_the_innermost_loop():
@@ -94,22 +94,32 @@ def test_no_mask_inside_the_innermost_loop():
     assert len(_masks(function)) == 1
 
 
-def test_mask_inside_the_innermost_loop_of_a_sparse_output():
-    """Writing a fill still stores it in a sparse output, so the write is
-    masked."""
+def test_write_to_a_sparse_output_skips_its_fill_rather_than_masks():
+    """Writing a fill still stores it in a sparse output, so the write in the
+    innermost loop skips the fill, and the masks stay above that loop."""
     function, slots = _lower(
         _push(Access(X, (i,))),
         produces=(Y,),
         ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: SPARSE_BOOL_VECTOR},
     )
 
+    assert _outer_mask(function) == (ffuncs.not_same, slots[X], False)
     (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
     match outer.body:
-        case ntn.If(_, ntn.Loop(_, _, ntn.If(ntn.Call(ntn.Literal(op), (read, _)), _))):
-            assert op == ffuncs.ne
-            assert read.arg.tns == slots[A]
+        case ntn.If(
+            _,
+            ntn.Loop(
+                _,
+                _,
+                ntn.If(
+                    ntn.Call(ntn.Literal(op), (_, ntn.Literal(fill))),
+                    ntn.Increment(),
+                ),
+            ),
+        ):
+            assert op == ffuncs.not_same and fill == False
         case _:
-            raise AssertionError(f"Expected a masked write, got {outer.body}")
+            raise AssertionError(f"Expected a guarded write, got {outer.body}")
 
 
 def test_boolean_read_masks_on_the_fill_when_its_negation_is_a_noop():
@@ -120,7 +130,7 @@ def test_boolean_read_masks_on_the_fill_when_its_negation_is_a_noop():
         ftypes={X: BOOL_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
-    assert _outer_mask(function) == (ffuncs.eq, slots[X], False)
+    assert _outer_mask(function) == (ffuncs.same, slots[X], False)
 
 
 def test_comparison_with_the_fill_masks_on_the_fill():
@@ -138,7 +148,7 @@ def test_comparison_with_the_fill_masks_on_the_fill():
         ftypes={X: FLOAT_VECTOR, A: BOOL_MATRIX, Y: BOOL_VECTOR},
     )
 
-    assert _outer_mask(function) == (ffuncs.eq, slots[X], 0.0)
+    assert _outer_mask(function) == (ffuncs.same, slots[X], 0.0)
 
 
 def test_no_mask_when_neither_the_fill_nor_its_negation_is_a_noop():
@@ -208,7 +218,7 @@ def test_short_circuit_scalar_does_not_block_a_mask():
     (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
     match outer.body:
         case ntn.If(
-            ntn.Call(ntn.Literal(ffuncs.ne), (ntn.Unwrap(ntn.Access(tns, _, _)), _)),
+            ntn.Call(ntn.Literal(ffuncs.not_same), (ntn.Unwrap(ntn.Access(tns, _, _)), _)),
             ntn.Block((ntn.Declare(), *_)),
         ):
             assert tns == slots[V]
@@ -265,3 +275,87 @@ def test_masked_pull_step_matches_numpy():
 
     expected = (a @ x).astype(bool) & ~v
     assert finch.to_numpy(result).tolist() == expected.tolist()
+
+
+def test_masked_write_masks_the_innermost_loop_of_a_dense_output():
+    """Y[i] = where(X[i] != 0, V[i], Y[i]) writes only the entries where X is
+    not 0, keeping the others."""
+    nonzero = Call(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
+    masked = Einsum(
+        Literal(ffuncs.overwrite),
+        Y,
+        (i,),
+        Call(Literal(ffuncs.where), (nonzero, Access(V, (i,)), Access(Y, (i,)))),
+    )
+    function, slots = _lower(
+        masked,
+        produces=(Y,),
+        ftypes={X: FLOAT_VECTOR, V: FLOAT_VECTOR, Y: FLOAT_VECTOR},
+    )
+
+    # Y is updated in place rather than reset to its fill.
+    assert not any(isinstance(n, ntn.Declare) for n in PostOrderDFS(function))
+    (loop,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    match loop.body:
+        case ntn.If(
+            ntn.Call(ntn.Literal(op), (ntn.Unwrap(ntn.Access(tns, _, _)), _)),
+            ntn.Increment(ntn.Access(out, ntn.Update(update), _), ntn.Unwrap(value)),
+        ):
+            assert (op, tns, out) == (ffuncs.not_same, slots[X], slots[Y])
+            assert update == ntn.Literal(ffuncs.overwrite)
+            assert value.tns == slots[V]
+        case _:
+            raise AssertionError(f"Expected a masked write, got {loop.body}")
+
+
+SPARSE_FLOAT_VECTOR = fiber_ftype(("SparseByteMap",), np.float64(0.0))
+
+
+def _changed(output):
+    """Y[i] = where(X[i] != V[i], 1.0, 0.0), where Y has the format output."""
+    changed = Call(Literal(ffuncs.ne), (Access(X, (i,)), Access(V, (i,))))
+    update = Einsum(
+        Literal(ffuncs.overwrite),
+        Y,
+        (i,),
+        Call(Literal(ffuncs.where), (changed, Literal(1.0), Literal(0.0))),
+    )
+    return _lower(
+        update,
+        produces=(Y,),
+        ftypes={X: FLOAT_VECTOR, V: FLOAT_VECTOR, Y: output},
+    )
+
+
+def test_sparse_output_skips_writing_its_fill():
+    """Only the entries written with a value other than the fill are stored."""
+    function, slots = _changed(SPARSE_FLOAT_VECTOR)
+
+    (loop,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
+    match loop.body:
+        case ntn.If(
+            ntn.Call(ntn.Literal(op), (value, ntn.Literal(fill))),
+            ntn.Increment(ntn.Access(out, _, _), written),
+        ):
+            assert (op, fill, out) == (ffuncs.not_same, 0.0, slots[Y])
+            assert value == written
+        case _:
+            raise AssertionError(f"Expected a guarded write, got {loop.body}")
+
+
+def test_dense_output_writes_its_fill():
+    function, _ = _changed(FLOAT_VECTOR)
+
+    assert _masks(function) == []
+
+
+def test_sparse_output_writes_a_fill_that_changes_its_entries():
+    """Y[i] max= X[i], where max with the fill 0 can raise a negative entry."""
+    update = Einsum(Literal(ffuncs.max), Y, (i,), Access(X, (i,)))
+    function, _ = _lower(
+        update,
+        produces=(Y,),
+        ftypes={X: FLOAT_VECTOR, Y: SPARSE_FLOAT_VECTOR},
+    )
+
+    assert _masks(function) == []

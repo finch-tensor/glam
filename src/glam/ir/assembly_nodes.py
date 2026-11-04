@@ -49,13 +49,19 @@ class AssemblyTree(AssemblyNode, TermTree):
 class OpaqueFinchKernel(AssemblyNode):
     """A kernel block compiled to a Finch Julia kernel.
 
-    The kernel takes one tensor for each alias in arguments, in order, and
-    returns the tensors of produced. The kernel overwrites the aliases the
-    block defines before reading them, so those may be passed any storage of
-    the right shape; live_args holds the others. shape_vars names the dimensions
-    of each argument, so that equal names have equal extents. releases frees
-    the storage bound to its aliases before the call, once the call returns
-    and before produced is bound.
+    Finch kernels cannot allocate tensors so the input arguments include the
+    actual inputs as well as new tensors that need to be used within the kernel.
+
+        arguments: tensors the kernel expects as inputs
+        live_args: aliases bound before the call whose tensors the kernel
+            reads, the sources of pre_buffer_swap included
+        produced: tensors that the kernel writes to and returns
+        shape_vars: shapes of tensors
+        displaced: arguments whose tensors the results of the call replace,
+            released to the free pool before the call
+        pre_buffer_swap: pairs (A, B), where A takes the tensor of B before
+            the call and, when B is an argument, B takes the storage
+            allocated for A
     """
 
     kernel: FinchJLKernel
@@ -63,7 +69,8 @@ class OpaqueFinchKernel(AssemblyNode):
     live_args: tuple[Alias, ...]
     produced: tuple[Alias, ...]
     shape_vars: dict[Alias, tuple[Index | None, ...]]
-    releases: tuple[Release, ...] = ()
+    displaced: tuple[Alias, ...] = ()
+    pre_buffer_swap: tuple[tuple[Alias, Alias], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -77,18 +84,27 @@ class Initialize(AssemblyNode):
 
 
 # The Julia kernels run outside of Finch kernels.
-CUSTOM_KERNELS = frozenset({"glam_transpose", "glam_out_degree", "glam_stored"})
+CUSTOM_KERNELS = frozenset(
+    {
+        "glam_transpose",
+        "glam_has_transpose",
+        "glam_dimension_size",
+        "glam_diagonal",
+    }
+)
 
 
 @dataclass(frozen=True)
-class CustomKernelCall(AssemblyNode):
+class CustomConstructor(AssemblyNode):
     """Bind tns, of format ftype, to the result of the custom kernel name
-    called on args, which allocates the result."""
+    called on args, which allocates the result. A transpose also takes the
+    perm of its axes, and a stored count the level it counts, if any."""
 
     tns: Alias
     name: str
     args: tuple[Alias, ...]
     ftype: TensorFType
+    perm: tuple[int, ...] = ()
 
     def __post_init__(self):
         if self.name not in CUSTOM_KERNELS:
@@ -97,16 +113,12 @@ class CustomKernelCall(AssemblyNode):
 
 @dataclass(frozen=True)
 class Release(AssemblyNode):
-    """Return the storage of tns to the free pool, as nothing reads it again.
-
-    If may_borrow, tns may hold an argument of the function, which is not
-    released. If maybe_unbound, tns may not be bound yet, so there is nothing
-    to release.
+    """Return the storage of tns to the free pool, as nothing reads it again,
+    and unbind tns. Releasing an unbound tns does nothing, so a tensor may be
+    released more than once.
     """
 
     tns: Alias
-    may_borrow: bool = False
-    maybe_unbound: bool = False
 
 
 @dataclass(frozen=True)
@@ -150,13 +162,6 @@ class IfElse(AssemblyTree):
 
 @dataclass(frozen=True)
 class Break(AssemblyTree):
-    @property
-    def children(self):
-        return []
-
-
-@dataclass(frozen=True)
-class Continue(AssemblyTree):
     @property
     def children(self):
         return []
@@ -251,7 +256,14 @@ class AssemblyPrinterContext:
                 return str(value).replace("\n", "")
             case Alias(name):
                 return str(name)
-            case OpaqueFinchKernel(kernel, arguments, _, produced, _):
+            case OpaqueFinchKernel(kernel, arguments, _, produced, _, displaced, swaps):
+                for dst, src in swaps:
+                    if src in arguments:
+                        self.exec(f"{feed}{self(dst)}, {self(src)} = {self(src)}, {self(dst)}")
+                    else:
+                        self.exec(f"{feed}{self(dst)} = {self(src)}")
+                for alias in displaced:
+                    self.exec(f"{feed}release({self(alias)})")
                 self.exec(
                     f"{feed}{self._names(produced)} = "
                     f"{kernel.func_name}({self._names(arguments)})"
@@ -260,10 +272,11 @@ class AssemblyPrinterContext:
             case Initialize(tns, ftype, args):
                 self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
                 return None
-            case CustomKernelCall(tns, name, args, _):
-                self.exec(f"{feed}{self(tns)} = {name}({self._names(args)})")
+            case CustomConstructor(tns, name, args, _, perm):
+                perm_str = f", {perm}" if perm else ""
+                self.exec(f"{feed}{self(tns)} = {name}({self._names(args)}{perm_str})")
                 return None
-            case Release(tns, _, _):
+            case Release(tns):
                 self.exec(f"{feed}release({self(tns)})")
                 return None
             case While(cond, bodies):
@@ -282,8 +295,6 @@ class AssemblyPrinterContext:
             case Break():
                 self.exec(f"{feed}break")
                 return None
-            case Continue():
-                self.exec(f"{feed}continue")
                 return None
             case Return(args):
                 self.exec(f"{feed}return {self._names(args)}")

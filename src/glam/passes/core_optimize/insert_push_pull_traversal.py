@@ -1,42 +1,33 @@
 """Choose the loop order of a reduction in a loop at runtime.
 
 A statement A[out] f= g(operands...) in a loop, where g merges its operands
-by intersection and each reads at most two indices, may read
+by intersection, may read
 
-    1. a loop invariant matrix and loop dependent vectors, as BFS does,
-    2. several loop invariant matrices and vectors, or
-    3. those and loop dependent matrices too.
+    1. a loop invariant tensor and loop dependent vectors, as BFS does,
+    2. several loop invariant tensors and vectors, or
+    3. those and loop dependent tensors too.
 
-A loop invariant matrix with a transpose may be read in either orientation,
-so the cheapest loop order may differ on each iteration. PushPullAnalysisPass
-finds the loop orders which visit each matrix that is only read in storage
+A loop invariant tensor with a transpose may be read in any orientation, so
+the cheapest loop order may differ on each iteration. PushPullAnalysisPass
+finds the loop orders which visit each tensor that is only read in storage
 order in that order. This pass then
 
     1. computes the cost of each of those loop orders, and
     2. dispatches to the variant of the statement in the cheapest one, which
-       reads the transpose of each matrix visited against its storage
-       order.
+       reads each free tensor through the transpose whose storage order is
+       the order it visits the indices of the tensor in.
 
-The cost of a loop order is the product of the cost of its levels. A level
-costs the least of the sizes of the tensors its index reads:
+The cost of a loop order is the product of the costs of its levels. A level
+costs the least of the costs of the levels of the tensors which read its
+index, and at least 1. With each tensor in the orientation the order reads
+it, its level of the index costs
 
-    1. a dense vector costs its extent, and a sparse one its stored entries,
-    2. a matrix, in the orientation the order reads it, costs its rows on
-       its first dimension, and on its second its columns when dense, or,
-       when Dense(SparseList), the out degrees of the rows the filters on
-       its row index let through, over the cost of the level of its rows,
-       so the two levels together cost those out degrees.
+    1. the extent of the level when it is dense, or
+    2. the positions the level stores, over the positions the level above it
+       stores, when it is sparse: the entries it stores per position above.
 
-The out degrees of the rows the filters let through, rather than the stored
-entries of the whole matrix, better approximate the work at hubs: a filter
-which lets a few rows of high degree through costs their many entries, and
-one which lets many rows of low degree through costs their few.
-
-The reductions after the last written index short circuit, so they are free.
-
-A filter lets a row through where it is not the annihilator of g. This is an
-approximation. Dense vectors cost their extent, which overestimates the
-entries they let through.
+This is an approximation. Dense vectors cost their extent, which
+overestimates the entries they let through.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the transposes and counts
@@ -49,7 +40,6 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
-import numpy as np
 from finch.algebra import TensorFType, ffuncs
 from finch.compile import size
 from finch.symbolic import gensym
@@ -57,12 +47,12 @@ from finch.symbolic import gensym
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
     Call,
-    CustomKernelCall,
+    CustomConstructor,
     Einsum,
     Expression,
+    FixpointLoop,
     Function,
     IfElse,
     Index,
@@ -70,35 +60,21 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
-from ...ir.formats import fiber_ftype, level_names
-from ...ir.semirings import SEMIRINGS
-from ..core_analyze.push_pull_analysis import PushPullAnalysisPass, flatten_operands
-from ..core_normalize.scalar_expr_hoisting import INIT_ARG_ALIAS_PREFIX
+from ...ir.formats import level_names
+from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
+from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import Pass, GlamPassContext
 from ..utils import (
     expression_accesses,
-    expression_idxs,
-    is_dense_sparse_list,
+    make_transpose,
+    reduced_idxs,
     scalar_format,
     substitute,
 )
 from .loop_ordering import LOOP_ORDER
 
-# The formats of the counts the custom kernels return.
-COUNT_FORMAT = fiber_ftype((), np.int64(0))
-OUT_DEGREE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
-# A float, so that dividing it by the rows of a matrix is not rounded.
-DEGREE_SUM_FORMAT = fiber_ftype((), np.float64(0.0))
-
-
-def _define_extent(
-    source: Alias, k: int, formats: dict[Alias, TensorFType]
-) -> tuple[Einsum, Access]:
-    """Define a scalar as the extent of dimension k of source."""
-    extent = Call(Literal(size), (source, Literal(k)))
-    alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-    formats[alias] = scalar_format(extent, formats)
-    return Einsum(Literal(ffuncs.overwrite), alias, (), extent), Access(alias, ())
+# The perm of the axes of a tensor and the tensor it reads, by its source.
+Transposes = Mapping[tuple[Alias, tuple[int, ...]], Alias]
 
 
 def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
@@ -109,48 +85,78 @@ def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
     return replace(statement, metadata=metadata)
 
 
+def oriented_perm(access: Access, order: tuple[Index, ...]) -> tuple[int, ...]:
+    """The perm of the axes of the tensor access reads whose storage order is
+    the order order visits its indices in: axis d of the transpose is axis
+    perm[d] of the tensor."""
+    positions = [order.index(idx) for idx in access.idxs]
+    return tuple(sorted(range(len(positions)), key=positions.__getitem__))
+
+
+def _is_identity(perm: tuple[int, ...]) -> bool:
+    return perm == tuple(range(len(perm)))
+
+
 def transpose(
-    matrix: Access, formats: dict[Alias, TensorFType]
-) -> tuple[tuple[Node, ...], Alias]:
-    """The statements which create a transpose of the tensor matrix reads, and
-    the transpose. A Dense(SparseList) matrix is transposed by a custom
-    kernel, and any other by a copy. The format of the transpose is added to
-    formats."""
-    source = matrix.tns
+    source: Alias, perm: tuple[int, ...], formats: dict[Alias, TensorFType]
+) -> tuple[CustomConstructor, Alias]:
+    """The statement which creates the transpose of source by perm, and the
+    transpose. The format of the transpose is added to formats, e.g.
+
+        G_T = transpose(G, 1, 0)
+    """
     fresh = Alias(gensym(f"{source.name}_T"))
     formats[fresh] = formats[source]
-    if is_dense_sparse_list(formats[source]):
-        return (CustomKernelCall(fresh, Literal("transpose"), (source,)),), fresh
-    idx0, idx1 = matrix.idxs
-    rows, rows_extent = _define_extent(source, 1, formats)
-    cols, cols_extent = _define_extent(source, 0, formats)
-    copy = Einsum(Literal(ffuncs.overwrite), fresh, (idx1, idx0), matrix)
-    return (rows, cols, Allocation(fresh, (rows_extent, cols_extent)), copy), fresh
+    return make_transpose(fresh, source, perm), fresh
+
+
+def oriented(
+    access: Access, order: tuple[Index, ...], transposes: Transposes
+) -> Access:
+    """access read through the transpose of transposes which order visits in
+    storage order, or access if there is none, e.g. G[i, j] in the order
+    (j, i) is
+
+        G_T[j, i]
+    """
+    perm = oriented_perm(access, order)
+    if (access.tns, perm) not in transposes:
+        return access
+    return Access(transposes[access.tns, perm], tuple(access.idxs[a] for a in perm))
 
 
 def einsum_variant_for_order(
-    statement: Einsum,
-    order: tuple[Index, ...],
-    transposes: Mapping[Alias, Alias],
+    statement: Einsum, order: tuple[Index, ...], transposes: Transposes
 ) -> Einsum:
-    """statement in the loop order order, reading the transpose of each
-    matrix of transposes which order visits against its storage order."""
+    """statement in the loop order order, reading each tensor of transposes
+    which order visits against its storage order through its transpose, e.g.
+    the BFS frontier update in the order (j, i) is
+
+        frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
+
+    with LOOP_ORDER (j, i) in its metadata."""
     arg = statement.arg
-    for matrix in expression_accesses(statement.arg):
-        if matrix.tns not in transposes:
-            continue
-        a, b = matrix.idxs
-        if order.index(b) < order.index(a):
-            arg = substitute(arg, matrix, Access(transposes[matrix.tns], (b, a)))
+    for access in expression_accesses(statement.arg):
+        arg = substitute(arg, access, oriented(access, order, transposes))
     return _with_loop_order(replace(statement, arg=arg), order)
 
 
-def free_levels(order: tuple[Index, ...], writes: tuple[Index, ...]) -> set[Index]:
-    """The reductions visited in order which short circuit: those after the
-    last written index."""
-    written = [k for k, idx in enumerate(order) if idx in writes]
-    start = written[-1] + 1 if written else 0
-    return set(order[start:])
+def reduces_innermost(order: tuple[Index, ...], reduced: tuple[Index, ...]) -> bool:
+    """Whether the innermost indices of order are the reduced indices."""
+    return set(order[len(order) - len(reduced) :]) == set(reduced)
+
+
+def reduced_innermost_first(
+    statement: Einsum, orders: tuple[tuple[Index, ...], ...]
+) -> tuple[tuple[Index, ...], ...]:
+    """orders, those whose innermost indices are the indices statement
+    reduces first. Ties of cost pick the first order, so of loop orders of
+    equal cost one which reduces innermost runs, e.g. for the BFS frontier
+    update, which reduces i, (j, i) before (i, j)."""
+    reduced = reduced_idxs(statement)
+    innermost = [order for order in orders if reduces_innermost(order, reduced)]
+    rest = [order for order in orders if not reduces_innermost(order, reduced)]
+    return (*innermost, *rest)
 
 
 def _scalar(alias: Alias) -> Access:
@@ -187,7 +193,7 @@ class InsertPushPullTraversal(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case While(_, loop_bodies):
+                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     rewritten = self._rewrite(loop_bodies)
                     statements.append(replace(statement, bodies=rewritten))
                 case IfElse(_, if_bodies, else_bodies):
@@ -206,16 +212,37 @@ class InsertPushPullTraversal(Pass[Function]):
         return tuple(statements)
 
     def _insert_push_pull(self, statement: Einsum, statements: list[Node]) -> None:
+        """Append to statements the transposes, costs and flags statement
+        needs, then its dispatch, e.g. for the BFS frontier update
+
+            G_T = transpose(G, 1, 0)
+            frontier_stored = stored(frontier, 0)
+            G_T_stored = stored(G_T, 1)
+            G_stored = stored(G, 1)
+            push_pull_cost_0[] = max(min(size(G_T, 0), size(visited, 0)), 1)
+                * max(min(frontier_stored[], G_T_stored[]), 1)
+            push_pull_cost_1[] = max(min(frontier_stored[], size(G, 0)), 1)
+                * max(min(G_stored[], size(visited, 0)), 1)
+            push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
+            if push_pull_condition[]
+                frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
+            else
+                frontier[j] or= frontier[i] and G[i, j] and not visited[j]
+            end
+        """
         free, orders = self.push_pull.get_orders(statement)
+        orders = reduced_innermost_first(statement, orders)
         self.statement = statement
-        self.transposes: dict[Alias, Alias] = {}
-        self.stored: dict[Alias, Access] = {}
-        self.degrees: dict[Alias, Alias] = {}
-        self.degree_sums: dict[tuple[Alias, Index], Access] = {}
-        for matrix in free:
-            if matrix.tns not in self.transposes:
-                created, self.transposes[matrix.tns] = transpose(matrix, self.formats)
-                statements.extend(created)
+        self.transposes: dict[tuple[Alias, tuple[int, ...]], Alias] = {}
+        self.stored: dict[tuple[Alias, int], Access] = {}
+        for order in orders:
+            for access in free:
+                perm = oriented_perm(access, order)
+                if _is_identity(perm) or (access.tns, perm) in self.transposes:
+                    continue
+                created, fresh = transpose(access.tns, perm, self.formats)
+                statements.append(created)
+                self.transposes[access.tns, perm] = fresh
         costs = [self._order_cost(order, statements) for order in orders]
         flags = self._cheapest_flags(costs, statements)
         statements.extend(self._dispatch(orders, flags))
@@ -224,7 +251,18 @@ class InsertPushPullTraversal(Pass[Function]):
         self, orders: tuple[tuple[Index, ...], ...], flags: list[Alias]
     ) -> tuple[Node, ...]:
         """The variant of the statement in the first of orders whose flag is
-        set, and in the last of orders if none is."""
+        set, and in the last of orders if none is, e.g. for three orders
+
+            if flag_0[]
+                variant_0
+            else
+                if flag_1[]
+                    variant_1
+                else
+                    variant_2
+                end
+            end
+        """
         variants = [
             einsum_variant_for_order(self.statement, order, self.transposes)
             for order in orders
@@ -238,7 +276,18 @@ class InsertPushPullTraversal(Pass[Function]):
         self, costs: list[Expression], statements: list[Node]
     ) -> list[Alias]:
         """Flags of whether each cost but the last is the least, the first of
-        any ties. The last is taken when no other is."""
+        any ties, which reduces innermost. The last is taken when no other
+        is. Appends to statements,
+        e.g. for three costs
+
+            push_pull_cost_0[] = cost_0
+            push_pull_cost_1[] = cost_1
+            push_pull_cost_2[] = cost_2
+            flag_0[] = push_pull_cost_0[] <= push_pull_cost_1[]
+                and push_pull_cost_0[] <= push_pull_cost_2[]
+            flag_1[] = push_pull_cost_1[] < push_pull_cost_0[]
+                and push_pull_cost_1[] <= push_pull_cost_2[]
+        """
         aliases = []
         for cost in costs:
             alias = Alias(gensym("push_pull_cost"))
@@ -262,105 +311,53 @@ class InsertPushPullTraversal(Pass[Function]):
     def _order_cost(
         self, order: tuple[Index, ...], statements: list[Node]
     ) -> Expression:
-        """The product of the costs of the levels of order. The free levels
-        are a suffix of order, so they are skipped."""
-        free_idxs = free_levels(order, self.statement.idxs)
+        """The product of the costs of the levels of order, e.g. for the BFS
+        frontier update in the order (i, j)
+
+            max(min(frontier_stored[], size(G, 0)), 1)
+                * max(min(G_stored[], size(visited, 0)), 1)
+        """
         accesses = [
             a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
         ]
         cost_per_level: list[Expression] = []
         for idx in order:
-            if idx in free_idxs:
-                break
-            costs = [
-                self._access_cost(access, idx, order, cost_per_level, statements)
+            reads = [
+                oriented(access, order, self.transposes)
                 for access in accesses
                 if idx in access.idxs
             ]
-            cost_per_level.append(_fold(ffuncs.min, costs))
-        if not cost_per_level:
-            return Literal(1)
+            costs = [self._level_cost(read, idx, statements) for read in reads]
+            least = _fold(ffuncs.min, costs)
+            cost_per_level.append(_call(ffuncs.max, least, Literal(1)))
         return _fold(ffuncs.mul, cost_per_level)
 
-    def _access_cost(
-        self,
-        access: Access,
-        idx: Index,
-        order: tuple[Index, ...],
-        cost_per_level: list[Expression],
-        statements: list[Node],
+    def _level_cost(
+        self, access: Access, idx: Index, statements: list[Node]
     ) -> Expression:
-        """The size of the dimension of access idx reads, with access in the
-        orientation order reads it. cost_per_level holds the costs of the
-        levels of order above idx."""
-        fmt = self.formats[access.tns]
-        if len(access.idxs) == 1:
-            if level_names(fmt) == ("Dense",):
-                return _call(size, access.tns, Literal(0))
-            return self._stored(access.tns, statements)
-        oriented, idxs = access.tns, access.idxs
-        a, b = access.idxs
-        if access.tns in self.transposes and order.index(b) < order.index(a):
-            oriented, idxs = self.transposes[access.tns], (b, a)
-        # TODO: We assume sparse x dense is not an option
-        if idxs[0] == idx:
-            return _call(size, oriented, Literal(0))
-        # The degree sum counts the entries of both levels of the matrix, but
-        # the cost of the level of its dense rows is already counted, so the
-        # sum is divided by that cost to cost this level per row visited.
-        if is_dense_sparse_list(fmt):
-            above = cost_per_level[order.index(idxs[0])]
-            visited = _call(ffuncs.max, above, Literal(1))
-            degree_sum = self._degree_sum(oriented, access.tns, idxs[0], statements)
-            return _call(ffuncs.truediv, degree_sum, visited)
-        return _call(size, oriented, Literal(1))
+        """The cost of the level of the tensor access reads which idx reads:
+        its extent when dense, and otherwise the positions it stores per
+        position the level above it stores, e.g. for G[i, j] of
+        Dense(SparseList) at i and j
 
-    def _stored(self, tns: Alias, statements: list[Node]) -> Access:
-        """The stored entries of tns, counted into a fresh scalar once."""
-        if tns not in self.stored:
+            size(G, 0)
+            G_stored[]
+        """
+        level = access.idxs.index(idx)
+        if level_names(self.formats[access.tns])[level] == "Dense":
+            return _call(size, access.tns, Literal(level))
+        return self._stored(access.tns, level, statements)
+
+    def _stored(self, tns: Alias, level: int, statements: list[Node]) -> Access:
+        """The positions level of tns stores per position of the level above
+        it, counted into a fresh scalar once. Appends to statements, e.g.
+
+            G_stored = stored(G, 1)
+        """
+        if (tns, level) not in self.stored:
             count = Alias(gensym(f"{tns.name}_stored"))
-            self.formats[count] = COUNT_FORMAT
-            statements.append(CustomKernelCall(count, Literal("stored"), (tns,)))
-            self.stored[tns] = _scalar(count)
-        return self.stored[tns]
-
-    def _degrees(self, matrix: Alias, statements: list[Node]) -> Alias:
-        """The out degrees of matrix, computed by a custom kernel once."""
-        if matrix not in self.degrees:
-            degrees = Alias(gensym(f"{matrix.name}_degree"))
-            self.formats[degrees] = OUT_DEGREE_FORMAT
-            call = CustomKernelCall(degrees, Literal("out_degree"), (matrix,))
+            self.formats[count] = STORED_FORMAT
+            call = CustomConstructor(count, Literal("stored"), (tns, Literal(level)))
             statements.append(call)
-            self.degrees[matrix] = degrees
-        return self.degrees[matrix]
-
-    def _degree_sum(
-        self, matrix: Alias, source: Alias, row: Index, statements: list[Node]
-    ) -> Access:
-        """The out degrees of the rows of matrix, source or its transpose,
-        which every filter on row lets through, summed into a fresh float
-        scalar. A filter lets a row through where it is not the annihilator
-        of g. The stored entries of source if no filter reads row, or the
-        semiring of the statement is unknown."""
-        key = (matrix, row)
-        if key in self.degree_sums:
-            return self.degree_sums[key]
-        f, g = self.statement.op.val, self.statement.arg.op.val
-        annihilator, _ = SEMIRINGS.get((f, g), (None, None))
-        conditions = [
-            _call(ffuncs.ne, operand, Literal(annihilator))
-            for operand in flatten_operands(self.statement.arg)
-            if expression_idxs(operand) == (row,)
-        ]
-        if annihilator is None or not conditions:
-            total = self._stored(source, statements)
-        else:
-            alias = Alias(gensym("push_pull_degree_sum"))
-            self.formats[alias] = DEGREE_SUM_FORMAT
-            degree = Access(self._degrees(matrix, statements), (row,))
-            condition = _fold(ffuncs.logical_and, conditions)
-            visited = _call(ffuncs.where, condition, degree, Literal(0.0))
-            statements.append(Einsum(Literal(ffuncs.add), alias, (), visited))
-            total = _scalar(alias)
-        self.degree_sums[key] = total
-        return total
+            self.stored[tns, level] = _scalar(count)
+        return self.stored[tns, level]

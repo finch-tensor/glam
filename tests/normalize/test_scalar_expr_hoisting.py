@@ -8,7 +8,7 @@ from glam.ir.core_nodes import (
     Alias,
     Break,
     Call,
-    Continue,
+    CustomConstructor,
     Einsum,
     IfElse,
     Literal,
@@ -32,7 +32,7 @@ def test_scalar_expr_hoisting_materializes_if_and_while_conditions():
         function f(A, N)
             while A[] < N[]
                 if A[] < N[]
-                    continue
+                    A[] = A[] + 1
                 else
                     break
                 end
@@ -52,17 +52,15 @@ def test_scalar_expr_hoisting_materializes_if_and_while_conditions():
     assert isinstance(initial_condition, Einsum)
     assert initial_condition.tns == while_loop.cond.tns
 
-    if_condition, if_else = while_loop.bodies
+    if_condition, if_else, loop_condition = while_loop.bodies
     assert isinstance(if_else, IfElse)
     assert isinstance(if_else.cond, Access)
     assert if_condition.tns == if_else.cond.tns
-
-    # Continue recomputes the loop condition.
-    continue_condition, continue_ = if_else.if_bodies
-    assert isinstance(continue_condition, Einsum)
-    assert isinstance(continue_, Continue)
-    assert continue_condition.tns == while_loop.cond.tns
     assert isinstance(if_else.else_bodies[0], Break)
+
+    # The loop condition is recomputed on the back edge.
+    assert isinstance(loop_condition, Einsum)
+    assert loop_condition.tns == while_loop.cond.tns
 
 
 def test_scalar_expr_hoisting_refreshes_while_condition_on_back_edges():
@@ -166,3 +164,35 @@ def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
     assign_arg, _, assign_condition, _, _ = hoisted.body.bodies
     assert formats[assign_arg.tns] == fiber_ftype((), np.int64(0))
     assert formats[assign_condition.tns] == fiber_ftype((), np.bool_(False))
+
+
+def test_scalar_expr_hoisting_passes_custom_kernel_arguments_as_scalars():
+    hoisted, formats = _hoist(
+        """
+        function f(G, n)
+            I = diagonal(size(G, 0))
+            J = diagonal(n[])
+            return I
+        end
+
+        G: Tensor(Dense(SparseList(Element(Inf))))
+        n: Scalar(0)
+        I: Tensor(Dense(SparseList(Element(false))))
+        J: Tensor(Dense(SparseList(Element(false))))
+        """
+    )
+
+    define, diagonal, scalar_diagonal, _ = hoisted.body.bodies
+    (arg,) = diagonal.args
+    assert define == Einsum(
+        Literal(ffuncs.overwrite),
+        arg,
+        (),
+        Call(Literal(size), (Alias("G"), Literal(0))),
+    )
+    assert formats[arg].ndim == 0
+    assert diagonal == CustomConstructor(Alias("I"), Literal("diagonal"), (arg,))
+    # A scalar is passed as is.
+    assert scalar_diagonal == CustomConstructor(
+        Alias("J"), Literal("diagonal"), (Alias("n"),)
+    )
