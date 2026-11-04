@@ -15,13 +15,14 @@ function pagerank(G, damping, tolerance, max_iter)
     rank[i] = rank[i] / size(G, 0)
 
     rank_diff[] = 1.0
-    iteration[] = 0
-    while iteration[] < max_iter[] and rank_diff[] > tolerance[]
+    iter[] = 0
+    while iter[] < max_iter[] and rank_diff[] > tolerance[]
         weight[i] = rank[i] / degree[i]
         new_rank[j] += G[i, j] * weight[i]
-        rank_diff[] += abs(rank[i] - new_rank[i] - teleport[])
-        rank[i] = new_rank[i] + teleport[]
-        iteration[] = iteration[] + 1
+        new_rank[i] = new_rank[i] + teleport[]
+        rank_diff[] += abs(rank[i] - new_rank[i])
+        rank[i] = new_rank[i]
+        iter[] = iter[] + 1
     end
     return rank
 end
@@ -36,5 +37,5 @@ weight: Tensor(Dense(Element(0.0)))
 new_rank: Tensor(Dense(Element(0.0)))
 teleport: Scalar(0.0)
 rank_diff: Scalar(0.0)
-iteration: Scalar(0)
+iter: Scalar(0)
 """
