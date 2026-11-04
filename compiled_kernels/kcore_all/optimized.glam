@@ -1,0 +1,67 @@
+function kcore_all(G)
+    #init_arg#5[] overwrite= size(G, 0)
+    decomp = Tensor(#init_arg#5[])
+    degree[i] add= G[i, j]
+    remaining[i] overwrite= gt(degree[i], 0)
+    remaining_count[] add= remaining[i]
+    k[] overwrite= 1
+    #condition#7[] overwrite= gt(remaining_count[], 0)
+    ##G_T#9_found#16 = has_transpose(G, 1, 0)
+    if ##G_T#9_found#16[]
+        #G_T#9 = transpose(G, 1, 0)
+    else
+        #G_T#9[G_i1, G_i0] overwrite= G[G_i0, G_i1]
+    end
+    #G_stored#12 = stored(G, 1)
+    ##G_T#9_stored#11 = stored(#G_T#9, 1)
+    while #condition#7[]
+        frontier[i] overwrite= logical_and(remaining[i], lt(degree[i], k[]))
+        frontier_count[] add= frontier[i]
+        #condition#8[] overwrite= gt(frontier_count[], 0)
+        while #condition#8[]
+            decomp[i] overwrite= where(frontier[i], sub(k[], 1), decomp[i])
+            remaining[i] logical_and= logical_not(frontier[i])
+            #frontier_stored#10 = stored(frontier, 0)
+            #push_pull_cost#13[] overwrite= mul(max(size(#G_T#9, 0), 1), max(min(#frontier_stored#10[], ##G_T#9_stored#11[]), 1))
+            #push_pull_cost#14[] overwrite= mul(max(min(#frontier_stored#10[], size(G, 0)), 1), max(#G_stored#12[], 1))
+            #push_pull_condition#15[] overwrite= le(#push_pull_cost#13[], #push_pull_cost#14[])
+            if #push_pull_condition#15[]
+                delta[j] add= logical_and(frontier[i], #G_T#9[j, i])
+            else
+                delta[j] add= logical_and(frontier[i], G[i, j])
+            end
+            #degree#0[i] overwrite= where(remaining[i], sub(degree[i], delta[i]), 0)
+            degree[i] overwrite= #degree#0[i]
+            frontier[i] overwrite= logical_and(remaining[i], lt(#degree#0[i], k[]))
+            frontier_count[] add= frontier[i]
+            #condition#8[] overwrite= gt(frontier_count[], 0)
+        end
+        k[] add= 1
+        remaining_count[] add= remaining[i]
+        #condition#7[] overwrite= gt(remaining_count[], 0)
+    end
+    return ('decomp',)
+
+end
+
+##G_T#9_found#16: Scalar(false)
+##G_T#9_stored#11: Scalar(0.0)
+#G_T#9: Tensor(Dense(SparseList(Element(false))))
+#G_stored#12: Scalar(0.0)
+#condition#7: Scalar(false)
+#condition#8: Scalar(false)
+#degree#0: Tensor(Dense(Element(0)))
+#frontier_stored#10: Scalar(0.0)
+#init_arg#5: Scalar(0)
+#push_pull_condition#15: Scalar(false)
+#push_pull_cost#13: Scalar(0.0)
+#push_pull_cost#14: Scalar(0.0)
+G: Tensor(Dense(SparseList(Element(false))))
+decomp: Tensor(Dense(Element(0)))
+degree: Tensor(Dense(Element(0)))
+delta: Tensor(Dense(Element(0)))
+frontier: Tensor(SparseByteMap(Element(false)))
+frontier_count: Scalar(0)
+k: Scalar(0)
+remaining: Tensor(Dense(Element(false)))
+remaining_count: Scalar(0)

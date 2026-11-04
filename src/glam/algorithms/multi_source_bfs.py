@@ -22,7 +22,7 @@ G: Tensor(Dense(SparseList(Element(false))))
 S: Tensor(Dense(SparseList(Element(false))))
 frontier: Tensor(Dense(SparseByteMap(Element(false)))) | Tensor(Dense(Dense(Element(false))))
 level: Tensor(Dense(Dense(Element(0))))
-unvisited: Tensor(Dense(Dense(Element(false))))
+unvisited: Tensor(Dense(Dense(Element(false)))) | Tensor(Dense(SparseByteMap(Element(false))))
 level_idx: Scalar(0)
 nonempty: Scalar(false)
 """
