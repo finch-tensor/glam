@@ -24,12 +24,10 @@ name = "finch-tensor"
 version = "0.7.0"
 description = ""
 optional = false
-python-versions = "<4,>=3.11"
+python-versions = ">=3.11,<4"
 groups = ["main"]
-files = [
-    {file = "finch_tensor-0.7.0-py3-none-any.whl", hash = "sha256:3b537d5db08f6678bb4b231bda0bbb80b5b657224c3f4ae1eddc5b42fc33c9bd"},
-    {file = "finch_tensor-0.7.0.tar.gz", hash = "sha256:e7b3fd48fc804dbaec90b98556c44dd44a37517b0553d96dbe355786fdf99a7c"},
-]
+files = []
+develop = true
 
 [package.dependencies]
 donfig = ">=0.8.1.post1,<0.9.0"
@@ -40,6 +38,10 @@ scipy = ">=1.7,<2"
 
 [package.extras]
 julia = ["juliacall (>=0.9.24,<0.10.0)", "juliapkg (>=0.1.16,<0.2.0)", "ssgetpy (>=1.0rc2)"]
+
+[package.source]
+type = "directory"
+url = "../finch-tensor"
 
 [[package]]
 name = "lark"
@@ -412,4 +414,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "42416a363f22953c2da3fcca93e7749e5fd2ae7797cfac28030990eb94ad310c"
+content-hash = "828320acd7191f82d33d7c1baa430c83456419dc1222dbbdb58784e64e9bea33"
