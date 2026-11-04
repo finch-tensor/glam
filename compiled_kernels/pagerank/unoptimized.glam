@@ -1,0 +1,41 @@
+function pagerank(G, damping, tol, itermax)
+    #init_arg#154[] overwrite= size(G, 0)
+    r = Tensor(#init_arg#154[])
+    deg[i] add= G[i, j]
+    d[i] overwrite= truediv(max(deg[i], 1), damping[])
+    teleport[] overwrite= truediv(sub(1.0, damping[]), size(G, 0))
+    r[i] overwrite= 1.0
+    #r#151[i] overwrite= truediv(r[i], size(G, 0))
+    r[i] overwrite= #r#151[i]
+    rdiff[] overwrite= 1.0
+    iters[] overwrite= 0
+    #condition#159[] overwrite= logical_and(lt(iters[], itermax[]), gt(rdiff[], tol[]))
+    while #condition#159[]
+        w[i] overwrite= truediv(r[i], d[i])
+        t[j] add= mul(G[i, j], w[i])
+        r_new[j] overwrite= add(t[j], teleport[])
+        rdiff[] add= max(sub(r[i], r_new[i]), sub(r_new[i], r[i]))
+        r[i] overwrite= r_new[i]
+        iters[] add= 1
+        #condition#159[] overwrite= logical_and(lt(iters[], itermax[]), gt(rdiff[], tol[]))
+    end
+    return ('r',)
+
+end
+
+#condition#159: Scalar(false)
+#init_arg#154: Scalar(0)
+#r#151: Tensor(Dense(Element(0.0)))
+G: Tensor(Dense(SparseList(Element(false))))
+d: Tensor(Dense(Element(0.0)))
+damping: Scalar(0.0)
+deg: Tensor(Dense(Element(0)))
+itermax: Scalar(0)
+iters: Scalar(0)
+r: Tensor(Dense(Element(0.0)))
+r_new: Tensor(Dense(Element(0.0)))
+rdiff: Scalar(0.0)
+t: Tensor(Dense(Element(0.0)))
+teleport: Scalar(0.0)
+tol: Scalar(0.0)
+w: Tensor(Dense(Element(0.0)))

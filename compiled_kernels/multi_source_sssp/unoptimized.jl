@@ -121,48 +121,31 @@ function glam_diagonal(n)
 end
 
 # block kernel 0
-# arguments: S :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=inf)))), D :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), #init_arg#227 :: FiberTensorFType(ElementLevelFType(fv=0)), #init_arg#228 :: FiberTensorFType(ElementLevelFType(fv=0))
-# produces: #init_arg#227, #init_arg#228, D, G
+# arguments: S :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=inf)))), D :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), #changed#48 :: FiberTensorFType(ElementLevelFType(fv=False))
+# produces: #changed#48, D, G
 eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
-        v3 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-        v4 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
+        v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
+        v4 = 1
         v5 = 1
-        v6 = 1
-    Finch.@finch_kernel function kernel_753b7e2c60fa41e9b5035ac1db00153f(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_97410f45f769484aa6ddcf8e341f66ad(v0,v1,v2,v3,v4,v5)
         v2 .= Inf
-        for v11 = 1:v5
-            for v12 = 1:v6
-                v2[v12,v11] <<Finch.initwrite(Inf)>>= ifelse(v0[v12,v11],0.0,Inf)
+        for v10 = 1:v4
+            for v11 = 1:v5
+                v2[v11,v10] <<Finch.initwrite(Inf)>>= ifelse(v0[v11,v10],0.0,Inf)
             end
         end
-        v3 .= 0
-        v3[] <<Finch.initwrite(0)>>= finch_size(v2,0)
-        v4 .= 0
-        v4[] <<Finch.initwrite(0)>>= finch_size(v2,1)
-        return v3,v4,v2,v1
+        v3 .= false
+        v3[] <<Finch.initwrite(false)>>= true
+        return v3,v2,v1
     end
 end)
 
 # block kernel 1
-# arguments: D :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=inf)))), #changed#225 :: FiberTensorFType(ElementLevelFType(fv=False))
-# produces: #changed#225, D, G
-eval(let
-        v0 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
-        v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
-        v2 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_3d52fe585c6344abaa7ff32ada89fdd7(v0,v1,v2)
-        v2 .= false
-        v2[] <<Finch.initwrite(false)>>= true
-        return v2,v0,v1
-    end
-end)
-
-# block kernel 2
-# arguments: D :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=inf)))), #D_prev#226 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), D_new :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), #changed#225 :: FiberTensorFType(ElementLevelFType(fv=False))
-# produces: #changed#225, D, G
+# arguments: D :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=inf)))), #D_prev#49 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), D_new :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), #changed#48 :: FiberTensorFType(ElementLevelFType(fv=False))
+# produces: #changed#48, D, G
 eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
@@ -174,7 +157,7 @@ eval(let
         v8 = 1
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_ad8e54cd09ef4cdd9b32a7776d06ee02(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
+    Finch.@finch_kernel function kernel_5b7830bc992b41d8a7f1f48da7e7bf78(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
         v2 .= Inf
         for v13 = 1:v5
             for v14 = 1:v6
@@ -208,32 +191,25 @@ end)
 
 glam_alloc_1(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), d1 * d2)), d2), d1))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1, 1)))
-glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
+glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
 const GLAM_POOL_2 = glam_pool(typeof(glam_alloc_2()))
-glam_alloc_3() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
-const GLAM_POOL_3 = glam_pool(typeof(glam_alloc_3()))
 
 function multi_source_sssp(G, S)
-    local D, _init_arg_227, _init_arg_228, _changed_225, _D_prev_226, D_new
+    local D, _changed_48, _D_prev_49, D_new
     glam_args = (G, S, )
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
-    _init_arg_227 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    _init_arg_228 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_init_arg_227, _init_arg_228, D, G, ) = kernel_753b7e2c60fa41e9b5035ac1db00153f(S, G, D, _init_arg_227, _init_arg_228, finch_size(S, 0), finch_size(S, 1))
-    _init_arg_227 = glam_release!(_init_arg_227, glam_args)
-    _init_arg_228 = glam_release!(_init_arg_228, glam_args)
-    _changed_225 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_changed_225, D, G, ) = kernel_3d52fe585c6344abaa7ff32ada89fdd7(D, G, _changed_225)
-    while _changed_225[]
-        _changed_225 = glam_release!(_changed_225, glam_args)
-        _D_prev_226 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
+    _changed_48 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
+    (_changed_48, D, G, ) = kernel_97410f45f769484aa6ddcf8e341f66ad(S, G, D, _changed_48, finch_size(S, 0), finch_size(S, 1))
+    while _changed_48[]
+        _changed_48 = glam_release!(_changed_48, glam_args)
+        _D_prev_49 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
-        _changed_225 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_changed_225, D, G, ) = kernel_ad8e54cd09ef4cdd9b32a7776d06ee02(D, G, _D_prev_226, D_new, _changed_225, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
-        _D_prev_226 = glam_release!(_D_prev_226, glam_args)
+        _changed_48 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
+        (_changed_48, D, G, ) = kernel_5b7830bc992b41d8a7f1f48da7e7bf78(D, G, _D_prev_49, D_new, _changed_48, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
+        _D_prev_49 = glam_release!(_D_prev_49, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end
-    _changed_225 = glam_release!(_changed_225, glam_args)
+    _changed_48 = glam_release!(_changed_48, glam_args)
     return (D, )
 end
 

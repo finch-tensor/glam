@@ -1,0 +1,29 @@
+function multi_source_bfs(G, S)
+    #init_arg#3[] overwrite= size(S, 0)
+    #init_arg#4[] overwrite= size(G, 0)
+    level = Tensor(#init_arg#3[], #init_arg#4[])
+    frontier[k, j] overwrite= S[k, j]
+    level_idx[] overwrite= 1
+    nonempty[] logical_or= frontier[k, i]
+    while nonempty[]
+        level[k, i] or_= mul(frontier[k, i], level_idx[])
+        unvisited[k, i] overwrite= eq(level[k, i], 0)
+        #frontier#0[k, j] logical_or= logical_and(logical_and(frontier[k, i], G[i, j]), unvisited[k, j])
+        frontier[k, j] overwrite= #frontier#0[k, j]
+        level_idx[] add= 1
+        nonempty[] logical_or= #frontier#0[k, i]
+    end
+    return ('level',)
+
+end
+
+#frontier#0: Tensor(Dense(SparseByteMap(Element(false))))
+#init_arg#3: Scalar(0)
+#init_arg#4: Scalar(0)
+G: Tensor(Dense(SparseList(Element(false))))
+S: Tensor(Dense(SparseList(Element(false))))
+frontier: Tensor(Dense(SparseByteMap(Element(false))))
+level: Tensor(Dense(Dense(Element(0))))
+level_idx: Scalar(0)
+nonempty: Scalar(false)
+unvisited: Tensor(Dense(Dense(Element(false))))

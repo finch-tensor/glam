@@ -1,0 +1,77 @@
+function scc(G)
+    #init_arg#1428[] overwrite= size(G, 0)
+    alive = Tensor(#init_arg#1428[])
+    #G_T_found#1448 = has_transpose(G, 1, 0)
+    if #G_T_found#1448[]
+        G_T = transpose(G, 1, 0)
+    else
+        G_T[G_i1, G_i0] overwrite= G[G_i0, G_i1]
+    end
+    n[] overwrite= size(G, 0)
+    alive[i] overwrite= True
+    ind[i] overwrite= where(logical_and(not_same(alive[i], False), not_same(alive[i], False)), index_of(alive[i]), 0)
+    has_out[i] logical_or= G[i, j]
+    has_in[j] logical_or= G[i, j]
+    labels[i] overwrite= where(logical_and(has_out[i], has_in[i]), n[], ind[i])
+    FW[i, j] overwrite= logical_and(G[i, j], eq(labels[i], labels[j]))
+    BW[i, j] overwrite= logical_and(G_T[i, j], eq(labels[i], labels[j]))
+    nvals[] add= FW[i, j]
+    #condition#1446[] overwrite= gt(nvals[], 0)
+    while #condition#1446[]
+        f[i] overwrite= ind[i]
+        #changed#1451[] overwrite= True
+        while #changed#1451[]
+            #f_prev#1452[i0] overwrite= f[i0]
+            t[j] min= where(logical_and(not_same(FW[i, j], False), not_same(f[i], 9223372036854775807)), f[i], 9223372036854775807)
+            f[i] min= t[i]
+            #changed#1451[] logical_or= ne(f[i0], #f_prev#1452[i0])
+        end
+        b[i] overwrite= where(eq(f[i], ind[i]), ind[i], 9223372036854775807)
+        #changed#1454[] overwrite= True
+        while #changed#1454[]
+            #b_prev#1455[i0] overwrite= b[i0]
+            u[j] min= where(logical_and(not_same(BW[i, j], False), not_same(b[i], 9223372036854775807)), b[i], 9223372036854775807)
+            b[i] min= u[i]
+            #changed#1454[] logical_or= ne(b[i0], #b_prev#1455[i0])
+        end
+        found[i] overwrite= eq(f[i], b[i])
+        labels[i] min= where(found[i], f[i], 9223372036854775807)
+        #FW#1426[i, j] overwrite= logical_and(logical_and(logical_and(logical_and(FW[i, j], logical_not(found[i])), logical_not(found[j])), eq(f[i], f[j])), eq(b[i], b[j]))
+        FW[i, j] overwrite= #FW#1426[i, j]
+        #BW#1427[i, j] overwrite= logical_and(logical_and(logical_and(logical_and(BW[i, j], logical_not(found[i])), logical_not(found[j])), eq(f[i], f[j])), eq(b[i], b[j]))
+        BW[i, j] overwrite= #BW#1427[i, j]
+        nvals[] add= #FW#1426[i, j]
+        #condition#1446[] overwrite= gt(nvals[], 0)
+    end
+    #labels#1425[i] overwrite= where(eq(labels[i], n[]), ind[i], labels[i])
+    labels[i] overwrite= #labels#1425[i]
+    return ('labels',)
+
+end
+
+#BW#1427: Tensor(Dense(SparseList(Element(false))))
+#FW#1426: Tensor(Dense(SparseList(Element(false))))
+#G_T_found#1448: Scalar(false)
+#b_prev#1455: Tensor(Dense(Element(9223372036854775807)))
+#changed#1451: Scalar(false)
+#changed#1454: Scalar(false)
+#condition#1446: Scalar(false)
+#f_prev#1452: Tensor(Dense(Element(9223372036854775807)))
+#init_arg#1428: Scalar(0)
+#labels#1425: Tensor(Dense(Element(0)))
+BW: Tensor(Dense(SparseList(Element(false))))
+FW: Tensor(Dense(SparseList(Element(false))))
+G: Tensor(Dense(SparseList(Element(false))))
+G_T: Tensor(Dense(SparseList(Element(false))))
+alive: Tensor(Dense(Element(false)))
+b: Tensor(Dense(Element(9223372036854775807)))
+f: Tensor(Dense(Element(9223372036854775807)))
+found: Tensor(Dense(Element(false)))
+has_in: Tensor(Dense(Element(false)))
+has_out: Tensor(Dense(Element(false)))
+ind: Tensor(Dense(Element(0)))
+labels: Tensor(Dense(Element(0)))
+n: Scalar(0)
+nvals: Scalar(0)
+t: Tensor(Dense(Element(9223372036854775807)))
+u: Tensor(Dense(Element(9223372036854775807)))

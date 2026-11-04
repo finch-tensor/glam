@@ -17,6 +17,7 @@ from .passes.core_analyze.duplicate_copies import DuplicateCopiesAnalysisPass
 from .passes.core_analyze.duplicate_constructors import (
     DuplicateConstructorAnalysisPass,
 )
+from .passes.core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
 from .passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
@@ -86,6 +87,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LowerTransposes(),
+    FixpointInputsAnalysisPass(),
     LowerFixpointLoops(),
     DuplicateCopiesAnalysisPass(),
     DuplicateCopyElimination(),

@@ -1,4 +1,6 @@
-"""Lower each fixpoint loop to a while loop, e.g.
+"""Lower each fixpoint loop to a while loop which runs until an iteration
+leaves every input of the loop unchanged, as FixpointInputsAnalysisPass
+finds them. The tensors a fixpoint loop names only name it. E.g.
 
     fixpoint(D)
         D_new[j] min= D[i] + G[i, j]
@@ -15,6 +17,10 @@ becomes
         D[i] min= D_new[i]
         changed[] or= D[i0] != D_prev[i0]
     end
+
+Comparing every input rather than the named tensors only stops at the
+fixpoint of the loop, not at an iteration which happens to leave the named
+tensors unchanged while another input still changes.
 
 A reduction which is not in place overwrites the scalar it writes, so with
 several tensors each is compared into a scalar of its own, and changed is
@@ -48,6 +54,7 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.formats import fiber_ftype
+from ..core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
 from ..passes import GlamPassContext, Pass
 from ..utils import define_extent
 
@@ -69,10 +76,14 @@ def _any(flags: list[Alias]) -> Expression:
 
 class LowerFixpointLoops(Pass[Function]):
     """Pass that lowers fixpoint loops to while loops which compare the
-    tensors of each fixpoint loop to their values before each iteration."""
+    inputs of each fixpoint loop to their values before each iteration."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.formats = context.formats
+        # TODO: statements which do not lead to the fixpoint of the named
+        # tensors, such as a counter of the iterations, keep the inputs they
+        # write from settling. A later pass should move them out of the loop.
+        self.inputs = context.get_result(FixpointInputsAnalysisPass)
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
         context.rebuild_cfg(program)
         return program
@@ -81,8 +92,12 @@ class LowerFixpointLoops(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case FixpointLoop(tnss, loop_bodies):
-                    statements.extend(self._lower(tnss, self._rewrite(loop_bodies)))
+                case FixpointLoop(_, loop_bodies):
+                    statements.extend(
+                        self._lower(
+                            self.inputs[id(statement)], self._rewrite(loop_bodies)
+                        )
+                    )
                 case While(_, loop_bodies):
                     statements.append(
                         replace(statement, bodies=self._rewrite(loop_bodies))
@@ -141,5 +156,8 @@ class LowerFixpointLoops(Pass[Function]):
             comparisons.append(Einsum(Literal(op), flag, (), ne))
         if len(tnss) > 1:
             comparisons.append(_overwrite(changed, (), _any(flags)))
+        # Without inputs, every iteration is the same as the first.
+        if not tnss:
+            comparisons.append(_overwrite(changed, (), Literal(False)))
         loop = While(Access(changed, ()), (*snapshots, *bodies, *comparisons))
         return [*creations, _overwrite(changed, (), Literal(True)), loop]
