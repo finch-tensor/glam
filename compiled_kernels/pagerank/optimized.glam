@@ -1,88 +1,91 @@
-function pagerank(G, damping, tol, itermax)
-    #init_arg#975[] overwrite= size(G, 0)
-    r = Tensor(#init_arg#975[])
-    deg[i] add= G[i, j]
-    d[i] overwrite= truediv(max(deg[i], 1), damping[])
+function pagerank(G, damping, tolerance, max_iter)
+    #init_arg#4[] overwrite= size(G, 0)
+    rank = Tensor(#init_arg#4[])
+    degree[i] add= G[i, j]
+    #degree#0[i] overwrite= truediv(max(degree[i], 1), damping[])
+    degree[i] overwrite= #degree#0[i]
     teleport[] overwrite= truediv(sub(1.0, damping[]), size(G, 0))
-    r[i] overwrite= 1.0
-    #r#972[i] overwrite= truediv(r[i], size(G, 0))
-    r[i] overwrite= #r#972[i]
-    rdiff[] overwrite= 1.0
-    iters[] overwrite= 0
-    #condition#980[] overwrite= logical_and(lt(iters[], itermax[]), gt(rdiff[], tol[]))
-    while #condition#980[]
-        w[i] overwrite= truediv(#r#972[i], d[i])
-        #w_prev#981[i] overwrite= w[i]
-        t[j] add= mul(G[i, j], w[i])
-        r_new[j] overwrite= add(t[j], teleport[])
-        rdiff[] add= max(sub(#r#972[i], r_new[i]), sub(r_new[i], #r#972[i]))
-        r[i] overwrite= r_new[i]
-        iters[] add= 1
-        #condition#980[] overwrite= logical_and(lt(iters[], itermax[]), gt(rdiff[], tol[]))
-        ##G_T#988_found#995 = has_transpose(G, 1, 0)
-        if ##G_T#988_found#995[]
-            #G_T#988 = transpose(G, 1, 0)
+    rank[i] overwrite= 1.0
+    #rank#1[i] overwrite= truediv(rank[i], size(G, 0))
+    rank[i] overwrite= #rank#1[i]
+    rank_diff[] overwrite= 1.0
+    iter[] overwrite= 0
+    #condition#10[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+    while #condition#10[]
+        weight[i] overwrite= truediv(#rank#1[i], #degree#0[i])
+        #weight_prev#11[i] overwrite= weight[i]
+        new_rank[j] add= mul(G[i, j], weight[i])
+        #new_rank_last#13[j] overwrite= new_rank[j]
+        #new_rank#2[i] overwrite= add(new_rank[i], teleport[])
+        rank_diff[] add= abs(sub(#rank#1[i], #new_rank#2[i]))
+        rank[i] overwrite= #new_rank#2[i]
+        iter[] add= 1
+        #condition#10[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+        ##G_T#19_found#26 = has_transpose(G, 1, 0)
+        if ##G_T#19_found#26[]
+            #G_T#19 = transpose(G, 1, 0)
         else
-            #G_T#988[G_i1, G_i0] overwrite= G[G_i0, G_i1]
+            #G_T#19[G_i1, G_i0] overwrite= G[G_i0, G_i1]
         end
-        #G_stored#991 = stored(G, 1)
-        #G_nonfill#985[i, j] overwrite= ne(G[i, j], 0)
-        ##G_T#988_stored#990 = stored(#G_T#988, 1)
-        while #condition#980[]
-            w[i] overwrite= truediv(r_new[i], d[i])
-            #active#982[i] overwrite= ne(#w_prev#981[i], w[i])
-            #w_prev#981[i] overwrite= where(#active#982[i], w[i], #w_prev#981[i])
-            #active_result#986[j] logical_or= logical_and(#active#982[i], #G_nonfill#985[i, j])
-            ##active_result#986_stored#989 = stored(#active_result#986, 0)
-            #push_pull_cost#992[] overwrite= mul(max(min(##active_result#986_stored#989[], size(#G_T#988, 0)), 1), max(min(##G_T#988_stored#990[], size(w, 0)), 1))
-            #push_pull_cost#993[] overwrite= mul(max(min(size(G, 0), size(w, 0)), 1), max(min(##active_result#986_stored#989[], #G_stored#991[]), 1))
-            #push_pull_condition#994[] overwrite= le(#push_pull_cost#992[], #push_pull_cost#993[])
-            if #push_pull_condition#994[]
-                #t_new#983[j] add= mul(where(#active_result#986[j], 1, 0), #G_T#988[j, i], w[i])
+        #G_stored#22 = stored(G, 1)
+        #G_nonfill#16[i, j] overwrite= ne(G[i, j], 0)
+        ##G_T#19_stored#21 = stored(#G_T#19, 1)
+        while #condition#10[]
+            weight[i] overwrite= truediv(#new_rank#2[i], degree[i])
+            #active#12[i] overwrite= ne(#weight_prev#11[i], weight[i])
+            #weight_prev#11[i] overwrite= where(#active#12[i], weight[i], #weight_prev#11[i])
+            #active_result#17[j] logical_or= logical_and(#active#12[i], #G_nonfill#16[i, j])
+            ##active_result#17_stored#20 = stored(#active_result#17, 0)
+            #push_pull_cost#23[] overwrite= mul(max(min(##active_result#17_stored#20[], size(#G_T#19, 0)), 1), max(min(##G_T#19_stored#21[], size(weight, 0)), 1))
+            #push_pull_cost#24[] overwrite= mul(max(min(size(G, 0), size(weight, 0)), 1), max(min(##active_result#17_stored#20[], #G_stored#22[]), 1))
+            #push_pull_condition#25[] overwrite= le(#push_pull_cost#23[], #push_pull_cost#24[])
+            if #push_pull_condition#25[]
+                #new_rank_new#14[j] add= mul(where(#active_result#17[j], 1, 0), #G_T#19[j, i], weight[i])
             else
-                #t_new#983[j] add= mul(where(#active_result#986[j], 1, 0), G[i, j], w[i])
+                #new_rank_new#14[j] add= mul(where(#active_result#17[j], 1, 0), G[i, j], weight[i])
             end
-            #t_merged#984[j] overwrite= where(#active_result#986[j], #t_new#983[j], t[j])
-            t[j] overwrite= #t_merged#984[j]
-            r_new[j] overwrite= add(#t_merged#984[j], teleport[])
-            rdiff[] add= max(sub(r[i], r_new[i]), sub(r_new[i], r[i]))
-            r[i] overwrite= r_new[i]
-            iters[] add= 1
-            #condition#980[] overwrite= logical_and(lt(iters[], itermax[]), gt(rdiff[], tol[]))
+            #new_rank_merged#15[j] overwrite= where(#active_result#17[j], #new_rank_new#14[j], #new_rank_last#13[j])
+            #new_rank_last#13[j] overwrite= #new_rank_merged#15[j]
+            #new_rank#2[i] overwrite= add(#new_rank_merged#15[i], teleport[])
+            rank_diff[] add= abs(sub(rank[i], #new_rank#2[i]))
+            rank[i] overwrite= #new_rank#2[i]
+            iter[] add= 1
+            #condition#10[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
         end
         break
     end
-    return ('r',)
+    return ('rank',)
 
 end
 
-##G_T#988_found#995: Scalar(false)
-##G_T#988_stored#990: Scalar(0.0)
-##active_result#986_stored#989: Scalar(0.0)
-#G_T#988: Tensor(Dense(SparseList(Element(false))))
-#G_nonfill#985: Tensor(Dense(SparseList(Element(false))))
-#G_stored#991: Scalar(0.0)
-#active#982: Tensor(SparseByteMap(Element(false)))
-#active_result#986: Tensor(SparseByteMap(Element(false)))
-#condition#980: Scalar(false)
-#init_arg#975: Scalar(0)
-#push_pull_condition#994: Scalar(false)
-#push_pull_cost#992: Scalar(0.0)
-#push_pull_cost#993: Scalar(0.0)
-#r#972: Tensor(Dense(Element(0.0)))
-#t_merged#984: Tensor(Dense(Element(0.0)))
-#t_new#983: Tensor(Dense(Element(0.0)))
-#w_prev#981: Tensor(Dense(Element(0.0)))
+##G_T#19_found#26: Scalar(false)
+##G_T#19_stored#21: Scalar(0.0)
+##active_result#17_stored#20: Scalar(0.0)
+#G_T#19: Tensor(Dense(SparseList(Element(false))))
+#G_nonfill#16: Tensor(Dense(SparseList(Element(false))))
+#G_stored#22: Scalar(0.0)
+#active#12: Tensor(SparseByteMap(Element(false)))
+#active_result#17: Tensor(SparseByteMap(Element(false)))
+#condition#10: Scalar(false)
+#degree#0: Tensor(Dense(Element(0.0)))
+#init_arg#4: Scalar(0)
+#new_rank#2: Tensor(Dense(Element(0.0)))
+#new_rank_last#13: Tensor(Dense(Element(0.0)))
+#new_rank_merged#15: Tensor(Dense(Element(0.0)))
+#new_rank_new#14: Tensor(Dense(Element(0.0)))
+#push_pull_condition#25: Scalar(false)
+#push_pull_cost#23: Scalar(0.0)
+#push_pull_cost#24: Scalar(0.0)
+#rank#1: Tensor(Dense(Element(0.0)))
+#weight_prev#11: Tensor(Dense(Element(0.0)))
 G: Tensor(Dense(SparseList(Element(false))))
-d: Tensor(Dense(Element(0.0)))
 damping: Scalar(0.0)
-deg: Tensor(Dense(Element(0)))
-itermax: Scalar(0)
-iters: Scalar(0)
-r: Tensor(Dense(Element(0.0)))
-r_new: Tensor(Dense(Element(0.0)))
-rdiff: Scalar(0.0)
-t: Tensor(Dense(Element(0.0)))
+degree: Tensor(Dense(Element(0.0)))
+iter: Scalar(0)
+max_iter: Scalar(0)
+new_rank: Tensor(Dense(Element(0.0)))
+rank: Tensor(Dense(Element(0.0)))
+rank_diff: Scalar(0.0)
 teleport: Scalar(0.0)
-tol: Scalar(0.0)
-w: Tensor(Dense(Element(0.0)))
+tolerance: Scalar(0.0)
+weight: Tensor(Dense(Element(0.0)))
