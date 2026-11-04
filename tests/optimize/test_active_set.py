@@ -29,6 +29,7 @@ from glam.passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
 )
 from glam.passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
+from glam.passes.core_analyze.duplicate_copies import PREVIOUS_VALUE
 from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.core_optimize.loop_invariant_code_motion import (
     LoopInvariantCodeMotion,
@@ -424,6 +425,8 @@ def test_active_set_masks_the_input_of_folded_reductions_and_reuses_copies(fold)
     assert formats[write.tns] == SPARSE_INF
     is_changed = Call(Literal(ffuncs.ne), (Access(write.tns, (Index("i"),)), inf))
     assert copy.arg == Call(Literal(ffuncs.where), (is_changed, D_i, D_old_i))
+    # After the masked copy D_old holds D, which its metadata records.
+    assert copy.get_metadata(PREVIOUS_VALUE) == Alias("D")
 
     # D_new is only folded into D, which already holds the contributions of
     # the unchanged entries of D, so D_new reads the active set in place of D

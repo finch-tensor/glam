@@ -75,9 +75,10 @@ def _writes_all(bodies: tuple[Node, ...]) -> list[Alias]:
     ]
 
 
-def _is_identity_copy(
+def is_identity_copy(
     statement: Node, formats: Mapping[Alias, TensorFType]
 ) -> bool:
+    """Whether statement copies an alias into another of the same format."""
     match statement:
         case Einsum(Literal(op), tns, idxs, Access(source, source_idxs)):
             return (
@@ -132,7 +133,7 @@ def _analyze_loop_body(
 ) -> None:
     writes = _writes_all(bodies)
     for k, statement in enumerate(bodies):
-        if not _is_identity_copy(statement, formats):
+        if not is_identity_copy(statement, formats):
             continue
         reader = _reader(bodies, k, writes)
         if reader is not None:

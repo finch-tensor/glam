@@ -32,6 +32,9 @@ boolean active set, which only stores the entries of X which changed:
     X_prev[idxs] = where(active[idxs], X[idxs], X_prev[idxs])
 
 The copy is a masked write, so it only visits the entries active stores.
+After it X_prev holds X, which its PREVIOUS_VALUE metadata records, so
+DuplicateCopiesAnalysisPass can drop the copy of X a lowered fixpoint loop
+makes for the same iteration.
 
 The update then runs on the outputs the active sets reach, which a sparse
 boolean active result marks. Every loop-invariant argument L is a tensor
@@ -92,6 +95,7 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import byte_map_levels, fiber_ftype, with_fill
 from ...ir.semirings import SEMIRINGS
+from ..core_analyze.duplicate_copies import PREVIOUS_VALUE
 from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
     IdentifyMonotonicSemiringEinsumExpr,
 )
@@ -367,7 +371,13 @@ class ActiveSetPass(Pass[Function]):
         masked_copy = _call(ffuncs.where, is_active, arg.access, Access(arg.prev, idxs))
         return (
             Einsum(overwrite, arg.active, idxs, mask),
-            Einsum(overwrite, arg.prev, idxs, masked_copy),
+            Einsum(
+                overwrite,
+                arg.prev,
+                idxs,
+                masked_copy,
+                metadata=((PREVIOUS_VALUE, arg.access.tns),),
+            ),
         )
 
     def _insert_active_set(

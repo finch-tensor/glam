@@ -13,6 +13,7 @@ from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
 from .passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
+from .passes.core_analyze.duplicate_copies import DuplicateCopiesAnalysisPass
 from .passes.core_analyze.duplicate_constructors import (
     DuplicateConstructorAnalysisPass,
 )
@@ -44,6 +45,7 @@ from .passes.core_optimize.delta_stepping import (
     DeltaSteppingPass,
 )
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
+from .passes.core_optimize.duplicate_copy_elimination import DuplicateCopyElimination
 from .passes.core_optimize.duplicate_constructor_elimination import (
     DuplicateConstructorElimination,
 )
@@ -76,7 +78,7 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 # The passes after the optimizations, which every pipeline runs. Transposes
 # and fixpoint loops are lowered last, as the passes after only annotate or
-# analyze.
+# analyze, but for the cleanup of the copies the lowering duplicates.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
@@ -85,6 +87,9 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DeadCodeEliminationPass(),
     LowerTransposes(),
     LowerFixpointLoops(),
+    DuplicateCopiesAnalysisPass(),
+    DuplicateCopyElimination(),
+    DeadCodeEliminationPass(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
     LivenessAnalysisPass(),
