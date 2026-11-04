@@ -53,13 +53,17 @@ active_sets_have_values: Scalar(false)
 def bellman_ford_standard(G, source):
     """Run the parsed GLAM Bellman-Ford program."""
     executor = GlamExecutor(bellman_ford_prgm)
-    return executor({"G": [G], "source": [scalar(source)]})
+    # The program returns D and the parents P; only D is compared.
+    distances, _ = executor({"G": [G], "source": [scalar(source)]})
+    return distances
 
 
 def bellman_ford_standard_opt(G, source):
     """Run the parsed GLAM Bellman-Ford program with the active set pass."""
     executor = GlamExecutor(bellman_ford_prgm, optimize="all")
-    return executor({"G": [G], "source": [scalar(source)]})
+    # The program returns D and the parents P; only D is compared.
+    distances, _ = executor({"G": [G], "source": [scalar(source)]})
+    return distances
 
 
 def bellman_ford_activeset(G, source, max_iter):
