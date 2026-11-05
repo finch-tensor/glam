@@ -1,36 +1,111 @@
 function sssp(G, source)
-    #init_arg#15779[] overwrite= size(G, 0)
-    D = Tensor(#init_arg#15779[])
+    #init_arg#20420[] overwrite= size(G, 0)
+    D = Tensor(#init_arg#20420[])
     D[i] overwrite= inf
     D[source[]] = 0.0
-    #changed#15801[] overwrite= True
-    while #changed#15801[]
-        #D_prev#15781[i] overwrite= D[i]
+    #changed#20520[] overwrite= True
+    while #changed#20520[]
+        #D_prev#20422[i] overwrite= D[i]
+        #init_arg#20424[] overwrite= size(D, 0)
+        #active#20423 = Tensor(#init_arg#20424[])
         D_new[j] min= add(D[i], G[i, j])
         D[i] min= D_new[i]
-        #G_T#15784 = transpose(G, 1, 0)
-        #G_stored#15787 = stored(G, 1)
-        ##G_T#15784_stored#15786 = stored(#G_T#15784, 1)
-        #changed#15791[] overwrite= True
-        while #changed#15791[]
-            ##D_prev#15781_prev#15792[i0] overwrite= #D_prev#15781[i0]
-            #D_new_prev#15798[i0] overwrite= D_new[i0]
-            #active#15782[i] overwrite= where(ne(#D_prev#15781[i], D[i]), D[i], inf)
-            #D_prev#15781[i] overwrite= where(ne(#active#15782[i], inf), D[i], #D_prev#15781[i])
-            ##active#15782_stored#15785 = stored(#active#15782, 0)
-            #push_pull_cost#15788[] overwrite= mul(max(size(#G_T#15784, 0), 1), max(min(##active#15782_stored#15785[], ##G_T#15784_stored#15786[]), 1))
-            #push_pull_cost#15789[] overwrite= mul(max(min(##active#15782_stored#15785[], size(G, 0)), 1), max(#G_stored#15787[], 1))
-            #push_pull_condition#15790[] overwrite= le(#push_pull_cost#15788[], #push_pull_cost#15789[])
-            if #push_pull_condition#15790[]
-                D_new[j] min= add(#active#15782[i], #G_T#15784[j, i])
-            else
-                D_new[j] min= add(#active#15782[i], G[i, j])
-            end
+        #init_arg#20426[] overwrite= size(#active#20423, 0)
+        ##active#20423_alt#20425 = Tensor(#init_arg#20426[])
+        ##active#20423_in_dense#20427[] overwrite= True
+        #changed#20486[] overwrite= True
+        while #changed#20486[]
+            #active#20423[i] overwrite= where(ne(#D_prev#20422[i], D[i]), D[i], inf)
+            #D_prev#20422[i] overwrite= where(ne(#active#20423[i], inf), D[i], #D_prev#20422[i])
+            D_new[j] min= add(#active#20423[i], G[i, j])
             D[i] min= D_new[i]
-            ##D_prev#15781_changed#15794[] logical_or= ne(#D_prev#15781[i0], ##D_prev#15781_prev#15792[i0])
-            #D_changed#15797[] logical_or= ne(D[i0], #D_prev#15781[i0])
-            #D_new_changed#15800[] logical_or= ne(D_new[i0], #D_new_prev#15798[i0])
-            #changed#15791[] overwrite= logical_or(logical_or(##D_prev#15781_changed#15794[], #D_changed#15797[]), #D_new_changed#15800[])
+            #G_T#20433 = transpose(G, 1, 0)
+            #G_stored#20435 = stored(G, 1)
+            ##G_T#20433_stored#20434 = stored(#G_T#20433, 1)
+            ##G_T#20439_stored#20441 = stored(#G_T#20433, 1)
+            #changed#20446[] overwrite= True
+            while #changed#20446[]
+                ####active#20423_alt#20425_stored#20440_prev#20447[] overwrite= ###active#20423_alt#20425_stored#20440[]
+                ###active#20423_alt#20425_prev#20449[i0] overwrite= ##active#20423_alt#20425[i0]
+                ###active#20423_in_dense#20427_prev#20452[] overwrite= ##active#20423_in_dense#20427[]
+                ###active#20423_nnz#20430_prev#20454[] overwrite= ##active#20423_nnz#20430[]
+                ###active#20423_stored#20431_prev#20456[] overwrite= ##active#20423_stored#20431[]
+                ###active#20423_to_sparse#20429_prev#20458[] overwrite= ##active#20423_to_sparse#20429[]
+                ###active#20423_use_dense#20428_prev#20460[] overwrite= ##active#20423_use_dense#20428[]
+                ##D_prev#20422_prev#20462[i0] overwrite= #D_prev#20422[i0]
+                ##active#20423_prev#20465[i0] overwrite= #active#20423[i0]
+                ##push_pull_condition#20438_prev#20468[] overwrite= #push_pull_condition#20438[]
+                ##push_pull_condition#20445_prev#20470[] overwrite= #push_pull_condition#20445[]
+                ##push_pull_cost#20436_prev#20472[] overwrite= #push_pull_cost#20436[]
+                ##push_pull_cost#20437_prev#20474[] overwrite= #push_pull_cost#20437[]
+                ##push_pull_cost#20443_prev#20476[] overwrite= #push_pull_cost#20443[]
+                ##push_pull_cost#20444_prev#20478[] overwrite= #push_pull_cost#20444[]
+                #D_prev#20480[i0] overwrite= D[i0]
+                #D_new_prev#20483[i0] overwrite= D_new[i0]
+                if ##active#20423_in_dense#20427[]
+                    #active#20423[i] overwrite= where(ne(#D_prev#20422[i], D[i]), D[i], inf)
+                    ##active#20423_nnz#20430[] add= ne(#active#20423[i0], inf)
+                    ##active#20423_use_dense#20428[] overwrite= gt(##active#20423_nnz#20430[], mul(0.1, size(#active#20423, 0)))
+                    ##active#20423_to_sparse#20429[] overwrite= logical_not(##active#20423_use_dense#20428[])
+                    if ##active#20423_to_sparse#20429[]
+                        ##active#20423_alt#20425[i0] overwrite= #active#20423[i0]
+                    end
+                else
+                    ##active#20423_alt#20425[i] overwrite= where(ne(#D_prev#20422[i], D[i]), D[i], inf)
+                    ##active#20423_stored#20431 = stored(##active#20423_alt#20425, 0)
+                    ##active#20423_use_dense#20428[] overwrite= gt(##active#20423_stored#20431[], mul(0.1, size(##active#20423_alt#20425, 0)))
+                    if ##active#20423_use_dense#20428[]
+                        #active#20423[i0] overwrite= ##active#20423_alt#20425[i0]
+                    end
+                end
+                ##active#20423_in_dense#20427[] overwrite= ##active#20423_use_dense#20428[]
+                if ##active#20423_use_dense#20428[]
+                    #D_prev#20422[i] overwrite= where(ne(#active#20423[i], inf), D[i], #D_prev#20422[i])
+                    #push_pull_cost#20436[] overwrite= mul(max(size(#G_T#20433, 0), 1), max(min(size(#active#20423, 0), ##G_T#20433_stored#20434[]), 1))
+                    #push_pull_cost#20437[] overwrite= mul(max(min(size(#active#20423, 0), size(G, 0)), 1), max(#G_stored#20435[], 1))
+                    #push_pull_condition#20438[] overwrite= le(#push_pull_cost#20436[], #push_pull_cost#20437[])
+                    if #push_pull_condition#20438[]
+                        D_new[j] min= add(#active#20423[i], #G_T#20433[j, i])
+                    else
+                        D_new[j] min= add(#active#20423[i], G[i, j])
+                    end
+                else
+                    #D_prev#20422[i] overwrite= where(ne(##active#20423_alt#20425[i], inf), D[i], #D_prev#20422[i])
+                    ###active#20423_alt#20425_stored#20440 = stored(##active#20423_alt#20425, 0)
+                    #push_pull_cost#20443[] overwrite= mul(max(size(#G_T#20433, 0), 1), max(min(###active#20423_alt#20425_stored#20440[], ##G_T#20439_stored#20441[]), 1))
+                    #push_pull_cost#20444[] overwrite= mul(max(min(###active#20423_alt#20425_stored#20440[], size(G, 0)), 1), max(#G_stored#20435[], 1))
+                    #push_pull_condition#20445[] overwrite= le(#push_pull_cost#20443[], #push_pull_cost#20444[])
+                    if #push_pull_condition#20445[]
+                        D_new[j] min= add(##active#20423_alt#20425[i], #G_T#20433[j, i])
+                    else
+                        D_new[j] min= add(##active#20423_alt#20425[i], G[i, j])
+                    end
+                end
+                D[i] min= D_new[i]
+                ####active#20423_alt#20425_stored#20440_changed#20448[] overwrite= ne(###active#20423_alt#20425_stored#20440[], ####active#20423_alt#20425_stored#20440_prev#20447[])
+                ###active#20423_alt#20425_changed#20451[] logical_or= ne(##active#20423_alt#20425[i0], ###active#20423_alt#20425_prev#20449[i0])
+                ###active#20423_in_dense#20427_changed#20453[] overwrite= ne(##active#20423_in_dense#20427[], ###active#20423_in_dense#20427_prev#20452[])
+                ###active#20423_nnz#20430_changed#20455[] overwrite= ne(##active#20423_nnz#20430[], ###active#20423_nnz#20430_prev#20454[])
+                ###active#20423_stored#20431_changed#20457[] overwrite= ne(##active#20423_stored#20431[], ###active#20423_stored#20431_prev#20456[])
+                ###active#20423_to_sparse#20429_changed#20459[] overwrite= ne(##active#20423_to_sparse#20429[], ###active#20423_to_sparse#20429_prev#20458[])
+                ###active#20423_use_dense#20428_changed#20461[] overwrite= ne(##active#20423_use_dense#20428[], ###active#20423_use_dense#20428_prev#20460[])
+                ##D_prev#20422_changed#20464[] logical_or= ne(#D_prev#20422[i0], ##D_prev#20422_prev#20462[i0])
+                ##active#20423_changed#20467[] logical_or= ne(#active#20423[i0], ##active#20423_prev#20465[i0])
+                ##push_pull_condition#20438_changed#20469[] overwrite= ne(#push_pull_condition#20438[], ##push_pull_condition#20438_prev#20468[])
+                ##push_pull_condition#20445_changed#20471[] overwrite= ne(#push_pull_condition#20445[], ##push_pull_condition#20445_prev#20470[])
+                ##push_pull_cost#20436_changed#20473[] overwrite= ne(#push_pull_cost#20436[], ##push_pull_cost#20436_prev#20472[])
+                ##push_pull_cost#20437_changed#20475[] overwrite= ne(#push_pull_cost#20437[], ##push_pull_cost#20437_prev#20474[])
+                ##push_pull_cost#20443_changed#20477[] overwrite= ne(#push_pull_cost#20443[], ##push_pull_cost#20443_prev#20476[])
+                ##push_pull_cost#20444_changed#20479[] overwrite= ne(#push_pull_cost#20444[], ##push_pull_cost#20444_prev#20478[])
+                #D_changed#20482[] logical_or= ne(D[i0], #D_prev#20480[i0])
+                #D_new_changed#20485[] logical_or= ne(D_new[i0], #D_new_prev#20483[i0])
+                #changed#20446[] overwrite= logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(logical_or(####active#20423_alt#20425_stored#20440_changed#20448[], ###active#20423_alt#20425_changed#20451[]), ###active#20423_in_dense#20427_changed#20453[]), ###active#20423_nnz#20430_changed#20455[]), ###active#20423_stored#20431_changed#20457[]), ###active#20423_to_sparse#20429_changed#20459[]), ###active#20423_use_dense#20428_changed#20461[]), ##D_prev#20422_changed#20464[]), ##active#20423_changed#20467[]), ##push_pull_condition#20438_changed#20469[]), ##push_pull_condition#20445_changed#20471[]), ##push_pull_cost#20436_changed#20473[]), ##push_pull_cost#20437_changed#20475[]), ##push_pull_cost#20443_changed#20477[]), ##push_pull_cost#20444_changed#20479[]), #D_changed#20482[]), #D_new_changed#20485[])
+            end
+            break
+        end
+        ##active#20423_in_alt#20432[] overwrite= logical_not(##active#20423_in_dense#20427[])
+        if ##active#20423_in_alt#20432[]
+
         end
         break
     end
@@ -38,23 +113,66 @@ function sssp(G, source)
 
 end
 
-##D_prev#15781_changed#15794: Scalar(false)
-##D_prev#15781_prev#15792: Tensor(Dense(Element(Inf)))
-##G_T#15784_stored#15786: Scalar(0.0)
-##active#15782_stored#15785: Scalar(0.0)
-#D_changed#15797: Scalar(false)
-#D_new_changed#15800: Scalar(false)
-#D_new_prev#15798: Tensor(Dense(Element(Inf)))
-#D_prev#15781: Tensor(Dense(Element(Inf)))
-#G_T#15784: Tensor(Dense(SparseList(Element(Inf))))
-#G_stored#15787: Scalar(0.0)
-#active#15782: Tensor(SparseByteMap(Element(Inf)))
-#changed#15791: Scalar(false)
-#changed#15801: Scalar(false)
-#init_arg#15779: Scalar(0)
-#push_pull_condition#15790: Scalar(false)
-#push_pull_cost#15788: Scalar(0.0)
-#push_pull_cost#15789: Scalar(0.0)
+####active#20423_alt#20425_stored#20440_changed#20448: Scalar(false)
+####active#20423_alt#20425_stored#20440_prev#20447: Scalar(0.0)
+###active#20423_alt#20425_changed#20451: Scalar(false)
+###active#20423_alt#20425_prev#20449: Tensor(SparseByteMap(Element(Inf)))
+###active#20423_alt#20425_stored#20440: Scalar(0.0)
+###active#20423_in_dense#20427_changed#20453: Scalar(false)
+###active#20423_in_dense#20427_prev#20452: Scalar(false)
+###active#20423_nnz#20430_changed#20455: Scalar(false)
+###active#20423_nnz#20430_prev#20454: Scalar(0)
+###active#20423_stored#20431_changed#20457: Scalar(false)
+###active#20423_stored#20431_prev#20456: Scalar(0.0)
+###active#20423_to_sparse#20429_changed#20459: Scalar(false)
+###active#20423_to_sparse#20429_prev#20458: Scalar(false)
+###active#20423_use_dense#20428_changed#20461: Scalar(false)
+###active#20423_use_dense#20428_prev#20460: Scalar(false)
+##D_prev#20422_changed#20464: Scalar(false)
+##D_prev#20422_prev#20462: Tensor(Dense(Element(Inf)))
+##G_T#20433_stored#20434: Scalar(0.0)
+##G_T#20439_stored#20441: Scalar(0.0)
+##active#20423_alt#20425: Tensor(SparseByteMap(Element(Inf)))
+##active#20423_changed#20467: Scalar(false)
+##active#20423_in_alt#20432: Scalar(false)
+##active#20423_in_dense#20427: Scalar(false)
+##active#20423_nnz#20430: Scalar(0)
+##active#20423_prev#20465: Tensor(Dense(Element(Inf)))
+##active#20423_stored#20431: Scalar(0.0)
+##active#20423_to_sparse#20429: Scalar(false)
+##active#20423_use_dense#20428: Scalar(false)
+##push_pull_condition#20438_changed#20469: Scalar(false)
+##push_pull_condition#20438_prev#20468: Scalar(false)
+##push_pull_condition#20445_changed#20471: Scalar(false)
+##push_pull_condition#20445_prev#20470: Scalar(false)
+##push_pull_cost#20436_changed#20473: Scalar(false)
+##push_pull_cost#20436_prev#20472: Scalar(0.0)
+##push_pull_cost#20437_changed#20475: Scalar(false)
+##push_pull_cost#20437_prev#20474: Scalar(0.0)
+##push_pull_cost#20443_changed#20477: Scalar(false)
+##push_pull_cost#20443_prev#20476: Scalar(0.0)
+##push_pull_cost#20444_changed#20479: Scalar(false)
+##push_pull_cost#20444_prev#20478: Scalar(0.0)
+#D_changed#20482: Scalar(false)
+#D_new_changed#20485: Scalar(false)
+#D_new_prev#20483: Tensor(Dense(Element(Inf)))
+#D_prev#20422: Tensor(Dense(Element(Inf)))
+#D_prev#20480: Tensor(Dense(Element(Inf)))
+#G_T#20433: Tensor(Dense(SparseList(Element(Inf))))
+#G_stored#20435: Scalar(0.0)
+#active#20423: Tensor(Dense(Element(Inf)))
+#changed#20446: Scalar(false)
+#changed#20486: Scalar(false)
+#changed#20520: Scalar(false)
+#init_arg#20420: Scalar(0)
+#init_arg#20424: Scalar(0)
+#init_arg#20426: Scalar(0)
+#push_pull_condition#20438: Scalar(false)
+#push_pull_condition#20445: Scalar(false)
+#push_pull_cost#20436: Scalar(0.0)
+#push_pull_cost#20437: Scalar(0.0)
+#push_pull_cost#20443: Scalar(0.0)
+#push_pull_cost#20444: Scalar(0.0)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
 G: Tensor(Dense(SparseList(Element(Inf))))

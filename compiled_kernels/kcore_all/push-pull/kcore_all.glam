@@ -1,243 +1,243 @@
 function kcore_all(G)
-    #init_arg#23954[] overwrite= size(G, 0)
-    decomp = Tensor(#init_arg#23954[])
+    #init_arg#49447[] overwrite= size(G, 0)
+    decomp = Tensor(#init_arg#49447[])
     degree[i] add= G[i, j]
     remaining[i] overwrite= gt(degree[i], 0)
     remaining_count[] add= remaining[i]
     k[] overwrite= 0
-    #condition#23956[] overwrite= gt(remaining_count[], 0)
-    #G_T#23977 = transpose(G, 1, 0)
-    #G_stored#23980 = stored(G, 1)
-    ##G_T#23977_stored#23979 = stored(#G_T#23977, 1)
-    ##G_T#23984_stored#23985 = stored(#G_T#23977, 1)
-    ##G_T#23990_stored#23992 = stored(#G_T#23977, 1)
-    ##G_T#23997_stored#23999 = stored(#G_T#23977, 1)
-    ##G_T#24004_stored#24007 = stored(#G_T#23977, 1)
-    while #condition#23956[]
+    #condition#49449[] overwrite= gt(remaining_count[], 0)
+    #G_T#49470 = transpose(G, 1, 0)
+    #G_stored#49473 = stored(G, 1)
+    ##G_T#49470_stored#49472 = stored(#G_T#49470, 1)
+    ##G_T#49477_stored#49478 = stored(#G_T#49470, 1)
+    ##G_T#49483_stored#49485 = stored(#G_T#49470, 1)
+    ##G_T#49490_stored#49492 = stored(#G_T#49470, 1)
+    ##G_T#49497_stored#49500 = stored(#G_T#49470, 1)
+    while #condition#49449[]
         k[] add= 1
         frontier[i] overwrite= eq(degree[i], k[])
         frontier_count[] add= frontier[i]
         decomp[i] overwrite= where(remaining[i], k[], decomp[i])
-        #condition#23957[] overwrite= gt(frontier_count[], 0)
-        #init_arg#23959[] overwrite= size(remaining, 0)
-        #remaining_alt#23958 = Tensor(#init_arg#23959[])
-        #remaining_in_dense#23960[] overwrite= True
-        #init_arg#23967[] overwrite= size(frontier, 0)
-        #frontier_alt#23966 = Tensor(#init_arg#23967[])
-        #frontier_in_dense#23968[] overwrite= False
-        while #condition#23957[]
-            #remaining_count#23948[] overwrite= sub(remaining_count[], frontier_count[])
-            remaining_count[] overwrite= #remaining_count#23948[]
+        #condition#49450[] overwrite= gt(frontier_count[], 0)
+        #init_arg#49452[] overwrite= size(remaining, 0)
+        #remaining_alt#49451 = Tensor(#init_arg#49452[])
+        #remaining_in_dense#49453[] overwrite= True
+        #init_arg#49460[] overwrite= size(frontier, 0)
+        #frontier_alt#49459 = Tensor(#init_arg#49460[])
+        #frontier_in_dense#49461[] overwrite= False
+        while #condition#49450[]
+            #remaining_count#49441[] overwrite= sub(remaining_count[], frontier_count[])
+            remaining_count[] overwrite= #remaining_count#49441[]
             remaining[i] logical_and= logical_not(frontier[i])
-            #frontier_stored#23978 = stored(frontier, 0)
-            #push_pull_cost#23981[] overwrite= mul(max(min(size(#G_T#23977, 0), size(remaining, 0)), 1), max(min(#frontier_stored#23978[], ##G_T#23977_stored#23979[]), 1))
-            #push_pull_cost#23982[] overwrite= mul(max(min(#frontier_stored#23978[], size(G, 0)), 1), max(min(#G_stored#23980[], size(remaining, 0)), 1))
-            #push_pull_condition#23983[] overwrite= le(#push_pull_cost#23981[], #push_pull_cost#23982[])
-            if #push_pull_condition#23983[]
-                delta[j] add= logical_and(logical_and(frontier[i], #G_T#23977[j, i]), remaining[j])
+            #frontier_stored#49471 = stored(frontier, 0)
+            #push_pull_cost#49474[] overwrite= mul(max(min(size(#G_T#49470, 0), size(remaining, 0)), 1), max(min(#frontier_stored#49471[], ##G_T#49470_stored#49472[]), 1))
+            #push_pull_cost#49475[] overwrite= mul(max(min(#frontier_stored#49471[], size(G, 0)), 1), max(min(#G_stored#49473[], size(remaining, 0)), 1))
+            #push_pull_condition#49476[] overwrite= le(#push_pull_cost#49474[], #push_pull_cost#49475[])
+            if #push_pull_condition#49476[]
+                delta[j] add= logical_and(logical_and(frontier[i], #G_T#49470[j, i]), remaining[j])
             else
                 delta[j] add= logical_and(logical_and(frontier[i], G[i, j]), remaining[j])
             end
-            #degree#23949[i] overwrite= where(remaining[i], sub(degree[i], delta[i]), 0)
-            degree[i] overwrite= #degree#23949[i]
-            frontier[i] overwrite= logical_and(remaining[i], le(#degree#23949[i], k[]))
+            #degree#49442[i] overwrite= where(remaining[i], sub(degree[i], delta[i]), 0)
+            degree[i] overwrite= #degree#49442[i]
+            frontier[i] overwrite= logical_and(remaining[i], le(#degree#49442[i], k[]))
             frontier_count[] add= frontier[i]
-            #condition#23957[] overwrite= gt(frontier_count[], 0)
-            while #condition#23957[]
-                #remaining_count#23948[] overwrite= sub(remaining_count[], frontier_count[])
-                remaining_count[] overwrite= #remaining_count#23948[]
-                if #frontier_in_dense#23968[]
-                    if #remaining_in_dense#23960[]
-                        remaining[i] logical_and= logical_not(#frontier_alt#23966[i])
-                        #remaining_nnz#23963[] add= ne(remaining[i0], False)
-                        #remaining_use_dense#23961[] overwrite= gt(#remaining_nnz#23963[], mul(0.01, size(remaining, 0)))
-                        #remaining_to_sparse#23962[] overwrite= logical_not(#remaining_use_dense#23961[])
-                        if #remaining_to_sparse#23962[]
-                            #remaining_alt#23958[i0] overwrite= remaining[i0]
+            #condition#49450[] overwrite= gt(frontier_count[], 0)
+            while #condition#49450[]
+                #remaining_count#49441[] overwrite= sub(remaining_count[], frontier_count[])
+                remaining_count[] overwrite= #remaining_count#49441[]
+                if #frontier_in_dense#49461[]
+                    if #remaining_in_dense#49453[]
+                        remaining[i] logical_and= logical_not(#frontier_alt#49459[i])
+                        #remaining_nnz#49456[] add= ne(remaining[i0], False)
+                        #remaining_use_dense#49454[] overwrite= gt(#remaining_nnz#49456[], mul(0.1, size(remaining, 0)))
+                        #remaining_to_sparse#49455[] overwrite= logical_not(#remaining_use_dense#49454[])
+                        if #remaining_to_sparse#49455[]
+                            #remaining_alt#49451[i0] overwrite= remaining[i0]
                         end
                     else
-                        #remaining_alt#23958[i] logical_and= logical_not(#frontier_alt#23966[i])
-                        #remaining_stored#23964 = stored(#remaining_alt#23958, 0)
-                        #remaining_use_dense#23961[] overwrite= gt(#remaining_stored#23964[], mul(0.01, size(#remaining_alt#23958, 0)))
-                        if #remaining_use_dense#23961[]
-                            remaining[i0] overwrite= #remaining_alt#23958[i0]
+                        #remaining_alt#49451[i] logical_and= logical_not(#frontier_alt#49459[i])
+                        #remaining_stored#49457 = stored(#remaining_alt#49451, 0)
+                        #remaining_use_dense#49454[] overwrite= gt(#remaining_stored#49457[], mul(0.1, size(#remaining_alt#49451, 0)))
+                        if #remaining_use_dense#49454[]
+                            remaining[i0] overwrite= #remaining_alt#49451[i0]
                         end
                     end
                 else
-                    if #remaining_in_dense#23960[]
+                    if #remaining_in_dense#49453[]
                         remaining[i] logical_and= logical_not(frontier[i])
-                        #remaining_nnz#23963[] add= ne(remaining[i0], False)
-                        #remaining_use_dense#23961[] overwrite= gt(#remaining_nnz#23963[], mul(0.01, size(remaining, 0)))
-                        #remaining_to_sparse#23962[] overwrite= logical_not(#remaining_use_dense#23961[])
-                        if #remaining_to_sparse#23962[]
-                            #remaining_alt#23958[i0] overwrite= remaining[i0]
+                        #remaining_nnz#49456[] add= ne(remaining[i0], False)
+                        #remaining_use_dense#49454[] overwrite= gt(#remaining_nnz#49456[], mul(0.1, size(remaining, 0)))
+                        #remaining_to_sparse#49455[] overwrite= logical_not(#remaining_use_dense#49454[])
+                        if #remaining_to_sparse#49455[]
+                            #remaining_alt#49451[i0] overwrite= remaining[i0]
                         end
                     else
-                        #remaining_alt#23958[i] logical_and= logical_not(frontier[i])
-                        #remaining_stored#23964 = stored(#remaining_alt#23958, 0)
-                        #remaining_use_dense#23961[] overwrite= gt(#remaining_stored#23964[], mul(0.01, size(#remaining_alt#23958, 0)))
-                        if #remaining_use_dense#23961[]
-                            remaining[i0] overwrite= #remaining_alt#23958[i0]
+                        #remaining_alt#49451[i] logical_and= logical_not(frontier[i])
+                        #remaining_stored#49457 = stored(#remaining_alt#49451, 0)
+                        #remaining_use_dense#49454[] overwrite= gt(#remaining_stored#49457[], mul(0.1, size(#remaining_alt#49451, 0)))
+                        if #remaining_use_dense#49454[]
+                            remaining[i0] overwrite= #remaining_alt#49451[i0]
                         end
                     end
                 end
-                #remaining_in_dense#23960[] overwrite= #remaining_use_dense#23961[]
-                if #remaining_use_dense#23961[]
-                    if #frontier_in_dense#23968[]
-                        #push_pull_cost#23987[] overwrite= mul(max(min(size(#G_T#23977, 0), size(remaining, 0)), 1), max(min(size(#frontier_alt#23966, 0), ##G_T#23984_stored#23985[]), 1))
-                        #push_pull_cost#23988[] overwrite= mul(max(min(size(#frontier_alt#23966, 0), size(G, 0)), 1), max(min(#G_stored#23980[], size(remaining, 0)), 1))
-                        #push_pull_condition#23989[] overwrite= le(#push_pull_cost#23987[], #push_pull_cost#23988[])
-                        if #push_pull_condition#23989[]
-                            delta[j] add= logical_and(logical_and(#frontier_alt#23966[i], #G_T#23977[j, i]), remaining[j])
+                #remaining_in_dense#49453[] overwrite= #remaining_use_dense#49454[]
+                if #remaining_use_dense#49454[]
+                    if #frontier_in_dense#49461[]
+                        #push_pull_cost#49480[] overwrite= mul(max(min(size(#G_T#49470, 0), size(remaining, 0)), 1), max(min(size(#frontier_alt#49459, 0), ##G_T#49477_stored#49478[]), 1))
+                        #push_pull_cost#49481[] overwrite= mul(max(min(size(#frontier_alt#49459, 0), size(G, 0)), 1), max(min(#G_stored#49473[], size(remaining, 0)), 1))
+                        #push_pull_condition#49482[] overwrite= le(#push_pull_cost#49480[], #push_pull_cost#49481[])
+                        if #push_pull_condition#49482[]
+                            delta[j] add= logical_and(logical_and(#frontier_alt#49459[i], #G_T#49470[j, i]), remaining[j])
                         else
-                            delta[j] add= logical_and(logical_and(#frontier_alt#23966[i], G[i, j]), remaining[j])
+                            delta[j] add= logical_and(logical_and(#frontier_alt#49459[i], G[i, j]), remaining[j])
                         end
                     else
-                        #frontier_stored#23991 = stored(frontier, 0)
-                        #push_pull_cost#23994[] overwrite= mul(max(min(size(#G_T#23977, 0), size(remaining, 0)), 1), max(min(#frontier_stored#23991[], ##G_T#23990_stored#23992[]), 1))
-                        #push_pull_cost#23995[] overwrite= mul(max(min(#frontier_stored#23991[], size(G, 0)), 1), max(min(#G_stored#23980[], size(remaining, 0)), 1))
-                        #push_pull_condition#23996[] overwrite= le(#push_pull_cost#23994[], #push_pull_cost#23995[])
-                        if #push_pull_condition#23996[]
-                            delta[j] add= logical_and(logical_and(frontier[i], #G_T#23977[j, i]), remaining[j])
+                        #frontier_stored#49484 = stored(frontier, 0)
+                        #push_pull_cost#49487[] overwrite= mul(max(min(size(#G_T#49470, 0), size(remaining, 0)), 1), max(min(#frontier_stored#49484[], ##G_T#49483_stored#49485[]), 1))
+                        #push_pull_cost#49488[] overwrite= mul(max(min(#frontier_stored#49484[], size(G, 0)), 1), max(min(#G_stored#49473[], size(remaining, 0)), 1))
+                        #push_pull_condition#49489[] overwrite= le(#push_pull_cost#49487[], #push_pull_cost#49488[])
+                        if #push_pull_condition#49489[]
+                            delta[j] add= logical_and(logical_and(frontier[i], #G_T#49470[j, i]), remaining[j])
                         else
                             delta[j] add= logical_and(logical_and(frontier[i], G[i, j]), remaining[j])
                         end
                     end
-                    #degree#23949[i] overwrite= where(remaining[i], sub(degree[i], delta[i]), 0)
-                    degree[i] overwrite= #degree#23949[i]
-                    if #frontier_in_dense#23968[]
-                        #frontier_alt#23966[i] overwrite= logical_and(remaining[i], le(#degree#23949[i], k[]))
-                        #frontier_nnz#23971[] add= ne(#frontier_alt#23966[i0], False)
-                        #frontier_use_dense#23969[] overwrite= gt(#frontier_nnz#23971[], mul(0.01, size(#frontier_alt#23966, 0)))
-                        #frontier_to_sparse#23970[] overwrite= logical_not(#frontier_use_dense#23969[])
-                        if #frontier_to_sparse#23970[]
-                            frontier[i0] overwrite= #frontier_alt#23966[i0]
+                    #degree#49442[i] overwrite= where(remaining[i], sub(degree[i], delta[i]), 0)
+                    degree[i] overwrite= #degree#49442[i]
+                    if #frontier_in_dense#49461[]
+                        #frontier_alt#49459[i] overwrite= logical_and(remaining[i], le(#degree#49442[i], k[]))
+                        #frontier_nnz#49464[] add= ne(#frontier_alt#49459[i0], False)
+                        #frontier_use_dense#49462[] overwrite= gt(#frontier_nnz#49464[], mul(0.1, size(#frontier_alt#49459, 0)))
+                        #frontier_to_sparse#49463[] overwrite= logical_not(#frontier_use_dense#49462[])
+                        if #frontier_to_sparse#49463[]
+                            frontier[i0] overwrite= #frontier_alt#49459[i0]
                         end
                     else
-                        frontier[i] overwrite= logical_and(remaining[i], le(#degree#23949[i], k[]))
-                        #frontier_stored#23972 = stored(frontier, 0)
-                        #frontier_use_dense#23969[] overwrite= gt(#frontier_stored#23972[], mul(0.01, size(frontier, 0)))
-                        if #frontier_use_dense#23969[]
-                            #frontier_alt#23966[i0] overwrite= frontier[i0]
+                        frontier[i] overwrite= logical_and(remaining[i], le(#degree#49442[i], k[]))
+                        #frontier_stored#49465 = stored(frontier, 0)
+                        #frontier_use_dense#49462[] overwrite= gt(#frontier_stored#49465[], mul(0.1, size(frontier, 0)))
+                        if #frontier_use_dense#49462[]
+                            #frontier_alt#49459[i0] overwrite= frontier[i0]
                         end
                     end
-                    #frontier_in_dense#23968[] overwrite= #frontier_use_dense#23969[]
+                    #frontier_in_dense#49461[] overwrite= #frontier_use_dense#49462[]
                 else
-                    if #frontier_in_dense#23968[]
-                        ##remaining_alt#23958_stored#23998 = stored(#remaining_alt#23958, 0)
-                        #push_pull_cost#24001[] overwrite= mul(max(min(size(#G_T#23977, 0), ##remaining_alt#23958_stored#23998[]), 1), max(min(size(#frontier_alt#23966, 0), ##G_T#23997_stored#23999[]), 1))
-                        #push_pull_cost#24002[] overwrite= mul(max(min(size(#frontier_alt#23966, 0), size(G, 0)), 1), max(min(#G_stored#23980[], ##remaining_alt#23958_stored#23998[]), 1))
-                        #push_pull_condition#24003[] overwrite= le(#push_pull_cost#24001[], #push_pull_cost#24002[])
-                        if #push_pull_condition#24003[]
-                            delta[j] add= logical_and(logical_and(#frontier_alt#23966[i], #G_T#23977[j, i]), #remaining_alt#23958[j])
+                    if #frontier_in_dense#49461[]
+                        ##remaining_alt#49451_stored#49491 = stored(#remaining_alt#49451, 0)
+                        #push_pull_cost#49494[] overwrite= mul(max(min(size(#G_T#49470, 0), ##remaining_alt#49451_stored#49491[]), 1), max(min(size(#frontier_alt#49459, 0), ##G_T#49490_stored#49492[]), 1))
+                        #push_pull_cost#49495[] overwrite= mul(max(min(size(#frontier_alt#49459, 0), size(G, 0)), 1), max(min(#G_stored#49473[], ##remaining_alt#49451_stored#49491[]), 1))
+                        #push_pull_condition#49496[] overwrite= le(#push_pull_cost#49494[], #push_pull_cost#49495[])
+                        if #push_pull_condition#49496[]
+                            delta[j] add= logical_and(logical_and(#frontier_alt#49459[i], #G_T#49470[j, i]), #remaining_alt#49451[j])
                         else
-                            delta[j] add= logical_and(logical_and(#frontier_alt#23966[i], G[i, j]), #remaining_alt#23958[j])
+                            delta[j] add= logical_and(logical_and(#frontier_alt#49459[i], G[i, j]), #remaining_alt#49451[j])
                         end
                     else
-                        ##remaining_alt#23958_stored#24005 = stored(#remaining_alt#23958, 0)
-                        #frontier_stored#24006 = stored(frontier, 0)
-                        #push_pull_cost#24009[] overwrite= mul(max(min(size(#G_T#23977, 0), ##remaining_alt#23958_stored#24005[]), 1), max(min(#frontier_stored#24006[], ##G_T#24004_stored#24007[]), 1))
-                        #push_pull_cost#24010[] overwrite= mul(max(min(#frontier_stored#24006[], size(G, 0)), 1), max(min(#G_stored#23980[], ##remaining_alt#23958_stored#24005[]), 1))
-                        #push_pull_condition#24011[] overwrite= le(#push_pull_cost#24009[], #push_pull_cost#24010[])
-                        if #push_pull_condition#24011[]
-                            delta[j] add= logical_and(logical_and(frontier[i], #G_T#23977[j, i]), #remaining_alt#23958[j])
+                        ##remaining_alt#49451_stored#49498 = stored(#remaining_alt#49451, 0)
+                        #frontier_stored#49499 = stored(frontier, 0)
+                        #push_pull_cost#49502[] overwrite= mul(max(min(size(#G_T#49470, 0), ##remaining_alt#49451_stored#49498[]), 1), max(min(#frontier_stored#49499[], ##G_T#49497_stored#49500[]), 1))
+                        #push_pull_cost#49503[] overwrite= mul(max(min(#frontier_stored#49499[], size(G, 0)), 1), max(min(#G_stored#49473[], ##remaining_alt#49451_stored#49498[]), 1))
+                        #push_pull_condition#49504[] overwrite= le(#push_pull_cost#49502[], #push_pull_cost#49503[])
+                        if #push_pull_condition#49504[]
+                            delta[j] add= logical_and(logical_and(frontier[i], #G_T#49470[j, i]), #remaining_alt#49451[j])
                         else
-                            delta[j] add= logical_and(logical_and(frontier[i], G[i, j]), #remaining_alt#23958[j])
+                            delta[j] add= logical_and(logical_and(frontier[i], G[i, j]), #remaining_alt#49451[j])
                         end
                     end
-                    #degree#23949[i] overwrite= where(#remaining_alt#23958[i], sub(degree[i], delta[i]), 0)
-                    degree[i] overwrite= #degree#23949[i]
-                    if #frontier_in_dense#23968[]
-                        #frontier_alt#23966[i] overwrite= logical_and(#remaining_alt#23958[i], le(#degree#23949[i], k[]))
-                        #frontier_nnz#23975[] add= ne(#frontier_alt#23966[i0], False)
-                        #frontier_use_dense#23973[] overwrite= gt(#frontier_nnz#23975[], mul(0.01, size(#frontier_alt#23966, 0)))
-                        #frontier_to_sparse#23974[] overwrite= logical_not(#frontier_use_dense#23973[])
-                        if #frontier_to_sparse#23974[]
-                            frontier[i0] overwrite= #frontier_alt#23966[i0]
+                    #degree#49442[i] overwrite= where(#remaining_alt#49451[i], sub(degree[i], delta[i]), 0)
+                    degree[i] overwrite= #degree#49442[i]
+                    if #frontier_in_dense#49461[]
+                        #frontier_alt#49459[i] overwrite= logical_and(#remaining_alt#49451[i], le(#degree#49442[i], k[]))
+                        #frontier_nnz#49468[] add= ne(#frontier_alt#49459[i0], False)
+                        #frontier_use_dense#49466[] overwrite= gt(#frontier_nnz#49468[], mul(0.1, size(#frontier_alt#49459, 0)))
+                        #frontier_to_sparse#49467[] overwrite= logical_not(#frontier_use_dense#49466[])
+                        if #frontier_to_sparse#49467[]
+                            frontier[i0] overwrite= #frontier_alt#49459[i0]
                         end
                     else
-                        frontier[i] overwrite= logical_and(#remaining_alt#23958[i], le(#degree#23949[i], k[]))
-                        #frontier_stored#23976 = stored(frontier, 0)
-                        #frontier_use_dense#23973[] overwrite= gt(#frontier_stored#23976[], mul(0.01, size(frontier, 0)))
-                        if #frontier_use_dense#23973[]
-                            #frontier_alt#23966[i0] overwrite= frontier[i0]
+                        frontier[i] overwrite= logical_and(#remaining_alt#49451[i], le(#degree#49442[i], k[]))
+                        #frontier_stored#49469 = stored(frontier, 0)
+                        #frontier_use_dense#49466[] overwrite= gt(#frontier_stored#49469[], mul(0.1, size(frontier, 0)))
+                        if #frontier_use_dense#49466[]
+                            #frontier_alt#49459[i0] overwrite= frontier[i0]
                         end
                     end
-                    #frontier_in_dense#23968[] overwrite= #frontier_use_dense#23973[]
+                    #frontier_in_dense#49461[] overwrite= #frontier_use_dense#49466[]
                 end
-                if #frontier_in_dense#23968[]
-                    frontier_count[] add= #frontier_alt#23966[i]
+                if #frontier_in_dense#49461[]
+                    frontier_count[] add= #frontier_alt#49459[i]
                 else
                     frontier_count[] add= frontier[i]
                 end
-                #condition#23957[] overwrite= gt(frontier_count[], 0)
+                #condition#49450[] overwrite= gt(frontier_count[], 0)
             end
             break
         end
-        #remaining_in_alt#23965[] overwrite= logical_not(#remaining_in_dense#23960[])
-        if #remaining_in_alt#23965[]
-            remaining[i0] overwrite= #remaining_alt#23958[i0]
+        #remaining_in_alt#49458[] overwrite= logical_not(#remaining_in_dense#49453[])
+        if #remaining_in_alt#49458[]
+            remaining[i0] overwrite= #remaining_alt#49451[i0]
         end
-        if #frontier_in_dense#23968[]
+        if #frontier_in_dense#49461[]
 
         end
-        #condition#23956[] overwrite= gt(remaining_count[], 0)
+        #condition#49449[] overwrite= gt(remaining_count[], 0)
     end
     return ('decomp',)
 
 end
 
-##G_T#23977_stored#23979: Scalar(0.0)
-##G_T#23984_stored#23985: Scalar(0.0)
-##G_T#23990_stored#23992: Scalar(0.0)
-##G_T#23997_stored#23999: Scalar(0.0)
-##G_T#24004_stored#24007: Scalar(0.0)
-##remaining_alt#23958_stored#23998: Scalar(0.0)
-##remaining_alt#23958_stored#24005: Scalar(0.0)
-#G_T#23977: Tensor(Dense(SparseList(Element(false))))
-#G_stored#23980: Scalar(0.0)
-#condition#23956: Scalar(false)
-#condition#23957: Scalar(false)
-#degree#23949: Tensor(Dense(Element(0)))
-#frontier_alt#23966: Tensor(Dense(Element(false)))
-#frontier_in_dense#23968: Scalar(false)
-#frontier_nnz#23971: Scalar(0)
-#frontier_nnz#23975: Scalar(0)
-#frontier_stored#23972: Scalar(0.0)
-#frontier_stored#23976: Scalar(0.0)
-#frontier_stored#23978: Scalar(0.0)
-#frontier_stored#23991: Scalar(0.0)
-#frontier_stored#24006: Scalar(0.0)
-#frontier_to_sparse#23970: Scalar(false)
-#frontier_to_sparse#23974: Scalar(false)
-#frontier_use_dense#23969: Scalar(false)
-#frontier_use_dense#23973: Scalar(false)
-#init_arg#23954: Scalar(0)
-#init_arg#23959: Scalar(0)
-#init_arg#23967: Scalar(0)
-#push_pull_condition#23983: Scalar(false)
-#push_pull_condition#23989: Scalar(false)
-#push_pull_condition#23996: Scalar(false)
-#push_pull_condition#24003: Scalar(false)
-#push_pull_condition#24011: Scalar(false)
-#push_pull_cost#23981: Scalar(0.0)
-#push_pull_cost#23982: Scalar(0.0)
-#push_pull_cost#23987: Scalar(0.0)
-#push_pull_cost#23988: Scalar(0.0)
-#push_pull_cost#23994: Scalar(0.0)
-#push_pull_cost#23995: Scalar(0.0)
-#push_pull_cost#24001: Scalar(0.0)
-#push_pull_cost#24002: Scalar(0.0)
-#push_pull_cost#24009: Scalar(0.0)
-#push_pull_cost#24010: Scalar(0.0)
-#remaining_alt#23958: Tensor(SparseByteMap(Element(false)))
-#remaining_count#23948: Scalar(0)
-#remaining_in_alt#23965: Scalar(false)
-#remaining_in_dense#23960: Scalar(false)
-#remaining_nnz#23963: Scalar(0)
-#remaining_stored#23964: Scalar(0.0)
-#remaining_to_sparse#23962: Scalar(false)
-#remaining_use_dense#23961: Scalar(false)
+##G_T#49470_stored#49472: Scalar(0.0)
+##G_T#49477_stored#49478: Scalar(0.0)
+##G_T#49483_stored#49485: Scalar(0.0)
+##G_T#49490_stored#49492: Scalar(0.0)
+##G_T#49497_stored#49500: Scalar(0.0)
+##remaining_alt#49451_stored#49491: Scalar(0.0)
+##remaining_alt#49451_stored#49498: Scalar(0.0)
+#G_T#49470: Tensor(Dense(SparseList(Element(false))))
+#G_stored#49473: Scalar(0.0)
+#condition#49449: Scalar(false)
+#condition#49450: Scalar(false)
+#degree#49442: Tensor(Dense(Element(0)))
+#frontier_alt#49459: Tensor(Dense(Element(false)))
+#frontier_in_dense#49461: Scalar(false)
+#frontier_nnz#49464: Scalar(0)
+#frontier_nnz#49468: Scalar(0)
+#frontier_stored#49465: Scalar(0.0)
+#frontier_stored#49469: Scalar(0.0)
+#frontier_stored#49471: Scalar(0.0)
+#frontier_stored#49484: Scalar(0.0)
+#frontier_stored#49499: Scalar(0.0)
+#frontier_to_sparse#49463: Scalar(false)
+#frontier_to_sparse#49467: Scalar(false)
+#frontier_use_dense#49462: Scalar(false)
+#frontier_use_dense#49466: Scalar(false)
+#init_arg#49447: Scalar(0)
+#init_arg#49452: Scalar(0)
+#init_arg#49460: Scalar(0)
+#push_pull_condition#49476: Scalar(false)
+#push_pull_condition#49482: Scalar(false)
+#push_pull_condition#49489: Scalar(false)
+#push_pull_condition#49496: Scalar(false)
+#push_pull_condition#49504: Scalar(false)
+#push_pull_cost#49474: Scalar(0.0)
+#push_pull_cost#49475: Scalar(0.0)
+#push_pull_cost#49480: Scalar(0.0)
+#push_pull_cost#49481: Scalar(0.0)
+#push_pull_cost#49487: Scalar(0.0)
+#push_pull_cost#49488: Scalar(0.0)
+#push_pull_cost#49494: Scalar(0.0)
+#push_pull_cost#49495: Scalar(0.0)
+#push_pull_cost#49502: Scalar(0.0)
+#push_pull_cost#49503: Scalar(0.0)
+#remaining_alt#49451: Tensor(SparseByteMap(Element(false)))
+#remaining_count#49441: Scalar(0)
+#remaining_in_alt#49458: Scalar(false)
+#remaining_in_dense#49453: Scalar(false)
+#remaining_nnz#49456: Scalar(0)
+#remaining_stored#49457: Scalar(0.0)
+#remaining_to_sparse#49455: Scalar(false)
+#remaining_use_dense#49454: Scalar(false)
 G: Tensor(Dense(SparseList(Element(false))))
 decomp: Tensor(Dense(Element(0)))
 degree: Tensor(Dense(Element(0)))

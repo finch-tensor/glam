@@ -383,13 +383,15 @@ class ActiveSetPass(Pass[Function]):
         source: Alias,
         fill: Any = None,
         active: bool = False,
-    ) -> tuple[Allocation, ...]:
+    ) -> list[Node]:
         """The creation of tns in the format of source, with fill if given.
         An active set takes byte map levels instead, which only store the
         entries that changed. An active vector or matrix is dense, with the
         byte map levels as its alternate format, so FormatSwapping keeps it
-        in whichever suits its density. When source is a scalar, so is tns,
-        which needs no creation."""
+        in whichever suits its density. The creation of an active set is
+        kept, as a later iteration or the buffer FormatSwapping creates
+        reads it, so its extents are scalars, which its lowering takes. When
+        source is a scalar, so is tns, which needs no creation."""
         fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
@@ -402,27 +404,23 @@ class ActiveSetPass(Pass[Function]):
                 fmt = dense
         self.formats[tns] = fmt
         if fmt.ndim == 0:
-            return ()
-        return (create_like(tns, source, fmt.ndim),)
+            return []
+        if not active:
+            return [create_like(tns, source, fmt.ndim)]
+        statements: list[Node] = []
+        extents: list[Access] = []
+        for k in range(fmt.ndim):
+            definition, extent = define_extent(source, k, self.formats)
+            statements.append(definition)
+            extents.append(extent)
+        return [*statements, Allocation(tns, tuple(extents))]
 
     def _create_active_set(
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> list[Node]:
-        """The creation of the active set of arg. A later iteration reads it,
-        so its extents are scalars, which the lowering of a creation it keeps
-        takes."""
-        source = arg.access.tns
+        """The creation of the active set of arg."""
         fill = marked.val1 if marked.fixpoint_fold else False
-        self._create(arg.active, source, fill, active=True)
-        statements: list[Node] = []
-        extents: list[Access] = []
-        for k in range(self.formats[source].ndim):
-            definition, extent = define_extent(source, k, self.formats)
-            statements.append(definition)
-            extents.append(extent)
-        if extents:
-            statements.append(Allocation(arg.active, tuple(extents)))
-        return statements
+        return self._create(arg.active, arg.access.tns, fill, active=True)
 
     def _changed(self, prev: Access, current: Access) -> Expression:
         """Whether current changed from prev under the equality mode. The
