@@ -50,6 +50,11 @@ def _analyzed(loop: str, formats: str, source: str = DECAY):
     return function, context.get_result(FormatSwappingAnalysisPass)
 
 
+def _swapped(swaps):
+    """The tensors swapped in any loop, by name."""
+    return {tns for tensors in swaps.values() for tns, _, _ in tensors}
+
+
 def _loops(function):
     return [
         body
@@ -65,8 +70,9 @@ def test_a_tensor_written_in_a_loop_is_swapped_in_it(sparse, dense_first):
     function, swaps = _analyzed(WHILE, formats)
 
     (loop,) = _loops(function)
-    ((tns, dense_format, sparse_format),) = swaps[id(loop)]
-    assert tns == X
+    # X and the fresh alias written in place of X are both swapped.
+    (tns, dense_format, sparse_format), (fresh, _, _) = swaps[id(loop)]
+    assert tns == X and fresh.name.startswith("#X#")
     assert level_names(dense_format) == ("Dense", "Dense")
     assert level_names(sparse_format)[1] in ("SparseList", "SparseByteMap")
 
@@ -92,7 +98,7 @@ def test_the_tensors_of_a_fixpoint_loop_are_not_swapped():
     end
     """
     _, swaps = _analyzed(loop, f"{DENSE} | {SPARSE_LIST}")
-    assert swaps == {}
+    assert X not in _swapped(swaps)
 
 
 def test_tensors_written_at_an_index_are_not_swapped():
@@ -104,7 +110,7 @@ def test_tensors_written_at_an_index_are_not_swapped():
     end
     """
     _, swaps = _analyzed(loop, f"{DENSE} | {SPARSE_LIST}")
-    assert swaps == {}
+    assert X not in _swapped(swaps)
 
 
 def test_only_the_innermost_loop_writing_a_tensor_swaps_it():
@@ -123,8 +129,8 @@ def test_only_the_innermost_loop_writing_a_tensor_swaps_it():
     function, swaps = _analyzed(loop, f"{DENSE} | {SPARSE_LIST}", source)
 
     outer, inner = _loops(function)
-    assert id(outer) not in swaps
-    assert [tns for tns, _, _ in swaps[id(inner)]] == [X]
+    assert X not in [tns for tns, _, _ in swaps[id(outer)]]
+    assert X in [tns for tns, _, _ in swaps[id(inner)]]
 
 
 VECTOR_DECAY = """
@@ -162,7 +168,7 @@ def test_vectors_are_swapped_between_dense_and_sparse(sparse):
     function, swaps = _analyzed_vector(formats)
 
     (loop,) = _loops(function)
-    ((tns, dense_format, sparse_format),) = swaps[id(loop)]
+    (tns, dense_format, sparse_format), _ = swaps[id(loop)]
     assert tns == Alias("x")
     assert level_names(dense_format) == ("Dense",)
     assert level_names(sparse_format) == (sparse,)

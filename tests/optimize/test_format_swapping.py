@@ -115,11 +115,16 @@ def test_writes_write_the_holder_then_move_by_its_density():
     wrapper = next(body for body in function.body.bodies if isinstance(body, While))
     loop = wrapper.bodies[-2]
 
-    (swap,) = [
+    # X is written from the fresh alias written in its place, which is
+    # swapped too, so the write of X is in both branches on its flag.
+    (holder,) = [
         body
         for body in loop.bodies
         if isinstance(body, IfElse) and _named(body.if_bodies, "#X_nnz")
     ]
+    name = holder.cond.tns.name
+    assert name.startswith("##X#") and "_in_dense" in name
+    (swap,) = holder.if_bodies
     assert swap.cond.tns.name.startswith("#X_in_dense")
 
     # Holding X densely, the write writes X, the dense buffer counts its
@@ -144,7 +149,7 @@ def test_writes_write_the_holder_then_move_by_its_density():
     (copy,) = move.if_bodies
     assert copy.tns == X and copy.arg.tns == alt
 
-    flag = loop.bodies[loop.bodies.index(swap) + 1]
+    flag = loop.bodies[loop.bodies.index(holder) + 1]
     assert flag.tns == swap.cond.tns
     assert flag.arg == Access(use_dense.tns, ())
 

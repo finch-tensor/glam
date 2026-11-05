@@ -23,7 +23,9 @@ becomes
     D[j] = D'[j]
 
 The fresh aliases are created in the format of the aliases they replace,
-right above the statements which write them, even inside loops.
+and with their alternate formats, so a fresh alias of a tensor declared with
+the formats fmt1 | fmt2 is swapped between them as the tensor is. They are
+created right above the statements which write them, even inside loops.
 LoopInvariantCodeMotion moves the allocations out of loops.
 
 A masked write only reads the alias it writes at the entries it skips:
@@ -58,10 +60,13 @@ def _copy(alias: Alias, idxs: tuple[Index, ...], source: Alias) -> Einsum:
 
 
 def remove_read_write_overlap(
-    bodies: Statements, formats: dict[Alias, FiberTensorFType]
+    bodies: Statements,
+    formats: dict[Alias, FiberTensorFType],
+    alternate_formats: dict[Alias, tuple[FiberTensorFType, ...]] | None = None,
 ) -> list[Node]:
     """Rewrite the statements of a kernel block so that none reads the alias
-    it writes. The formats of the fresh aliases are added to formats."""
+    it writes. The formats of the fresh aliases are added to formats, and
+    their alternate formats to alternate_formats."""
     rewritten: list[Node] = []
     for body in bodies:
         match body:
@@ -70,6 +75,8 @@ def remove_read_write_overlap(
             ):
                 fresh = Alias(gensym(alias.name))
                 formats[fresh] = formats[alias]
+                if alternate_formats is not None and alias in alternate_formats:
+                    alternate_formats[fresh] = alternate_formats[alias]
                 # The fresh alias of a scalar is a scalar, which needs no creation.
                 if formats[alias].ndim > 0:
                     rewritten.append(create_like(fresh, alias, formats[alias].ndim))
@@ -87,7 +94,11 @@ class RemoveReadWriteOverlapPass(Pass[Function]):
         cfg = context.cfg
         rewritten = cfg.map_blocks(
             lambda block: (
-                remove_read_write_overlap(tuple(block.statements), context.formats)
+                remove_read_write_overlap(
+                    tuple(block.statements),
+                    context.formats,
+                    context.alternate_formats,
+                )
                 if cfg.is_kernel_block(block)
                 else block.statements
             )
