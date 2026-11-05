@@ -3,8 +3,8 @@ the driver function which runs them, along with the core GLAM program and
 its formats right before it is lowered to assembly.
 
 Usage:
-    python -m glam.utils.dump_kernels --algos bfs bellman_ford --optimize all
-    python -m glam.utils.dump_kernels --algos bellman_ford --optimize active-set
+    python -m glam.utils.dump_kernels --algos bfs sssp --optimize all
+    python -m glam.utils.dump_kernels --algos sssp --optimize active-set
     python -m glam.utils.dump_kernels --prgm path/to/program.glam
 """
 

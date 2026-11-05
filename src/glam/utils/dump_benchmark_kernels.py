@@ -45,7 +45,6 @@ SSSP_COMBINATIONS = (
 BENCHMARK_COMBINATIONS = {
     "bfs": BFS_COMBINATIONS,
     "multi_source_bfs": BFS_COMBINATIONS,
-    "bellman_ford": ACTIVE_SET_COMBINATIONS,
     "sssp": SSSP_COMBINATIONS,
     "multi_source_sssp": SSSP_COMBINATIONS,
     "pagerank": ACTIVE_SET_COMBINATIONS,
