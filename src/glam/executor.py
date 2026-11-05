@@ -25,7 +25,10 @@ from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from .passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
+from .passes.core_analyze.push_pull_analysis import (
+    PUSH_PULL_TRANSPOSES,
+    PushPullAnalysisPass,
+)
 from .passes.core_analyze.verify_custom_constructors import VerifyCustomConstructors
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
@@ -39,7 +42,13 @@ from .passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
     IdentifyMonotonicSemiringEinsumExpr,
 )
 from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
-from .passes.core_optimize.active_set import ActiveSetPass
+from .passes.core_optimize.active_set import (
+    ACTIVE_SET_EQUALITY_MODE,
+    ACTIVE_SET_EQUALITY_MODES,
+    ACTIVE_SET_EQUALITY_THRESHOLD,
+    STRICT,
+    ActiveSetPass,
+)
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.delta_stepping import (
     DELTA_STEPPING_DELTA,
@@ -57,7 +66,7 @@ from .passes.core_optimize.format_swapping import (
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
-from .passes.utils import is_permutation
+from .passes.utils import is_permutation, nested_statements, transpose_perm
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
@@ -102,8 +111,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
 DELTA_STEP = "delta-step"
-FORMAT_SWAP = "format-swap"
-OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP, FORMAT_SWAP)
+OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP)
 
 
 def parse_optimizations(optimize: str) -> frozenset[str]:
@@ -122,7 +130,13 @@ def parse_optimizations(optimize: str) -> frozenset[str]:
 
 
 # The metadata keys the passes read.
-METADATA_KEYS = (DELTA_STEPPING_DELTA, FORMAT_SWAP_DENSITY)
+METADATA_KEYS = (
+    DELTA_STEPPING_DELTA,
+    FORMAT_SWAP_DENSITY,
+    ACTIVE_SET_EQUALITY_MODE,
+    ACTIVE_SET_EQUALITY_THRESHOLD,
+    PUSH_PULL_TRANSPOSES,
+)
 
 
 def check_metadata(metadata: dict[str, Any]) -> None:
@@ -150,13 +164,75 @@ def check_metadata(metadata: dict[str, Any]) -> None:
         raise ValueError(
             f"{FORMAT_SWAP_DENSITY} must be a number in (0, 1], got {density!r}"
         )
+    mode = metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
+    if mode not in ACTIVE_SET_EQUALITY_MODES:
+        raise ValueError(
+            f"{ACTIVE_SET_EQUALITY_MODE} must be one of"
+            f" {', '.join(ACTIVE_SET_EQUALITY_MODES)}, got {mode!r}"
+        )
+    threshold = metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
+    if mode == STRICT and threshold is not None:
+        raise ValueError(
+            f"{ACTIVE_SET_EQUALITY_THRESHOLD} is only taken by the threshold"
+            f" modes, got {threshold!r} with {STRICT}"
+        )
+    if mode != STRICT and (
+        isinstance(threshold, bool)
+        or not isinstance(threshold, Real)
+        or not threshold >= 0
+    ):
+        raise ValueError(
+            f"{ACTIVE_SET_EQUALITY_THRESHOLD} must be a non-negative number"
+            f" with {mode}, got {threshold!r}"
+        )
+    names = metadata.get(PUSH_PULL_TRANSPOSES)
+    if names is not None and (
+        not isinstance(names, (list, tuple))
+        or not all(isinstance(name, str) for name in names)
+    ):
+        raise ValueError(
+            f"{PUSH_PULL_TRANSPOSES} must be a list of argument names,"
+            f" got {names!r}"
+        )
+
+
+def check_transpose_candidates(
+    program: glm.Function, formats: dict[glm.Alias, Any], names: list[str]
+) -> None:
+    """Raise a ValueError unless each of names is an argument of program
+    of several dimensions."""
+    matrices = {alias.name for alias in program.args if formats[alias].ndim > 1}
+    unknown = [name for name in names if name not in matrices]
+    if unknown:
+        raise ValueError(
+            f"{PUSH_PULL_TRANSPOSES} names {unknown}, expected arguments of"
+            f" several dimensions among {sorted(matrices)}"
+        )
+
+
+def required_transposes(
+    program: glm.Function, names: list[str]
+) -> list[tuple[glm.Alias, tuple[int, ...]]]:
+    """The (argument, perm) of each transpose of program of an argument
+    names gives, which the caller must provide."""
+    return list(
+        dict.fromkeys(
+            (statement.args[0], transpose_perm(statement))
+            for statement in nested_statements(program.body.bodies)
+            if isinstance(statement, glm.CustomConstructor)
+            and statement.name == glm.Literal("transpose")
+            and statement.args[0].name in names
+        )
+    )
 
 
 def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
     """The core pipeline which applies optimizations."""
-    passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
-    if FORMAT_SWAP in optimizations:
-        passes += [FormatSwappingAnalysisPass(), FormatSwapping()]
+    passes: list[Pass[glm.Function]] = [
+        *NORMALIZATION_PIPELINE,
+        FormatSwappingAnalysisPass(),
+        FormatSwapping(),
+    ]
     if DELTA_STEP in optimizations:
         passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
@@ -244,10 +320,10 @@ class GlamExecutor:
         metadata: dict[str, Any] | None = None,
     ):
         """optimize is a comma separated string of the optimizations to apply,
-        active-set, push-pull, delta-step and format-swap, or all of them
-        with all. format-swap keeps a tensor declared with the formats
-        fmt1 | fmt2 in whichever suits its density in the loops writing it,
-        and otherwise each tensor has its first format.
+        active-set, push-pull and delta-step, or all of them with all. A
+        tensor declared with the formats fmt1 | fmt2 is always kept in
+        whichever suits its density in the loops writing it, and otherwise
+        has its first format.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
@@ -257,14 +333,29 @@ class GlamExecutor:
             delta_stepping_delta: the width of the buckets of delta-step,
                 which otherwise is the mean weight of the graph.
             format_swap_density: the fraction of the entries of a tensor
-                which are not fill above which format-swap keeps it dense,
+                which are not fill above which format swapping keeps it dense,
                 0.01 by default.
+            active_set_equality_mode: when active-set treats an entry as
+                changed. strict, the default, counts any change,
+                l1_norm_threshold a move by more than the threshold, and
+                relative_threshold a move by more than the threshold times
+                the absolute previous value.
+            active_set_equality_threshold: the threshold of the threshold
+                modes, a non-negative number they require.
+            push_pull_transposes: the arguments whose transposes the caller
+                provides, which push-pull then only reads through a
+                transpose. Their transposes are never computed, so each call
+                must provide them. Otherwise push-pull may read any loop
+                invariant tensor through a transpose, computed when not
+                provided.
         """
         metadata = metadata or {}
         check_metadata(metadata)
         core_static_pipeline = core_pipeline(parse_optimizations(optimize))
         parser = GlamParser()
         self.source_program, self.formats = parser.parse_glam(program)
+        names = metadata.get(PUSH_PULL_TRANSPOSES, [])
+        check_transpose_candidates(self.source_program, self.formats, names)
         self.context = GlamPassContext(
             self.source_program,
             self.formats,
@@ -274,6 +365,7 @@ class GlamExecutor:
         self.core_program = run_pipeline(
             core_static_pipeline, self.source_program, self.context
         )
+        self.required_transposes = required_transposes(self.core_program, names)
         self.compiled = self._compile()
         self.interpreter = GlamInterpreter() if use_interpreter else None
         self.julia_module = (
@@ -301,7 +393,24 @@ class GlamExecutor:
             arg, *provided = args[alias.name]
             values.append(arg)
             transposes.extend(transpose_table(arg, provided))
+        self._check_required(values, transposes)
         return tuple(values), transposes
+
+    def _check_required(
+        self,
+        values: list[Tensor],
+        transposes: list[tuple[Tensor, tuple[int, ...], Tensor]],
+    ) -> None:
+        """Raise a TypeError unless transposes holds each transpose the
+        program requires."""
+        given = {(id(source), perm) for source, perm, _ in transposes}
+        positions = {alias: k for k, alias in enumerate(self.core_program.args)}
+        for alias, perm in self.required_transposes:
+            if (id(values[positions[alias]]), perm) not in given:
+                raise TypeError(
+                    f"{alias.name} must be given its transpose {perm}, which"
+                    f" {PUSH_PULL_TRANSPOSES} declares provided"
+                )
 
     @staticmethod
     def _check_arg(alias: glm.Alias, tensors: list, fmt) -> None:

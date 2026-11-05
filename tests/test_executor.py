@@ -18,7 +18,6 @@ from glam.ir.core_nodes import (
 from glam.executor import (
     ACTIVE_SET,
     DELTA_STEP,
-    FORMAT_SWAP,
     PUSH_PULL,
     GlamExecutor,
     parse_optimizations,
@@ -716,11 +715,10 @@ def test_julia_module_leaves_returned_storage_to_the_gc():
         ("active-set", frozenset({ACTIVE_SET})),
         ("push-pull,", frozenset({PUSH_PULL})),
         (" push-pull , active-set ", frozenset({ACTIVE_SET, PUSH_PULL})),
-        ("format-swap", frozenset({FORMAT_SWAP})),
-        ("all", frozenset({ACTIVE_SET, PUSH_PULL, DELTA_STEP, FORMAT_SWAP})),
+        ("all", frozenset({ACTIVE_SET, PUSH_PULL, DELTA_STEP})),
         (
             "all,active-set",
-            frozenset({ACTIVE_SET, PUSH_PULL, DELTA_STEP, FORMAT_SWAP}),
+            frozenset({ACTIVE_SET, PUSH_PULL, DELTA_STEP}),
         ),
     ),
 )

@@ -169,6 +169,34 @@ def test_kernels_release_displaced_arguments_before_the_call():
     )
 
 
+def test_kernels_release_reallocated_arguments_before_allocating_them():
+    A, x = Alias("A"), Alias("x")
+    i = Index("i")
+    vector = fiber_ftype(("Dense",), np.float64(0.0))
+    block = OpaqueFinchKernel(
+        SimpleNamespace(
+            func_name="k", jl_code="k(A, x) = (x,)", dynamic_args=(), extents=()
+        ),
+        {A: vector, x: vector},
+        (A,),
+        (x,),
+        {A: (i,), x: (i,)},
+        reallocated=(x,),
+    )
+    function = Function(
+        Literal("f"), (A,), (Initialize(x, vector, (Literal(4),)), block, Return((x,)))
+    )
+
+    source = JuliaLowerer()(function, "M")
+    driver = source[source.index("function f(") : source.index("function glam_call(")]
+    lines = driver.splitlines()
+
+    release = lines.index("    x = glam_release!(x, glam_args)")
+    assert lines[release + 1] == (
+        "    x = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(A, 0), ))"
+    )
+
+
 def test_kernels_swap_buffers_after_allocating_the_destination():
     D, D_old = Alias("D"), Alias("D_old")
     i, j = Index("i"), Index("j")

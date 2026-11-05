@@ -100,6 +100,25 @@ def displaced(
     )
 
 
+def reallocated(
+    block: OpaqueFinchKernel, available: Container[Alias]
+) -> frozenset[Alias]:
+    """The arguments allocated for block whose alias is still bound to a
+    tensor the function owns and nothing else holds, given the aliases
+    available before. The call does not read that tensor, so it is released
+    before the allocation, which can reuse it.
+
+    A tensor dead before block is not always released at the end of a block
+    before it: liveness joins every path, so a tensor dead on each path the
+    program takes may still be live on one it never takes, such as a path
+    through two branches on the same condition. Each time a loop reallocates
+    the alias, its old storage would otherwise be dropped instead of pooled."""
+    swaps = frozenset(alias for pair in block.pre_buffer_swap for alias in pair)
+    return frozenset(
+        alias for alias in fresh_args(block) - swaps if alias in available
+    )
+
+
 def uses(node: AssemblyNode | Alias) -> frozenset[Alias]:
     """The aliases a CFG statement reads, conditions included."""
     match node:
@@ -310,8 +329,10 @@ def compute_to_release(
     cfg: StructuredCFG,
     live_out: dict[str, frozenset[Alias]],
     avail_out: dict[str, frozenset[Alias]],
-) -> dict[str, frozenset[Alias]]:
-    """The aliases released at the end of each block, keyed by its id."""
+) -> tuple[dict[str, frozenset[Alias]], dict[str, frozenset[Alias]]]:
+    """The aliases released at the end of each block, and the aliases
+    released on every path into it and not bound again since, keyed by its
+    id."""
     releasable = {
         block.id: frozenset()
         if block.id in cfg.jumps
@@ -320,11 +341,16 @@ def compute_to_release(
     }
     analysis = AssemblyReleased(cfg, releasable)
     analysis.analyze()
-    return {
-        block.id: releasable[block.id]
-        - (frozenset(analysis.input_states[block.id]) - block_definitions(block))
+    released_in = {
+        block.id: frozenset(analysis.input_states[block.id])
         for block in cfg.blocks.values()
     }
+    to_release = {
+        block.id: releasable[block.id]
+        - (released_in[block.id] - block_definitions(block))
+        for block in cfg.blocks.values()
+    }
+    return to_release, released_in
 
 
 def releases(aliases: Iterable[Alias]) -> list[Release]:
@@ -345,11 +371,13 @@ def available_in(
 def with_displaced(
     statement: AssemblyNode, available: frozenset[Alias]
 ) -> AssemblyNode:
-    """statement, with the tensors it displaces when it is a kernel."""
+    """statement, with the tensors it displaces and reallocates when it is a
+    kernel."""
     if not isinstance(statement, OpaqueFinchKernel):
         return statement
     dropped = sorted(displaced(statement, available), key=attrgetter("name"))
-    return replace(statement, displaced=tuple(dropped))
+    rebound = sorted(reallocated(statement, available), key=attrgetter("name"))
+    return replace(statement, displaced=tuple(dropped), reallocated=tuple(rebound))
 
 
 def entry_releases(
@@ -371,13 +399,16 @@ def entry_releases(
 def block_with_releases(
     cfg: StructuredCFG,
     to_release: dict[str, frozenset[Alias]],
+    released_in: dict[str, frozenset[Alias]],
     avail_out: dict[str, frozenset[Alias]],
     block: BasicBlock,
 ) -> list[AssemblyNode]:
     if block.id in cfg.regions:
         return list(block.statements)
     entry = entry_releases(cfg, block, to_release, avail_out)
-    available = available_in(block, avail_out)
+    # A kernel takes the aliases released on every path into block, or at
+    # its start, as unbound, so it does not release them again.
+    available = available_in(block, avail_out) - released_in[block.id] - entry
     return [
         *releases(entry),
         *(with_displaced(statement, available) for statement in block.statements),
@@ -392,9 +423,9 @@ class InsertReleases(Pass[Function]):
         cfg = AssemblyCFGBuilder.build(program)
         live_out = liveness(cfg)
         avail_out = availability(cfg, live_out)
-        to_release = compute_to_release(cfg, live_out, avail_out)
+        to_release, released_in = compute_to_release(cfg, live_out, avail_out)
         released = cfg.map_blocks(
-            partial(block_with_releases, cfg, to_release, avail_out)
+            partial(block_with_releases, cfg, to_release, released_in, avail_out)
         )
         return Function(
             program.name, program.args, released.rebuild(While, IfElse)

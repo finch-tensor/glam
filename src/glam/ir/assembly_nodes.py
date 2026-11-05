@@ -59,6 +59,9 @@ class OpaqueFinchKernel(AssemblyNode):
         shape_vars: shapes of tensors
         displaced: arguments whose tensors the results of the call replace,
             released to the free pool before the call
+        reallocated: arguments allocated for the call whose alias is still
+            bound to a tensor nothing reads again, released to the free pool
+            before the arguments are allocated
         pre_buffer_swap: pairs (A, B), where A takes the tensor of B before
             the call and, when B is an argument, B takes the storage
             allocated for A
@@ -71,6 +74,7 @@ class OpaqueFinchKernel(AssemblyNode):
     shape_vars: dict[Alias, tuple[Index | None, ...]]
     displaced: tuple[Alias, ...] = ()
     pre_buffer_swap: tuple[tuple[Alias, Alias], ...] = ()
+    reallocated: tuple[Alias, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -256,7 +260,11 @@ class AssemblyPrinterContext:
                 return str(value).replace("\n", "")
             case Alias(name):
                 return str(name)
-            case OpaqueFinchKernel(kernel, arguments, _, produced, _, displaced, swaps):
+            case OpaqueFinchKernel(
+                kernel, arguments, _, produced, _, displaced, swaps, reallocated
+            ):
+                for alias in reallocated:
+                    self.exec(f"{feed}release({self(alias)})")
                 for dst, src in swaps:
                     if src in arguments:
                         self.exec(f"{feed}{self(dst)}, {self(src)} = {self(src)}, {self(dst)}")

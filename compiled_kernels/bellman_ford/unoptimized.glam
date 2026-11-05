@@ -1,0 +1,41 @@
+function bellman_ford(G, source)
+    #init_arg#0[] overwrite= size(G, 0)
+    D = Tensor(#init_arg#0[])
+    #init_arg#1[] overwrite= size(G, 0)
+    P = Tensor(#init_arg#1[])
+    D[i] overwrite= inf
+    D[source[]] = 0.0
+    t[] overwrite= 0
+    changed[] overwrite= True
+    while changed[]
+        D_new[j] min= add(D[i], G[i, j])
+        changed[] logical_or= lt(D_new[i], D[i])
+        D[i] min= D_new[i]
+        t[] add= 1
+        #condition#4[] overwrite= gt(t[], size(G, 0))
+        if #condition#4[]
+            D[i] overwrite= -1
+            return ('D', 'P')
+
+        end
+    end
+    #init_arg#5[] overwrite= size(G, 0)
+    I = diagonal(#init_arg#5)
+    P[j] argmin= add(D[i], where(I[i, j], inf, G[i, j]))
+    P[source[]] = -1
+    return ('D', 'P')
+
+end
+
+#condition#4: Scalar(false)
+#init_arg#0: Scalar(0)
+#init_arg#1: Scalar(0)
+#init_arg#5: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+I: Tensor(Dense(SparseList(Element(false))))
+P: Tensor(Dense(Element(-1)))
+changed: Scalar(false)
+source: Scalar(0)
+t: Scalar(0)

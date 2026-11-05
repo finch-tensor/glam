@@ -31,6 +31,14 @@ boolean active set, which only stores the entries of X which changed:
     active[idxs] = X_prev[idxs] != X[idxs]
     X_prev[idxs] = where(active[idxs], X[idxs], X_prev[idxs])
 
+The active_set_equality_mode metadata picks when an entry changed. With
+strict, the default, it is any change as above. With l1_norm_threshold and
+the active_set_equality_threshold metadata t, it moved by more than t,
+abs(X_prev[idxs] - X[idxs]) > t, and with relative_threshold it moved by
+more than t relative to its previous value,
+abs(X_prev[idxs] - X[idxs]) > t * abs(X_prev[idxs]). X_prev only takes the
+entries which changed, so smaller moves add up until they exceed t.
+
 The copy is a masked write, so it only visits the entries active stores.
 After it X_prev holds X, which its PREVIOUS_VALUE metadata records, so
 DuplicateCopiesAnalysisPass can drop the copy of X a lowered fixpoint loop
@@ -46,6 +54,12 @@ an entry, which a mask L_nonfill[idxs] = L[idxs] != val1 marks:
     A_merged[out] = where(active_result[out], A_new[out], A[out])
 after which A[out] = A_merged[out]. LoopInvariantCodeMotion moves the masks
 out of the loop.
+
+The merge takes the result of the last iteration from A, unless another
+statement of the loop writes A. The result is then kept in A_last, which B1
+copies from A after the statement, and the merge reads instead:
+    A_merged[out] = where(active_result[out], A_new[out], A_last[out])
+    A_last[out] = A_merged[out]
 
 When the statement has a single loop-dependent argument X and
 IdentifyMonotonicSemiringEinsumExpr finds that its result is only folded
@@ -105,7 +119,20 @@ from ..core_analyze.loop_dependence_analysis import (
 )
 from ..passes import Pass, GlamPassContext
 from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysisPass
-from ..utils import clone, create_like, define_extent
+from ..utils import clone, create_like, define_extent, nested_statements
+
+# The metadata key of how an entry of a loop-dependent argument is compared
+# with its previous value, strict by default.
+ACTIVE_SET_EQUALITY_MODE = "active_set_equality_mode"
+# The metadata key of the amount by which an entry must move to be active,
+# which the threshold modes take.
+ACTIVE_SET_EQUALITY_THRESHOLD = "active_set_equality_threshold"
+
+STRICT = "strict"
+L1_NORM_THRESHOLD = "l1_norm_threshold"
+RELATIVE_THRESHOLD = "relative_threshold"
+ACTIVE_SET_EQUALITY_MODES = (STRICT, L1_NORM_THRESHOLD, RELATIVE_THRESHOLD)
+
 
 @dataclass
 class LoopDependentArg:
@@ -130,6 +157,9 @@ class MarkedStatement:
     # accumulator, so the update reads only the changed entries of its
     # single argument.
     fixpoint_fold: bool
+    # The alias keeping the result of the statement, when another statement
+    # of its loop writes its tensor.
+    last: Alias | None
 
 
 def _prev(arg: Access, reused: Einsum | None) -> Alias:
@@ -149,6 +179,16 @@ def _chain(op: Any, args: list[Expression]) -> Expression:
     for arg in args[1:]:
         result = _call(op, result, arg)
     return result
+
+
+def _writes_elsewhere(statement: Einsum, bodies: tuple[Node, ...]) -> bool:
+    """Whether a statement of bodies other than statement writes its tensor."""
+    return any(
+        isinstance(other, (Einsum, Allocation))
+        and other is not statement
+        and other.tns == statement.tns
+        for other in nested_statements(bodies)
+    )
 
 
 def _restricts(arg: Expression, val1: Any, formats: Mapping[Alias, Any]) -> bool:
@@ -172,6 +212,8 @@ class ActiveSetPass(Pass[Function]):
         self.reusable = context.get_result(ReusableCopiesAnalysisPass)
         self.fixpoint = context.get_result(IdentifyMonotonicSemiringEinsumExpr)
         self.formats = context.formats
+        self.mode = context.metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
+        self.threshold = context.metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -202,6 +244,7 @@ class ActiveSetPass(Pass[Function]):
                         self.reusable.get(id(statement), {}),
                         id(statement) in self.fixpoint,
                         self.formats,
+                        _writes_elsewhere(statement, bodies),
                     )
                     if marked is not None:
                         self.marked[id(statement)] = marked
@@ -218,11 +261,13 @@ class ActiveSetPass(Pass[Function]):
         reusable: dict[Alias, Einsum],
         fixpoint: bool,
         formats: Mapping[Alias, Any],
+        rewritten: bool,
     ) -> MarkedStatement | None:
         """Return how to mask statement, or None if it is left unchanged.
         reusable holds the copies statement may reuse, by the alias each
-        copies, and fixpoint whether its result is only folded into an
-        accumulator. Outside the fast path, every loop-invariant argument must
+        copies, fixpoint whether its result is only folded into an
+        accumulator, and rewritten whether its loop writes its tensor
+        elsewhere. Outside the fast path, every loop-invariant argument must
         be a tensor whose fill annihilates g."""
         if statement.is_inplace or not isinstance(statement.arg, Call):
             return None
@@ -256,7 +301,10 @@ class ActiveSetPass(Pass[Function]):
             _restricts(arg, val1, formats) for arg in invariant
         ):
             return None
-        return MarkedStatement(val1, val2, dependent_args, fixpoint_fold)
+        last = None
+        if rewritten and not fixpoint_fold:
+            last = Alias(gensym(f"{statement.tns.name}_last"))
+        return MarkedStatement(val1, val2, dependent_args, fixpoint_fold, last)
 
     def _rewrite(self, bodies: tuple[Node, ...], peeled: bool = False) -> tuple[Node, ...]:
         """Rewrite bodies, copying operands in a peeled iteration and masking otherwise."""
@@ -304,6 +352,16 @@ class ActiveSetPass(Pass[Function]):
                     for arg in marked.dependent_args:
                         statements.extend(self._create_active_set(arg, marked))
                     statements.append(statement)
+                    if marked.last is not None:
+                        statements.extend(self._create(marked.last, statement.tns))
+                        statements.append(
+                            Einsum(
+                                Literal(ffuncs.overwrite),
+                                marked.last,
+                                statement.idxs,
+                                Access(statement.tns, statement.idxs),
+                            )
+                        )
                 case Einsum() if id(statement) in self.marked:
                     statements.extend(
                         self._insert_active_set(statement, self.marked[id(statement)])
@@ -352,6 +410,20 @@ class ActiveSetPass(Pass[Function]):
             statements.append(Allocation(arg.active, tuple(extents)))
         return statements
 
+    def _changed(self, prev: Access, current: Access) -> Expression:
+        """Whether current changed from prev under the equality mode. The
+        relative threshold multiplies rather than divides, so a prev of 0
+        needs no division by it."""
+        if self.mode == STRICT:
+            return _call(ffuncs.ne, prev, current)
+        moved = _call(ffuncs.abs, _call(ffuncs.sub, prev, current))
+        threshold = Literal(self.threshold)
+        if self.mode == L1_NORM_THRESHOLD:
+            return _call(ffuncs.gt, moved, threshold)
+        return _call(
+            ffuncs.gt, moved, _call(ffuncs.mul, threshold, _call(ffuncs.abs, prev))
+        )
+
     def _write_active_set(
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> tuple[Einsum, Einsum]:
@@ -361,7 +433,7 @@ class ActiveSetPass(Pass[Function]):
         idxs = arg.access.idxs
         overwrite = Literal(ffuncs.overwrite)
         val1 = Literal(marked.val1)
-        changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
+        changed = self._changed(Access(arg.prev, idxs), arg.access)
         if marked.fixpoint_fold:
             mask: Expression = _call(ffuncs.where, changed, arg.access, val1)
             is_active: Expression = _call(ffuncs.ne, Access(arg.active, idxs), val1)
@@ -407,6 +479,10 @@ class ActiveSetPass(Pass[Function]):
             self._masked_update(statement, marked, result, nonfill, new, merged)
         )
         out = statement.idxs
+        if marked.last is not None:
+            statements.append(
+                Einsum(Literal(ffuncs.overwrite), marked.last, out, Access(merged, out))
+            )
         statements.append(
             Einsum(Literal(ffuncs.overwrite), statement.tns, out, Access(merged, out))
         )
@@ -473,9 +549,8 @@ class ActiveSetPass(Pass[Function]):
             mark = replace(mark, op=Literal(ffuncs.overwrite))
         is_output_active = Access(active_result, out)
         mask = _call(ffuncs.where, is_output_active, val2, val1)
-        merge = _call(
-            ffuncs.where, is_output_active, Access(new, out), Access(statement.tns, out)
-        )
+        last = statement.tns if marked.last is None else marked.last
+        merge = _call(ffuncs.where, is_output_active, Access(new, out), Access(last, out))
         return (
             mark,
             Einsum(f_op, new, out, Call(g_op, (mask, *call.args))),

@@ -115,11 +115,16 @@ def test_writes_write_the_holder_then_move_by_its_density():
     wrapper = next(body for body in function.body.bodies if isinstance(body, While))
     loop = wrapper.bodies[-2]
 
-    (swap,) = [
+    # X is written from the fresh alias written in its place, which is
+    # swapped too, so the write of X is in both branches on its flag.
+    (holder,) = [
         body
         for body in loop.bodies
         if isinstance(body, IfElse) and _named(body.if_bodies, "#X_nnz")
     ]
+    name = holder.cond.tns.name
+    assert name.startswith("##X#") and "_in_dense" in name
+    (swap,) = holder.if_bodies
     assert swap.cond.tns.name.startswith("#X_in_dense")
 
     # Holding X densely, the write writes X, the dense buffer counts its
@@ -144,7 +149,7 @@ def test_writes_write_the_holder_then_move_by_its_density():
     (copy,) = move.if_bodies
     assert copy.tns == X and copy.arg.tns == alt
 
-    flag = loop.bodies[loop.bodies.index(swap) + 1]
+    flag = loop.bodies[loop.bodies.index(holder) + 1]
     assert flag.tns == swap.cond.tns
     assert flag.arg == Access(use_dense.tns, ())
 
@@ -168,9 +173,7 @@ def test_swapped_tensors_hold_the_values_of_one_format(
     expected = GlamExecutor(DECAY % DENSE, use_interpreter=use_interpreter)(
         {"A": [A]}
     )
-    executor = GlamExecutor(
-        DECAY % formats, optimize="format-swap", use_interpreter=use_interpreter
-    )
+    executor = GlamExecutor(DECAY % formats, use_interpreter=use_interpreter)
     result = executor({"A": [A]})
 
     assert np.array_equal(_from_julia(result), finch.to_numpy(expected))
@@ -192,7 +195,6 @@ def _thresholds(function):
 def test_the_density_threshold_is_given_or_one_percent(metadata, expected):
     executor = GlamExecutor(
         DECAY % f"{DENSE} | {_sparse('SparseList')}",
-        optimize="format-swap",
         metadata=metadata,
     )
     assert _thresholds(executor.core_program) == {expected}
@@ -203,7 +205,6 @@ def test_invalid_density_thresholds_are_rejected(density):
     with pytest.raises(ValueError, match="format_swap_density"):
         GlamExecutor(
             DECAY % f"{DENSE} | {_sparse('SparseList')}",
-            optimize="format-swap",
             metadata={"format_swap_density": density},
         )
 
@@ -218,7 +219,6 @@ def test_swapped_tensors_hold_the_same_values_at_any_threshold(density):
     expected = GlamExecutor(DECAY % DENSE)({"A": [A]})
     result = GlamExecutor(
         DECAY % f"{DENSE} | {_sparse('SparseList')}",
-        optimize="format-swap",
         metadata={"format_swap_density": density},
     )({"A": [A]})
     assert np.array_equal(_from_julia(result), finch.to_numpy(expected))

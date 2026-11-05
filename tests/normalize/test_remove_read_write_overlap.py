@@ -130,3 +130,23 @@ def test_pass_creates_fresh_aliases_inside_loops():
     loop = next(b for b in rewritten.body.bodies if isinstance(b, glm.While))
     initialize, relax, *_ = loop.bodies
     assert isinstance(initialize, glm.Allocation) and initialize.tns == relax.tns
+
+
+def test_fresh_aliases_have_the_alternate_formats_of_the_aliases_they_replace():
+    parser = GlamParser()
+    function, formats = parser.parse_glam(
+        "function f(A, D, G)\n"
+        "D[j] min= D[i] + G[i, j]\nA[j] max= A[i] + G[i, j]\nreturn D\nend\n"
+        "A: Tensor(Dense(Element(0.0)))\n"
+        "D: Tensor(Dense(Element(Inf))) | Tensor(SparseList(Element(Inf)))\n"
+        "G: Tensor(Dense(SparseList(Element(Inf))))"
+    )
+    context = GlamPassContext(
+        function, formats, alternate_formats=parser.alternate_formats
+    )
+    rewritten = RemoveReadWriteOverlapPass().run(function, context)
+
+    _, relax_d, _, _, relax_a, _, _ = rewritten.body.bodies
+    assert context.alternate_formats[relax_d.tns] == context.alternate_formats[D]
+    # A has one format, so its fresh alias has no alternates.
+    assert relax_a.tns not in context.alternate_formats
