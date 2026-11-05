@@ -7,7 +7,8 @@ access of distinct indices, and it reads a loop invariant tensor of several
 dimensions.
 
 A tensor of several dimensions is fixed when it is only visited in storage
-order: it is loop dependent, or is the tensor the statement writes. The
+order: it is loop dependent, is the tensor the statement writes, or is not
+named by push_pull_transposes when the user gives it. The
 other tensors are free, as each is read either directly or through a
 transpose. The statements have few indices, so every
 loop order of their indices is tried, and those which visit a fixed tensor
@@ -42,6 +43,10 @@ from .loop_dependence_analysis import LoopDependenceAnalysisPass, LoopDependence
 # to enumerate the orders of, are left to the static loop order.
 MAX_VARIANTS = 24
 MAX_INDICES = 5
+
+# The metadata key naming the arguments whose transposes the caller provides,
+# which are then the only tensors read through a transpose.
+PUSH_PULL_TRANSPOSES = "push_pull_transposes"
 
 
 def flatten_operands(call: Call) -> tuple[Expression, ...]:
@@ -109,16 +114,21 @@ def _has_valid_operands(
 
 
 def _tensors(
-    statement: Einsum, loop_dependent: Set[Alias]
+    statement: Einsum,
+    loop_dependent: Set[Alias],
+    candidates: Set[str] | None,
 ) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]:
     """The free tensors of statement, and the indices of each fixed tensor in
-    storage order."""
+    storage order. Only tensors named by candidates are free, unless it is
+    None."""
     free: list[Access] = []
     fixed: list[tuple[Index, ...]] = []
     for operand in flatten_operands(statement.arg):
         if not _is_tensor(operand):
             continue
-        if operand.tns in loop_dependent:
+        if operand.tns in loop_dependent or (
+            candidates is not None and operand.tns.name not in candidates
+        ):
             fixed.append(operand.idxs)
         else:
             free.append(operand)
@@ -148,9 +158,12 @@ def push_pull_orders(
     statement: Any,
     loop_dependence: LoopDependenceInfo,
     formats: Mapping[Alias, TensorFType],
+    candidates: Set[str] | None = None,
 ) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]] | None:
     """The tensors statement reads in any orientation and the loop orders it
-    may run in, written indices first, or None if it is not a candidate."""
+    may run in, written indices first, or None if it is not a candidate.
+    Only tensors named by candidates are read through a transpose, unless it
+    is None."""
     if (
         not isinstance(statement, Einsum)
         or statement.op.val is ffuncs.overwrite
@@ -169,7 +182,7 @@ def push_pull_orders(
     ):
         return None
     loop_dependent = loop_dependence.get_loop_dependent_args(statement)
-    free, fixed = _tensors(statement, loop_dependent)
+    free, fixed = _tensors(statement, loop_dependent, candidates)
     orders = valid_orders(nodes, fixed)
     if not 1 < len(orders) <= MAX_VARIANTS:
         return None
@@ -195,10 +208,14 @@ class PushPullAnalysisPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         loop_dependence = context.get_result(LoopDependenceAnalysisPass)
+        names = context.metadata.get(PUSH_PULL_TRANSPOSES)
+        candidates = None if names is None else frozenset(names)
         orders = {}
         for block in context.cfg.blocks.values():
             for statement in block.statements:
-                found = push_pull_orders(statement, loop_dependence, context.formats)
+                found = push_pull_orders(
+                    statement, loop_dependence, context.formats, candidates
+                )
                 if found is not None:
                     orders[id(statement)] = found
         context.set_result(self, PushPullInfo(orders))

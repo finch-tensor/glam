@@ -27,7 +27,10 @@ from glam.ir.core_nodes import (
 from glam.ir.formats import scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_analyze.push_pull_analysis import PushPullAnalysisPass
+from glam.passes.core_analyze.push_pull_analysis import (
+    PUSH_PULL_TRANSPOSES,
+    PushPullAnalysisPass,
+)
 from glam.passes.core_optimize.insert_push_pull_traversal import (
     InsertPushPullTraversal,
     einsum_variant_for_order,
@@ -74,10 +77,10 @@ VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
 
-def _rewritten(source: str):
+def _rewritten(source: str, metadata=None):
     """The function of source after InsertPushPullTraversal, and its context."""
     function, formats = GlamParser().parse_glam(source)
-    context = GlamPassContext(function, formats)
+    context = GlamPassContext(function, formats, metadata=metadata)
     passes = (
         *NORMALIZATION_PIPELINE,
         LoopAnalysisPass(),
@@ -291,6 +294,26 @@ def test_loop_dependent_matrix_is_visited_in_storage_order():
     )
     function, _ = _rewritten(source)
     variants = list(_leaves(_loop(function).bodies))
+    assert [v.get_metadata(LOOP_ORDER) for v in variants] == [
+        (i, j, k),
+        (j, i, k),
+        (j, k, i),
+    ]
+
+
+def test_undeclared_matrix_is_visited_in_storage_order():
+    # Only G is declared, so every order visits j before k, as H is only read
+    # that way.
+    source = _matrix_program("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]")
+    function, _ = _rewritten(source, {PUSH_PULL_TRANSPOSES: ["G"]})
+    bodies = _loop(function).bodies
+    (transpose,) = [
+        body
+        for body in bodies
+        if isinstance(body, CustomConstructor) and body.name == Literal("transpose")
+    ]
+    assert transpose.args[0] == G
+    variants = list(_leaves(bodies))
     assert [v.get_metadata(LOOP_ORDER) for v in variants] == [
         (i, j, k),
         (j, i, k),

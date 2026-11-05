@@ -15,8 +15,10 @@ becomes
 
 where the transpose in the if branch only looks up the provided one. The
 copy may write P against its storage order, which the notation lowerer
-stages through a temp. The pass runs after the optimizations, so that they
-move and deduplicate each transpose as one statement.
+stages through a temp. A transpose of a tensor push_pull_transposes names
+is always provided, so it is only looked up. The pass runs after the
+optimizations, so that they move and deduplicate each transpose as one
+statement.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
+from ..core_analyze.push_pull_analysis import PUSH_PULL_TRANSPOSES
 from ..core_analyze.verify_custom_constructors import HAS_TRANSPOSE_FORMAT
 from ..passes import GlamPassContext, Pass
 from ..utils import define_extent, transpose_perm
@@ -52,6 +55,7 @@ class LowerTransposes(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.formats = context.formats
+        self.provided = frozenset(context.metadata.get(PUSH_PULL_TRANSPOSES, ()))
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
         context.rebuild_cfg(program)
         return program
@@ -79,6 +83,8 @@ class LowerTransposes(Pass[Function]):
         return tuple(statements)
 
     def _lower(self, transpose: CustomConstructor) -> list[Node]:
+        if transpose.args[0].name in self.provided:
+            return [transpose]
         found = Alias(gensym(f"{transpose.tns.name}_found"))
         self.formats[found] = HAS_TRANSPOSE_FORMAT
         lookup = CustomConstructor(found, Literal("has_transpose"), transpose.args)

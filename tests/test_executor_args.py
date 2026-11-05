@@ -7,7 +7,9 @@ from finch.compile_jl.julia import jl
 
 from glam.algorithms import bfs_prgm
 from glam.executor import GlamExecutor
+from glam.ir import core_nodes as glm
 from glam.ir.formats import scalar
+from glam.passes.utils import nested_statements
 
 
 @pytest.fixture(params=[True, False], ids=["interpreter", "julia_module"])
@@ -105,6 +107,76 @@ def test_bfs_with_a_given_transpose_matches_without(use_interpreter, optimize):
     without = executor({"G": [_csr(mat)], "source": [scalar(0)]})
     given = executor({"G": [_csr(mat), (_csr(mat.T), (1, 0))], "source": [scalar(0)]})
     np.testing.assert_array_equal(_dense(without), _dense(given))
+
+
+def _symmetric_graph():
+    rng = np.random.default_rng(0)
+    mat = sp.random(40, 40, density=0.08, random_state=rng, format="csr")
+    return (mat + mat.T).astype(bool).tocsr()
+
+
+def _transposes(executor):
+    """The names of the transposes and transpose lookups of the core program
+    of executor."""
+    return [
+        statement.name.val
+        for statement in nested_statements(executor.core_program.body.bodies)
+        if isinstance(statement, glm.CustomConstructor)
+        and statement.name.val in ("transpose", "has_transpose")
+    ]
+
+
+def test_bfs_with_a_declared_transpose_matches_without(use_interpreter):
+    mat = _symmetric_graph()
+    without = GlamExecutor(bfs_prgm, use_interpreter=use_interpreter)(
+        {"G": [_csr(mat)], "source": [scalar(0)]}
+    )
+    executor = GlamExecutor(
+        bfs_prgm,
+        optimize="push-pull",
+        use_interpreter=use_interpreter,
+        metadata={"push_pull_transposes": ["G"]},
+    )
+    given = executor({"G": [_csr(mat), (_csr(mat.T), (1, 0))], "source": [scalar(0)]})
+    np.testing.assert_array_equal(_dense(without), _dense(given))
+
+
+def test_declared_transpose_is_only_looked_up():
+    executor = GlamExecutor(
+        bfs_prgm, optimize="push-pull", metadata={"push_pull_transposes": ["G"]}
+    )
+    assert _transposes(executor) == ["transpose"]
+    assert executor.required_transposes == [(glm.Alias("G"), (1, 0))]
+
+
+def test_undeclared_transpose_is_computed_when_not_given():
+    executor = GlamExecutor(bfs_prgm, optimize="push-pull")
+    assert _transposes(executor) == ["has_transpose", "transpose"]
+    assert executor.required_transposes == []
+
+
+def test_declared_transpose_must_be_given():
+    executor = GlamExecutor(
+        bfs_prgm, optimize="push-pull", metadata={"push_pull_transposes": ["G"]}
+    )
+    with pytest.raises(TypeError, match="must be given its transpose"):
+        executor({"G": [_csr(_symmetric_graph())], "source": [scalar(0)]})
+
+
+def test_push_pull_reads_only_declared_tensors_through_transposes():
+    # source is the only other argument, so G is read in storage order.
+    executor = GlamExecutor(
+        bfs_prgm, optimize="push-pull", metadata={"push_pull_transposes": []}
+    )
+    assert _transposes(executor) == []
+
+
+@pytest.mark.parametrize("names", (["source"], ["H"], "G", [0]))
+def test_executor_rejects_declared_transposes_of_non_matrix_arguments(names):
+    with pytest.raises(ValueError, match="push_pull_transposes"):
+        GlamExecutor(
+            bfs_prgm, optimize="push-pull", metadata={"push_pull_transposes": names}
+        )
 
 
 @pytest.mark.parametrize(
