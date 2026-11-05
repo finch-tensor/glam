@@ -221,6 +221,7 @@ class ActiveSetPass(Pass[Function]):
         self.mode = context.metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
         self.threshold = context.metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
         self.alternate_formats = context.alternate_formats
+        self.recomputed = context.recomputed
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -396,6 +397,9 @@ class ActiveSetPass(Pass[Function]):
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
         if active and fmt.ndim > 0:
+            # Each iteration writes an active set from the values of the loop
+            # before reading it.
+            self.recomputed.add(tns)
             fill_value = fmt.fill_value.value
             fmt = fiber_ftype(byte_map_levels(fmt.ndim), fill_value)
             if fmt.ndim in SWAPPED_NDIMS:
