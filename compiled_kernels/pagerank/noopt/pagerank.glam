@@ -1,0 +1,42 @@
+function pagerank(G, damping, tolerance, max_iter)
+    #init_arg#21903[] overwrite= size(G, 0)
+    rank = Tensor(#init_arg#21903[])
+    degree[i] add= G[i, j]
+    #degree#21899[i] overwrite= truediv(max(degree[i], 1), damping[])
+    degree[i] overwrite= #degree#21899[i]
+    teleport[] overwrite= truediv(sub(1.0, damping[]), size(G, 0))
+    rank[i] overwrite= 1.0
+    #rank#21900[i] overwrite= truediv(rank[i], size(G, 0))
+    rank[i] overwrite= #rank#21900[i]
+    rank_diff[] overwrite= 1.0
+    iter[] overwrite= 0
+    #condition#21909[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+    while #condition#21909[]
+        weight[i] overwrite= truediv(rank[i], degree[i])
+        new_rank[j] add= mul(G[i, j], weight[i])
+        #new_rank#21901[i] overwrite= add(new_rank[i], teleport[])
+        rank_diff[] add= abs(sub(rank[i], #new_rank#21901[i]))
+        rank[i] overwrite= #new_rank#21901[i]
+        iter[] add= 1
+        #condition#21909[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+    end
+    return ('rank',)
+
+end
+
+#condition#21909: Scalar(false)
+#degree#21899: Tensor(Dense(Element(0.0)))
+#init_arg#21903: Scalar(0)
+#new_rank#21901: Tensor(Dense(Element(0.0)))
+#rank#21900: Tensor(Dense(Element(0.0)))
+G: Tensor(Dense(SparseList(Element(false))))
+damping: Scalar(0.0)
+degree: Tensor(Dense(Element(0.0)))
+iter: Scalar(0)
+max_iter: Scalar(0)
+new_rank: Tensor(Dense(Element(0.0)))
+rank: Tensor(Dense(Element(0.0)))
+rank_diff: Scalar(0.0)
+teleport: Scalar(0.0)
+tolerance: Scalar(0.0)
+weight: Tensor(Dense(Element(0.0)))

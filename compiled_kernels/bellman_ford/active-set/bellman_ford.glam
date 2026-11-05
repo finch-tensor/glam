@@ -1,0 +1,67 @@
+function bellman_ford(G, source)
+    #init_arg#13941[] overwrite= size(G, 0)
+    D = Tensor(#init_arg#13941[])
+    #init_arg#13942[] overwrite= size(G, 0)
+    P = Tensor(#init_arg#13942[])
+    D[i] overwrite= inf
+    D[source[]] = 0.0
+    t[] overwrite= 0
+    changed[] overwrite= True
+    while changed[]
+        #D_prev#13947[i] overwrite= D[i]
+        D_new[j] min= add(D[i], G[i, j])
+        changed[] logical_or= lt(D_new[i], D[i])
+        D[i] min= D_new[i]
+        t[] add= 1
+        #condition#13945[] overwrite= gt(t[], size(G, 0))
+        if #condition#13945[]
+            D[i] overwrite= -1
+            return ('D', 'P')
+
+        end
+        #G_nonfill#13951[i, j] overwrite= ne(G[i, j], inf)
+        while changed[]
+            #active#13948[i] overwrite= ne(#D_prev#13947[i], D[i])
+            #D_prev#13947[i] overwrite= where(#active#13948[i], D[i], #D_prev#13947[i])
+            #active_result#13952[j] logical_or= logical_and(#active#13948[i], #G_nonfill#13951[i, j])
+            #D_new_new#13949[j] min= add(where(#active_result#13952[j], 0, inf), D[i], G[i, j])
+            #D_new_merged#13950[j] overwrite= where(#active_result#13952[j], #D_new_new#13949[j], D_new[j])
+            D_new[j] overwrite= #D_new_merged#13950[j]
+            changed[] logical_or= lt(#D_new_merged#13950[i], D[i])
+            D[i] min= #D_new_merged#13950[i]
+            t[] add= 1
+            #condition#13945[] overwrite= gt(t[], size(G, 0))
+            if #condition#13945[]
+                D[i] overwrite= -1
+                return ('D', 'P')
+
+            end
+        end
+        break
+    end
+    #init_arg#13946[] overwrite= size(G, 0)
+    I = diagonal(#init_arg#13946)
+    P[j] argmin= add(D[i], where(I[i, j], inf, G[i, j]))
+    P[source[]] = -1
+    return ('D', 'P')
+
+end
+
+#D_new_merged#13950: Tensor(Dense(Element(Inf)))
+#D_new_new#13949: Tensor(Dense(Element(Inf)))
+#D_prev#13947: Tensor(Dense(Element(Inf)))
+#G_nonfill#13951: Tensor(Dense(SparseList(Element(false))))
+#active#13948: Tensor(SparseByteMap(Element(false)))
+#active_result#13952: Tensor(SparseByteMap(Element(false)))
+#condition#13945: Scalar(false)
+#init_arg#13941: Scalar(0)
+#init_arg#13942: Scalar(0)
+#init_arg#13946: Scalar(0)
+D: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+I: Tensor(Dense(SparseList(Element(false))))
+P: Tensor(Dense(Element(-1)))
+changed: Scalar(false)
+source: Scalar(0)
+t: Scalar(0)

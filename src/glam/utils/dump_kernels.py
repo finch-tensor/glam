@@ -79,11 +79,22 @@ def core_source(executor: GlamExecutor) -> str:
     return "\n".join([str(executor.core_program), "", *declarations, ""])
 
 
+def write_module(executor: GlamExecutor, path: Path) -> None:
+    """Write the Julia module of executor to path, and its core program next
+    to it with the suffix .glam."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    module_name = f"Glam_{executor.compiled.name.val}"
+    released = InsertReleases().run(executor.compiled, PassContext())
+    path.write_text(JuliaLowerer()(released, module_name))
+    path.with_suffix(".glam").write_text(core_source(executor))
+
+
 def dump_kernels(
     prgm: str,
     optimize: str = "",
     out_dir: Path | str = DEFAULT_OUT_DIR,
     name: str | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> Path:
     """Compile prgm and write its Julia module to
     out_dir/name/<module>.jl, and its core program to out_dir/name/<module>.glam,
@@ -93,14 +104,10 @@ def dump_kernels(
     name defaults to the function name of the program. Returns the path the
     module was written to.
     """
-    executor = GlamExecutor(prgm, optimize=optimize)
+    executor = GlamExecutor(prgm, optimize=optimize, metadata=metadata)
     name = name or executor.core_program.name.val
     path = Path(out_dir) / name / f"{module_file_stem(optimize)}.jl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    module_name = f"Glam_{executor.compiled.name.val}"
-    released = InsertReleases().run(executor.compiled, PassContext())
-    path.write_text(JuliaLowerer()(released, module_name))
-    path.with_suffix(".glam").write_text(core_source(executor))
+    write_module(executor, path)
     return path
 
 

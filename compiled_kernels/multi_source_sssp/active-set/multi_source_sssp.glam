@@ -1,0 +1,35 @@
+function multi_source_sssp(G, S)
+    D[k, j] overwrite= where(S[k, j], 0.0, inf)
+    #changed#18119[] overwrite= True
+    while #changed#18119[]
+        #D_prev#18106[k, i] overwrite= D[k, i]
+        D_new[k, j] min= add(D[k, i], G[i, j])
+        D[k, i] min= D_new[k, i]
+        #changed#18110[] overwrite= True
+        while #changed#18110[]
+            ##D_prev#18106_prev#18111[i0, i1] overwrite= #D_prev#18106[i0, i1]
+            #active#18107[k, i] overwrite= where(ne(#D_prev#18106[k, i], D[k, i]), D[k, i], inf)
+            #D_prev#18106[k, i] overwrite= where(ne(#active#18107[k, i], inf), D[k, i], #D_prev#18106[k, i])
+            D_new[k, j] min= add(#active#18107[k, i], G[i, j])
+            D[k, i] min= D_new[k, i]
+            ##D_prev#18106_changed#18114[] logical_or= ne(#D_prev#18106[i0, i1], ##D_prev#18106_prev#18111[i0, i1])
+            #D_changed#18118[] logical_or= ne(D[i0, i1], #D_prev#18106[i0, i1])
+            #changed#18110[] overwrite= logical_or(##D_prev#18106_changed#18114[], #D_changed#18118[])
+        end
+        break
+    end
+    return ('D',)
+
+end
+
+##D_prev#18106_changed#18114: Scalar(false)
+##D_prev#18106_prev#18111: Tensor(Dense(Dense(Element(Inf))))
+#D_changed#18118: Scalar(false)
+#D_prev#18106: Tensor(Dense(Dense(Element(Inf))))
+#active#18107: Tensor(Dense(SparseByteMap(Element(Inf))))
+#changed#18110: Scalar(false)
+#changed#18119: Scalar(false)
+D: Tensor(Dense(Dense(Element(Inf))))
+D_new: Tensor(Dense(Dense(Element(Inf))))
+G: Tensor(Dense(SparseList(Element(Inf))))
+S: Tensor(Dense(SparseList(Element(false))))

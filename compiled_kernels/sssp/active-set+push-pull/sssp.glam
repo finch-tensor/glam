@@ -1,0 +1,61 @@
+function sssp(G, source)
+    #init_arg#15779[] overwrite= size(G, 0)
+    D = Tensor(#init_arg#15779[])
+    D[i] overwrite= inf
+    D[source[]] = 0.0
+    #changed#15801[] overwrite= True
+    while #changed#15801[]
+        #D_prev#15781[i] overwrite= D[i]
+        D_new[j] min= add(D[i], G[i, j])
+        D[i] min= D_new[i]
+        #G_T#15784 = transpose(G, 1, 0)
+        #G_stored#15787 = stored(G, 1)
+        ##G_T#15784_stored#15786 = stored(#G_T#15784, 1)
+        #changed#15791[] overwrite= True
+        while #changed#15791[]
+            ##D_prev#15781_prev#15792[i0] overwrite= #D_prev#15781[i0]
+            #D_new_prev#15798[i0] overwrite= D_new[i0]
+            #active#15782[i] overwrite= where(ne(#D_prev#15781[i], D[i]), D[i], inf)
+            #D_prev#15781[i] overwrite= where(ne(#active#15782[i], inf), D[i], #D_prev#15781[i])
+            ##active#15782_stored#15785 = stored(#active#15782, 0)
+            #push_pull_cost#15788[] overwrite= mul(max(size(#G_T#15784, 0), 1), max(min(##active#15782_stored#15785[], ##G_T#15784_stored#15786[]), 1))
+            #push_pull_cost#15789[] overwrite= mul(max(min(##active#15782_stored#15785[], size(G, 0)), 1), max(#G_stored#15787[], 1))
+            #push_pull_condition#15790[] overwrite= le(#push_pull_cost#15788[], #push_pull_cost#15789[])
+            if #push_pull_condition#15790[]
+                D_new[j] min= add(#active#15782[i], #G_T#15784[j, i])
+            else
+                D_new[j] min= add(#active#15782[i], G[i, j])
+            end
+            D[i] min= D_new[i]
+            ##D_prev#15781_changed#15794[] logical_or= ne(#D_prev#15781[i0], ##D_prev#15781_prev#15792[i0])
+            #D_changed#15797[] logical_or= ne(D[i0], #D_prev#15781[i0])
+            #D_new_changed#15800[] logical_or= ne(D_new[i0], #D_new_prev#15798[i0])
+            #changed#15791[] overwrite= logical_or(logical_or(##D_prev#15781_changed#15794[], #D_changed#15797[]), #D_new_changed#15800[])
+        end
+        break
+    end
+    return ('D',)
+
+end
+
+##D_prev#15781_changed#15794: Scalar(false)
+##D_prev#15781_prev#15792: Tensor(Dense(Element(Inf)))
+##G_T#15784_stored#15786: Scalar(0.0)
+##active#15782_stored#15785: Scalar(0.0)
+#D_changed#15797: Scalar(false)
+#D_new_changed#15800: Scalar(false)
+#D_new_prev#15798: Tensor(Dense(Element(Inf)))
+#D_prev#15781: Tensor(Dense(Element(Inf)))
+#G_T#15784: Tensor(Dense(SparseList(Element(Inf))))
+#G_stored#15787: Scalar(0.0)
+#active#15782: Tensor(SparseByteMap(Element(Inf)))
+#changed#15791: Scalar(false)
+#changed#15801: Scalar(false)
+#init_arg#15779: Scalar(0)
+#push_pull_condition#15790: Scalar(false)
+#push_pull_cost#15788: Scalar(0.0)
+#push_pull_cost#15789: Scalar(0.0)
+D: Tensor(Dense(Element(Inf)))
+D_new: Tensor(Dense(Element(Inf)))
+G: Tensor(Dense(SparseList(Element(Inf))))
+source: Scalar(0)

@@ -1,0 +1,85 @@
+function pagerank(G, damping, tolerance, max_iter)
+    #init_arg#22175[] overwrite= size(G, 0)
+    rank = Tensor(#init_arg#22175[])
+    degree[i] add= G[i, j]
+    #degree#22171[i] overwrite= truediv(max(degree[i], 1), damping[])
+    degree[i] overwrite= #degree#22171[i]
+    teleport[] overwrite= truediv(sub(1.0, damping[]), size(G, 0))
+    rank[i] overwrite= 1.0
+    #rank#22172[i] overwrite= truediv(rank[i], size(G, 0))
+    rank[i] overwrite= #rank#22172[i]
+    rank_diff[] overwrite= 1.0
+    iter[] overwrite= 0
+    #condition#22181[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+    while #condition#22181[]
+        weight[i] overwrite= truediv(#rank#22172[i], #degree#22171[i])
+        #weight_prev#22182[i] overwrite= weight[i]
+        new_rank[j] add= mul(G[i, j], weight[i])
+        #new_rank_last#22184[j] overwrite= new_rank[j]
+        #new_rank#22173[i] overwrite= add(new_rank[i], teleport[])
+        rank_diff[] add= abs(sub(#rank#22172[i], #new_rank#22173[i]))
+        rank[i] overwrite= #new_rank#22173[i]
+        iter[] add= 1
+        #condition#22181[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+        #G_T#22190 = transpose(G, 1, 0)
+        #G_stored#22193 = stored(G, 1)
+        #G_nonfill#22187[i, j] overwrite= ne(G[i, j], 0)
+        ##G_T#22190_stored#22192 = stored(#G_T#22190, 1)
+        while #condition#22181[]
+            weight[i] overwrite= truediv(#new_rank#22173[i], degree[i])
+            #active#22183[i] overwrite= gt(abs(sub(#weight_prev#22182[i], weight[i])), mul(0.0001, abs(#weight_prev#22182[i])))
+            #weight_prev#22182[i] overwrite= where(#active#22183[i], weight[i], #weight_prev#22182[i])
+            #active_result#22188[j] logical_or= logical_and(#active#22183[i], #G_nonfill#22187[i, j])
+            ##active_result#22188_stored#22191 = stored(#active_result#22188, 0)
+            #push_pull_cost#22194[] overwrite= mul(max(min(##active_result#22188_stored#22191[], size(#G_T#22190, 0)), 1), max(min(##G_T#22190_stored#22192[], size(weight, 0)), 1))
+            #push_pull_cost#22195[] overwrite= mul(max(min(size(G, 0), size(weight, 0)), 1), max(min(##active_result#22188_stored#22191[], #G_stored#22193[]), 1))
+            #push_pull_condition#22196[] overwrite= le(#push_pull_cost#22194[], #push_pull_cost#22195[])
+            if #push_pull_condition#22196[]
+                #new_rank_new#22185[j] add= mul(where(#active_result#22188[j], 1, 0), #G_T#22190[j, i], weight[i])
+            else
+                #new_rank_new#22185[j] add= mul(where(#active_result#22188[j], 1, 0), G[i, j], weight[i])
+            end
+            #new_rank_merged#22186[j] overwrite= where(#active_result#22188[j], #new_rank_new#22185[j], #new_rank_last#22184[j])
+            #new_rank_last#22184[j] overwrite= #new_rank_merged#22186[j]
+            #new_rank#22173[i] overwrite= add(#new_rank_merged#22186[i], teleport[])
+            rank_diff[] add= abs(sub(rank[i], #new_rank#22173[i]))
+            rank[i] overwrite= #new_rank#22173[i]
+            iter[] add= 1
+            #condition#22181[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+        end
+        break
+    end
+    return ('rank',)
+
+end
+
+##G_T#22190_stored#22192: Scalar(0.0)
+##active_result#22188_stored#22191: Scalar(0.0)
+#G_T#22190: Tensor(Dense(SparseList(Element(false))))
+#G_nonfill#22187: Tensor(Dense(SparseList(Element(false))))
+#G_stored#22193: Scalar(0.0)
+#active#22183: Tensor(SparseByteMap(Element(false)))
+#active_result#22188: Tensor(SparseByteMap(Element(false)))
+#condition#22181: Scalar(false)
+#degree#22171: Tensor(Dense(Element(0.0)))
+#init_arg#22175: Scalar(0)
+#new_rank#22173: Tensor(Dense(Element(0.0)))
+#new_rank_last#22184: Tensor(Dense(Element(0.0)))
+#new_rank_merged#22186: Tensor(Dense(Element(0.0)))
+#new_rank_new#22185: Tensor(Dense(Element(0.0)))
+#push_pull_condition#22196: Scalar(false)
+#push_pull_cost#22194: Scalar(0.0)
+#push_pull_cost#22195: Scalar(0.0)
+#rank#22172: Tensor(Dense(Element(0.0)))
+#weight_prev#22182: Tensor(Dense(Element(0.0)))
+G: Tensor(Dense(SparseList(Element(false))))
+damping: Scalar(0.0)
+degree: Tensor(Dense(Element(0.0)))
+iter: Scalar(0)
+max_iter: Scalar(0)
+new_rank: Tensor(Dense(Element(0.0)))
+rank: Tensor(Dense(Element(0.0)))
+rank_diff: Scalar(0.0)
+teleport: Scalar(0.0)
+tolerance: Scalar(0.0)
+weight: Tensor(Dense(Element(0.0)))
