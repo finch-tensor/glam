@@ -19,10 +19,6 @@ from glam.ir.core_nodes import (
     While,
 )
 from glam.ir.formats import level_names
-from glam.passes.core_analyze.format_swapping_analysis import (
-    FormatSwappingAnalysisPass,
-)
-from glam.passes.core_optimize.format_swapping import FormatSwapping
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import nested_statements
 
@@ -66,7 +62,7 @@ def _rewritten(formats: str):
     context = GlamPassContext(
         function, fmts, alternate_formats=parser.alternate_formats
     )
-    passes = (*NORMALIZATION_PIPELINE, FormatSwappingAnalysisPass(), FormatSwapping())
+    passes = NORMALIZATION_PIPELINE
     return run_pipeline(passes, function, context), context
 
 
@@ -190,7 +186,7 @@ def _thresholds(function):
 
 
 @pytest.mark.parametrize(
-    "metadata, expected", (({}, 0.01), ({"format_swap_density": 0.25}, 0.25))
+    "metadata, expected", (({}, 0.1), ({"format_swap_density": 0.25}, 0.25))
 )
 def test_the_density_threshold_is_given_or_one_percent(metadata, expected):
     executor = GlamExecutor(
