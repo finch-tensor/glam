@@ -305,12 +305,13 @@ def transpose_table(
     identity = tuple(range(len(arg.shape)))
     tensors = [(arg, identity), *((tensor, tuple(perm)) for tensor, perm in provided)]
     table = []
-    for source, source_perm in tensors:
+    for k, (source, source_perm) in enumerate(tensors):
         inverse = {axis: d for d, axis in enumerate(source_perm)}
-        for target, target_perm in tensors:
-            if target is not source:
-                perm = tuple(inverse[axis] for axis in target_perm)
-                table.append((source, perm, target))
+        # A tensor may be provided as its own transpose, as a symmetric graph
+        # is, so only an entry is skipped, not the tensors of others.
+        for target, target_perm in tensors[:k] + tensors[k + 1 :]:
+            perm = tuple(inverse[axis] for axis in target_perm)
+            table.append((source, perm, target))
     return table
 
 
