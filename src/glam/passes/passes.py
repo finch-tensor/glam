@@ -37,7 +37,10 @@ class GlamPassContext(PassContext):
     the program's CFG and the format of each tensor argument and created
     tensor. Passes which add tensors record their formats, and passes which
     the user can tune read their settings from metadata. alternate_formats
-    holds every format of each tensor declared with several."""
+    holds every format of each tensor declared with several. recomputed holds
+    the aliases every iteration of their loop writes from its other values
+    before reading them, such as active sets, which fixpoint loops need not
+    compare."""
 
     def __init__(
         self,
@@ -51,6 +54,7 @@ class GlamPassContext(PassContext):
         self.formats = dict(formats)
         self.metadata = dict(metadata or {})
         self.alternate_formats = dict(alternate_formats or {})
+        self.recomputed: set[Alias] = set()
         self._cfg = CoreCFGBuilder.build(program)
 
     @property

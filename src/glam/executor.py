@@ -83,6 +83,8 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     ScalarExprHoisting(),
+    FormatSwappingAnalysisPass(),
+    FormatSwapping(),
 )
 
 
@@ -228,11 +230,7 @@ def required_transposes(
 
 def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
     """The core pipeline which applies optimizations."""
-    passes: list[Pass[glm.Function]] = [
-        *NORMALIZATION_PIPELINE,
-        FormatSwappingAnalysisPass(),
-        FormatSwapping(),
-    ]
+    passes: list[Pass[glm.Function]] = list(NORMALIZATION_PIPELINE)
     if DELTA_STEP in optimizations:
         passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
@@ -242,6 +240,14 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             ReusableCopiesAnalysisPass(),
             IdentifyMonotonicSemiringEinsumExpr(),
             ActiveSetPass(),
+            # The active sets are swapped between their dense and sparse
+            # formats here, rather than in finalization, so that push-pull
+            # costs the traversals of the formats they are held in. Their
+            # creations are moved out of the loops first, as a tensor
+            # created in a loop is not swapped in it.
+            LoopInvariantCodeMotion(),
+            FormatSwappingAnalysisPass(),
+            FormatSwapping(),
         ]
     if PUSH_PULL in optimizations:
         passes += [
@@ -299,12 +305,13 @@ def transpose_table(
     identity = tuple(range(len(arg.shape)))
     tensors = [(arg, identity), *((tensor, tuple(perm)) for tensor, perm in provided)]
     table = []
-    for source, source_perm in tensors:
+    for k, (source, source_perm) in enumerate(tensors):
         inverse = {axis: d for d, axis in enumerate(source_perm)}
-        for target, target_perm in tensors:
-            if target is not source:
-                perm = tuple(inverse[axis] for axis in target_perm)
-                table.append((source, perm, target))
+        # A tensor may be provided as its own transpose, as a symmetric graph
+        # is, so only an entry is skipped, not the tensors of others.
+        for target, target_perm in tensors[:k] + tensors[k + 1 :]:
+            perm = tuple(inverse[axis] for axis in target_perm)
+            table.append((source, perm, target))
     return table
 
 

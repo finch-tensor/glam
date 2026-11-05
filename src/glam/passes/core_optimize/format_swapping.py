@@ -8,7 +8,7 @@ peels it, so its first iteration B1 runs unchanged on X. In the rest B2,
 
     1. each write of X writes the buffer holding X, then tests the density
        of what it wrote. When more than the format_swap_density of the
-       metadata, 0.01 by default, of the entries of X are not fill, X
+       metadata, 0.1 by default, of the entries of X are not fill, X
        belongs in the dense buffer, and otherwise in the sparse one. If it
        belongs in the other buffer, it is copied there, and the flag is
        updated.
@@ -26,7 +26,7 @@ becomes
     if X_in_dense[]
         X[i, j] min= Y[i, j]
         X_nnz[] += X[i0, i1] != fill
-        X_use_dense[] = X_nnz[] > 0.01 * (size(X, 0) * size(X, 1))
+        X_use_dense[] = X_nnz[] > 0.1 * (size(X, 0) * size(X, 1))
         X_to_sparse[] = not X_use_dense[]
         if X_to_sparse[]
             X_alt[i0, i1] = X[i0, i1]
@@ -34,7 +34,7 @@ becomes
     else
         X_alt[i, j] min= Y[i, j]
         X_stored = stored(X_alt, 1)
-        X_use_dense[] = X_stored[] > 0.01 * size(X_alt, 1)
+        X_use_dense[] = X_stored[] > 0.1 * size(X_alt, 1)
         if X_use_dense[]
             X[i0, i1] = X_alt[i0, i1]
         end
@@ -47,6 +47,10 @@ becomes
     end
 
 After the loop, X is copied back from X_alt if X_alt holds it.
+
+The pass runs in normalization, on the tensors the user declares, and
+after ActiveSetPass, on the active sets it declares. Each tensor is swapped
+by the first run which sees its formats.
 """
 
 from __future__ import annotations
@@ -93,7 +97,7 @@ from ..utils import clone, define_extent, nested_statements, rename, rename_read
 # The metadata key of the fraction of the entries of a tensor which are not
 # fill above which it is kept in its dense format, and its default.
 FORMAT_SWAP_DENSITY = "format_swap_density"
-DEFAULT_FORMAT_SWAP_DENSITY = 0.01
+DEFAULT_FORMAT_SWAP_DENSITY = 0.1
 
 FLAG_FORMAT = fiber_ftype((), np.False_)
 COUNT_FORMAT = fiber_ftype((), np.int64(0))
@@ -203,9 +207,13 @@ class FormatSwapping(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.swaps = context.get_result(FormatSwappingAnalysisPass)
+        # Each tensor is swapped by the first FormatSwapping which sees its
+        # formats, so a later one leaves the loops this one swaps.
+        context.alternate_formats.clear()
         if not self.swaps:
             return program
         self.formats = context.formats
+        self.recomputed = context.recomputed
         self.density = context.metadata.get(
             FORMAT_SWAP_DENSITY, DEFAULT_FORMAT_SWAP_DENSITY
         )
@@ -280,6 +288,10 @@ class FormatSwapping(Pass[Function]):
         flag = Alias(gensym(f"{tns.name}_in_dense"))
         self.formats[flag] = FLAG_FORMAT
         statements.append(_overwrite(flag, (), Literal(primary_dense)))
+        # The buffers and flag of a tensor each iteration recomputes only hold
+        # it, so they are recomputed too.
+        if tns in self.recomputed:
+            self.recomputed.update((alt, flag))
         dense, sparse = (tns, alt) if primary_dense else (alt, tns)
         return (tns, dense, sparse, flag), statements
 
@@ -362,7 +374,7 @@ class FormatSwapping(Pass[Function]):
         the entries it holds which are not fill, e.g.
 
             X_nnz[] += X[i0, i1] != fill
-            X_use_dense[] = X_nnz[] > 0.01 * (size(X, 0) * size(X, 1))
+            X_use_dense[] = X_nnz[] > 0.1 * (size(X, 0) * size(X, 1))
         """
         tns, dense, _, _ = swap
         fmt = self.formats[dense]
@@ -386,7 +398,7 @@ class FormatSwapping(Pass[Function]):
         e.g.
 
             X_stored = stored(X_alt, 1)
-            X_use_dense[] = X_stored[] > 0.01 * size(X_alt, 1)
+            X_use_dense[] = X_stored[] > 0.1 * size(X_alt, 1)
         """
         tns, _, sparse, _ = swap
         level = len(level_names(self.formats[sparse])) - 1

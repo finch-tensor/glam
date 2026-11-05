@@ -141,6 +141,24 @@ def test_bfs_with_a_declared_transpose_matches_without(use_interpreter):
     np.testing.assert_array_equal(_dense(without), _dense(given))
 
 
+def test_bfs_with_a_graph_given_as_its_own_transpose_matches_without(use_interpreter):
+    mat = _symmetric_graph()
+    without = GlamExecutor(bfs_prgm, use_interpreter=use_interpreter)(
+        {"G": [_csr(mat)], "source": [scalar(0)]}
+    )
+    executor = GlamExecutor(
+        bfs_prgm,
+        optimize="push-pull",
+        use_interpreter=use_interpreter,
+        metadata={"push_pull_transposes": ["G"]},
+    )
+    # A symmetric graph is its own transpose, so the same tensor is given.
+    G = _csr(mat)
+    given = executor({"G": [G, (G, (1, 0))], "source": [scalar(0)]})
+    np.testing.assert_array_equal(_dense(without), _dense(given))
+    np.testing.assert_array_equal(_dense(G), mat.toarray())
+
+
 def test_declared_transpose_is_only_looked_up():
     executor = GlamExecutor(
         bfs_prgm, optimize="push-pull", metadata={"push_pull_transposes": ["G"]}

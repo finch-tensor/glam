@@ -42,7 +42,7 @@ function bfs(G, source)
                 if #unvisited_in_dense#2052[]
                     unvisited[i] overwrite= eq(level[i], 0)
                     #unvisited_nnz#2055[] add= ne(unvisited[i0], False)
-                    #unvisited_use_dense#2053[] overwrite= gt(#unvisited_nnz#2055[], mul(0.01, size(unvisited, 0)))
+                    #unvisited_use_dense#2053[] overwrite= gt(#unvisited_nnz#2055[], mul(0.1, size(unvisited, 0)))
                     #unvisited_to_sparse#2054[] overwrite= logical_not(#unvisited_use_dense#2053[])
                     if #unvisited_to_sparse#2054[]
                         #unvisited_alt#2050[i0] overwrite= unvisited[i0]
@@ -50,7 +50,7 @@ function bfs(G, source)
                 else
                     #unvisited_alt#2050[i] overwrite= eq(level[i], 0)
                     #unvisited_stored#2056 = stored(#unvisited_alt#2050, 0)
-                    #unvisited_use_dense#2053[] overwrite= gt(#unvisited_stored#2056[], mul(0.01, size(#unvisited_alt#2050, 0)))
+                    #unvisited_use_dense#2053[] overwrite= gt(#unvisited_stored#2056[], mul(0.1, size(#unvisited_alt#2050, 0)))
                     if #unvisited_use_dense#2053[]
                         unvisited[i0] overwrite= #unvisited_alt#2050[i0]
                     end
@@ -67,7 +67,7 @@ function bfs(G, source)
                             ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), unvisited[j])
                         end
                         ##frontier#2037_nnz#2067[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2065[] overwrite= gt(##frontier#2037_nnz#2067[], mul(0.01, size(##frontier#2037_alt#2062, 0)))
+                        ##frontier#2037_use_dense#2065[] overwrite= gt(##frontier#2037_nnz#2067[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
                         ##frontier#2037_to_sparse#2066[] overwrite= logical_not(##frontier#2037_use_dense#2065[])
                         if ##frontier#2037_to_sparse#2066[]
                             #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
@@ -82,7 +82,7 @@ function bfs(G, source)
                             #frontier#2037[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), unvisited[j])
                         end
                         ##frontier#2037_stored#2068 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2065[] overwrite= gt(##frontier#2037_stored#2068[], mul(0.01, size(#frontier#2037, 0)))
+                        ##frontier#2037_use_dense#2065[] overwrite= gt(##frontier#2037_stored#2068[], mul(0.1, size(#frontier#2037, 0)))
                         if ##frontier#2037_use_dense#2065[]
                             ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
                         end
@@ -100,7 +100,7 @@ function bfs(G, source)
                             ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), #unvisited_alt#2050[j])
                         end
                         ##frontier#2037_nnz#2071[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2069[] overwrite= gt(##frontier#2037_nnz#2071[], mul(0.01, size(##frontier#2037_alt#2062, 0)))
+                        ##frontier#2037_use_dense#2069[] overwrite= gt(##frontier#2037_nnz#2071[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
                         ##frontier#2037_to_sparse#2070[] overwrite= logical_not(##frontier#2037_use_dense#2069[])
                         if ##frontier#2037_to_sparse#2070[]
                             #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
@@ -116,7 +116,7 @@ function bfs(G, source)
                             #frontier#2037[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), #unvisited_alt#2050[j])
                         end
                         ##frontier#2037_stored#2072 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2069[] overwrite= gt(##frontier#2037_stored#2072[], mul(0.01, size(#frontier#2037, 0)))
+                        ##frontier#2037_use_dense#2069[] overwrite= gt(##frontier#2037_stored#2072[], mul(0.1, size(#frontier#2037, 0)))
                         if ##frontier#2037_use_dense#2069[]
                             ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
                         end
@@ -128,7 +128,7 @@ function bfs(G, source)
                 if #unvisited_in_dense#2052[]
                     unvisited[i] overwrite= eq(level[i], 0)
                     #unvisited_nnz#2059[] add= ne(unvisited[i0], False)
-                    #unvisited_use_dense#2057[] overwrite= gt(#unvisited_nnz#2059[], mul(0.01, size(unvisited, 0)))
+                    #unvisited_use_dense#2057[] overwrite= gt(#unvisited_nnz#2059[], mul(0.1, size(unvisited, 0)))
                     #unvisited_to_sparse#2058[] overwrite= logical_not(#unvisited_use_dense#2057[])
                     if #unvisited_to_sparse#2058[]
                         #unvisited_alt#2050[i0] overwrite= unvisited[i0]
@@ -136,7 +136,7 @@ function bfs(G, source)
                 else
                     #unvisited_alt#2050[i] overwrite= eq(level[i], 0)
                     #unvisited_stored#2060 = stored(#unvisited_alt#2050, 0)
-                    #unvisited_use_dense#2057[] overwrite= gt(#unvisited_stored#2060[], mul(0.01, size(#unvisited_alt#2050, 0)))
+                    #unvisited_use_dense#2057[] overwrite= gt(#unvisited_stored#2060[], mul(0.1, size(#unvisited_alt#2050, 0)))
                     if #unvisited_use_dense#2057[]
                         unvisited[i0] overwrite= #unvisited_alt#2050[i0]
                     end
@@ -154,7 +154,7 @@ function bfs(G, source)
                             ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), unvisited[j])
                         end
                         ##frontier#2037_nnz#2075[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2073[] overwrite= gt(##frontier#2037_nnz#2075[], mul(0.01, size(##frontier#2037_alt#2062, 0)))
+                        ##frontier#2037_use_dense#2073[] overwrite= gt(##frontier#2037_nnz#2075[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
                         ##frontier#2037_to_sparse#2074[] overwrite= logical_not(##frontier#2037_use_dense#2073[])
                         if ##frontier#2037_to_sparse#2074[]
                             #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
@@ -170,7 +170,7 @@ function bfs(G, source)
                             #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), unvisited[j])
                         end
                         ##frontier#2037_stored#2076 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2073[] overwrite= gt(##frontier#2037_stored#2076[], mul(0.01, size(#frontier#2037, 0)))
+                        ##frontier#2037_use_dense#2073[] overwrite= gt(##frontier#2037_stored#2076[], mul(0.1, size(#frontier#2037, 0)))
                         if ##frontier#2037_use_dense#2073[]
                             ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
                         end
@@ -189,7 +189,7 @@ function bfs(G, source)
                             ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), #unvisited_alt#2050[j])
                         end
                         ##frontier#2037_nnz#2079[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2077[] overwrite= gt(##frontier#2037_nnz#2079[], mul(0.01, size(##frontier#2037_alt#2062, 0)))
+                        ##frontier#2037_use_dense#2077[] overwrite= gt(##frontier#2037_nnz#2079[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
                         ##frontier#2037_to_sparse#2078[] overwrite= logical_not(##frontier#2037_use_dense#2077[])
                         if ##frontier#2037_to_sparse#2078[]
                             #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
@@ -206,7 +206,7 @@ function bfs(G, source)
                             #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), #unvisited_alt#2050[j])
                         end
                         ##frontier#2037_stored#2080 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2077[] overwrite= gt(##frontier#2037_stored#2080[], mul(0.01, size(#frontier#2037, 0)))
+                        ##frontier#2037_use_dense#2077[] overwrite= gt(##frontier#2037_stored#2080[], mul(0.1, size(#frontier#2037, 0)))
                         if ##frontier#2037_use_dense#2077[]
                             ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
                         end
@@ -218,7 +218,7 @@ function bfs(G, source)
                 if #frontier_in_dense#2045[]
                     #frontier_alt#2043[j] overwrite= ##frontier#2037_alt#2062[j]
                     #frontier_nnz#2048[] add= ne(##frontier#2037_alt#2062[i0], False)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_nnz#2048[], mul(0.01, size(#frontier_alt#2043, 0)))
+                    #frontier_use_dense#2046[] overwrite= gt(#frontier_nnz#2048[], mul(0.1, size(#frontier_alt#2043, 0)))
                     #frontier_to_sparse#2047[] overwrite= logical_not(#frontier_use_dense#2046[])
                     if #frontier_to_sparse#2047[]
                         frontier[i0] overwrite= ##frontier#2037_alt#2062[i0]
@@ -226,7 +226,7 @@ function bfs(G, source)
                 else
                     frontier[j] overwrite= ##frontier#2037_alt#2062[j]
                     #frontier_stored#2049 = stored(frontier, 0)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_stored#2049[], mul(0.01, size(frontier, 0)))
+                    #frontier_use_dense#2046[] overwrite= gt(#frontier_stored#2049[], mul(0.1, size(frontier, 0)))
                     if #frontier_use_dense#2046[]
                         #frontier_alt#2043[i0] overwrite= frontier[i0]
                     end
@@ -235,7 +235,7 @@ function bfs(G, source)
                 if #frontier_in_dense#2045[]
                     #frontier_alt#2043[j] overwrite= #frontier#2037[j]
                     #frontier_nnz#2048[] add= ne(#frontier_alt#2043[i0], False)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_nnz#2048[], mul(0.01, size(#frontier_alt#2043, 0)))
+                    #frontier_use_dense#2046[] overwrite= gt(#frontier_nnz#2048[], mul(0.1, size(#frontier_alt#2043, 0)))
                     #frontier_to_sparse#2047[] overwrite= logical_not(#frontier_use_dense#2046[])
                     if #frontier_to_sparse#2047[]
                         frontier[i0] overwrite= #frontier_alt#2043[i0]
@@ -243,7 +243,7 @@ function bfs(G, source)
                 else
                     frontier[j] overwrite= #frontier#2037[j]
                     #frontier_stored#2049 = stored(frontier, 0)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_stored#2049[], mul(0.01, size(frontier, 0)))
+                    #frontier_use_dense#2046[] overwrite= gt(#frontier_stored#2049[], mul(0.1, size(frontier, 0)))
                     if #frontier_use_dense#2046[]
                         #frontier_alt#2043[i0] overwrite= #frontier#2037[i0]
                     end

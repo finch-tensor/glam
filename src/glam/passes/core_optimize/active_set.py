@@ -26,10 +26,15 @@ X_prev[idxs] = X[idxs] right before the active set eligible statement and
 its active set is created. The active sets are created in B1 rather than in
 B2, since their extents must be scalars for them to live across iterations.
 
-Then in block B2 we actually introduce active sets. Each X has a sparse
-boolean active set, which only stores the entries of X which changed:
+Then in block B2 we actually introduce active sets. Each X has a boolean
+active set, which marks the entries of X which changed:
     active[idxs] = X_prev[idxs] != X[idxs]
     X_prev[idxs] = where(active[idxs], X[idxs], X_prev[idxs])
+
+An active set takes byte map levels, which only store the entries which
+changed. An active vector or matrix is dense instead, with the byte map
+levels as its alternate format, and FormatSwapping keeps it in whichever
+suits its density.
 
 The active_set_equality_mode metadata picks when an entry changed. With
 strict, the default, it is any change as above. With l1_norm_threshold and
@@ -44,8 +49,8 @@ After it X_prev holds X, which its PREVIOUS_VALUE metadata records, so
 DuplicateCopiesAnalysisPass can drop the copy of X a lowered fixpoint loop
 makes for the same iteration.
 
-The update then runs on the outputs the active sets reach, which a sparse
-boolean active result marks. Every loop-invariant argument L is a tensor
+The update then runs on the outputs the active sets reach, which a boolean
+active set, the active result, marks. Every loop-invariant argument L is a tensor
 whose fill annihilates g, else the statement is left as is, so an output is
 reached when any X changes at an entry it reduces over where every L stores
 an entry, which a mask L_nonfill[idxs] = L[idxs] != val1 marks:
@@ -110,6 +115,7 @@ from ...ir.core_nodes import (
 from ...ir.formats import byte_map_levels, fiber_ftype, with_fill
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.duplicate_copies import PREVIOUS_VALUE
+from ..core_analyze.format_swapping_analysis import SWAPPED_NDIMS
 from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
     IdentifyMonotonicSemiringEinsumExpr,
 )
@@ -214,6 +220,8 @@ class ActiveSetPass(Pass[Function]):
         self.formats = context.formats
         self.mode = context.metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
         self.threshold = context.metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
+        self.alternate_formats = context.alternate_formats
+        self.recomputed = context.recomputed
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -376,39 +384,47 @@ class ActiveSetPass(Pass[Function]):
         source: Alias,
         fill: Any = None,
         active: bool = False,
-    ) -> tuple[Allocation, ...]:
+    ) -> list[Node]:
         """The creation of tns in the format of source, with fill if given.
         An active set takes byte map levels instead, which only store the
-        entries that changed. When source is a scalar, so is tns, which needs no
-        creation."""
+        entries that changed. An active vector or matrix is dense, with the
+        byte map levels as its alternate format, so FormatSwapping keeps it
+        in whichever suits its density. The creation of an active set is
+        kept, as a later iteration or the buffer FormatSwapping creates
+        reads it, so its extents are scalars, which its lowering takes. When
+        source is a scalar, so is tns, which needs no creation."""
         fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
         if active and fmt.ndim > 0:
-            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fmt.fill_value.value)
+            # Each iteration writes an active set from the values of the loop
+            # before reading it.
+            self.recomputed.add(tns)
+            fill_value = fmt.fill_value.value
+            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fill_value)
+            if fmt.ndim in SWAPPED_NDIMS:
+                dense = fiber_ftype(("Dense",) * fmt.ndim, fill_value)
+                self.alternate_formats[tns] = (dense, fmt)
+                fmt = dense
         self.formats[tns] = fmt
         if fmt.ndim == 0:
-            return ()
-        return (create_like(tns, source, fmt.ndim),)
+            return []
+        if not active:
+            return [create_like(tns, source, fmt.ndim)]
+        statements: list[Node] = []
+        extents: list[Access] = []
+        for k in range(fmt.ndim):
+            definition, extent = define_extent(source, k, self.formats)
+            statements.append(definition)
+            extents.append(extent)
+        return [*statements, Allocation(tns, tuple(extents))]
 
     def _create_active_set(
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> list[Node]:
-        """The creation of the active set of arg. A later iteration reads it,
-        so its extents are scalars, which the lowering of a creation it keeps
-        takes."""
-        source = arg.access.tns
+        """The creation of the active set of arg."""
         fill = marked.val1 if marked.fixpoint_fold else False
-        self._create(arg.active, source, fill, active=True)
-        statements: list[Node] = []
-        extents: list[Access] = []
-        for k in range(self.formats[source].ndim):
-            definition, extent = define_extent(source, k, self.formats)
-            statements.append(definition)
-            extents.append(extent)
-        if extents:
-            statements.append(Allocation(arg.active, tuple(extents)))
-        return statements
+        return self._create(arg.active, arg.access.tns, fill, active=True)
 
     def _changed(self, prev: Access, current: Access) -> Expression:
         """Whether current changed from prev under the equality mode. The

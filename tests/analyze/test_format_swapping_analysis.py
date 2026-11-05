@@ -7,8 +7,15 @@ from glam.ir.formats import level_names
 from glam.passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
+from glam.passes.core_optimize.format_swapping import FormatSwapping
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import nested_statements
+
+# Normalization up to the analysis, so the swaps it finds are of the loops
+# of the function it returns.
+BEFORE_SWAPPING = tuple(
+    p for p in NORMALIZATION_PIPELINE if not isinstance(p, FormatSwapping)
+)
 
 X = Alias("X")
 DENSE = "Tensor(Dense(Dense(Element(0.0))))"
@@ -45,7 +52,7 @@ def _analyzed(loop: str, formats: str, source: str = DECAY):
     context = GlamPassContext(
         function, fmts, alternate_formats=parser.alternate_formats
     )
-    passes = (*NORMALIZATION_PIPELINE, FormatSwappingAnalysisPass())
+    passes = BEFORE_SWAPPING
     function = run_pipeline(passes, function, context)
     return function, context.get_result(FormatSwappingAnalysisPass)
 
@@ -157,7 +164,7 @@ def _analyzed_vector(formats: str):
     context = GlamPassContext(
         function, fmts, alternate_formats=parser.alternate_formats
     )
-    passes = (*NORMALIZATION_PIPELINE, FormatSwappingAnalysisPass())
+    passes = BEFORE_SWAPPING
     function = run_pipeline(passes, function, context)
     return function, context.get_result(FormatSwappingAnalysisPass)
 

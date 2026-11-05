@@ -1,18 +1,18 @@
 function multi_source_sssp(G, S)
     D[k, j] overwrite= where(S[k, j], 0.0, inf)
-    #changed#18055[] overwrite= True
-    while #changed#18055[]
-        #D_prev#18056[i0, i1] overwrite= D[i0, i1]
+    #changed#25633[] overwrite= True
+    while #changed#25633[]
+        #D_prev#25634[i0, i1] overwrite= D[i0, i1]
         D_new[k, j] min= add(D[k, i], G[i, j])
         D[k, i] min= D_new[k, i]
-        #changed#18055[] logical_or= ne(D[i0, i1], #D_prev#18056[i0, i1])
+        #changed#25633[] logical_or= ne(D[i0, i1], #D_prev#25634[i0, i1])
     end
     return ('D',)
 
 end
 
-#D_prev#18056: Tensor(Dense(Dense(Element(Inf))))
-#changed#18055: Scalar(false)
+#D_prev#25634: Tensor(Dense(Dense(Element(Inf))))
+#changed#25633: Scalar(false)
 D: Tensor(Dense(Dense(Element(Inf))))
 D_new: Tensor(Dense(Dense(Element(Inf))))
 G: Tensor(Dense(SparseList(Element(Inf))))

@@ -1,150 +1,407 @@
 function multi_source_sssp(G, S)
     D[k, j] overwrite= where(S[k, j], 0.0, inf)
-    #ok#18622[] logical_and= le(0, G[i, j])
-    #condition#18623[] overwrite= #ok#18622[]
-    if #condition#18623[]
-        #delta#18592[] overwrite= 2.0
-        #start#18593[] min= D[k, i]
-        #ok#18606[] logical_and= logical_or(eq(G[i, j], inf), logical_not(le(#delta#18592[], G[i, j])))
-        #condition#18621[] overwrite= #ok#18606[]
-        if #condition#18621[]
-            #bucket#18607[] overwrite= 0
-            #remaining#18608[] overwrite= 1
-            #condition#18613[] overwrite= gt(#remaining#18608[], 0)
-            #G_nonfill#18635[i, j] overwrite= ne(G[i, j], inf)
-            while #condition#18613[]
-                #lo#18610[] overwrite= add(#start#18593[], mul(#bucket#18607[], #delta#18592[]))
-                #hi#18611[] overwrite= add(#start#18593[], mul(add(#bucket#18607[], 1), #delta#18592[]))
-                #D_frontier#18594[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#18610[]), lt(D[k, i], #hi#18611[])), D[k, i], inf)
-                #count#18609[] add= ne(#D_frontier#18594[k, i], inf)
-                #condition#18612[] overwrite= gt(#count#18609[], 0)
-                while #condition#18612[]
-                    ##D_frontier#18594_prev#18624[k, i] overwrite= #D_frontier#18594[k, i]
-                    #D_reached#18595[k, j] min= add(#D_frontier#18594[k, i], G[i, j])
-                    #D_frontier#18594[k, i] overwrite= where(logical_and(logical_and(ge(#D_reached#18595[k, i], #lo#18610[]), lt(#D_reached#18595[k, i], #hi#18611[])), ne(min(#D_reached#18595[k, i], D[k, i]), D[k, i])), #D_reached#18595[k, i], inf)
-                    D[k, i] min= #D_reached#18595[k, i]
-                    #count#18609[] add= ne(#D_frontier#18594[k, i], inf)
-                    #condition#18612[] overwrite= gt(#count#18609[], 0)
-                    while #condition#18612[]
-                        #active#18625[k, i] overwrite= ne(##D_frontier#18594_prev#18624[k, i], #D_frontier#18594[k, i])
-                        ##D_frontier#18594_prev#18624[k, i] overwrite= where(#active#18625[k, i], #D_frontier#18594[k, i], ##D_frontier#18594_prev#18624[k, i])
-                        #active_result#18636[k, j] logical_or= logical_and(#active#18625[k, i], #G_nonfill#18635[i, j])
-                        ##D_reached#18595_new#18633[k, j] min= add(where(#active_result#18636[k, j], 0, inf), #D_frontier#18594[k, i], G[i, j])
-                        ##D_reached#18595_merged#18634[k, j] overwrite= where(#active_result#18636[k, j], ##D_reached#18595_new#18633[k, j], #D_reached#18595[k, j])
-                        #D_reached#18595[k, j] overwrite= ##D_reached#18595_merged#18634[k, j]
-                        #D_frontier#18594[k, i] overwrite= where(logical_and(logical_and(ge(##D_reached#18595_merged#18634[k, i], #lo#18610[]), lt(##D_reached#18595_merged#18634[k, i], #hi#18611[])), ne(min(##D_reached#18595_merged#18634[k, i], D[k, i]), D[k, i])), ##D_reached#18595_merged#18634[k, i], inf)
-                        D[k, i] min= ##D_reached#18595_merged#18634[k, i]
-                        #count#18609[] add= ne(#D_frontier#18594[k, i], inf)
-                        #condition#18612[] overwrite= gt(#count#18609[], 0)
-                    end
-                    break
-                end
-                #bucket#18607[] add= 1
-                #remaining#18608[] add= logical_and(ge(D[k, i], add(#start#18593[], mul(#bucket#18607[], #delta#18592[]))), ne(D[k, i], inf))
-                #condition#18613[] overwrite= gt(#remaining#18608[], 0)
-            end
-        else
-            #G_L#18600[i, j] overwrite= where(logical_not(le(#delta#18592[], G[i, j])), G[i, j], inf)
-            #G_H#18603[i, j] overwrite= where(le(#delta#18592[], G[i, j]), G[i, j], inf)
-            #bucket#18614[] overwrite= 0
-            #remaining#18615[] overwrite= 1
-            #condition#18620[] overwrite= gt(#remaining#18615[], 0)
-            while #condition#18620[]
-                #lo#18617[] overwrite= add(#start#18593[], mul(#bucket#18614[], #delta#18592[]))
-                #hi#18618[] overwrite= add(#start#18593[], mul(add(#bucket#18614[], 1), #delta#18592[]))
-                #D_frontier#18594[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#18617[]), lt(D[k, i], #hi#18618[])), D[k, i], inf)
-                #count#18616[] add= ne(#D_frontier#18594[k, i], inf)
-                #condition#18619[] overwrite= gt(#count#18616[], 0)
-                while #condition#18619[]
-                    ##D_frontier#18594_prev#18626[k, i] overwrite= #D_frontier#18594[k, i]
-                    #D_reached#18595[k, j] min= add(#D_frontier#18594[k, i], #G_L#18600[i, j])
-                    #D_frontier#18594[k, i] overwrite= where(logical_and(logical_and(ge(#D_reached#18595[k, i], #lo#18617[]), lt(#D_reached#18595[k, i], #hi#18618[])), ne(min(#D_reached#18595[k, i], D[k, i]), D[k, i])), #D_reached#18595[k, i], inf)
-                    D[k, i] min= #D_reached#18595[k, i]
-                    #count#18616[] add= ne(#D_frontier#18594[k, i], inf)
-                    #condition#18619[] overwrite= gt(#count#18616[], 0)
-                    ##G_L#18600_nonfill#18651[i, j] overwrite= ne(#G_L#18600[i, j], inf)
-                    while #condition#18619[]
-                        #active#18627[k, i] overwrite= ne(##D_frontier#18594_prev#18626[k, i], #D_frontier#18594[k, i])
-                        ##D_frontier#18594_prev#18626[k, i] overwrite= where(#active#18627[k, i], #D_frontier#18594[k, i], ##D_frontier#18594_prev#18626[k, i])
-                        #active_result#18652[k, j] logical_or= logical_and(#active#18627[k, i], ##G_L#18600_nonfill#18651[i, j])
-                        ##D_reached#18595_new#18649[k, j] min= add(where(#active_result#18652[k, j], 0, inf), #D_frontier#18594[k, i], #G_L#18600[i, j])
-                        ##D_reached#18595_merged#18650[k, j] overwrite= where(#active_result#18652[k, j], ##D_reached#18595_new#18649[k, j], #D_reached#18595[k, j])
-                        #D_reached#18595[k, j] overwrite= ##D_reached#18595_merged#18650[k, j]
-                        #D_frontier#18594[k, i] overwrite= where(logical_and(logical_and(ge(##D_reached#18595_merged#18650[k, i], #lo#18617[]), lt(##D_reached#18595_merged#18650[k, i], #hi#18618[])), ne(min(##D_reached#18595_merged#18650[k, i], D[k, i]), D[k, i])), ##D_reached#18595_merged#18650[k, i], inf)
-                        D[k, i] min= ##D_reached#18595_merged#18650[k, i]
-                        #count#18616[] add= ne(#D_frontier#18594[k, i], inf)
-                        #condition#18619[] overwrite= gt(#count#18616[], 0)
-                    end
-                    break
-                end
-                #D_frontier#18594[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#18617[]), lt(D[k, i], #hi#18618[])), D[k, i], inf)
-                ##D_frontier#18594_prev#18628[k, i] overwrite= #D_frontier#18594[k, i]
-                #D_reached#18595[k, j] min= add(#D_frontier#18594[k, i], #G_H#18603[i, j])
-                ##D_reached#18595_last#18630[k, j] overwrite= #D_reached#18595[k, j]
-                D[k, i] min= #D_reached#18595[k, i]
-                #bucket#18614[] add= 1
-                #remaining#18615[] add= logical_and(ge(D[k, i], add(#start#18593[], mul(#bucket#18614[], #delta#18592[]))), ne(D[k, i], inf))
-                #condition#18620[] overwrite= gt(#remaining#18615[], 0)
-                ##G_H#18603_nonfill#18647[i, j] overwrite= ne(#G_H#18603[i, j], inf)
-                ##G_L#18600_nonfill#18641[i, j] overwrite= ne(#G_L#18600[i, j], inf)
-                while #condition#18620[]
-                    #lo#18617[] overwrite= add(#start#18593[], mul(#bucket#18614[], #delta#18592[]))
-                    #hi#18618[] overwrite= add(#start#18593[], mul(add(#bucket#18614[], 1), #delta#18592[]))
-                    #D_frontier#18594[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#18617[]), lt(D[k, i], #hi#18618[])), D[k, i], inf)
-                    #count#18616[] add= ne(#D_frontier#18594[k, i], inf)
-                    #condition#18619[] overwrite= gt(#count#18616[], 0)
-                    while #condition#18619[]
-                        ##D_frontier#18594_prev#18626[k, i] overwrite= #D_frontier#18594[k, i]
-                        #D_reached#18595[k, j] min= add(#D_frontier#18594[k, i], #G_L#18600[i, j])
-                        #D_frontier#18594[k, i] overwrite= where(logical_and(logical_and(ge(#D_reached#18595[k, i], #lo#18617[]), lt(#D_reached#18595[k, i], #hi#18618[])), ne(min(#D_reached#18595[k, i], D[k, i]), D[k, i])), #D_reached#18595[k, i], inf)
-                        D[k, i] min= #D_reached#18595[k, i]
-                        #count#18616[] add= ne(#D_frontier#18594[k, i], inf)
-                        #condition#18619[] overwrite= gt(#count#18616[], 0)
-                        while #condition#18619[]
-                            #active#18627[k, i] overwrite= ne(##D_frontier#18594_prev#18626[k, i], #D_frontier#18594[k, i])
-                            ##D_frontier#18594_prev#18626[k, i] overwrite= where(#active#18627[k, i], #D_frontier#18594[k, i], ##D_frontier#18594_prev#18626[k, i])
-                            #active_result#18642[k, j] logical_or= logical_and(#active#18627[k, i], ##G_L#18600_nonfill#18641[i, j])
-                            ##D_reached#18595_new#18639[k, j] min= add(where(#active_result#18642[k, j], 0, inf), #D_frontier#18594[k, i], #G_L#18600[i, j])
-                            ##D_reached#18595_merged#18640[k, j] overwrite= where(#active_result#18642[k, j], ##D_reached#18595_new#18639[k, j], #D_reached#18595[k, j])
-                            #D_reached#18595[k, j] overwrite= ##D_reached#18595_merged#18640[k, j]
-                            #D_frontier#18594[k, i] overwrite= where(logical_and(logical_and(ge(##D_reached#18595_merged#18640[k, i], #lo#18617[]), lt(##D_reached#18595_merged#18640[k, i], #hi#18618[])), ne(min(##D_reached#18595_merged#18640[k, i], D[k, i]), D[k, i])), ##D_reached#18595_merged#18640[k, i], inf)
-                            D[k, i] min= ##D_reached#18595_merged#18640[k, i]
-                            #count#18616[] add= ne(#D_frontier#18594[k, i], inf)
-                            #condition#18619[] overwrite= gt(#count#18616[], 0)
+    #ok#26593[] logical_and= le(0, G[i, j])
+    #condition#26594[] overwrite= #ok#26593[]
+    if #condition#26594[]
+        #delta#26554[] overwrite= 2.0
+        #start#26555[] min= D[k, i]
+        #init_arg#26558[] overwrite= size(D, 0)
+        #init_arg#26559[] overwrite= size(D, 1)
+        #D_bucket#26556 = Tensor(#init_arg#26558[], #init_arg#26559[])
+        #ok#26568[] logical_and= logical_or(eq(G[i, j], inf), logical_not(le(#delta#26554[], G[i, j])))
+        #condition#26592[] overwrite= #ok#26568[]
+        if #condition#26592[]
+            #bucket#26569[] overwrite= 0
+            #remaining#26570[] overwrite= 1
+            #condition#26578[] overwrite= gt(#remaining#26570[], 0)
+            #init_arg#26601[] overwrite= size(#D_bucket#26556, 0)
+            #init_arg#26602[] overwrite= size(#D_bucket#26556, 1)
+            #active#26595 = Tensor(#init_arg#26601[], #init_arg#26602[])
+            while #condition#26578[]
+                #lo#26572[] overwrite= add(#start#26555[], mul(#bucket#26569[], #delta#26554[]))
+                #hi#26573[] overwrite= add(#start#26555[], mul(add(#bucket#26569[], 1), #delta#26554[]))
+                #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26572[]), lt(D[k, i], #hi#26573[])), D[k, i], inf)
+                #count#26571[] add= ne(#D_bucket#26556[k, i], inf)
+                #condition#26577[] overwrite= gt(#count#26571[], 0)
+                while #condition#26577[]
+                    #D_bucket_prev#26557[k, i] overwrite= #D_bucket#26556[k, i]
+                    #D_reached#26574[k, j] min= add(#D_bucket#26556[k, i], G[i, j])
+                    D[k, i] min= #D_reached#26574[k, i]
+                    #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26572[]), lt(D[k, i], #hi#26573[])), D[k, i], inf)
+                    #count#26571[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                    #condition#26577[] overwrite= gt(#count#26571[], 0)
+                    #init_arg#26612[] overwrite= size(#active#26595, 0)
+                    #init_arg#26613[] overwrite= size(#active#26595, 1)
+                    ##active#26595_alt#26611 = Tensor(#init_arg#26612[], #init_arg#26613[])
+                    ##active#26595_in_dense#26614[] overwrite= True
+                    while #condition#26577[]
+                        #active#26595[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                        #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26595[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                        #D_reached#26574[k, j] min= add(#active#26595[k, i], G[i, j])
+                        D[k, i] min= #D_reached#26574[k, i]
+                        #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26572[]), lt(D[k, i], #hi#26573[])), D[k, i], inf)
+                        #count#26571[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                        #condition#26577[] overwrite= gt(#count#26571[], 0)
+                        while #condition#26577[]
+                            if ##active#26595_in_dense#26614[]
+                                #active#26595[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                ##active#26595_nnz#26617[] add= ne(#active#26595[i0, i1], inf)
+                                ##active#26595_use_dense#26615[] overwrite= gt(##active#26595_nnz#26617[], mul(0.1, mul(size(#active#26595, 0), size(#active#26595, 1))))
+                                ##active#26595_to_sparse#26616[] overwrite= logical_not(##active#26595_use_dense#26615[])
+                                if ##active#26595_to_sparse#26616[]
+                                    ##active#26595_alt#26611[i0, i1] overwrite= #active#26595[i0, i1]
+                                end
+                            else
+                                ##active#26595_alt#26611[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                ##active#26595_stored#26618 = stored(##active#26595_alt#26611, 1)
+                                ##active#26595_use_dense#26615[] overwrite= gt(##active#26595_stored#26618[], mul(0.1, size(##active#26595_alt#26611, 1)))
+                                if ##active#26595_use_dense#26615[]
+                                    #active#26595[i0, i1] overwrite= ##active#26595_alt#26611[i0, i1]
+                                end
+                            end
+                            ##active#26595_in_dense#26614[] overwrite= ##active#26595_use_dense#26615[]
+                            if ##active#26595_use_dense#26615[]
+                                #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26595[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #D_reached#26574[k, j] min= add(#active#26595[k, i], G[i, j])
+                            else
+                                #D_bucket_prev#26557[k, i] overwrite= where(ne(##active#26595_alt#26611[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #D_reached#26574[k, j] min= add(##active#26595_alt#26611[k, i], G[i, j])
+                            end
+                            D[k, i] min= #D_reached#26574[k, i]
+                            #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26572[]), lt(D[k, i], #hi#26573[])), D[k, i], inf)
+                            #count#26571[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                            #condition#26577[] overwrite= gt(#count#26571[], 0)
                         end
                         break
                     end
-                    #D_frontier#18594[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#18617[]), lt(D[k, i], #hi#18618[])), D[k, i], inf)
-                    #active#18629[k, i] overwrite= ne(##D_frontier#18594_prev#18628[k, i], #D_frontier#18594[k, i])
-                    ##D_frontier#18594_prev#18628[k, i] overwrite= where(#active#18629[k, i], #D_frontier#18594[k, i], ##D_frontier#18594_prev#18628[k, i])
-                    #active_result#18648[k, j] logical_or= logical_and(#active#18629[k, i], ##G_H#18603_nonfill#18647[i, j])
-                    ##D_reached#18595_new#18645[k, j] min= add(where(#active_result#18648[k, j], 0, inf), #D_frontier#18594[k, i], #G_H#18603[i, j])
-                    ##D_reached#18595_merged#18646[k, j] overwrite= where(#active_result#18648[k, j], ##D_reached#18595_new#18645[k, j], ##D_reached#18595_last#18630[k, j])
-                    ##D_reached#18595_last#18630[k, j] overwrite= ##D_reached#18595_merged#18646[k, j]
-                    D[k, i] min= ##D_reached#18595_merged#18646[k, i]
-                    #bucket#18614[] add= 1
-                    #remaining#18615[] add= logical_and(ge(D[k, i], add(#start#18593[], mul(#bucket#18614[], #delta#18592[]))), ne(D[k, i], inf))
-                    #condition#18620[] overwrite= gt(#remaining#18615[], 0)
+                    ##active#26595_in_alt#26619[] overwrite= logical_not(##active#26595_in_dense#26614[])
+                    if ##active#26595_in_alt#26619[]
+                        #active#26595[i0, i1] overwrite= ##active#26595_alt#26611[i0, i1]
+                    end
+                    break
+                end
+                #bucket#26569[] add= 1
+                #remaining#26570[] add= logical_and(ge(D[k, i], add(#start#26555[], mul(#bucket#26569[], #delta#26554[]))), ne(D[k, i], inf))
+                #condition#26578[] overwrite= gt(#remaining#26570[], 0)
+            end
+        else
+            #G_L#26562[i, j] overwrite= where(logical_not(le(#delta#26554[], G[i, j])), G[i, j], inf)
+            #G_H#26565[i, j] overwrite= where(le(#delta#26554[], G[i, j]), G[i, j], inf)
+            #bucket#26579[] overwrite= 0
+            #remaining#26580[] overwrite= 1
+            #condition#26591[] overwrite= gt(#remaining#26580[], 0)
+            while #condition#26591[]
+                #lo#26582[] overwrite= add(#start#26555[], mul(#bucket#26579[], #delta#26554[]))
+                #hi#26583[] overwrite= add(#start#26555[], mul(add(#bucket#26579[], 1), #delta#26554[]))
+                #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                #count#26581[] add= ne(#D_bucket#26556[k, i], inf)
+                #condition#26590[] overwrite= gt(#count#26581[], 0)
+                while #condition#26590[]
+                    #D_bucket_prev#26557[k, i] overwrite= #D_bucket#26556[k, i]
+                    #init_arg#26605[] overwrite= size(#D_bucket#26556, 0)
+                    #init_arg#26606[] overwrite= size(#D_bucket#26556, 1)
+                    #active#26596 = Tensor(#init_arg#26605[], #init_arg#26606[])
+                    #D_reached#26584[k, j] min= add(#D_bucket#26556[k, i], #G_L#26562[i, j])
+                    D[k, i] min= #D_reached#26584[k, i]
+                    #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                    #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                    #condition#26590[] overwrite= gt(#count#26581[], 0)
+                    #init_arg#26621[] overwrite= size(#active#26596, 0)
+                    #init_arg#26622[] overwrite= size(#active#26596, 1)
+                    ##active#26596_alt#26620 = Tensor(#init_arg#26621[], #init_arg#26622[])
+                    ##active#26596_in_dense#26623[] overwrite= True
+                    while #condition#26590[]
+                        #active#26596[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                        #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26596[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                        #D_reached#26584[k, j] min= add(#active#26596[k, i], #G_L#26562[i, j])
+                        D[k, i] min= #D_reached#26584[k, i]
+                        #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                        #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                        #condition#26590[] overwrite= gt(#count#26581[], 0)
+                        while #condition#26590[]
+                            if ##active#26596_in_dense#26623[]
+                                #active#26596[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                ##active#26596_nnz#26626[] add= ne(#active#26596[i0, i1], inf)
+                                ##active#26596_use_dense#26624[] overwrite= gt(##active#26596_nnz#26626[], mul(0.1, mul(size(#active#26596, 0), size(#active#26596, 1))))
+                                ##active#26596_to_sparse#26625[] overwrite= logical_not(##active#26596_use_dense#26624[])
+                                if ##active#26596_to_sparse#26625[]
+                                    ##active#26596_alt#26620[i0, i1] overwrite= #active#26596[i0, i1]
+                                end
+                            else
+                                ##active#26596_alt#26620[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                ##active#26596_stored#26627 = stored(##active#26596_alt#26620, 1)
+                                ##active#26596_use_dense#26624[] overwrite= gt(##active#26596_stored#26627[], mul(0.1, size(##active#26596_alt#26620, 1)))
+                                if ##active#26596_use_dense#26624[]
+                                    #active#26596[i0, i1] overwrite= ##active#26596_alt#26620[i0, i1]
+                                end
+                            end
+                            ##active#26596_in_dense#26623[] overwrite= ##active#26596_use_dense#26624[]
+                            if ##active#26596_use_dense#26624[]
+                                #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26596[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #D_reached#26584[k, j] min= add(#active#26596[k, i], #G_L#26562[i, j])
+                            else
+                                #D_bucket_prev#26557[k, i] overwrite= where(ne(##active#26596_alt#26620[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #D_reached#26584[k, j] min= add(##active#26596_alt#26620[k, i], #G_L#26562[i, j])
+                            end
+                            D[k, i] min= #D_reached#26584[k, i]
+                            #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                            #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                            #condition#26590[] overwrite= gt(#count#26581[], 0)
+                        end
+                        break
+                    end
+                    ##active#26596_in_alt#26628[] overwrite= logical_not(##active#26596_in_dense#26623[])
+                    if ##active#26596_in_alt#26628[]
+
+                    end
+                    break
+                end
+                #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                ##D_bucket#26556_prev#26597[k, i] overwrite= #D_bucket#26556[k, i]
+                #init_arg#26607[] overwrite= size(#D_bucket#26556, 0)
+                #init_arg#26608[] overwrite= size(#D_bucket#26556, 1)
+                #active#26598 = Tensor(#init_arg#26607[], #init_arg#26608[])
+                #D_reached_heavy#26587[k, j] min= add(#D_bucket#26556[k, i], #G_H#26565[i, j])
+                D[k, i] min= #D_reached_heavy#26587[k, i]
+                #bucket#26579[] add= 1
+                #remaining#26580[] add= logical_and(ge(D[k, i], add(#start#26555[], mul(#bucket#26579[], #delta#26554[]))), ne(D[k, i], inf))
+                #condition#26591[] overwrite= gt(#remaining#26580[], 0)
+                #init_arg#26603[] overwrite= size(#D_bucket#26556, 0)
+                #init_arg#26604[] overwrite= size(#D_bucket#26556, 1)
+                #active#26596 = Tensor(#init_arg#26603[], #init_arg#26604[])
+                #init_arg#26639[] overwrite= size(#active#26598, 0)
+                #init_arg#26640[] overwrite= size(#active#26598, 1)
+                ##active#26598_alt#26638 = Tensor(#init_arg#26639[], #init_arg#26640[])
+                ##active#26598_in_dense#26641[] overwrite= True
+                while #condition#26591[]
+                    #lo#26582[] overwrite= add(#start#26555[], mul(#bucket#26579[], #delta#26554[]))
+                    #hi#26583[] overwrite= add(#start#26555[], mul(add(#bucket#26579[], 1), #delta#26554[]))
+                    #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                    #count#26581[] add= ne(#D_bucket#26556[k, i], inf)
+                    #condition#26590[] overwrite= gt(#count#26581[], 0)
+                    while #condition#26590[]
+                        #D_bucket_prev#26557[k, i] overwrite= #D_bucket#26556[k, i]
+                        #D_reached#26584[k, j] min= add(#D_bucket#26556[k, i], #G_L#26562[i, j])
+                        D[k, i] min= #D_reached#26584[k, i]
+                        #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                        #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                        #condition#26590[] overwrite= gt(#count#26581[], 0)
+                        #init_arg#26630[] overwrite= size(#active#26596, 0)
+                        #init_arg#26631[] overwrite= size(#active#26596, 1)
+                        ##active#26596_alt#26629 = Tensor(#init_arg#26630[], #init_arg#26631[])
+                        ##active#26596_in_dense#26632[] overwrite= True
+                        while #condition#26590[]
+                            #active#26596[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                            #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26596[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                            #D_reached#26584[k, j] min= add(#active#26596[k, i], #G_L#26562[i, j])
+                            D[k, i] min= #D_reached#26584[k, i]
+                            #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                            #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                            #condition#26590[] overwrite= gt(#count#26581[], 0)
+                            while #condition#26590[]
+                                if ##active#26596_in_dense#26632[]
+                                    #active#26596[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                    ##active#26596_nnz#26635[] add= ne(#active#26596[i0, i1], inf)
+                                    ##active#26596_use_dense#26633[] overwrite= gt(##active#26596_nnz#26635[], mul(0.1, mul(size(#active#26596, 0), size(#active#26596, 1))))
+                                    ##active#26596_to_sparse#26634[] overwrite= logical_not(##active#26596_use_dense#26633[])
+                                    if ##active#26596_to_sparse#26634[]
+                                        ##active#26596_alt#26629[i0, i1] overwrite= #active#26596[i0, i1]
+                                    end
+                                else
+                                    ##active#26596_alt#26629[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                    ##active#26596_stored#26636 = stored(##active#26596_alt#26629, 1)
+                                    ##active#26596_use_dense#26633[] overwrite= gt(##active#26596_stored#26636[], mul(0.1, size(##active#26596_alt#26629, 1)))
+                                    if ##active#26596_use_dense#26633[]
+                                        #active#26596[i0, i1] overwrite= ##active#26596_alt#26629[i0, i1]
+                                    end
+                                end
+                                ##active#26596_in_dense#26632[] overwrite= ##active#26596_use_dense#26633[]
+                                if ##active#26596_use_dense#26633[]
+                                    #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26596[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                    #D_reached#26584[k, j] min= add(#active#26596[k, i], #G_L#26562[i, j])
+                                else
+                                    #D_bucket_prev#26557[k, i] overwrite= where(ne(##active#26596_alt#26629[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                    #D_reached#26584[k, j] min= add(##active#26596_alt#26629[k, i], #G_L#26562[i, j])
+                                end
+                                D[k, i] min= #D_reached#26584[k, i]
+                                #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                                #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #condition#26590[] overwrite= gt(#count#26581[], 0)
+                            end
+                            break
+                        end
+                        ##active#26596_in_alt#26637[] overwrite= logical_not(##active#26596_in_dense#26632[])
+                        if ##active#26596_in_alt#26637[]
+                            #active#26596[i0, i1] overwrite= ##active#26596_alt#26629[i0, i1]
+                        end
+                        break
+                    end
+                    #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                    #active#26598[k, i] overwrite= where(ne(##D_bucket#26556_prev#26597[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                    ##D_bucket#26556_prev#26597[k, i] overwrite= where(ne(#active#26598[k, i], inf), #D_bucket#26556[k, i], ##D_bucket#26556_prev#26597[k, i])
+                    #D_reached_heavy#26587[k, j] min= add(#active#26598[k, i], #G_H#26565[i, j])
+                    D[k, i] min= #D_reached_heavy#26587[k, i]
+                    #bucket#26579[] add= 1
+                    #remaining#26580[] add= logical_and(ge(D[k, i], add(#start#26555[], mul(#bucket#26579[], #delta#26554[]))), ne(D[k, i], inf))
+                    #condition#26591[] overwrite= gt(#remaining#26580[], 0)
+                    while #condition#26591[]
+                        #lo#26582[] overwrite= add(#start#26555[], mul(#bucket#26579[], #delta#26554[]))
+                        #hi#26583[] overwrite= add(#start#26555[], mul(add(#bucket#26579[], 1), #delta#26554[]))
+                        #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                        #count#26581[] add= ne(#D_bucket#26556[k, i], inf)
+                        #condition#26590[] overwrite= gt(#count#26581[], 0)
+                        while #condition#26590[]
+                            #D_bucket_prev#26557[k, i] overwrite= #D_bucket#26556[k, i]
+                            #D_reached#26584[k, j] min= add(#D_bucket#26556[k, i], #G_L#26562[i, j])
+                            D[k, i] min= #D_reached#26584[k, i]
+                            #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                            #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                            #condition#26590[] overwrite= gt(#count#26581[], 0)
+                            #init_arg#26630[] overwrite= size(#active#26596, 0)
+                            #init_arg#26631[] overwrite= size(#active#26596, 1)
+                            ##active#26596_alt#26629 = Tensor(#init_arg#26630[], #init_arg#26631[])
+                            ##active#26596_in_dense#26632[] overwrite= True
+                            while #condition#26590[]
+                                #active#26596[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26596[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #D_reached#26584[k, j] min= add(#active#26596[k, i], #G_L#26562[i, j])
+                                D[k, i] min= #D_reached#26584[k, i]
+                                #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                                #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                #condition#26590[] overwrite= gt(#count#26581[], 0)
+                                while #condition#26590[]
+                                    if ##active#26596_in_dense#26632[]
+                                        #active#26596[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                        ##active#26596_nnz#26635[] add= ne(#active#26596[i0, i1], inf)
+                                        ##active#26596_use_dense#26633[] overwrite= gt(##active#26596_nnz#26635[], mul(0.1, mul(size(#active#26596, 0), size(#active#26596, 1))))
+                                        ##active#26596_to_sparse#26634[] overwrite= logical_not(##active#26596_use_dense#26633[])
+                                        if ##active#26596_to_sparse#26634[]
+                                            ##active#26596_alt#26629[i0, i1] overwrite= #active#26596[i0, i1]
+                                        end
+                                    else
+                                        ##active#26596_alt#26629[k, i] overwrite= where(ne(#D_bucket_prev#26557[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                                        ##active#26596_stored#26636 = stored(##active#26596_alt#26629, 1)
+                                        ##active#26596_use_dense#26633[] overwrite= gt(##active#26596_stored#26636[], mul(0.1, size(##active#26596_alt#26629, 1)))
+                                        if ##active#26596_use_dense#26633[]
+                                            #active#26596[i0, i1] overwrite= ##active#26596_alt#26629[i0, i1]
+                                        end
+                                    end
+                                    ##active#26596_in_dense#26632[] overwrite= ##active#26596_use_dense#26633[]
+                                    if ##active#26596_use_dense#26633[]
+                                        #D_bucket_prev#26557[k, i] overwrite= where(ne(#active#26596[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                        #D_reached#26584[k, j] min= add(#active#26596[k, i], #G_L#26562[i, j])
+                                    else
+                                        #D_bucket_prev#26557[k, i] overwrite= where(ne(##active#26596_alt#26629[k, i], inf), #D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                        #D_reached#26584[k, j] min= add(##active#26596_alt#26629[k, i], #G_L#26562[i, j])
+                                    end
+                                    D[k, i] min= #D_reached#26584[k, i]
+                                    #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                                    #count#26581[] add= ne(#D_bucket#26556[k, i], #D_bucket_prev#26557[k, i])
+                                    #condition#26590[] overwrite= gt(#count#26581[], 0)
+                                end
+                                break
+                            end
+                            ##active#26596_in_alt#26637[] overwrite= logical_not(##active#26596_in_dense#26632[])
+                            if ##active#26596_in_alt#26637[]
+                                #active#26596[i0, i1] overwrite= ##active#26596_alt#26629[i0, i1]
+                            end
+                            break
+                        end
+                        #D_bucket#26556[k, i] overwrite= where(logical_and(ge(D[k, i], #lo#26582[]), lt(D[k, i], #hi#26583[])), D[k, i], inf)
+                        if ##active#26598_in_dense#26641[]
+                            #active#26598[k, i] overwrite= where(ne(##D_bucket#26556_prev#26597[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                            ##active#26598_nnz#26644[] add= ne(#active#26598[i0, i1], inf)
+                            ##active#26598_use_dense#26642[] overwrite= gt(##active#26598_nnz#26644[], mul(0.1, mul(size(#active#26598, 0), size(#active#26598, 1))))
+                            ##active#26598_to_sparse#26643[] overwrite= logical_not(##active#26598_use_dense#26642[])
+                            if ##active#26598_to_sparse#26643[]
+                                ##active#26598_alt#26638[i0, i1] overwrite= #active#26598[i0, i1]
+                            end
+                        else
+                            ##active#26598_alt#26638[k, i] overwrite= where(ne(##D_bucket#26556_prev#26597[k, i], #D_bucket#26556[k, i]), #D_bucket#26556[k, i], inf)
+                            ##active#26598_stored#26645 = stored(##active#26598_alt#26638, 1)
+                            ##active#26598_use_dense#26642[] overwrite= gt(##active#26598_stored#26645[], mul(0.1, size(##active#26598_alt#26638, 1)))
+                            if ##active#26598_use_dense#26642[]
+                                #active#26598[i0, i1] overwrite= ##active#26598_alt#26638[i0, i1]
+                            end
+                        end
+                        ##active#26598_in_dense#26641[] overwrite= ##active#26598_use_dense#26642[]
+                        if ##active#26598_use_dense#26642[]
+                            ##D_bucket#26556_prev#26597[k, i] overwrite= where(ne(#active#26598[k, i], inf), #D_bucket#26556[k, i], ##D_bucket#26556_prev#26597[k, i])
+                            #D_reached_heavy#26587[k, j] min= add(#active#26598[k, i], #G_H#26565[i, j])
+                        else
+                            ##D_bucket#26556_prev#26597[k, i] overwrite= where(ne(##active#26598_alt#26638[k, i], inf), #D_bucket#26556[k, i], ##D_bucket#26556_prev#26597[k, i])
+                            #D_reached_heavy#26587[k, j] min= add(##active#26598_alt#26638[k, i], #G_H#26565[i, j])
+                        end
+                        D[k, i] min= #D_reached_heavy#26587[k, i]
+                        #bucket#26579[] add= 1
+                        #remaining#26580[] add= logical_and(ge(D[k, i], add(#start#26555[], mul(#bucket#26579[], #delta#26554[]))), ne(D[k, i], inf))
+                        #condition#26591[] overwrite= gt(#remaining#26580[], 0)
+                    end
+                    break
+                end
+                ##active#26598_in_alt#26646[] overwrite= logical_not(##active#26598_in_dense#26641[])
+                if ##active#26598_in_alt#26646[]
+
                 end
                 break
             end
         end
     else
-        #changed#18668[] overwrite= True
-        while #changed#18668[]
-            #D_prev#18631[k, i] overwrite= D[k, i]
+        #changed#26674[] overwrite= True
+        while #changed#26674[]
+            #D_prev#26599[k, i] overwrite= D[k, i]
+            #init_arg#26609[] overwrite= size(D, 0)
+            #init_arg#26610[] overwrite= size(D, 1)
+            #active#26600 = Tensor(#init_arg#26609[], #init_arg#26610[])
             D_new[k, j] min= add(D[k, i], G[i, j])
             D[k, i] min= D_new[k, i]
-            #changed#18659[] overwrite= True
-            while #changed#18659[]
-                ##D_prev#18631_prev#18660[i0, i1] overwrite= #D_prev#18631[i0, i1]
-                #active#18632[k, i] overwrite= where(ne(#D_prev#18631[k, i], D[k, i]), D[k, i], inf)
-                #D_prev#18631[k, i] overwrite= where(ne(#active#18632[k, i], inf), D[k, i], #D_prev#18631[k, i])
-                D_new[k, j] min= add(#active#18632[k, i], G[i, j])
+            #init_arg#26648[] overwrite= size(#active#26600, 0)
+            #init_arg#26649[] overwrite= size(#active#26600, 1)
+            ##active#26600_alt#26647 = Tensor(#init_arg#26648[], #init_arg#26649[])
+            ##active#26600_in_dense#26650[] overwrite= True
+            #changed#26665[] overwrite= True
+            while #changed#26665[]
+                #active#26600[k, i] overwrite= where(ne(#D_prev#26599[k, i], D[k, i]), D[k, i], inf)
+                #D_prev#26599[k, i] overwrite= where(ne(#active#26600[k, i], inf), D[k, i], #D_prev#26599[k, i])
+                D_new[k, j] min= add(#active#26600[k, i], G[i, j])
                 D[k, i] min= D_new[k, i]
-                ##D_prev#18631_changed#18663[] logical_or= ne(#D_prev#18631[i0, i1], ##D_prev#18631_prev#18660[i0, i1])
-                #D_changed#18667[] logical_or= ne(D[i0, i1], #D_prev#18631[i0, i1])
-                #changed#18659[] overwrite= logical_or(##D_prev#18631_changed#18663[], #D_changed#18667[])
+                #changed#26656[] overwrite= True
+                while #changed#26656[]
+                    ##D_prev#26599_prev#26657[i0, i1] overwrite= #D_prev#26599[i0, i1]
+                    if ##active#26600_in_dense#26650[]
+                        #active#26600[k, i] overwrite= where(ne(#D_prev#26599[k, i], D[k, i]), D[k, i], inf)
+                        ##active#26600_nnz#26653[] add= ne(#active#26600[i0, i1], inf)
+                        ##active#26600_use_dense#26651[] overwrite= gt(##active#26600_nnz#26653[], mul(0.1, mul(size(#active#26600, 0), size(#active#26600, 1))))
+                        ##active#26600_to_sparse#26652[] overwrite= logical_not(##active#26600_use_dense#26651[])
+                        if ##active#26600_to_sparse#26652[]
+                            ##active#26600_alt#26647[i0, i1] overwrite= #active#26600[i0, i1]
+                        end
+                    else
+                        ##active#26600_alt#26647[k, i] overwrite= where(ne(#D_prev#26599[k, i], D[k, i]), D[k, i], inf)
+                        ##active#26600_stored#26654 = stored(##active#26600_alt#26647, 1)
+                        ##active#26600_use_dense#26651[] overwrite= gt(##active#26600_stored#26654[], mul(0.1, size(##active#26600_alt#26647, 1)))
+                        if ##active#26600_use_dense#26651[]
+                            #active#26600[i0, i1] overwrite= ##active#26600_alt#26647[i0, i1]
+                        end
+                    end
+                    ##active#26600_in_dense#26650[] overwrite= ##active#26600_use_dense#26651[]
+                    if ##active#26600_use_dense#26651[]
+                        #D_prev#26599[k, i] overwrite= where(ne(#active#26600[k, i], inf), D[k, i], #D_prev#26599[k, i])
+                        D_new[k, j] min= add(#active#26600[k, i], G[i, j])
+                    else
+                        #D_prev#26599[k, i] overwrite= where(ne(##active#26600_alt#26647[k, i], inf), D[k, i], #D_prev#26599[k, i])
+                        D_new[k, j] min= add(##active#26600_alt#26647[k, i], G[i, j])
+                    end
+                    D[k, i] min= D_new[k, i]
+                    ##D_prev#26599_changed#26660[] logical_or= ne(#D_prev#26599[i0, i1], ##D_prev#26599_prev#26657[i0, i1])
+                    #D_changed#26664[] logical_or= ne(D[i0, i1], #D_prev#26599[i0, i1])
+                    #changed#26656[] overwrite= logical_or(##D_prev#26599_changed#26660[], #D_changed#26664[])
+                end
+                break
+            end
+            ##active#26600_in_alt#26655[] overwrite= logical_not(##active#26600_in_dense#26650[])
+            if ##active#26600_in_alt#26655[]
+
             end
             break
         end
@@ -153,60 +410,102 @@ function multi_source_sssp(G, S)
 
 end
 
-##D_frontier#18594_prev#18624: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_frontier#18594_prev#18626: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_frontier#18594_prev#18628: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_prev#18631_changed#18663: Scalar(false)
-##D_prev#18631_prev#18660: Tensor(Dense(Dense(Element(Inf))))
-##D_reached#18595_last#18630: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_merged#18634: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_merged#18640: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_merged#18646: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_merged#18650: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_new#18633: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_new#18639: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_new#18645: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_reached#18595_new#18649: Tensor(Dense(SparseByteMap(Element(Inf))))
-##G_H#18603_nonfill#18647: Tensor(Dense(SparseList(Element(false))))
-##G_L#18600_nonfill#18641: Tensor(Dense(SparseList(Element(false))))
-##G_L#18600_nonfill#18651: Tensor(Dense(SparseList(Element(false))))
-#D_changed#18667: Scalar(false)
-#D_frontier#18594: Tensor(Dense(SparseByteMap(Element(Inf))))
-#D_prev#18631: Tensor(Dense(Dense(Element(Inf))))
-#D_reached#18595: Tensor(Dense(SparseByteMap(Element(Inf))))
-#G_H#18603: Tensor(Dense(SparseList(Element(Inf))))
-#G_L#18600: Tensor(Dense(SparseList(Element(Inf))))
-#G_nonfill#18635: Tensor(Dense(SparseList(Element(false))))
-#active#18625: Tensor(Dense(SparseByteMap(Element(false))))
-#active#18627: Tensor(Dense(SparseByteMap(Element(false))))
-#active#18629: Tensor(Dense(SparseByteMap(Element(false))))
-#active#18632: Tensor(Dense(SparseByteMap(Element(Inf))))
-#active_result#18636: Tensor(Dense(SparseByteMap(Element(false))))
-#active_result#18642: Tensor(Dense(SparseByteMap(Element(false))))
-#active_result#18648: Tensor(Dense(SparseByteMap(Element(false))))
-#active_result#18652: Tensor(Dense(SparseByteMap(Element(false))))
-#bucket#18607: Scalar(0)
-#bucket#18614: Scalar(0)
-#changed#18659: Scalar(false)
-#changed#18668: Scalar(false)
-#condition#18612: Scalar(false)
-#condition#18613: Scalar(false)
-#condition#18619: Scalar(false)
-#condition#18620: Scalar(false)
-#condition#18621: Scalar(false)
-#condition#18623: Scalar(false)
-#count#18609: Scalar(0)
-#count#18616: Scalar(0)
-#delta#18592: Scalar(0.0)
-#hi#18611: Scalar(0.0)
-#hi#18618: Scalar(0.0)
-#lo#18610: Scalar(0.0)
-#lo#18617: Scalar(0.0)
-#ok#18606: Scalar(true)
-#ok#18622: Scalar(true)
-#remaining#18608: Scalar(0)
-#remaining#18615: Scalar(0)
-#start#18593: Scalar(Inf)
+##D_bucket#26556_prev#26597: Tensor(Dense(Dense(Element(Inf))))
+##D_prev#26599_changed#26660: Scalar(false)
+##D_prev#26599_prev#26657: Tensor(Dense(Dense(Element(Inf))))
+##active#26595_alt#26611: Tensor(Dense(SparseByteMap(Element(Inf))))
+##active#26595_in_alt#26619: Scalar(false)
+##active#26595_in_dense#26614: Scalar(false)
+##active#26595_nnz#26617: Scalar(0)
+##active#26595_stored#26618: Scalar(0.0)
+##active#26595_to_sparse#26616: Scalar(false)
+##active#26595_use_dense#26615: Scalar(false)
+##active#26596_alt#26620: Tensor(Dense(SparseByteMap(Element(Inf))))
+##active#26596_alt#26629: Tensor(Dense(SparseByteMap(Element(Inf))))
+##active#26596_in_alt#26628: Scalar(false)
+##active#26596_in_alt#26637: Scalar(false)
+##active#26596_in_dense#26623: Scalar(false)
+##active#26596_in_dense#26632: Scalar(false)
+##active#26596_nnz#26626: Scalar(0)
+##active#26596_nnz#26635: Scalar(0)
+##active#26596_stored#26627: Scalar(0.0)
+##active#26596_stored#26636: Scalar(0.0)
+##active#26596_to_sparse#26625: Scalar(false)
+##active#26596_to_sparse#26634: Scalar(false)
+##active#26596_use_dense#26624: Scalar(false)
+##active#26596_use_dense#26633: Scalar(false)
+##active#26598_alt#26638: Tensor(Dense(SparseByteMap(Element(Inf))))
+##active#26598_in_alt#26646: Scalar(false)
+##active#26598_in_dense#26641: Scalar(false)
+##active#26598_nnz#26644: Scalar(0)
+##active#26598_stored#26645: Scalar(0.0)
+##active#26598_to_sparse#26643: Scalar(false)
+##active#26598_use_dense#26642: Scalar(false)
+##active#26600_alt#26647: Tensor(Dense(SparseByteMap(Element(Inf))))
+##active#26600_in_alt#26655: Scalar(false)
+##active#26600_in_dense#26650: Scalar(false)
+##active#26600_nnz#26653: Scalar(0)
+##active#26600_stored#26654: Scalar(0.0)
+##active#26600_to_sparse#26652: Scalar(false)
+##active#26600_use_dense#26651: Scalar(false)
+#D_bucket#26556: Tensor(Dense(Dense(Element(Inf))))
+#D_bucket_prev#26557: Tensor(Dense(Dense(Element(Inf))))
+#D_changed#26664: Scalar(false)
+#D_prev#26599: Tensor(Dense(Dense(Element(Inf))))
+#D_reached#26574: Tensor(Dense(SparseByteMap(Element(Inf))))
+#D_reached#26584: Tensor(Dense(SparseByteMap(Element(Inf))))
+#D_reached_heavy#26587: Tensor(Dense(SparseByteMap(Element(Inf))))
+#G_H#26565: Tensor(Dense(SparseList(Element(Inf))))
+#G_L#26562: Tensor(Dense(SparseList(Element(Inf))))
+#active#26595: Tensor(Dense(Dense(Element(Inf))))
+#active#26596: Tensor(Dense(Dense(Element(Inf))))
+#active#26598: Tensor(Dense(Dense(Element(Inf))))
+#active#26600: Tensor(Dense(Dense(Element(Inf))))
+#bucket#26569: Scalar(0)
+#bucket#26579: Scalar(0)
+#changed#26656: Scalar(false)
+#changed#26665: Scalar(false)
+#changed#26674: Scalar(false)
+#condition#26577: Scalar(false)
+#condition#26578: Scalar(false)
+#condition#26590: Scalar(false)
+#condition#26591: Scalar(false)
+#condition#26592: Scalar(false)
+#condition#26594: Scalar(false)
+#count#26571: Scalar(0)
+#count#26581: Scalar(0)
+#delta#26554: Scalar(0.0)
+#hi#26573: Scalar(0.0)
+#hi#26583: Scalar(0.0)
+#init_arg#26558: Scalar(0)
+#init_arg#26559: Scalar(0)
+#init_arg#26601: Scalar(0)
+#init_arg#26602: Scalar(0)
+#init_arg#26603: Scalar(0)
+#init_arg#26604: Scalar(0)
+#init_arg#26605: Scalar(0)
+#init_arg#26606: Scalar(0)
+#init_arg#26607: Scalar(0)
+#init_arg#26608: Scalar(0)
+#init_arg#26609: Scalar(0)
+#init_arg#26610: Scalar(0)
+#init_arg#26612: Scalar(0)
+#init_arg#26613: Scalar(0)
+#init_arg#26621: Scalar(0)
+#init_arg#26622: Scalar(0)
+#init_arg#26630: Scalar(0)
+#init_arg#26631: Scalar(0)
+#init_arg#26639: Scalar(0)
+#init_arg#26640: Scalar(0)
+#init_arg#26648: Scalar(0)
+#init_arg#26649: Scalar(0)
+#lo#26572: Scalar(0.0)
+#lo#26582: Scalar(0.0)
+#ok#26568: Scalar(true)
+#ok#26593: Scalar(true)
+#remaining#26570: Scalar(0)
+#remaining#26580: Scalar(0)
+#start#26555: Scalar(Inf)
 D: Tensor(Dense(Dense(Element(Inf))))
 D_new: Tensor(Dense(Dense(Element(Inf))))
 G: Tensor(Dense(SparseList(Element(Inf))))

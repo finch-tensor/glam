@@ -16,7 +16,9 @@ statement U of the same body makes P equal to X, and
 
     1. S is an identity copy, and P has the format of Y,
     2. U is an identity copy P = X, or a statement whose PREVIOUS_VALUE
-       metadata names X,
+       metadata names X, or a branch each of whose arms holds such a
+       statement of the same P, with no write to X or read of Y before it
+       and no write to X or P after it, as FormatSwapping splits one,
     3. no statement between S and U writes X or reads Y,
     4. S is the only statement of the function which writes Y, and Y is
        not an argument of the function, and
@@ -98,6 +100,47 @@ def _makes_equal(
     return is_identity_copy(statement, formats) and statement.arg.tns == source
 
 
+def _arm_holder(
+    bodies: tuple[Node, ...],
+    copied: Alias,
+    source: Alias,
+    formats: Mapping[Alias, TensorFType],
+) -> Alias | None:
+    """The alias a statement of the arm bodies makes equal to source, with no
+    write to source or read of copied before it and no write to source or
+    the alias after it, or None if there is none."""
+    for j, statement in enumerate(bodies):
+        if _makes_equal(statement, source, formats) and statement.tns != copied:
+            holder = statement.tns
+            if any(
+                {source, holder} & _nested_writes(after) for after in bodies[j + 1 :]
+            ):
+                return None
+            return holder
+        if source in _nested_writes(statement) or copied in _nested_reads(statement):
+            return None
+    return None
+
+
+def _equalized(
+    statement: Node,
+    copied: Alias,
+    source: Alias,
+    formats: Mapping[Alias, TensorFType],
+) -> Alias | None:
+    """The alias P statement makes equal to source, as a statement or a
+    branch both of whose arms do, or None."""
+    if isinstance(statement, IfElse):
+        holders = {
+            _arm_holder(arm, copied, source, formats)
+            for arm in (statement.if_bodies, statement.else_bodies)
+        }
+        return holders.pop() if len(holders) == 1 else None
+    if _makes_equal(statement, source, formats) and statement.tns != copied:
+        return statement.tns
+    return None
+
+
 def _holder(
     bodies: tuple[Node, ...],
     k: int,
@@ -113,8 +156,9 @@ def _holder(
     copied, source = copy.tns, copy.arg.tns
     for j in range(k + 1, len(bodies)):
         statement = bodies[j]
-        if _makes_equal(statement, source, formats) and statement.tns != copied:
-            return _reads_after(bodies, j, readers, formats[copied], formats)
+        holder = _equalized(statement, copied, source, formats)
+        if holder is not None:
+            return _reads_after(bodies, j, holder, readers, formats[copied], formats)
         if source in _nested_writes(statement) or copied in _nested_reads(statement):
             return None
     return None
@@ -123,14 +167,14 @@ def _holder(
 def _reads_after(
     bodies: tuple[Node, ...],
     j: int,
+    holder: Alias,
     readers: list[Node],
     fmt: TensorFType,
     formats: Mapping[Alias, TensorFType],
 ) -> Alias | None:
-    """The alias bodies[j] writes when it has the format fmt and every
-    statement of readers is in bodies after it, with no write to the alias
-    in between, and else None."""
-    holder = bodies[j].tns
+    """holder, which bodies[j] makes equal to the source of the copy, when it
+    has the format fmt and every statement of readers is in bodies after
+    bodies[j], with no write to holder in between, and else None."""
     if formats[holder] != fmt:
         return None
     remaining = {id(reader) for reader in readers}
