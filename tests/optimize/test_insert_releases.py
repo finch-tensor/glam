@@ -256,3 +256,34 @@ def test_swap_whose_source_the_kernel_no_longer_takes_keeps_its_tensor():
     result = run(init, swap, Return((x,)))
 
     assert result.bodies == (init, swap, Release(y), Return((x,)))
+
+
+def test_kernel_releases_a_dead_tensor_it_reallocates():
+    # x is read when d holds and reallocated when it does not. Liveness takes
+    # the path through both branches on d which reads x after it was
+    # reallocated, so x is not released after its last read, but before the
+    # kernel reallocating it instead.
+    d = Alias("d")
+    read = kernel((x, y), (x,), (y,))
+    rebind = kernel((A, x), (A,), (x,))
+    step = kernel((c,), (c,), (c,))
+
+    result = run(
+        Initialize(x, VECTOR, ()),
+        While(c, (IfElse(d, (read,), ()), IfElse(d, (), (rebind,)), step)),
+        Return((y,)),
+        args=(A, c, d),
+    )
+
+    (loop,) = (body for body in result.bodies if isinstance(body, While))
+    (_, branch, _) = loop.bodies
+    assert branch.else_bodies == (replace(rebind, reallocated=(x,)),)
+
+
+def test_kernel_does_not_release_again_what_was_released_before_it():
+    init = Initialize(x, VECTOR, ())
+    rebind = kernel((A, x), (A,), (x,))
+
+    result = run(init, rebind, Return((x,)))
+
+    assert result.bodies == (init, Release(x), rebind, Return((x,)))

@@ -105,8 +105,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 ACTIVE_SET = "active-set"
 PUSH_PULL = "push-pull"
 DELTA_STEP = "delta-step"
-FORMAT_SWAP = "format-swap"
-OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP, FORMAT_SWAP)
+OPTIMIZATIONS = (ACTIVE_SET, PUSH_PULL, DELTA_STEP)
 
 
 def parse_optimizations(optimize: str) -> frozenset[str]:
@@ -171,9 +170,11 @@ def check_metadata(metadata: dict[str, Any]) -> None:
 
 def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ...]:
     """The core pipeline which applies optimizations."""
-    passes: list[Pass[glm.Function]] = [*NORMALIZATION_PIPELINE]
-    if FORMAT_SWAP in optimizations:
-        passes += [FormatSwappingAnalysisPass(), FormatSwapping()]
+    passes: list[Pass[glm.Function]] = [
+        *NORMALIZATION_PIPELINE,
+        FormatSwappingAnalysisPass(),
+        FormatSwapping(),
+    ]
     if DELTA_STEP in optimizations:
         passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
@@ -261,10 +262,10 @@ class GlamExecutor:
         metadata: dict[str, Any] | None = None,
     ):
         """optimize is a comma separated string of the optimizations to apply,
-        active-set, push-pull, delta-step and format-swap, or all of them
-        with all. format-swap keeps a tensor declared with the formats
-        fmt1 | fmt2 in whichever suits its density in the loops writing it,
-        and otherwise each tensor has its first format.
+        active-set, push-pull and delta-step, or all of them with all. A
+        tensor declared with the formats fmt1 | fmt2 is always kept in
+        whichever suits its density in the loops writing it, and otherwise
+        has its first format.
 
         use_interpreter runs the compiled program with GlamInterpreter, and
         otherwise as a generated Julia module, which never returns to Python
@@ -274,7 +275,7 @@ class GlamExecutor:
             delta_stepping_delta: the width of the buckets of delta-step,
                 which otherwise is the mean weight of the graph.
             format_swap_density: the fraction of the entries of a tensor
-                which are not fill above which format-swap keeps it dense,
+                which are not fill above which format swapping keeps it dense,
                 0.01 by default.
             active_set_equality_threshold: the amount by which an entry
                 must move for active-set to treat it as changed, 0 by

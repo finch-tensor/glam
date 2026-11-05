@@ -168,9 +168,7 @@ def test_swapped_tensors_hold_the_values_of_one_format(
     expected = GlamExecutor(DECAY % DENSE, use_interpreter=use_interpreter)(
         {"A": [A]}
     )
-    executor = GlamExecutor(
-        DECAY % formats, optimize="format-swap", use_interpreter=use_interpreter
-    )
+    executor = GlamExecutor(DECAY % formats, use_interpreter=use_interpreter)
     result = executor({"A": [A]})
 
     assert np.array_equal(_from_julia(result), finch.to_numpy(expected))
@@ -192,7 +190,6 @@ def _thresholds(function):
 def test_the_density_threshold_is_given_or_one_percent(metadata, expected):
     executor = GlamExecutor(
         DECAY % f"{DENSE} | {_sparse('SparseList')}",
-        optimize="format-swap",
         metadata=metadata,
     )
     assert _thresholds(executor.core_program) == {expected}
@@ -203,7 +200,6 @@ def test_invalid_density_thresholds_are_rejected(density):
     with pytest.raises(ValueError, match="format_swap_density"):
         GlamExecutor(
             DECAY % f"{DENSE} | {_sparse('SparseList')}",
-            optimize="format-swap",
             metadata={"format_swap_density": density},
         )
 
@@ -218,7 +214,6 @@ def test_swapped_tensors_hold_the_same_values_at_any_threshold(density):
     expected = GlamExecutor(DECAY % DENSE)({"A": [A]})
     result = GlamExecutor(
         DECAY % f"{DENSE} | {_sparse('SparseList')}",
-        optimize="format-swap",
         metadata={"format_swap_density": density},
     )({"A": [A]})
     assert np.array_equal(_from_julia(result), finch.to_numpy(expected))

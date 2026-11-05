@@ -297,9 +297,12 @@ class JuliaLowerer:
         return f"{self.assign(node.tns)} = {node.name}({', '.join(args)})"
 
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
-        """Allocate the arguments block overwrites, swap the buffers of
+        """Release the dead tensors of the arguments block reallocates,
+        allocate the arguments it overwrites, swap the buffers of
         block.pre_buffer_swap, then call its kernel."""
-        lines = []
+        # The tensors these aliases are still bound to are dead, so they are
+        # pooled before the allocations, which can reuse them.
+        lines = [f"{feed}{self.release(Release(alias))}" for alias in block.reallocated]
         args = tuple(block.arguments)
         # The kernel no longer takes the source of these swaps, so their
         # destinations take its tensor and nothing is allocated for them.
