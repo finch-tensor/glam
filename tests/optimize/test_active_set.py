@@ -748,6 +748,30 @@ def test_executor_runs_active_set_bellman_ford_fold(use_interpreter):
 
 
 @pytest.mark.parametrize("use_interpreter", (True, False))
+@pytest.mark.parametrize("delta", (2.0, 100.0), ids=("split", "unsplit"))
+def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
+    rng = np.random.default_rng(0)
+    n = 30
+    weights = rng.uniform(0.1, 5.0, (n, n))
+    weights[rng.random((n, n)) < 0.8] = np.inf
+
+    executor = GlamExecutor(
+        BELLMAN_FORD_FOLD,
+        optimize="delta-step,active-set",
+        metadata={"delta_stepping_delta": delta},
+        use_interpreter=use_interpreter,
+    )
+    result = executor({"G": [_dense_inf(weights)]})
+    # Every relaxation of a bucket takes the changed entries of the bucket,
+    # with no active result.
+    program = str(executor.core_program)
+    assert "#D_bucket" in program
+    assert "active_result" not in program and "nonfill" not in program
+    expected = shortest_path(np.where(np.isinf(weights), 0.0, weights), indices=0)
+    np.testing.assert_allclose(finch.to_numpy(result), expected)
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False))
 def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     rng = np.random.default_rng(0)
     n = 12
