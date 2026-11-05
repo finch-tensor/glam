@@ -31,9 +31,13 @@ boolean active set, which only stores the entries of X which changed:
     active[idxs] = X_prev[idxs] != X[idxs]
     X_prev[idxs] = where(active[idxs], X[idxs], X_prev[idxs])
 
-With the active_set_equality_threshold metadata t above 0, an entry changed
-when it moved by more than t, abs(X_prev[idxs] - X[idxs]) > t. X_prev only
-takes the entries which changed, so smaller moves add up until they exceed t.
+The active_set_equality_mode metadata picks when an entry changed. With
+strict, the default, it is any change as above. With l1_norm_threshold and
+the active_set_equality_threshold metadata t, it moved by more than t,
+abs(X_prev[idxs] - X[idxs]) > t, and with relative_threshold it moved by
+more than t relative to its previous value,
+abs(X_prev[idxs] - X[idxs]) > t * abs(X_prev[idxs]). X_prev only takes the
+entries which changed, so smaller moves add up until they exceed t.
 
 The copy is a masked write, so it only visits the entries active stores.
 After it X_prev holds X, which its PREVIOUS_VALUE metadata records, so
@@ -117,9 +121,18 @@ from ..passes import Pass, GlamPassContext
 from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysisPass
 from ..utils import clone, create_like, define_extent, nested_statements
 
-# The metadata key of the amount by which an entry of a loop-dependent
-# argument must move to be active, 0 by default.
+# The metadata key of how an entry of a loop-dependent argument is compared
+# with its previous value, strict by default.
+ACTIVE_SET_EQUALITY_MODE = "active_set_equality_mode"
+# The metadata key of the amount by which an entry must move to be active,
+# which the threshold modes take.
 ACTIVE_SET_EQUALITY_THRESHOLD = "active_set_equality_threshold"
+
+STRICT = "strict"
+L1_NORM_THRESHOLD = "l1_norm_threshold"
+RELATIVE_THRESHOLD = "relative_threshold"
+ACTIVE_SET_EQUALITY_MODES = (STRICT, L1_NORM_THRESHOLD, RELATIVE_THRESHOLD)
+
 
 @dataclass
 class LoopDependentArg:
@@ -199,7 +212,8 @@ class ActiveSetPass(Pass[Function]):
         self.reusable = context.get_result(ReusableCopiesAnalysisPass)
         self.fixpoint = context.get_result(IdentifyMonotonicSemiringEinsumExpr)
         self.formats = context.formats
-        self.threshold = context.metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD, 0)
+        self.mode = context.metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
+        self.threshold = context.metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -396,6 +410,20 @@ class ActiveSetPass(Pass[Function]):
             statements.append(Allocation(arg.active, tuple(extents)))
         return statements
 
+    def _changed(self, prev: Access, current: Access) -> Expression:
+        """Whether current changed from prev under the equality mode. The
+        relative threshold multiplies rather than divides, so a prev of 0
+        needs no division by it."""
+        if self.mode == STRICT:
+            return _call(ffuncs.ne, prev, current)
+        moved = _call(ffuncs.abs, _call(ffuncs.sub, prev, current))
+        threshold = Literal(self.threshold)
+        if self.mode == L1_NORM_THRESHOLD:
+            return _call(ffuncs.gt, moved, threshold)
+        return _call(
+            ffuncs.gt, moved, _call(ffuncs.mul, threshold, _call(ffuncs.abs, prev))
+        )
+
     def _write_active_set(
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> tuple[Einsum, Einsum]:
@@ -405,11 +433,7 @@ class ActiveSetPass(Pass[Function]):
         idxs = arg.access.idxs
         overwrite = Literal(ffuncs.overwrite)
         val1 = Literal(marked.val1)
-        if self.threshold == 0:
-            changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
-        else:
-            moved = _call(ffuncs.abs, _call(ffuncs.sub, Access(arg.prev, idxs), arg.access))
-            changed = _call(ffuncs.gt, moved, Literal(self.threshold))
+        changed = self._changed(Access(arg.prev, idxs), arg.access)
         if marked.fixpoint_fold:
             mask: Expression = _call(ffuncs.where, changed, arg.access, val1)
             is_active: Expression = _call(ffuncs.ne, Access(arg.active, idxs), val1)

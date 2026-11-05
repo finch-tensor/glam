@@ -43,7 +43,10 @@ from .passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
 )
 from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from .passes.core_optimize.active_set import (
+    ACTIVE_SET_EQUALITY_MODE,
+    ACTIVE_SET_EQUALITY_MODES,
     ACTIVE_SET_EQUALITY_THRESHOLD,
+    STRICT,
     ActiveSetPass,
 )
 from .passes.core_optimize.copy_propagation import CopyPropagation
@@ -130,6 +133,7 @@ def parse_optimizations(optimize: str) -> frozenset[str]:
 METADATA_KEYS = (
     DELTA_STEPPING_DELTA,
     FORMAT_SWAP_DENSITY,
+    ACTIVE_SET_EQUALITY_MODE,
     ACTIVE_SET_EQUALITY_THRESHOLD,
     PUSH_PULL_TRANSPOSES,
 )
@@ -160,15 +164,26 @@ def check_metadata(metadata: dict[str, Any]) -> None:
         raise ValueError(
             f"{FORMAT_SWAP_DENSITY} must be a number in (0, 1], got {density!r}"
         )
+    mode = metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
+    if mode not in ACTIVE_SET_EQUALITY_MODES:
+        raise ValueError(
+            f"{ACTIVE_SET_EQUALITY_MODE} must be one of"
+            f" {', '.join(ACTIVE_SET_EQUALITY_MODES)}, got {mode!r}"
+        )
     threshold = metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
-    if threshold is not None and (
+    if mode == STRICT and threshold is not None:
+        raise ValueError(
+            f"{ACTIVE_SET_EQUALITY_THRESHOLD} is only taken by the threshold"
+            f" modes, got {threshold!r} with {STRICT}"
+        )
+    if mode != STRICT and (
         isinstance(threshold, bool)
         or not isinstance(threshold, Real)
         or not threshold >= 0
     ):
         raise ValueError(
-            f"{ACTIVE_SET_EQUALITY_THRESHOLD} must be a non-negative number,"
-            f" got {threshold!r}"
+            f"{ACTIVE_SET_EQUALITY_THRESHOLD} must be a non-negative number"
+            f" with {mode}, got {threshold!r}"
         )
     names = metadata.get(PUSH_PULL_TRANSPOSES)
     if names is not None and (
@@ -320,9 +335,13 @@ class GlamExecutor:
             format_swap_density: the fraction of the entries of a tensor
                 which are not fill above which format swapping keeps it dense,
                 0.01 by default.
-            active_set_equality_threshold: the amount by which an entry
-                must move for active-set to treat it as changed, 0 by
-                default, so any change counts.
+            active_set_equality_mode: when active-set treats an entry as
+                changed. strict, the default, counts any change,
+                l1_norm_threshold a move by more than the threshold, and
+                relative_threshold a move by more than the threshold times
+                the absolute previous value.
+            active_set_equality_threshold: the threshold of the threshold
+                modes, a non-negative number they require.
             push_pull_transposes: the arguments whose transposes the caller
                 provides, which push-pull then only reads through a
                 transpose. Their transposes are never computed, so each call
