@@ -124,7 +124,7 @@ def _is_distinct_access(operand: Expression) -> bool:
 
 def merge_op(statement: Einsum, formats: Mapping[Alias, TensorFType]) -> Any:
     """How the costs of the tensors which read an index combine: min when g
-    merges every operand by intersection, max when by union, and
+    merges every operand by intersection, add when by union, and
     None when neither, or an operand which reads several indices is not an
     access of distinct indices. Union is checked first, as every boolean
     operand counts as an intersection operand of or."""
@@ -133,7 +133,7 @@ def merge_op(statement: Einsum, formats: Mapping[Alias, TensorFType]) -> Any:
     if not all(_is_distinct_access(operand) for operand in operands):
         return None
     if all(is_union_operand(g, operand, formats) for operand in operands):
-        return ffuncs.max
+        return ffuncs.add
     if all(is_intersection_operand(g, operand, formats) for operand in operands):
         return ffuncs.min
     return None
@@ -234,7 +234,7 @@ class PushPullInfo:
         return self.orders.get(id(statement))
 
     def get_merge(self, statement: Einsum) -> Any:
-        """min if statement merges its operands by intersection, and max if
+        """min if statement merges its operands by intersection, and add if
         by union."""
         return self.merges.get(id(statement))
 

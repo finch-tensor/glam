@@ -118,7 +118,7 @@ def test_identity_fills_are_a_union():
         if isinstance(body, Einsum) and body.tns.name in ("Y", "#Y#0")
     ]
     assert info.get_orders(statement) == ((Access(G, (i, j)),), ((j, i), (i, j)))
-    assert info.get_merge(statement) is ffuncs.max
+    assert info.get_merge(statement) is ffuncs.add
 
 
 def test_invariant_matrices_run_in_every_order():

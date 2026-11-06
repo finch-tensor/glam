@@ -242,13 +242,13 @@ def test_dense_filters_cost_their_extent():
     )
 
 
-def _max(a, b):
-    return Call(Literal(ffuncs.max), (a, b))
+def _add(a, b):
+    return Call(Literal(ffuncs.add), (a, b))
 
 
-def test_union_costs_every_level_by_its_most_costly_tensor():
+def test_union_costs_every_level_by_the_sum_of_its_tensors():
     # The fills, 0.0, are the identity of +, so each level visits the union
-    # of the entries of its tensors.
+    # of the entries of its tensors, at most the extent of the index.
     function, _ = _rewritten(_matrix_program("Y[j] += B[i] + G[i, j]"))
     bodies = _loop(function).bodies
     (g_t,) = _transposes(bodies)
@@ -258,13 +258,17 @@ def test_union_costs_every_level_by_its_most_costly_tensor():
         Literal(ffuncs.mul),
         (
             _at_least_one(_sizes(g_t, Literal(0))),
-            _at_least_one(_max(_sizes(B, Literal(0)), counts[g_t, 1])),
+            _at_least_one(
+                _min(_add(_sizes(B, Literal(0)), counts[g_t, 1]), _sizes(B, Literal(0)))
+            ),
         ),
     )
     assert push.arg == Call(
         Literal(ffuncs.mul),
         (
-            _at_least_one(_max(_sizes(B, Literal(0)), _sizes(G, Literal(0)))),
+            _at_least_one(
+                _min(_add(_sizes(B, Literal(0)), _sizes(G, Literal(0))), _sizes(B, Literal(0)))
+            ),
             _at_least_one(counts[G, 1]),
         ),
     )

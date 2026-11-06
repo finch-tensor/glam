@@ -19,8 +19,9 @@ order in that order. This pass then
 
 The cost of a loop order is the product of the costs of its levels. A level
 costs the least of the costs of the levels of the tensors which read its
-index when g intersects, the most when g unions, and at least 1. With each tensor in the orientation the order reads
-it, its level of the index costs
+index when g intersects, the sum of them, at most the extent of the index,
+when g unions, and at least 1. With each tensor in the orientation the order
+reads it, its level of the index costs
 
     1. the extent of the level when it is dense, or
     2. the positions the level stores, over the positions the level above it
@@ -313,8 +314,9 @@ class InsertPushPullTraversal(Pass[Function]):
         self, order: tuple[Index, ...], statements: list[Node]
     ) -> Expression:
         """The product of the costs of the levels of order, each the least of
-        the costs of its tensors when the statement intersects and the most
-        when it unions, e.g. for the BFS frontier update in the order (i, j)
+        the costs of its tensors when the statement intersects and their sum,
+        at most the extent of the index, when it unions, e.g. for the BFS
+        frontier update in the order (i, j)
 
             max(min(frontier_stored[], size(G, 0)), 1)
                 * max(min(G_stored[], size(visited, 0)), 1)
@@ -331,6 +333,9 @@ class InsertPushPullTraversal(Pass[Function]):
             ]
             costs = [self._level_cost(read, idx, statements) for read in reads]
             merged = _fold(self.merge, costs)
+            if self.merge is ffuncs.add and len(reads) > 1:
+                extent = _call(size, reads[0].tns, Literal(reads[0].idxs.index(idx)))
+                merged = _call(ffuncs.min, merged, extent)
             cost_per_level.append(_call(ffuncs.max, merged, Literal(1)))
         return _fold(ffuncs.mul, cost_per_level)
 
