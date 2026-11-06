@@ -1,7 +1,7 @@
 """Choose the loop order of a reduction in a loop at runtime.
 
 A statement A[out] f= g(operands...) in a loop, where g merges its operands
-by intersection, may read
+by intersection or by union, may read
 
     1. a loop invariant tensor and loop dependent vectors, as BFS does,
     2. several loop invariant tensors and vectors, or
@@ -19,7 +19,7 @@ order in that order. This pass then
 
 The cost of a loop order is the product of the costs of its levels. A level
 costs the least of the costs of the levels of the tensors which read its
-index, and at least 1. With each tensor in the orientation the order reads
+index when g intersects, the most when g unions, and at least 1. With each tensor in the orientation the order reads
 it, its level of the index costs
 
     1. the extent of the level when it is dense, or
@@ -233,6 +233,7 @@ class InsertPushPullTraversal(Pass[Function]):
         free, orders = self.push_pull.get_orders(statement)
         orders = reduced_innermost_first(statement, orders)
         self.statement = statement
+        self.merge = self.push_pull.get_merge(statement)
         self.transposes: dict[tuple[Alias, tuple[int, ...]], Alias] = {}
         self.stored: dict[tuple[Alias, int], Access] = {}
         for order in orders:
@@ -311,8 +312,9 @@ class InsertPushPullTraversal(Pass[Function]):
     def _order_cost(
         self, order: tuple[Index, ...], statements: list[Node]
     ) -> Expression:
-        """The product of the costs of the levels of order, e.g. for the BFS
-        frontier update in the order (i, j)
+        """The product of the costs of the levels of order, each the least of
+        the costs of its tensors when the statement intersects and the most
+        when it unions, e.g. for the BFS frontier update in the order (i, j)
 
             max(min(frontier_stored[], size(G, 0)), 1)
                 * max(min(G_stored[], size(visited, 0)), 1)
@@ -328,8 +330,8 @@ class InsertPushPullTraversal(Pass[Function]):
                 if idx in access.idxs
             ]
             costs = [self._level_cost(read, idx, statements) for read in reads]
-            least = _fold(ffuncs.min, costs)
-            cost_per_level.append(_call(ffuncs.max, least, Literal(1)))
+            merged = _fold(self.merge, costs)
+            cost_per_level.append(_call(ffuncs.max, merged, Literal(1)))
         return _fold(ffuncs.mul, cost_per_level)
 
     def _level_cost(

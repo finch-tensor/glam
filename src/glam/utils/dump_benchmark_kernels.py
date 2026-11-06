@@ -35,9 +35,6 @@ SSSP_COMBINATIONS = (
     (ACTIVE_SET,),
     (DELTA_STEP,),
     (DELTA_STEP, ACTIVE_SET),
-    (ACTIVE_SET, PUSH_PULL),
-    (DELTA_STEP, PUSH_PULL),
-    (DELTA_STEP, ACTIVE_SET, PUSH_PULL),
 )
 
 # The optimization combinations of each algorithm in GlamBenchmarks'

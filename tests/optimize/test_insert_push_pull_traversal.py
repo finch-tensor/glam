@@ -70,7 +70,7 @@ fnz_count: Scalar(0)
 """
 
 i, j, k = Index("i"), Index("j"), Index("k")
-G, H, T = Alias("G"), Alias("H"), Alias("T")
+B, G, H, T = Alias("B"), Alias("G"), Alias("H"), Alias("T")
 frontier, visited = Alias("frontier"), Alias("visited")
 unvisited = Alias("unvisited")
 VECTOR = "Tensor(Dense(Element(0.0)))"
@@ -240,6 +240,60 @@ def test_dense_filters_cost_their_extent():
     assert push.arg.args[0] == _at_least_one(
         _min(_sizes(frontier, Literal(0)), _sizes(G, Literal(0)))
     )
+
+
+def _max(a, b):
+    return Call(Literal(ffuncs.max), (a, b))
+
+
+def test_union_costs_every_level_by_its_most_costly_tensor():
+    # The fills, 0.0, are the identity of +, so each level visits the union
+    # of the entries of its tensors.
+    function, _ = _rewritten(_matrix_program("Y[j] += B[i] + G[i, j]"))
+    bodies = _loop(function).bodies
+    (g_t,) = _transposes(bodies)
+    counts = _counts(bodies)
+    pull, push = _defining(bodies, "#push_pull_cost")
+    assert pull.arg == Call(
+        Literal(ffuncs.mul),
+        (
+            _at_least_one(_sizes(g_t, Literal(0))),
+            _at_least_one(_max(_sizes(B, Literal(0)), counts[g_t, 1])),
+        ),
+    )
+    assert push.arg == Call(
+        Literal(ffuncs.mul),
+        (
+            _at_least_one(_max(_sizes(B, Literal(0)), _sizes(G, Literal(0)))),
+            _at_least_one(counts[G, 1]),
+        ),
+    )
+
+
+@pytest.mark.parametrize("use_interpreter", (True, False))
+def test_executor_matches_numpy_for_unions(use_interpreter):
+    rng = np.random.default_rng(2)
+    n = 12
+    g = sp.random(n, n, density=0.3, random_state=rng).toarray()
+    executor = GlamExecutor(
+        _matrix_program("Y[j] += B[i] + G[i, j]"),
+        optimize="all",
+        use_interpreter=use_interpreter,
+    )
+    result = executor(
+        {
+            "G": [_csr(g)],
+            "H": [_csr(g)],
+            "L": [finch.asarray(g)],
+            "X": [finch.asarray(np.zeros(n))],
+            "n": [scalar(3)],
+        }
+    )
+
+    b = np.zeros(n)
+    for _ in range(3):
+        b = b.sum() + g.sum(axis=0) + 1.0
+    np.testing.assert_allclose(finch.to_numpy(result), b)
 
 
 @pytest.mark.parametrize("level", ["SparseList", "Dense"])

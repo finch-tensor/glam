@@ -1,130 +1,130 @@
 function pagerank(G, damping, tolerance, max_iter)
-    #init_arg#33725[] overwrite= size(G, 0)
-    rank = Tensor(#init_arg#33725[])
-    degree[i] add= G[i, j]
-    #degree#33721[i] overwrite= truediv(max(degree[i], 1), damping[])
-    degree[i] overwrite= #degree#33721[i]
+    #init_arg#20701[] overwrite= size(G, 0)
+    rank = Tensor(#init_arg#20701[])
+    degree = outdegree(G)
+    #degree#20698[i] overwrite= truediv(max(degree[i], 1), damping[])
+    degree[i] overwrite= #degree#20698[i]
     teleport[] overwrite= truediv(sub(1.0, damping[]), size(G, 0))
     rank[i] overwrite= 1.0
-    #rank#33722[i] overwrite= truediv(rank[i], size(G, 0))
-    rank[i] overwrite= #rank#33722[i]
+    #rank#20699[i] overwrite= truediv(rank[i], size(G, 0))
+    rank[i] overwrite= #rank#20699[i]
     rank_diff[] overwrite= 1.0
     iter[] overwrite= 0
-    #condition#33731[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
-    while #condition#33731[]
-        weight[i] overwrite= truediv(#rank#33722[i], #degree#33721[i])
-        #weight_prev#33732[i] overwrite= weight[i]
-        #init_arg#33740[] overwrite= size(weight, 0)
-        #active#33733 = Tensor(#init_arg#33740[])
+    #condition#20707[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+    while #condition#20707[]
+        weight[i] overwrite= truediv(#rank#20699[i], #degree#20698[i])
+        #weight_prev#20708[i] overwrite= weight[i]
+        #init_arg#20716[] overwrite= size(weight, 0)
+        #active#20709 = Tensor(#init_arg#20716[])
         new_rank[j] add= mul(G[i, j], weight[i])
-        #new_rank_last#33734[j] overwrite= new_rank[j]
-        #new_rank#33723[i] overwrite= add(new_rank[i], teleport[])
-        new_rank[i] overwrite= #new_rank#33723[i]
-        rank_diff[] add= abs(sub(#rank#33722[i], #new_rank#33723[i]))
-        rank[i] overwrite= #new_rank#33723[i]
+        #new_rank_last#20710[j] overwrite= new_rank[j]
+        #new_rank#20700[i] overwrite= add(new_rank[i], teleport[])
+        new_rank[i] overwrite= #new_rank#20700[i]
+        rank_diff[] add= abs(sub(#rank#20699[i], #new_rank#20700[i]))
+        rank[i] overwrite= #new_rank#20700[i]
         iter[] add= 1
-        #condition#33731[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
-        #init_arg#33739[] overwrite= size(new_rank, 0)
-        #active_result#33738 = Tensor(#init_arg#33739[])
-        #G_nonfill#33737[i, j] overwrite= ne(G[i, j], 0)
-        #init_arg#33742[] overwrite= size(#active_result#33738, 0)
-        ##active_result#33738_alt#33741 = Tensor(#init_arg#33742[])
-        ##active_result#33738_in_dense#33743[] overwrite= True
-        #init_arg#33750[] overwrite= size(#active#33733, 0)
-        ##active#33733_alt#33749 = Tensor(#init_arg#33750[])
-        ##active#33733_in_dense#33751[] overwrite= True
-        while #condition#33731[]
-            weight[i] overwrite= truediv(#new_rank#33723[i], #degree#33721[i])
-            #active#33733[i] overwrite= gt(abs(sub(#weight_prev#33732[i], weight[i])), mul(0.0001, abs(#weight_prev#33732[i])))
-            #weight_prev#33732[i] overwrite= where(#active#33733[i], weight[i], #weight_prev#33732[i])
-            #active_result#33738[j] logical_or= logical_and(#active#33733[i], #G_nonfill#33737[i, j])
-            #new_rank_new#33735[j] add= mul(where(#active_result#33738[j], 1, 0), G[i, j], weight[i])
-            #new_rank_merged#33736[j] overwrite= where(#active_result#33738[j], #new_rank_new#33735[j], #new_rank_last#33734[j])
-            #new_rank_last#33734[j] overwrite= #new_rank_merged#33736[j]
-            #new_rank#33723[i] overwrite= add(#new_rank_merged#33736[i], teleport[])
-            rank_diff[] add= abs(sub(rank[i], #new_rank#33723[i]))
-            rank[i] overwrite= #new_rank#33723[i]
+        #condition#20707[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+        #init_arg#20715[] overwrite= size(new_rank, 0)
+        #active_result#20714 = Tensor(#init_arg#20715[])
+        #G_nonfill#20713[i, j] overwrite= ne(G[i, j], 0)
+        #init_arg#20718[] overwrite= size(#active_result#20714, 0)
+        ##active_result#20714_alt#20717 = Tensor(#init_arg#20718[])
+        ##active_result#20714_in_dense#20719[] overwrite= True
+        #init_arg#20726[] overwrite= size(#active#20709, 0)
+        ##active#20709_alt#20725 = Tensor(#init_arg#20726[])
+        ##active#20709_in_dense#20727[] overwrite= True
+        while #condition#20707[]
+            weight[i] overwrite= truediv(#new_rank#20700[i], #degree#20698[i])
+            #active#20709[i] overwrite= gt(abs(sub(#weight_prev#20708[i], weight[i])), mul(0.0001, abs(#weight_prev#20708[i])))
+            #weight_prev#20708[i] overwrite= where(#active#20709[i], weight[i], #weight_prev#20708[i])
+            #active_result#20714[j] logical_or= logical_and(#active#20709[i], #G_nonfill#20713[i, j])
+            #new_rank_new#20711[j] add= mul(where(#active_result#20714[j], 1, 0), G[i, j], weight[i])
+            #new_rank_merged#20712[j] overwrite= where(#active_result#20714[j], #new_rank_new#20711[j], #new_rank_last#20710[j])
+            #new_rank_last#20710[j] overwrite= #new_rank_merged#20712[j]
+            #new_rank#20700[i] overwrite= add(#new_rank_merged#20712[i], teleport[])
+            rank_diff[] add= abs(sub(rank[i], #new_rank#20700[i]))
+            rank[i] overwrite= #new_rank#20700[i]
             iter[] add= 1
-            #condition#33731[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
-            while #condition#33731[]
-                weight[i] overwrite= truediv(#new_rank#33723[i], degree[i])
-                if ##active#33733_in_dense#33751[]
-                    #active#33733[i] overwrite= gt(abs(sub(#weight_prev#33732[i], weight[i])), mul(0.0001, abs(#weight_prev#33732[i])))
-                    ##active#33733_nnz#33754[] add= ne(#active#33733[i0], False)
-                    ##active#33733_use_dense#33752[] overwrite= gt(##active#33733_nnz#33754[], mul(0.1, size(#active#33733, 0)))
-                    ##active#33733_to_sparse#33753[] overwrite= logical_not(##active#33733_use_dense#33752[])
-                    if ##active#33733_to_sparse#33753[]
-                        ##active#33733_alt#33749[i0] overwrite= #active#33733[i0]
+            #condition#20707[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+            while #condition#20707[]
+                weight[i] overwrite= truediv(#new_rank#20700[i], degree[i])
+                if ##active#20709_in_dense#20727[]
+                    #active#20709[i] overwrite= gt(abs(sub(#weight_prev#20708[i], weight[i])), mul(0.0001, abs(#weight_prev#20708[i])))
+                    ##active#20709_nnz#20730[] add= ne(#active#20709[i0], False)
+                    ##active#20709_use_dense#20728[] overwrite= gt(##active#20709_nnz#20730[], mul(0.1, size(#active#20709, 0)))
+                    ##active#20709_to_sparse#20729[] overwrite= logical_not(##active#20709_use_dense#20728[])
+                    if ##active#20709_to_sparse#20729[]
+                        ##active#20709_alt#20725[i0] overwrite= #active#20709[i0]
                     end
                 else
-                    ##active#33733_alt#33749[i] overwrite= gt(abs(sub(#weight_prev#33732[i], weight[i])), mul(0.0001, abs(#weight_prev#33732[i])))
-                    ##active#33733_stored#33755 = stored(##active#33733_alt#33749, 0)
-                    ##active#33733_use_dense#33752[] overwrite= gt(##active#33733_stored#33755[], mul(0.1, size(##active#33733_alt#33749, 0)))
-                    if ##active#33733_use_dense#33752[]
-                        #active#33733[i0] overwrite= ##active#33733_alt#33749[i0]
+                    ##active#20709_alt#20725[i] overwrite= gt(abs(sub(#weight_prev#20708[i], weight[i])), mul(0.0001, abs(#weight_prev#20708[i])))
+                    ##active#20709_stored#20731 = stored(##active#20709_alt#20725, 0)
+                    ##active#20709_use_dense#20728[] overwrite= gt(##active#20709_stored#20731[], mul(0.1, size(##active#20709_alt#20725, 0)))
+                    if ##active#20709_use_dense#20728[]
+                        #active#20709[i0] overwrite= ##active#20709_alt#20725[i0]
                     end
                 end
-                ##active#33733_in_dense#33751[] overwrite= ##active#33733_use_dense#33752[]
-                if ##active#33733_use_dense#33752[]
-                    #weight_prev#33732[i] overwrite= where(#active#33733[i], weight[i], #weight_prev#33732[i])
-                    if ##active_result#33738_in_dense#33743[]
-                        #active_result#33738[j] logical_or= logical_and(#active#33733[i], #G_nonfill#33737[i, j])
-                        ##active_result#33738_nnz#33746[] add= ne(#active_result#33738[i0], False)
-                        ##active_result#33738_use_dense#33744[] overwrite= gt(##active_result#33738_nnz#33746[], mul(0.1, size(#active_result#33738, 0)))
-                        ##active_result#33738_to_sparse#33745[] overwrite= logical_not(##active_result#33738_use_dense#33744[])
-                        if ##active_result#33738_to_sparse#33745[]
-                            ##active_result#33738_alt#33741[i0] overwrite= #active_result#33738[i0]
+                ##active#20709_in_dense#20727[] overwrite= ##active#20709_use_dense#20728[]
+                if ##active#20709_use_dense#20728[]
+                    #weight_prev#20708[i] overwrite= where(#active#20709[i], weight[i], #weight_prev#20708[i])
+                    if ##active_result#20714_in_dense#20719[]
+                        #active_result#20714[j] logical_or= logical_and(#active#20709[i], #G_nonfill#20713[i, j])
+                        ##active_result#20714_nnz#20722[] add= ne(#active_result#20714[i0], False)
+                        ##active_result#20714_use_dense#20720[] overwrite= gt(##active_result#20714_nnz#20722[], mul(0.1, size(#active_result#20714, 0)))
+                        ##active_result#20714_to_sparse#20721[] overwrite= logical_not(##active_result#20714_use_dense#20720[])
+                        if ##active_result#20714_to_sparse#20721[]
+                            ##active_result#20714_alt#20717[i0] overwrite= #active_result#20714[i0]
                         end
                     else
-                        ##active_result#33738_alt#33741[j] logical_or= logical_and(#active#33733[i], #G_nonfill#33737[i, j])
-                        ##active_result#33738_stored#33747 = stored(##active_result#33738_alt#33741, 0)
-                        ##active_result#33738_use_dense#33744[] overwrite= gt(##active_result#33738_stored#33747[], mul(0.1, size(##active_result#33738_alt#33741, 0)))
-                        if ##active_result#33738_use_dense#33744[]
-                            #active_result#33738[i0] overwrite= ##active_result#33738_alt#33741[i0]
+                        ##active_result#20714_alt#20717[j] logical_or= logical_and(#active#20709[i], #G_nonfill#20713[i, j])
+                        ##active_result#20714_stored#20723 = stored(##active_result#20714_alt#20717, 0)
+                        ##active_result#20714_use_dense#20720[] overwrite= gt(##active_result#20714_stored#20723[], mul(0.1, size(##active_result#20714_alt#20717, 0)))
+                        if ##active_result#20714_use_dense#20720[]
+                            #active_result#20714[i0] overwrite= ##active_result#20714_alt#20717[i0]
                         end
                     end
                 else
-                    #weight_prev#33732[i] overwrite= where(##active#33733_alt#33749[i], weight[i], #weight_prev#33732[i])
-                    if ##active_result#33738_in_dense#33743[]
-                        #active_result#33738[j] logical_or= logical_and(##active#33733_alt#33749[i], #G_nonfill#33737[i, j])
-                        ##active_result#33738_nnz#33746[] add= ne(#active_result#33738[i0], False)
-                        ##active_result#33738_use_dense#33744[] overwrite= gt(##active_result#33738_nnz#33746[], mul(0.1, size(#active_result#33738, 0)))
-                        ##active_result#33738_to_sparse#33745[] overwrite= logical_not(##active_result#33738_use_dense#33744[])
-                        if ##active_result#33738_to_sparse#33745[]
-                            ##active_result#33738_alt#33741[i0] overwrite= #active_result#33738[i0]
+                    #weight_prev#20708[i] overwrite= where(##active#20709_alt#20725[i], weight[i], #weight_prev#20708[i])
+                    if ##active_result#20714_in_dense#20719[]
+                        #active_result#20714[j] logical_or= logical_and(##active#20709_alt#20725[i], #G_nonfill#20713[i, j])
+                        ##active_result#20714_nnz#20722[] add= ne(#active_result#20714[i0], False)
+                        ##active_result#20714_use_dense#20720[] overwrite= gt(##active_result#20714_nnz#20722[], mul(0.1, size(#active_result#20714, 0)))
+                        ##active_result#20714_to_sparse#20721[] overwrite= logical_not(##active_result#20714_use_dense#20720[])
+                        if ##active_result#20714_to_sparse#20721[]
+                            ##active_result#20714_alt#20717[i0] overwrite= #active_result#20714[i0]
                         end
                     else
-                        ##active_result#33738_alt#33741[j] logical_or= logical_and(##active#33733_alt#33749[i], #G_nonfill#33737[i, j])
-                        ##active_result#33738_stored#33747 = stored(##active_result#33738_alt#33741, 0)
-                        ##active_result#33738_use_dense#33744[] overwrite= gt(##active_result#33738_stored#33747[], mul(0.1, size(##active_result#33738_alt#33741, 0)))
-                        if ##active_result#33738_use_dense#33744[]
-                            #active_result#33738[i0] overwrite= ##active_result#33738_alt#33741[i0]
+                        ##active_result#20714_alt#20717[j] logical_or= logical_and(##active#20709_alt#20725[i], #G_nonfill#20713[i, j])
+                        ##active_result#20714_stored#20723 = stored(##active_result#20714_alt#20717, 0)
+                        ##active_result#20714_use_dense#20720[] overwrite= gt(##active_result#20714_stored#20723[], mul(0.1, size(##active_result#20714_alt#20717, 0)))
+                        if ##active_result#20714_use_dense#20720[]
+                            #active_result#20714[i0] overwrite= ##active_result#20714_alt#20717[i0]
                         end
                     end
                 end
-                ##active_result#33738_in_dense#33743[] overwrite= ##active_result#33738_use_dense#33744[]
-                if ##active_result#33738_use_dense#33744[]
-                    #new_rank_new#33735[j] add= mul(where(#active_result#33738[j], 1, 0), G[i, j], weight[i])
-                    #new_rank_merged#33736[j] overwrite= where(#active_result#33738[j], #new_rank_new#33735[j], #new_rank_last#33734[j])
+                ##active_result#20714_in_dense#20719[] overwrite= ##active_result#20714_use_dense#20720[]
+                if ##active_result#20714_use_dense#20720[]
+                    #new_rank_new#20711[j] add= mul(where(#active_result#20714[j], 1, 0), G[i, j], weight[i])
+                    #new_rank_merged#20712[j] overwrite= where(#active_result#20714[j], #new_rank_new#20711[j], #new_rank_last#20710[j])
                 else
-                    #new_rank_new#33735[j] add= mul(where(##active_result#33738_alt#33741[j], 1, 0), G[i, j], weight[i])
-                    #new_rank_merged#33736[j] overwrite= where(##active_result#33738_alt#33741[j], #new_rank_new#33735[j], #new_rank_last#33734[j])
+                    #new_rank_new#20711[j] add= mul(where(##active_result#20714_alt#20717[j], 1, 0), G[i, j], weight[i])
+                    #new_rank_merged#20712[j] overwrite= where(##active_result#20714_alt#20717[j], #new_rank_new#20711[j], #new_rank_last#20710[j])
                 end
-                #new_rank_last#33734[j] overwrite= #new_rank_merged#33736[j]
-                #new_rank#33723[i] overwrite= add(#new_rank_merged#33736[i], teleport[])
-                rank_diff[] add= abs(sub(rank[i], #new_rank#33723[i]))
-                rank[i] overwrite= #new_rank#33723[i]
+                #new_rank_last#20710[j] overwrite= #new_rank_merged#20712[j]
+                #new_rank#20700[i] overwrite= add(#new_rank_merged#20712[i], teleport[])
+                rank_diff[] add= abs(sub(rank[i], #new_rank#20700[i]))
+                rank[i] overwrite= #new_rank#20700[i]
                 iter[] add= 1
-                #condition#33731[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+                #condition#20707[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
             end
             break
         end
-        ##active_result#33738_in_alt#33748[] overwrite= logical_not(##active_result#33738_in_dense#33743[])
-        if ##active_result#33738_in_alt#33748[]
+        ##active_result#20714_in_alt#20724[] overwrite= logical_not(##active_result#20714_in_dense#20719[])
+        if ##active_result#20714_in_alt#20724[]
 
         end
-        ##active#33733_in_alt#33756[] overwrite= logical_not(##active#33733_in_dense#33751[])
-        if ##active#33733_in_alt#33756[]
+        ##active#20709_in_alt#20732[] overwrite= logical_not(##active#20709_in_dense#20727[])
+        if ##active#20709_in_alt#20732[]
 
         end
         break
@@ -133,36 +133,36 @@ function pagerank(G, damping, tolerance, max_iter)
 
 end
 
-##active#33733_alt#33749: Tensor(SparseByteMap(Element(false)))
-##active#33733_in_alt#33756: Scalar(false)
-##active#33733_in_dense#33751: Scalar(false)
-##active#33733_nnz#33754: Scalar(0)
-##active#33733_stored#33755: Scalar(0.0)
-##active#33733_to_sparse#33753: Scalar(false)
-##active#33733_use_dense#33752: Scalar(false)
-##active_result#33738_alt#33741: Tensor(SparseByteMap(Element(false)))
-##active_result#33738_in_alt#33748: Scalar(false)
-##active_result#33738_in_dense#33743: Scalar(false)
-##active_result#33738_nnz#33746: Scalar(0)
-##active_result#33738_stored#33747: Scalar(0.0)
-##active_result#33738_to_sparse#33745: Scalar(false)
-##active_result#33738_use_dense#33744: Scalar(false)
-#G_nonfill#33737: Tensor(Dense(SparseList(Element(false))))
-#active#33733: Tensor(Dense(Element(false)))
-#active_result#33738: Tensor(Dense(Element(false)))
-#condition#33731: Scalar(false)
-#degree#33721: Tensor(Dense(Element(0.0)))
-#init_arg#33725: Scalar(0)
-#init_arg#33739: Scalar(0)
-#init_arg#33740: Scalar(0)
-#init_arg#33742: Scalar(0)
-#init_arg#33750: Scalar(0)
-#new_rank#33723: Tensor(Dense(Element(0.0)))
-#new_rank_last#33734: Tensor(Dense(Element(0.0)))
-#new_rank_merged#33736: Tensor(Dense(Element(0.0)))
-#new_rank_new#33735: Tensor(Dense(Element(0.0)))
-#rank#33722: Tensor(Dense(Element(0.0)))
-#weight_prev#33732: Tensor(Dense(Element(0.0)))
+##active#20709_alt#20725: Tensor(SparseByteMap(Element(false)))
+##active#20709_in_alt#20732: Scalar(false)
+##active#20709_in_dense#20727: Scalar(false)
+##active#20709_nnz#20730: Scalar(0)
+##active#20709_stored#20731: Scalar(0.0)
+##active#20709_to_sparse#20729: Scalar(false)
+##active#20709_use_dense#20728: Scalar(false)
+##active_result#20714_alt#20717: Tensor(SparseByteMap(Element(false)))
+##active_result#20714_in_alt#20724: Scalar(false)
+##active_result#20714_in_dense#20719: Scalar(false)
+##active_result#20714_nnz#20722: Scalar(0)
+##active_result#20714_stored#20723: Scalar(0.0)
+##active_result#20714_to_sparse#20721: Scalar(false)
+##active_result#20714_use_dense#20720: Scalar(false)
+#G_nonfill#20713: Tensor(Dense(SparseList(Element(false))))
+#active#20709: Tensor(Dense(Element(false)))
+#active_result#20714: Tensor(Dense(Element(false)))
+#condition#20707: Scalar(false)
+#degree#20698: Tensor(Dense(Element(0.0)))
+#init_arg#20701: Scalar(0)
+#init_arg#20715: Scalar(0)
+#init_arg#20716: Scalar(0)
+#init_arg#20718: Scalar(0)
+#init_arg#20726: Scalar(0)
+#new_rank#20700: Tensor(Dense(Element(0.0)))
+#new_rank_last#20710: Tensor(Dense(Element(0.0)))
+#new_rank_merged#20712: Tensor(Dense(Element(0.0)))
+#new_rank_new#20711: Tensor(Dense(Element(0.0)))
+#rank#20699: Tensor(Dense(Element(0.0)))
+#weight_prev#20708: Tensor(Dense(Element(0.0)))
 G: Tensor(Dense(SparseList(Element(false))))
 damping: Scalar(0.0)
 degree: Tensor(Dense(Element(0.0)))

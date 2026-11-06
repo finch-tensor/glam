@@ -1,4 +1,5 @@
 import pytest
+from finch.algebra import ffuncs
 
 from glam.algorithms.bfs import bfs_prgm
 from glam.executor import NORMALIZATION_PIPELINE
@@ -98,6 +99,28 @@ def test_bfs_frontier_update_runs_in_either_order():
     assert orders == ((Access(G, (i, j)),), ((j, i), (i, j)))
 
 
+def test_bfs_frontier_update_is_an_intersection():
+    function, info = _analyzed(bfs_prgm)
+    (merge,) = [
+        info.get_merge(body)
+        for body in _loop(function).bodies
+        if info.get_orders(body) is not None
+    ]
+    assert merge is ffuncs.min
+
+
+def test_identity_fills_are_a_union():
+    # The fills, 0.0, are the identity of +, so + is a union.
+    function, info = _analyzed(_in_loop("Y[j] += B[i] + G[i, j]"))
+    (statement,) = [
+        body
+        for body in _statements(function)
+        if isinstance(body, Einsum) and body.tns.name in ("Y", "#Y#0")
+    ]
+    assert info.get_orders(statement) == ((Access(G, (i, j)),), ((j, i), (i, j)))
+    assert info.get_merge(statement) is ffuncs.max
+
+
 def test_invariant_matrices_run_in_every_order():
     # Case 2: G and H may each be read in either orientation.
     (orders,) = _orders(_in_loop("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
@@ -131,8 +154,9 @@ def test_invariant_matrices_beside_a_loop_dependent_one_stay_free():
         ("Y[i] += B[i] * L[i, j]", {}),
         # Only vectors are loop invariant.
         ("Y[i] += B[i] * X[i]", {}),
-        # The fills, 0.0, don't annihilate +, so + is not an intersection.
-        ("Y[j] += B[i] + G[i, j]", {}),
+        # G's fill, Inf, annihilates + and B's, 0.0, is its identity, so +
+        # is neither an intersection nor a union.
+        ("Y[j] += B[i] + G[i, j]", {"G": "Tensor(Dense(SparseList(Element(Inf))))"}),
         # The loop dependent L fixes i before j, the only order G may take.
         ("Y[i] += G[i, j] * L[i, j] * B[j]", {}),
     ],

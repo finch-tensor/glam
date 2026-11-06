@@ -2,9 +2,10 @@
 orders each may run in.
 
 A statement A[out] f= g(operands...) in a loop is a candidate when g merges
-its operands by intersection, each operand which reads several indices is an
-access of distinct indices, and it reads a loop invariant tensor of several
-dimensions.
+its operands by intersection, as each fill annihilates g, or by union, as
+each fill is the identity of g, each operand which reads several indices is
+an access of distinct indices, and it reads a loop invariant tensor of
+several dimensions.
 
 A tensor of several dimensions is fixed when it is only visited in storage
 order: it is loop dependent, is the tensor the statement writes, or is not
@@ -23,7 +24,14 @@ from itertools import permutations
 from typing import Any
 
 import numpy as np
-from finch.algebra import TensorFType, ffuncs, is_annihilator, is_dynamic, np_dtype
+from finch.algebra import (
+    TensorFType,
+    ffuncs,
+    is_annihilator,
+    is_dynamic,
+    is_identity,
+    np_dtype,
+)
 
 from ...ir.core_nodes import (
     Access,
@@ -93,24 +101,42 @@ def is_intersection_operand(
     return fill is not None and is_annihilator(g.ftype, fill)
 
 
+def is_union_operand(
+    g: Any, operand: Expression, formats: Mapping[Alias, TensorFType]
+) -> bool:
+    """Whether operand holds the identity of g where the tensors it reads
+    hold their fill, so g merges it by union."""
+    fill = operand_fill(operand, formats)
+    return fill is not None and is_identity(g.ftype, fill)
+
+
 def _is_tensor(operand: Expression) -> bool:
     """Whether operand reads a tensor of several dimensions."""
     return isinstance(operand, Access) and len(operand.idxs) > 1
 
 
-def _has_valid_operands(
-    statement: Einsum, formats: Mapping[Alias, TensorFType]
-) -> bool:
-    """Whether g merges each operand by intersection, and each operand which
-    reads several indices is an access of distinct indices."""
+def _is_distinct_access(operand: Expression) -> bool:
+    """Whether operand reads at most one index, or is an access of distinct
+    indices."""
+    idxs = expression_idxs(operand)
+    return len(idxs) <= 1 or (_is_tensor(operand) and len(set(idxs)) == len(idxs))
+
+
+def merge_op(statement: Einsum, formats: Mapping[Alias, TensorFType]) -> Any:
+    """How the costs of the tensors which read an index combine: min when g
+    merges every operand by intersection, max when by union, and
+    None when neither, or an operand which reads several indices is not an
+    access of distinct indices. Union is checked first, as every boolean
+    operand counts as an intersection operand of or."""
     g = statement.arg.op.val
-    for operand in flatten_operands(statement.arg):
-        idxs = expression_idxs(operand)
-        if not is_intersection_operand(g, operand, formats):
-            return False
-        if len(idxs) > 1 and not (_is_tensor(operand) and len(set(idxs)) == len(idxs)):
-            return False
-    return True
+    operands = flatten_operands(statement.arg)
+    if not all(_is_distinct_access(operand) for operand in operands):
+        return None
+    if all(is_union_operand(g, operand, formats) for operand in operands):
+        return ffuncs.max
+    if all(is_intersection_operand(g, operand, formats) for operand in operands):
+        return ffuncs.min
+    return None
 
 
 def _tensors(
@@ -159,18 +185,21 @@ def push_pull_orders(
     loop_dependence: LoopDependenceInfo,
     formats: Mapping[Alias, TensorFType],
     candidates: Set[str] | None = None,
-) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]] | None:
-    """The tensors statement reads in any orientation and the loop orders it
-    may run in, written indices first, or None if it is not a candidate.
-    Only tensors named by candidates are read through a transpose, unless it
-    is None."""
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], Any] | None:
+    """The tensors statement reads in any orientation, the loop orders it
+    may run in, written indices first, and how the costs of the tensors
+    which read an index combine, or None if it is not a candidate. Only
+    tensors named by candidates are read through a transpose, unless it is
+    None."""
     if (
         not isinstance(statement, Einsum)
         or statement.op.val is ffuncs.overwrite
         or not isinstance(statement.arg, Call)
         or loop_dependence.loop_info.get_loop_for_stmt(statement) is None
-        or not _has_valid_operands(statement, formats)
     ):
+        return None
+    merge = merge_op(statement, formats)
+    if merge is None:
         return None
     nodes = tuple(
         dict.fromkeys((*statement.idxs, *expression_idxs(statement.arg)))
@@ -186,14 +215,16 @@ def push_pull_orders(
     orders = valid_orders(nodes, fixed)
     if not 1 < len(orders) <= MAX_VARIANTS:
         return None
-    return free, orders
+    return free, orders, merge
 
 
 @dataclass
 class PushPullInfo:
-    """The free tensors and loop orders of each candidate."""
+    """The free tensors and loop orders of each candidate, and how the costs
+    of the tensors which read an index combine."""
 
     orders: dict[int, tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]]
+    merges: dict[int, Any]
 
     def get_orders(
         self, statement: Einsum
@@ -201,6 +232,11 @@ class PushPullInfo:
         """The free tensors and loop orders of statement, if it is a
         candidate."""
         return self.orders.get(id(statement))
+
+    def get_merge(self, statement: Einsum) -> Any:
+        """min if statement merges its operands by intersection, and max if
+        by union."""
+        return self.merges.get(id(statement))
 
 
 class PushPullAnalysisPass(Pass[Function]):
@@ -211,12 +247,15 @@ class PushPullAnalysisPass(Pass[Function]):
         names = context.metadata.get(PUSH_PULL_TRANSPOSES)
         candidates = None if names is None else frozenset(names)
         orders = {}
+        merges = {}
         for block in context.cfg.blocks.values():
             for statement in block.statements:
                 found = push_pull_orders(
                     statement, loop_dependence, context.formats, candidates
                 )
                 if found is not None:
-                    orders[id(statement)] = found
-        context.set_result(self, PushPullInfo(orders))
+                    free, statement_orders, merge = found
+                    orders[id(statement)] = (free, statement_orders)
+                    merges[id(statement)] = merge
+        context.set_result(self, PushPullInfo(orders, merges))
         return program
