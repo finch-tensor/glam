@@ -22,6 +22,7 @@ from .passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
 from .passes.core_analyze.monotone_swap_analysis import MonotoneSwapAnalysisPass
+from .passes.core_analyze.identify_full_overwrites import IdentifyFullOverwritesPass
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -107,6 +108,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DeadCodeEliminationPass(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
+    IdentifyFullOverwritesPass(),
     LivenessAnalysisPass(),
     VerifyCustomConstructors(),
 )

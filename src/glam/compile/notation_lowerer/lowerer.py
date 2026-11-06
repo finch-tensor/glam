@@ -33,6 +33,7 @@ from ...ir.core_nodes import (
 from ...ir.formats import byte_map_levels, fiber_ftype, level_names, with_fill
 from ...ir.operators import argmin, index_of
 from ...passes.cfg_builder import CoreCFGBuilder
+from ...passes.core_analyze.identify_full_overwrites import FULL_OVERWRITE, is_dense
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
 from ...passes.utils import (
@@ -423,6 +424,15 @@ class NotationLowerer:
         # into its tensor in storage order.
         temp = self.staged_temps.get(id(statement))
         if statement.is_inplace or written is not None:
+            prepare = self._thaw(alias, op)
+        elif (
+            statement.get_metadata(FULL_OVERWRITE, False)
+            and temp is None
+            and is_dense(self.ftypes[alias])
+            and not _sets_fill(statement, self.ftypes[alias])
+        ):
+            # The loops write every entry of the dense tensor, so setting
+            # it to its fill first would only be an extra pass over it.
             prepare = self._thaw(alias, op)
         elif init is not None:
             prepare = self._declare(
