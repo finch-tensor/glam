@@ -432,7 +432,11 @@ class NotationLowerer:
             and not _sets_fill(statement, self.ftypes[alias])
         ):
             # The loops write every entry of the dense tensor, so setting
-            # it to its fill first would only be an extra pass over it.
+            # it to its fill first would only be an extra pass over it. They
+            # overwrite rather than init_write, since Finch skips an
+            # init_write of the fill, which leaves the stale value of an
+            # undeclared tensor in place.
+            op = ntn.Literal(ffuncs.overwrite)
             prepare = self._thaw(alias, op)
         elif init is not None:
             prepare = self._declare(
