@@ -10,6 +10,9 @@ its kernel takes and returns.
                              of X
     I = diagonal(n)          n is a scalar, and I is
                              Dense(SparseList(Element(false))) of Bool
+    d = outdegree(G)         G is a matrix, Dense over its rows, whose rows
+                             are Dense, SparseList or SparseByteMap, and d is
+                             Dense(Element(0.0)) of Float64
 """
 
 from __future__ import annotations
@@ -18,9 +21,10 @@ from collections.abc import Mapping
 
 import numpy as np
 from finch.algebra import TensorFType
+from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import Alias, CustomConstructor, Function
-from ...ir.formats import fiber_ftype
+from ...ir.formats import fiber_ftype, level_names
 from ..passes import GlamPassContext, Pass
 from ..utils import is_permutation, transpose_perm
 
@@ -33,6 +37,12 @@ HAS_TRANSPOSE_FORMAT = fiber_ftype((), np.False_)
 
 # The format of the diagonal glam_diagonal returns.
 DIAGONAL_FORMAT = fiber_ftype(("Dense", "SparseList"), np.False_)
+
+# The format of the row lengths glam_outdegree returns.
+OUTDEGREE_FORMAT = fiber_ftype(("Dense",), np.float64(0.0))
+
+# The row levels glam_outdegree reads the lengths of.
+OUTDEGREE_ROW_LEVELS = ("Dense", "SparseList", "SparseByteMap")
 
 
 def verify_custom_constructor(
@@ -47,6 +57,9 @@ def verify_custom_constructor(
     if name == "stored":
         _verify_stored(call, formats)
         return
+    if name == "outdegree":
+        _verify_outdegree(call, formats)
+        return
     (source,) = call.args
     out = formats[call.tns]
     if formats[source].ndim != 0:
@@ -57,6 +70,25 @@ def verify_custom_constructor(
         raise ValueError(
             f"{call.tns.name} must be {DIAGONAL_FORMAT} to hold a diagonal,"
             f" but is {out}"
+        )
+
+
+def _verify_outdegree(
+    call: CustomConstructor, formats: Mapping[Alias, TensorFType]
+) -> None:
+    (source,) = call.args
+    fmt = formats.get(source)
+    levels = level_names(fmt) if isinstance(fmt, FiberTensorFType) else ()
+    if len(levels) != 2 or levels[0] != "Dense" or levels[1] not in OUTDEGREE_ROW_LEVELS:
+        raise ValueError(
+            f"outdegree takes a matrix Dense over its rows, with rows one of"
+            f" {', '.join(OUTDEGREE_ROW_LEVELS)}, but {source.name} is {fmt}"
+        )
+    out = formats[call.tns]
+    if out != OUTDEGREE_FORMAT:
+        raise ValueError(
+            f"{call.tns.name} must be {OUTDEGREE_FORMAT} to hold the out-degrees"
+            f" of {source.name}, but is {out}"
         )
 
 

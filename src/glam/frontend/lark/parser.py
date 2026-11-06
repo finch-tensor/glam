@@ -59,7 +59,7 @@ attribute_getters = {
 # Custom constructors bind a whole tensor built from the tensor or scalar
 # expression passed to them, which a custom kernel computes outside of Finch
 # kernels. VerifyCustomConstructors checks the argument each one takes.
-custom_constructors = frozenset({"transpose", "stored", "diagonal"})
+custom_constructors = frozenset({"transpose", "stored", "diagonal", "outdegree"})
 
 lark_parser = Lark(
     """

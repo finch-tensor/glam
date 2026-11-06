@@ -32,6 +32,7 @@ JULIA_CUSTOM_KERNELS = {
     "has_transpose": "glam_has_transpose",
     "stored": "glam_dimension_size",
     "diagonal": "glam_diagonal",
+    "outdegree": "glam_outdegree",
 }
 
 

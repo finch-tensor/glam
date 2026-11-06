@@ -249,6 +249,31 @@ def test_executor_runs_diagonal(use_interpreter):
         assert np.array_equal(_from_julia(result), np.eye(n, dtype=bool))
 
 
+OUTDEGREE = """
+    function f(G)
+        d = outdegree(G)
+        return d
+    end
+
+    G: Tensor(Dense(SparseList(Element(false))))
+    d: Tensor(Dense(Element(0.0)))
+    """
+
+
+def test_executor_runs_outdegree(use_interpreter):
+    # Row 1 stores nothing, so its out-degree is 0.
+    dense = np.array(
+        [[False, True, True, False], [False] * 4, [True] * 4, [False, False, True, False]]
+    )
+    mat = sp.csr_matrix(dense)
+    mat.indices = mat.indices.astype(np.int64)
+    mat.indptr = mat.indptr.astype(np.int64)
+    executor = GlamExecutor(OUTDEGREE, use_interpreter=use_interpreter)
+
+    result = executor({"G": [finch.FiberTensor.from_scipy_csr(mat)]})
+    assert finch.to_numpy(result).tolist() == [2.0, 0.0, 4.0, 1.0]
+
+
 MASKED_ARGMIN = """
     function argmin(G, D)
         I = diagonal(size(G, 0))
@@ -661,6 +686,10 @@ def test_executor_counts_dimension_sizes_outside_of_kernels(use_interpreter):
         # diagonal writes a Dense(SparseList) matrix of Bool with fill false.
         ("I = diagonal(size(G, 0))", "I: Tensor(Dense(SparseList(Element(0.0))))"),
         ("I = diagonal(size(G, 0))", "I: Tensor(Dense(Dense(Element(false))))"),
+        # outdegree takes a matrix, not a scalar.
+        ("d = outdegree(size(G, 0))", "d: Tensor(Dense(Element(0.0)))"),
+        # outdegree writes a Dense vector of Float64 with fill 0.0.
+        ("d = outdegree(G)", "d: Tensor(Dense(Element(0)))"),
     ],
 )
 def test_executor_rejects_custom_constructors_of_other_formats(call, formats):

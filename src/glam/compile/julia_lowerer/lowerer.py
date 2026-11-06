@@ -60,7 +60,7 @@ RESERVED_NAMES = frozenset(
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
         "finch_size", "glam_transpose", "glam_has_transpose",
         "glam_dimension_size", "glam_child_positions",
-        "glam_diagonal", "glam_pool", "glam_acquire", "glam_args",
+        "glam_diagonal", "glam_outdegree", "glam_row_lengths!", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
         "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
     }
