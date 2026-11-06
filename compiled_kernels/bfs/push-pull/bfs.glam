@@ -1,367 +1,351 @@
 function bfs(G, source)
-    #init_arg#2038[] overwrite= size(G, 0)
-    frontier = Tensor(#init_arg#2038[])
+    #init_arg#1952[] overwrite= size(G, 0)
+    frontier = Tensor(#init_arg#1952[])
     frontier[source[]] = True
-    #init_arg#2039[] overwrite= size(G, 0)
-    level = Tensor(#init_arg#2039[])
-    #init_arg#2040[] overwrite= size(G, 0)
-    unvisited = Tensor(#init_arg#2040[])
+    #init_arg#1953[] overwrite= size(G, 0)
+    level = Tensor(#init_arg#1953[])
+    #init_arg#1954[] overwrite= size(G, 0)
+    visited = Tensor(#init_arg#1954[])
     level_idx[] overwrite= 1
     nonempty[] logical_or= frontier[i]
-    #init_arg#2041[] overwrite= size(frontier, 0)
-    #frontier#2037 = Tensor(#init_arg#2041[])
-    #init_arg#2044[] overwrite= size(frontier, 0)
-    #frontier_alt#2043 = Tensor(#init_arg#2044[])
-    #frontier_in_dense#2045[] overwrite= False
-    #init_arg#2051[] overwrite= size(unvisited, 0)
-    #unvisited_alt#2050 = Tensor(#init_arg#2051[])
-    #unvisited_in_dense#2052[] overwrite= True
-    #init_arg#2063[] overwrite= size(#frontier#2037, 0)
-    ##frontier#2037_alt#2062 = Tensor(#init_arg#2063[])
-    ##frontier#2037_in_dense#2064[] overwrite= False
+    #init_arg#1955[] overwrite= size(frontier, 0)
+    #frontier#1951 = Tensor(#init_arg#1955[])
+    #init_arg#1958[] overwrite= size(frontier, 0)
+    #frontier_alt#1957 = Tensor(#init_arg#1958[])
+    #frontier_in_dense#1959[] overwrite= False
+    #init_arg#1965[] overwrite= size(visited, 0)
+    #visited_alt#1964 = Tensor(#init_arg#1965[])
+    #visited_in_dense#1966[] overwrite= False
+    #init_arg#1972[] overwrite= size(#frontier#1951, 0)
+    ##frontier#1951_alt#1971 = Tensor(#init_arg#1972[])
+    ##frontier#1951_in_dense#1973[] overwrite= False
     while nonempty[]
         level[i] or_= mul(frontier[i], level_idx[])
-        unvisited[i] overwrite= eq(level[i], 0)
-        #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), unvisited[j])
-        frontier[j] overwrite= #frontier#2037[j]
+        visited[i] logical_or= frontier[i]
+        #frontier#1951[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), logical_not(visited[j]))
+        frontier[j] overwrite= #frontier#1951[j]
         level_idx[] add= 1
-        nonempty[] logical_or= #frontier#2037[i]
-        #G_T#2081 = transpose(G, 1, 0)
-        #G_stored#2083 = stored(G, 1)
-        ##G_T#2081_stored#2082 = stored(#G_T#2081, 1)
-        ##G_T#2087_stored#2088 = stored(#G_T#2081, 1)
-        ##G_T#2093_stored#2095 = stored(#G_T#2081, 1)
-        ##G_T#2100_stored#2102 = stored(#G_T#2081, 1)
-        ##G_T#2107_stored#2109 = stored(#G_T#2081, 1)
-        ##G_T#2114_stored#2116 = stored(#G_T#2081, 1)
-        ##G_T#2121_stored#2124 = stored(#G_T#2081, 1)
-        ##G_T#2129_stored#2132 = stored(#G_T#2081, 1)
+        nonempty[] logical_or= #frontier#1951[i]
+        #G_T#1990 = transpose(G, 1, 0)
+        #G_stored#1992 = stored(G, 1)
+        ##G_T#1990_stored#1991 = stored(#G_T#1990, 1)
+        ##G_T#1996_stored#1997 = stored(#G_T#1990, 1)
+        ##G_T#2002_stored#2004 = stored(#G_T#1990, 1)
+        ##G_T#2009_stored#2011 = stored(#G_T#1990, 1)
+        ##G_T#2016_stored#2018 = stored(#G_T#1990, 1)
+        ##G_T#2023_stored#2025 = stored(#G_T#1990, 1)
+        ##G_T#2030_stored#2033 = stored(#G_T#1990, 1)
+        ##G_T#2038_stored#2041 = stored(#G_T#1990, 1)
         while nonempty[]
-            if #frontier_in_dense#2045[]
-                level[i] or_= mul(#frontier_alt#2043[i], level_idx[])
-                if #unvisited_in_dense#2052[]
-                    unvisited[i] overwrite= eq(level[i], 0)
-                    #unvisited_nnz#2055[] add= ne(unvisited[i0], False)
-                    #unvisited_use_dense#2053[] overwrite= gt(#unvisited_nnz#2055[], mul(0.1, size(unvisited, 0)))
-                    #unvisited_to_sparse#2054[] overwrite= logical_not(#unvisited_use_dense#2053[])
-                    if #unvisited_to_sparse#2054[]
-                        #unvisited_alt#2050[i0] overwrite= unvisited[i0]
-                    end
+            if #frontier_in_dense#1959[]
+                level[i] or_= mul(#frontier_alt#1957[i], level_idx[])
+                if #visited_in_dense#1966[]
+                    #visited_alt#1964[i] logical_or= #frontier_alt#1957[i]
+                    #visited_use_dense#1967[] overwrite= True
                 else
-                    #unvisited_alt#2050[i] overwrite= eq(level[i], 0)
-                    #unvisited_stored#2056 = stored(#unvisited_alt#2050, 0)
-                    #unvisited_use_dense#2053[] overwrite= gt(#unvisited_stored#2056[], mul(0.1, size(#unvisited_alt#2050, 0)))
-                    if #unvisited_use_dense#2053[]
-                        unvisited[i0] overwrite= #unvisited_alt#2050[i0]
+                    visited[i] logical_or= #frontier_alt#1957[i]
+                    #visited_stored#1968 = stored(visited, 0)
+                    #visited_use_dense#1967[] overwrite= gt(#visited_stored#1968[], mul(0.1, size(visited, 0)))
+                    if #visited_use_dense#1967[]
+                        #visited_alt#1964[i0] overwrite= visited[i0]
                     end
                 end
-                #unvisited_in_dense#2052[] overwrite= #unvisited_use_dense#2053[]
-                if #unvisited_use_dense#2053[]
-                    if ##frontier#2037_in_dense#2064[]
-                        #push_pull_cost#2084[] overwrite= mul(max(min(size(#G_T#2081, 0), size(unvisited, 0)), 1), max(min(size(#frontier_alt#2043, 0), ##G_T#2081_stored#2082[]), 1))
-                        #push_pull_cost#2085[] overwrite= mul(max(min(size(#frontier_alt#2043, 0), size(G, 0)), 1), max(min(#G_stored#2083[], size(unvisited, 0)), 1))
-                        #push_pull_condition#2086[] overwrite= le(#push_pull_cost#2084[], #push_pull_cost#2085[])
-                        if #push_pull_condition#2086[]
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], #G_T#2081[j, i]), unvisited[j])
+                #visited_in_dense#1966[] overwrite= #visited_use_dense#1967[]
+                if #visited_use_dense#1967[]
+                    if ##frontier#1951_in_dense#1973[]
+                        #push_pull_cost#1993[] overwrite= mul(max(min(size(#G_T#1990, 0), size(#visited_alt#1964, 0)), 1), max(min(size(#frontier_alt#1957, 0), ##G_T#1990_stored#1991[]), 1))
+                        #push_pull_cost#1994[] overwrite= mul(max(min(size(#frontier_alt#1957, 0), size(G, 0)), 1), max(min(#G_stored#1992[], size(#visited_alt#1964, 0)), 1))
+                        #push_pull_condition#1995[] overwrite= le(#push_pull_cost#1993[], #push_pull_cost#1994[])
+                        if #push_pull_condition#1995[]
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], #G_T#1990[j, i]), logical_not(#visited_alt#1964[j]))
                         else
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), unvisited[j])
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], G[i, j]), logical_not(#visited_alt#1964[j]))
                         end
-                        ##frontier#2037_nnz#2067[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2065[] overwrite= gt(##frontier#2037_nnz#2067[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
-                        ##frontier#2037_to_sparse#2066[] overwrite= logical_not(##frontier#2037_use_dense#2065[])
-                        if ##frontier#2037_to_sparse#2066[]
-                            #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
+                        ##frontier#1951_nnz#1976[] add= ne(##frontier#1951_alt#1971[i0], False)
+                        ##frontier#1951_use_dense#1974[] overwrite= gt(##frontier#1951_nnz#1976[], mul(0.1, size(##frontier#1951_alt#1971, 0)))
+                        ##frontier#1951_to_sparse#1975[] overwrite= logical_not(##frontier#1951_use_dense#1974[])
+                        if ##frontier#1951_to_sparse#1975[]
+                            #frontier#1951[i0] overwrite= ##frontier#1951_alt#1971[i0]
                         end
                     else
-                        #push_pull_cost#2090[] overwrite= mul(max(min(size(#G_T#2081, 0), size(unvisited, 0)), 1), max(min(size(#frontier_alt#2043, 0), ##G_T#2087_stored#2088[]), 1))
-                        #push_pull_cost#2091[] overwrite= mul(max(min(size(#frontier_alt#2043, 0), size(G, 0)), 1), max(min(#G_stored#2083[], size(unvisited, 0)), 1))
-                        #push_pull_condition#2092[] overwrite= le(#push_pull_cost#2090[], #push_pull_cost#2091[])
-                        if #push_pull_condition#2092[]
-                            #frontier#2037[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], #G_T#2081[j, i]), unvisited[j])
+                        #push_pull_cost#1999[] overwrite= mul(max(min(size(#G_T#1990, 0), size(#visited_alt#1964, 0)), 1), max(min(size(#frontier_alt#1957, 0), ##G_T#1996_stored#1997[]), 1))
+                        #push_pull_cost#2000[] overwrite= mul(max(min(size(#frontier_alt#1957, 0), size(G, 0)), 1), max(min(#G_stored#1992[], size(#visited_alt#1964, 0)), 1))
+                        #push_pull_condition#2001[] overwrite= le(#push_pull_cost#1999[], #push_pull_cost#2000[])
+                        if #push_pull_condition#2001[]
+                            #frontier#1951[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], #G_T#1990[j, i]), logical_not(#visited_alt#1964[j]))
                         else
-                            #frontier#2037[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), unvisited[j])
+                            #frontier#1951[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], G[i, j]), logical_not(#visited_alt#1964[j]))
                         end
-                        ##frontier#2037_stored#2068 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2065[] overwrite= gt(##frontier#2037_stored#2068[], mul(0.1, size(#frontier#2037, 0)))
-                        if ##frontier#2037_use_dense#2065[]
-                            ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
+                        ##frontier#1951_stored#1977 = stored(#frontier#1951, 0)
+                        ##frontier#1951_use_dense#1974[] overwrite= gt(##frontier#1951_stored#1977[], mul(0.1, size(#frontier#1951, 0)))
+                        if ##frontier#1951_use_dense#1974[]
+                            ##frontier#1951_alt#1971[i0] overwrite= #frontier#1951[i0]
                         end
                     end
-                    ##frontier#2037_in_dense#2064[] overwrite= ##frontier#2037_use_dense#2065[]
+                    ##frontier#1951_in_dense#1973[] overwrite= ##frontier#1951_use_dense#1974[]
                 else
-                    if ##frontier#2037_in_dense#2064[]
-                        ##unvisited_alt#2050_stored#2094 = stored(#unvisited_alt#2050, 0)
-                        #push_pull_cost#2097[] overwrite= mul(max(min(size(#G_T#2081, 0), ##unvisited_alt#2050_stored#2094[]), 1), max(min(size(#frontier_alt#2043, 0), ##G_T#2093_stored#2095[]), 1))
-                        #push_pull_cost#2098[] overwrite= mul(max(min(size(#frontier_alt#2043, 0), size(G, 0)), 1), max(min(#G_stored#2083[], ##unvisited_alt#2050_stored#2094[]), 1))
-                        #push_pull_condition#2099[] overwrite= le(#push_pull_cost#2097[], #push_pull_cost#2098[])
-                        if #push_pull_condition#2099[]
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], #G_T#2081[j, i]), #unvisited_alt#2050[j])
+                    if ##frontier#1951_in_dense#1973[]
+                        #visited_stored#2003 = stored(visited, 0)
+                        #push_pull_cost#2006[] overwrite= mul(max(min(size(#G_T#1990, 0), #visited_stored#2003[]), 1), max(min(size(#frontier_alt#1957, 0), ##G_T#2002_stored#2004[]), 1))
+                        #push_pull_cost#2007[] overwrite= mul(max(min(size(#frontier_alt#1957, 0), size(G, 0)), 1), max(min(#G_stored#1992[], #visited_stored#2003[]), 1))
+                        #push_pull_condition#2008[] overwrite= le(#push_pull_cost#2006[], #push_pull_cost#2007[])
+                        if #push_pull_condition#2008[]
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], #G_T#1990[j, i]), logical_not(visited[j]))
                         else
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), #unvisited_alt#2050[j])
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], G[i, j]), logical_not(visited[j]))
                         end
-                        ##frontier#2037_nnz#2071[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2069[] overwrite= gt(##frontier#2037_nnz#2071[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
-                        ##frontier#2037_to_sparse#2070[] overwrite= logical_not(##frontier#2037_use_dense#2069[])
-                        if ##frontier#2037_to_sparse#2070[]
-                            #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
+                        ##frontier#1951_nnz#1980[] add= ne(##frontier#1951_alt#1971[i0], False)
+                        ##frontier#1951_use_dense#1978[] overwrite= gt(##frontier#1951_nnz#1980[], mul(0.1, size(##frontier#1951_alt#1971, 0)))
+                        ##frontier#1951_to_sparse#1979[] overwrite= logical_not(##frontier#1951_use_dense#1978[])
+                        if ##frontier#1951_to_sparse#1979[]
+                            #frontier#1951[i0] overwrite= ##frontier#1951_alt#1971[i0]
                         end
                     else
-                        ##unvisited_alt#2050_stored#2101 = stored(#unvisited_alt#2050, 0)
-                        #push_pull_cost#2104[] overwrite= mul(max(min(size(#G_T#2081, 0), ##unvisited_alt#2050_stored#2101[]), 1), max(min(size(#frontier_alt#2043, 0), ##G_T#2100_stored#2102[]), 1))
-                        #push_pull_cost#2105[] overwrite= mul(max(min(size(#frontier_alt#2043, 0), size(G, 0)), 1), max(min(#G_stored#2083[], ##unvisited_alt#2050_stored#2101[]), 1))
-                        #push_pull_condition#2106[] overwrite= le(#push_pull_cost#2104[], #push_pull_cost#2105[])
-                        if #push_pull_condition#2106[]
-                            #frontier#2037[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], #G_T#2081[j, i]), #unvisited_alt#2050[j])
+                        #visited_stored#2010 = stored(visited, 0)
+                        #push_pull_cost#2013[] overwrite= mul(max(min(size(#G_T#1990, 0), #visited_stored#2010[]), 1), max(min(size(#frontier_alt#1957, 0), ##G_T#2009_stored#2011[]), 1))
+                        #push_pull_cost#2014[] overwrite= mul(max(min(size(#frontier_alt#1957, 0), size(G, 0)), 1), max(min(#G_stored#1992[], #visited_stored#2010[]), 1))
+                        #push_pull_condition#2015[] overwrite= le(#push_pull_cost#2013[], #push_pull_cost#2014[])
+                        if #push_pull_condition#2015[]
+                            #frontier#1951[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], #G_T#1990[j, i]), logical_not(visited[j]))
                         else
-                            #frontier#2037[j] logical_or= logical_and(logical_and(#frontier_alt#2043[i], G[i, j]), #unvisited_alt#2050[j])
+                            #frontier#1951[j] logical_or= logical_and(logical_and(#frontier_alt#1957[i], G[i, j]), logical_not(visited[j]))
                         end
-                        ##frontier#2037_stored#2072 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2069[] overwrite= gt(##frontier#2037_stored#2072[], mul(0.1, size(#frontier#2037, 0)))
-                        if ##frontier#2037_use_dense#2069[]
-                            ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
+                        ##frontier#1951_stored#1981 = stored(#frontier#1951, 0)
+                        ##frontier#1951_use_dense#1978[] overwrite= gt(##frontier#1951_stored#1981[], mul(0.1, size(#frontier#1951, 0)))
+                        if ##frontier#1951_use_dense#1978[]
+                            ##frontier#1951_alt#1971[i0] overwrite= #frontier#1951[i0]
                         end
                     end
-                    ##frontier#2037_in_dense#2064[] overwrite= ##frontier#2037_use_dense#2069[]
+                    ##frontier#1951_in_dense#1973[] overwrite= ##frontier#1951_use_dense#1978[]
                 end
             else
                 level[i] or_= mul(frontier[i], level_idx[])
-                if #unvisited_in_dense#2052[]
-                    unvisited[i] overwrite= eq(level[i], 0)
-                    #unvisited_nnz#2059[] add= ne(unvisited[i0], False)
-                    #unvisited_use_dense#2057[] overwrite= gt(#unvisited_nnz#2059[], mul(0.1, size(unvisited, 0)))
-                    #unvisited_to_sparse#2058[] overwrite= logical_not(#unvisited_use_dense#2057[])
-                    if #unvisited_to_sparse#2058[]
-                        #unvisited_alt#2050[i0] overwrite= unvisited[i0]
-                    end
+                if #visited_in_dense#1966[]
+                    #visited_alt#1964[i] logical_or= frontier[i]
+                    #visited_use_dense#1969[] overwrite= True
                 else
-                    #unvisited_alt#2050[i] overwrite= eq(level[i], 0)
-                    #unvisited_stored#2060 = stored(#unvisited_alt#2050, 0)
-                    #unvisited_use_dense#2057[] overwrite= gt(#unvisited_stored#2060[], mul(0.1, size(#unvisited_alt#2050, 0)))
-                    if #unvisited_use_dense#2057[]
-                        unvisited[i0] overwrite= #unvisited_alt#2050[i0]
+                    visited[i] logical_or= frontier[i]
+                    #visited_stored#1970 = stored(visited, 0)
+                    #visited_use_dense#1969[] overwrite= gt(#visited_stored#1970[], mul(0.1, size(visited, 0)))
+                    if #visited_use_dense#1969[]
+                        #visited_alt#1964[i0] overwrite= visited[i0]
                     end
                 end
-                #unvisited_in_dense#2052[] overwrite= #unvisited_use_dense#2057[]
-                if #unvisited_use_dense#2057[]
-                    if ##frontier#2037_in_dense#2064[]
-                        #frontier_stored#2108 = stored(frontier, 0)
-                        #push_pull_cost#2111[] overwrite= mul(max(min(size(#G_T#2081, 0), size(unvisited, 0)), 1), max(min(#frontier_stored#2108[], ##G_T#2107_stored#2109[]), 1))
-                        #push_pull_cost#2112[] overwrite= mul(max(min(#frontier_stored#2108[], size(G, 0)), 1), max(min(#G_stored#2083[], size(unvisited, 0)), 1))
-                        #push_pull_condition#2113[] overwrite= le(#push_pull_cost#2111[], #push_pull_cost#2112[])
-                        if #push_pull_condition#2113[]
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(frontier[i], #G_T#2081[j, i]), unvisited[j])
+                #visited_in_dense#1966[] overwrite= #visited_use_dense#1969[]
+                if #visited_use_dense#1969[]
+                    if ##frontier#1951_in_dense#1973[]
+                        #frontier_stored#2017 = stored(frontier, 0)
+                        #push_pull_cost#2020[] overwrite= mul(max(min(size(#G_T#1990, 0), size(#visited_alt#1964, 0)), 1), max(min(#frontier_stored#2017[], ##G_T#2016_stored#2018[]), 1))
+                        #push_pull_cost#2021[] overwrite= mul(max(min(#frontier_stored#2017[], size(G, 0)), 1), max(min(#G_stored#1992[], size(#visited_alt#1964, 0)), 1))
+                        #push_pull_condition#2022[] overwrite= le(#push_pull_cost#2020[], #push_pull_cost#2021[])
+                        if #push_pull_condition#2022[]
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(frontier[i], #G_T#1990[j, i]), logical_not(#visited_alt#1964[j]))
                         else
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), unvisited[j])
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), logical_not(#visited_alt#1964[j]))
                         end
-                        ##frontier#2037_nnz#2075[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2073[] overwrite= gt(##frontier#2037_nnz#2075[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
-                        ##frontier#2037_to_sparse#2074[] overwrite= logical_not(##frontier#2037_use_dense#2073[])
-                        if ##frontier#2037_to_sparse#2074[]
-                            #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
+                        ##frontier#1951_nnz#1984[] add= ne(##frontier#1951_alt#1971[i0], False)
+                        ##frontier#1951_use_dense#1982[] overwrite= gt(##frontier#1951_nnz#1984[], mul(0.1, size(##frontier#1951_alt#1971, 0)))
+                        ##frontier#1951_to_sparse#1983[] overwrite= logical_not(##frontier#1951_use_dense#1982[])
+                        if ##frontier#1951_to_sparse#1983[]
+                            #frontier#1951[i0] overwrite= ##frontier#1951_alt#1971[i0]
                         end
                     else
-                        #frontier_stored#2115 = stored(frontier, 0)
-                        #push_pull_cost#2118[] overwrite= mul(max(min(size(#G_T#2081, 0), size(unvisited, 0)), 1), max(min(#frontier_stored#2115[], ##G_T#2114_stored#2116[]), 1))
-                        #push_pull_cost#2119[] overwrite= mul(max(min(#frontier_stored#2115[], size(G, 0)), 1), max(min(#G_stored#2083[], size(unvisited, 0)), 1))
-                        #push_pull_condition#2120[] overwrite= le(#push_pull_cost#2118[], #push_pull_cost#2119[])
-                        if #push_pull_condition#2120[]
-                            #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], #G_T#2081[j, i]), unvisited[j])
+                        #frontier_stored#2024 = stored(frontier, 0)
+                        #push_pull_cost#2027[] overwrite= mul(max(min(size(#G_T#1990, 0), size(#visited_alt#1964, 0)), 1), max(min(#frontier_stored#2024[], ##G_T#2023_stored#2025[]), 1))
+                        #push_pull_cost#2028[] overwrite= mul(max(min(#frontier_stored#2024[], size(G, 0)), 1), max(min(#G_stored#1992[], size(#visited_alt#1964, 0)), 1))
+                        #push_pull_condition#2029[] overwrite= le(#push_pull_cost#2027[], #push_pull_cost#2028[])
+                        if #push_pull_condition#2029[]
+                            #frontier#1951[j] logical_or= logical_and(logical_and(frontier[i], #G_T#1990[j, i]), logical_not(#visited_alt#1964[j]))
                         else
-                            #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), unvisited[j])
+                            #frontier#1951[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), logical_not(#visited_alt#1964[j]))
                         end
-                        ##frontier#2037_stored#2076 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2073[] overwrite= gt(##frontier#2037_stored#2076[], mul(0.1, size(#frontier#2037, 0)))
-                        if ##frontier#2037_use_dense#2073[]
-                            ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
+                        ##frontier#1951_stored#1985 = stored(#frontier#1951, 0)
+                        ##frontier#1951_use_dense#1982[] overwrite= gt(##frontier#1951_stored#1985[], mul(0.1, size(#frontier#1951, 0)))
+                        if ##frontier#1951_use_dense#1982[]
+                            ##frontier#1951_alt#1971[i0] overwrite= #frontier#1951[i0]
                         end
                     end
-                    ##frontier#2037_in_dense#2064[] overwrite= ##frontier#2037_use_dense#2073[]
+                    ##frontier#1951_in_dense#1973[] overwrite= ##frontier#1951_use_dense#1982[]
                 else
-                    if ##frontier#2037_in_dense#2064[]
-                        ##unvisited_alt#2050_stored#2122 = stored(#unvisited_alt#2050, 0)
-                        #frontier_stored#2123 = stored(frontier, 0)
-                        #push_pull_cost#2126[] overwrite= mul(max(min(size(#G_T#2081, 0), ##unvisited_alt#2050_stored#2122[]), 1), max(min(#frontier_stored#2123[], ##G_T#2121_stored#2124[]), 1))
-                        #push_pull_cost#2127[] overwrite= mul(max(min(#frontier_stored#2123[], size(G, 0)), 1), max(min(#G_stored#2083[], ##unvisited_alt#2050_stored#2122[]), 1))
-                        #push_pull_condition#2128[] overwrite= le(#push_pull_cost#2126[], #push_pull_cost#2127[])
-                        if #push_pull_condition#2128[]
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(frontier[i], #G_T#2081[j, i]), #unvisited_alt#2050[j])
+                    if ##frontier#1951_in_dense#1973[]
+                        #visited_stored#2031 = stored(visited, 0)
+                        #frontier_stored#2032 = stored(frontier, 0)
+                        #push_pull_cost#2035[] overwrite= mul(max(min(size(#G_T#1990, 0), #visited_stored#2031[]), 1), max(min(#frontier_stored#2032[], ##G_T#2030_stored#2033[]), 1))
+                        #push_pull_cost#2036[] overwrite= mul(max(min(#frontier_stored#2032[], size(G, 0)), 1), max(min(#G_stored#1992[], #visited_stored#2031[]), 1))
+                        #push_pull_condition#2037[] overwrite= le(#push_pull_cost#2035[], #push_pull_cost#2036[])
+                        if #push_pull_condition#2037[]
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(frontier[i], #G_T#1990[j, i]), logical_not(visited[j]))
                         else
-                            ##frontier#2037_alt#2062[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), #unvisited_alt#2050[j])
+                            ##frontier#1951_alt#1971[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), logical_not(visited[j]))
                         end
-                        ##frontier#2037_nnz#2079[] add= ne(##frontier#2037_alt#2062[i0], False)
-                        ##frontier#2037_use_dense#2077[] overwrite= gt(##frontier#2037_nnz#2079[], mul(0.1, size(##frontier#2037_alt#2062, 0)))
-                        ##frontier#2037_to_sparse#2078[] overwrite= logical_not(##frontier#2037_use_dense#2077[])
-                        if ##frontier#2037_to_sparse#2078[]
-                            #frontier#2037[i0] overwrite= ##frontier#2037_alt#2062[i0]
+                        ##frontier#1951_nnz#1988[] add= ne(##frontier#1951_alt#1971[i0], False)
+                        ##frontier#1951_use_dense#1986[] overwrite= gt(##frontier#1951_nnz#1988[], mul(0.1, size(##frontier#1951_alt#1971, 0)))
+                        ##frontier#1951_to_sparse#1987[] overwrite= logical_not(##frontier#1951_use_dense#1986[])
+                        if ##frontier#1951_to_sparse#1987[]
+                            #frontier#1951[i0] overwrite= ##frontier#1951_alt#1971[i0]
                         end
                     else
-                        ##unvisited_alt#2050_stored#2130 = stored(#unvisited_alt#2050, 0)
-                        #frontier_stored#2131 = stored(frontier, 0)
-                        #push_pull_cost#2134[] overwrite= mul(max(min(size(#G_T#2081, 0), ##unvisited_alt#2050_stored#2130[]), 1), max(min(#frontier_stored#2131[], ##G_T#2129_stored#2132[]), 1))
-                        #push_pull_cost#2135[] overwrite= mul(max(min(#frontier_stored#2131[], size(G, 0)), 1), max(min(#G_stored#2083[], ##unvisited_alt#2050_stored#2130[]), 1))
-                        #push_pull_condition#2136[] overwrite= le(#push_pull_cost#2134[], #push_pull_cost#2135[])
-                        if #push_pull_condition#2136[]
-                            #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], #G_T#2081[j, i]), #unvisited_alt#2050[j])
+                        #visited_stored#2039 = stored(visited, 0)
+                        #frontier_stored#2040 = stored(frontier, 0)
+                        #push_pull_cost#2043[] overwrite= mul(max(min(size(#G_T#1990, 0), #visited_stored#2039[]), 1), max(min(#frontier_stored#2040[], ##G_T#2038_stored#2041[]), 1))
+                        #push_pull_cost#2044[] overwrite= mul(max(min(#frontier_stored#2040[], size(G, 0)), 1), max(min(#G_stored#1992[], #visited_stored#2039[]), 1))
+                        #push_pull_condition#2045[] overwrite= le(#push_pull_cost#2043[], #push_pull_cost#2044[])
+                        if #push_pull_condition#2045[]
+                            #frontier#1951[j] logical_or= logical_and(logical_and(frontier[i], #G_T#1990[j, i]), logical_not(visited[j]))
                         else
-                            #frontier#2037[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), #unvisited_alt#2050[j])
+                            #frontier#1951[j] logical_or= logical_and(logical_and(frontier[i], G[i, j]), logical_not(visited[j]))
                         end
-                        ##frontier#2037_stored#2080 = stored(#frontier#2037, 0)
-                        ##frontier#2037_use_dense#2077[] overwrite= gt(##frontier#2037_stored#2080[], mul(0.1, size(#frontier#2037, 0)))
-                        if ##frontier#2037_use_dense#2077[]
-                            ##frontier#2037_alt#2062[i0] overwrite= #frontier#2037[i0]
+                        ##frontier#1951_stored#1989 = stored(#frontier#1951, 0)
+                        ##frontier#1951_use_dense#1986[] overwrite= gt(##frontier#1951_stored#1989[], mul(0.1, size(#frontier#1951, 0)))
+                        if ##frontier#1951_use_dense#1986[]
+                            ##frontier#1951_alt#1971[i0] overwrite= #frontier#1951[i0]
                         end
                     end
-                    ##frontier#2037_in_dense#2064[] overwrite= ##frontier#2037_use_dense#2077[]
+                    ##frontier#1951_in_dense#1973[] overwrite= ##frontier#1951_use_dense#1986[]
                 end
             end
-            if ##frontier#2037_in_dense#2064[]
-                if #frontier_in_dense#2045[]
-                    #frontier_alt#2043[j] overwrite= ##frontier#2037_alt#2062[j]
-                    #frontier_nnz#2048[] add= ne(##frontier#2037_alt#2062[i0], False)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_nnz#2048[], mul(0.1, size(#frontier_alt#2043, 0)))
-                    #frontier_to_sparse#2047[] overwrite= logical_not(#frontier_use_dense#2046[])
-                    if #frontier_to_sparse#2047[]
-                        frontier[i0] overwrite= ##frontier#2037_alt#2062[i0]
+            if ##frontier#1951_in_dense#1973[]
+                if #frontier_in_dense#1959[]
+                    #frontier_alt#1957[j] overwrite= ##frontier#1951_alt#1971[j]
+                    #frontier_nnz#1962[] add= ne(##frontier#1951_alt#1971[i0], False)
+                    #frontier_use_dense#1960[] overwrite= gt(#frontier_nnz#1962[], mul(0.1, size(#frontier_alt#1957, 0)))
+                    #frontier_to_sparse#1961[] overwrite= logical_not(#frontier_use_dense#1960[])
+                    if #frontier_to_sparse#1961[]
+                        frontier[i0] overwrite= ##frontier#1951_alt#1971[i0]
                     end
                 else
-                    frontier[j] overwrite= ##frontier#2037_alt#2062[j]
-                    #frontier_stored#2049 = stored(frontier, 0)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_stored#2049[], mul(0.1, size(frontier, 0)))
-                    if #frontier_use_dense#2046[]
-                        #frontier_alt#2043[i0] overwrite= frontier[i0]
+                    frontier[j] overwrite= ##frontier#1951_alt#1971[j]
+                    #frontier_stored#1963 = stored(frontier, 0)
+                    #frontier_use_dense#1960[] overwrite= gt(#frontier_stored#1963[], mul(0.1, size(frontier, 0)))
+                    if #frontier_use_dense#1960[]
+                        #frontier_alt#1957[i0] overwrite= frontier[i0]
                     end
                 end
             else
-                if #frontier_in_dense#2045[]
-                    #frontier_alt#2043[j] overwrite= #frontier#2037[j]
-                    #frontier_nnz#2048[] add= ne(#frontier_alt#2043[i0], False)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_nnz#2048[], mul(0.1, size(#frontier_alt#2043, 0)))
-                    #frontier_to_sparse#2047[] overwrite= logical_not(#frontier_use_dense#2046[])
-                    if #frontier_to_sparse#2047[]
-                        frontier[i0] overwrite= #frontier_alt#2043[i0]
+                if #frontier_in_dense#1959[]
+                    #frontier_alt#1957[j] overwrite= #frontier#1951[j]
+                    #frontier_nnz#1962[] add= ne(#frontier_alt#1957[i0], False)
+                    #frontier_use_dense#1960[] overwrite= gt(#frontier_nnz#1962[], mul(0.1, size(#frontier_alt#1957, 0)))
+                    #frontier_to_sparse#1961[] overwrite= logical_not(#frontier_use_dense#1960[])
+                    if #frontier_to_sparse#1961[]
+                        frontier[i0] overwrite= #frontier_alt#1957[i0]
                     end
                 else
-                    frontier[j] overwrite= #frontier#2037[j]
-                    #frontier_stored#2049 = stored(frontier, 0)
-                    #frontier_use_dense#2046[] overwrite= gt(#frontier_stored#2049[], mul(0.1, size(frontier, 0)))
-                    if #frontier_use_dense#2046[]
-                        #frontier_alt#2043[i0] overwrite= #frontier#2037[i0]
+                    frontier[j] overwrite= #frontier#1951[j]
+                    #frontier_stored#1963 = stored(frontier, 0)
+                    #frontier_use_dense#1960[] overwrite= gt(#frontier_stored#1963[], mul(0.1, size(frontier, 0)))
+                    if #frontier_use_dense#1960[]
+                        #frontier_alt#1957[i0] overwrite= #frontier#1951[i0]
                     end
                 end
             end
-            #frontier_in_dense#2045[] overwrite= #frontier_use_dense#2046[]
+            #frontier_in_dense#1959[] overwrite= #frontier_use_dense#1960[]
             level_idx[] add= 1
-            if #frontier_use_dense#2046[]
-                nonempty[] logical_or= #frontier_alt#2043[i]
+            if #frontier_use_dense#1960[]
+                nonempty[] logical_or= #frontier_alt#1957[i]
             else
                 nonempty[] logical_or= frontier[i]
             end
         end
         break
     end
-    if #frontier_in_dense#2045[]
+    if #frontier_in_dense#1959[]
 
     end
-    #unvisited_in_alt#2061[] overwrite= logical_not(#unvisited_in_dense#2052[])
-    if #unvisited_in_alt#2061[]
+    if #visited_in_dense#1966[]
 
     end
-    if ##frontier#2037_in_dense#2064[]
+    if ##frontier#1951_in_dense#1973[]
 
     end
     return ('level',)
 
 end
 
-##G_T#2081_stored#2082: Scalar(0.0)
-##G_T#2087_stored#2088: Scalar(0.0)
-##G_T#2093_stored#2095: Scalar(0.0)
-##G_T#2100_stored#2102: Scalar(0.0)
-##G_T#2107_stored#2109: Scalar(0.0)
-##G_T#2114_stored#2116: Scalar(0.0)
-##G_T#2121_stored#2124: Scalar(0.0)
-##G_T#2129_stored#2132: Scalar(0.0)
-##frontier#2037_alt#2062: Tensor(Dense(Element(false)))
-##frontier#2037_in_dense#2064: Scalar(false)
-##frontier#2037_nnz#2067: Scalar(0)
-##frontier#2037_nnz#2071: Scalar(0)
-##frontier#2037_nnz#2075: Scalar(0)
-##frontier#2037_nnz#2079: Scalar(0)
-##frontier#2037_stored#2068: Scalar(0.0)
-##frontier#2037_stored#2072: Scalar(0.0)
-##frontier#2037_stored#2076: Scalar(0.0)
-##frontier#2037_stored#2080: Scalar(0.0)
-##frontier#2037_to_sparse#2066: Scalar(false)
-##frontier#2037_to_sparse#2070: Scalar(false)
-##frontier#2037_to_sparse#2074: Scalar(false)
-##frontier#2037_to_sparse#2078: Scalar(false)
-##frontier#2037_use_dense#2065: Scalar(false)
-##frontier#2037_use_dense#2069: Scalar(false)
-##frontier#2037_use_dense#2073: Scalar(false)
-##frontier#2037_use_dense#2077: Scalar(false)
-##unvisited_alt#2050_stored#2094: Scalar(0.0)
-##unvisited_alt#2050_stored#2101: Scalar(0.0)
-##unvisited_alt#2050_stored#2122: Scalar(0.0)
-##unvisited_alt#2050_stored#2130: Scalar(0.0)
-#G_T#2081: Tensor(Dense(SparseList(Element(false))))
-#G_stored#2083: Scalar(0.0)
-#frontier#2037: Tensor(SparseByteMap(Element(false)))
-#frontier_alt#2043: Tensor(Dense(Element(false)))
-#frontier_in_dense#2045: Scalar(false)
-#frontier_nnz#2048: Scalar(0)
-#frontier_stored#2049: Scalar(0.0)
-#frontier_stored#2108: Scalar(0.0)
-#frontier_stored#2115: Scalar(0.0)
-#frontier_stored#2123: Scalar(0.0)
-#frontier_stored#2131: Scalar(0.0)
-#frontier_to_sparse#2047: Scalar(false)
-#frontier_use_dense#2046: Scalar(false)
-#init_arg#2038: Scalar(0)
-#init_arg#2039: Scalar(0)
-#init_arg#2040: Scalar(0)
-#init_arg#2041: Scalar(0)
-#init_arg#2044: Scalar(0)
-#init_arg#2051: Scalar(0)
-#init_arg#2063: Scalar(0)
-#push_pull_condition#2086: Scalar(false)
-#push_pull_condition#2092: Scalar(false)
-#push_pull_condition#2099: Scalar(false)
-#push_pull_condition#2106: Scalar(false)
-#push_pull_condition#2113: Scalar(false)
-#push_pull_condition#2120: Scalar(false)
-#push_pull_condition#2128: Scalar(false)
-#push_pull_condition#2136: Scalar(false)
-#push_pull_cost#2084: Scalar(0.0)
-#push_pull_cost#2085: Scalar(0.0)
-#push_pull_cost#2090: Scalar(0.0)
-#push_pull_cost#2091: Scalar(0.0)
-#push_pull_cost#2097: Scalar(0.0)
-#push_pull_cost#2098: Scalar(0.0)
-#push_pull_cost#2104: Scalar(0.0)
-#push_pull_cost#2105: Scalar(0.0)
-#push_pull_cost#2111: Scalar(0.0)
-#push_pull_cost#2112: Scalar(0.0)
-#push_pull_cost#2118: Scalar(0.0)
-#push_pull_cost#2119: Scalar(0.0)
-#push_pull_cost#2126: Scalar(0.0)
-#push_pull_cost#2127: Scalar(0.0)
-#push_pull_cost#2134: Scalar(0.0)
-#push_pull_cost#2135: Scalar(0.0)
-#unvisited_alt#2050: Tensor(SparseByteMap(Element(false)))
-#unvisited_in_alt#2061: Scalar(false)
-#unvisited_in_dense#2052: Scalar(false)
-#unvisited_nnz#2055: Scalar(0)
-#unvisited_nnz#2059: Scalar(0)
-#unvisited_stored#2056: Scalar(0.0)
-#unvisited_stored#2060: Scalar(0.0)
-#unvisited_to_sparse#2054: Scalar(false)
-#unvisited_to_sparse#2058: Scalar(false)
-#unvisited_use_dense#2053: Scalar(false)
-#unvisited_use_dense#2057: Scalar(false)
+##G_T#1990_stored#1991: Scalar(0.0)
+##G_T#1996_stored#1997: Scalar(0.0)
+##G_T#2002_stored#2004: Scalar(0.0)
+##G_T#2009_stored#2011: Scalar(0.0)
+##G_T#2016_stored#2018: Scalar(0.0)
+##G_T#2023_stored#2025: Scalar(0.0)
+##G_T#2030_stored#2033: Scalar(0.0)
+##G_T#2038_stored#2041: Scalar(0.0)
+##frontier#1951_alt#1971: Tensor(Dense(Element(false)))
+##frontier#1951_in_dense#1973: Scalar(false)
+##frontier#1951_nnz#1976: Scalar(0)
+##frontier#1951_nnz#1980: Scalar(0)
+##frontier#1951_nnz#1984: Scalar(0)
+##frontier#1951_nnz#1988: Scalar(0)
+##frontier#1951_stored#1977: Scalar(0.0)
+##frontier#1951_stored#1981: Scalar(0.0)
+##frontier#1951_stored#1985: Scalar(0.0)
+##frontier#1951_stored#1989: Scalar(0.0)
+##frontier#1951_to_sparse#1975: Scalar(false)
+##frontier#1951_to_sparse#1979: Scalar(false)
+##frontier#1951_to_sparse#1983: Scalar(false)
+##frontier#1951_to_sparse#1987: Scalar(false)
+##frontier#1951_use_dense#1974: Scalar(false)
+##frontier#1951_use_dense#1978: Scalar(false)
+##frontier#1951_use_dense#1982: Scalar(false)
+##frontier#1951_use_dense#1986: Scalar(false)
+#G_T#1990: Tensor(Dense(SparseList(Element(false))))
+#G_stored#1992: Scalar(0.0)
+#frontier#1951: Tensor(SparseByteMap(Element(false)))
+#frontier_alt#1957: Tensor(Dense(Element(false)))
+#frontier_in_dense#1959: Scalar(false)
+#frontier_nnz#1962: Scalar(0)
+#frontier_stored#1963: Scalar(0.0)
+#frontier_stored#2017: Scalar(0.0)
+#frontier_stored#2024: Scalar(0.0)
+#frontier_stored#2032: Scalar(0.0)
+#frontier_stored#2040: Scalar(0.0)
+#frontier_to_sparse#1961: Scalar(false)
+#frontier_use_dense#1960: Scalar(false)
+#init_arg#1952: Scalar(0)
+#init_arg#1953: Scalar(0)
+#init_arg#1954: Scalar(0)
+#init_arg#1955: Scalar(0)
+#init_arg#1958: Scalar(0)
+#init_arg#1965: Scalar(0)
+#init_arg#1972: Scalar(0)
+#push_pull_condition#1995: Scalar(false)
+#push_pull_condition#2001: Scalar(false)
+#push_pull_condition#2008: Scalar(false)
+#push_pull_condition#2015: Scalar(false)
+#push_pull_condition#2022: Scalar(false)
+#push_pull_condition#2029: Scalar(false)
+#push_pull_condition#2037: Scalar(false)
+#push_pull_condition#2045: Scalar(false)
+#push_pull_cost#1993: Scalar(0.0)
+#push_pull_cost#1994: Scalar(0.0)
+#push_pull_cost#1999: Scalar(0.0)
+#push_pull_cost#2000: Scalar(0.0)
+#push_pull_cost#2006: Scalar(0.0)
+#push_pull_cost#2007: Scalar(0.0)
+#push_pull_cost#2013: Scalar(0.0)
+#push_pull_cost#2014: Scalar(0.0)
+#push_pull_cost#2020: Scalar(0.0)
+#push_pull_cost#2021: Scalar(0.0)
+#push_pull_cost#2027: Scalar(0.0)
+#push_pull_cost#2028: Scalar(0.0)
+#push_pull_cost#2035: Scalar(0.0)
+#push_pull_cost#2036: Scalar(0.0)
+#push_pull_cost#2043: Scalar(0.0)
+#push_pull_cost#2044: Scalar(0.0)
+#visited_alt#1964: Tensor(Dense(Element(false)))
+#visited_in_dense#1966: Scalar(false)
+#visited_stored#1968: Scalar(0.0)
+#visited_stored#1970: Scalar(0.0)
+#visited_stored#2003: Scalar(0.0)
+#visited_stored#2010: Scalar(0.0)
+#visited_stored#2031: Scalar(0.0)
+#visited_stored#2039: Scalar(0.0)
+#visited_use_dense#1967: Scalar(false)
+#visited_use_dense#1969: Scalar(false)
 G: Tensor(Dense(SparseList(Element(false))))
 frontier: Tensor(SparseByteMap(Element(false)))
 level: Tensor(Dense(Element(0)))
 level_idx: Scalar(0)
 nonempty: Scalar(false)
 source: Scalar(0)
-unvisited: Tensor(Dense(Element(false)))
+visited: Tensor(SparseByteMap(Element(false)))
