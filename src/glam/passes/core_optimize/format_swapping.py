@@ -85,6 +85,7 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import fiber_ftype, level_names
 from ..core_analyze.format_swapping_analysis import FormatSwappingAnalysisPass
+from ..core_analyze.monotone_swap_analysis import MonotoneSwapAnalysisPass
 from ..core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_expr,
@@ -207,6 +208,13 @@ class FormatSwapping(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.swaps = context.get_result(FormatSwappingAnalysisPass)
+        # The tensors of each loop which, once dense, stay dense in it, when
+        # MonotoneSwapAnalysisPass has run.
+        try:
+            self.monotone = context.get_result(MonotoneSwapAnalysisPass)
+        except LookupError:
+            self.monotone = {}
+        self.stays_dense: set[Alias] = set()
         # Each tensor is swapped by the first FormatSwapping which sees its
         # formats, so a later one leaves the loops this one swaps.
         context.alternate_formats.clear()
@@ -228,6 +236,7 @@ class FormatSwapping(Pass[Function]):
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     loop = replace(statement, bodies=self._rewrite(loop_bodies))
                     if id(statement) in self.swaps:
+                        self.stays_dense = self.monotone.get(id(statement), set())
                         statements.extend(self._swap(loop, self.swaps[id(statement)]))
                     else:
                         statements.append(loop)
@@ -338,13 +347,21 @@ class FormatSwapping(Pass[Function]):
         tns, dense, sparse, flag = swap
         use_dense = Alias(gensym(f"{tns.name}_use_dense"))
         self.formats[use_dense] = FLAG_FORMAT
-        to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
-        in_dense = (
-            _on_buffer(statement, tns, dense),
-            *self._dense_test(swap, use_dense),
-            negated,
-            IfElse(_scalar(to_sparse), (self._copy(sparse, dense),), ()),
-        )
+        if tns in self.stays_dense:
+            # Its entries which are not fill only grow, so once dense it
+            # stays dense, without reading all of it to test its density.
+            in_dense = (
+                _on_buffer(statement, tns, dense),
+                _overwrite(use_dense, (), Literal(True)),
+            )
+        else:
+            to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
+            in_dense = (
+                _on_buffer(statement, tns, dense),
+                *self._dense_test(swap, use_dense),
+                negated,
+                IfElse(_scalar(to_sparse), (self._copy(sparse, dense),), ()),
+            )
         in_sparse = (
             _on_buffer(statement, tns, sparse),
             *self._sparse_test(swap, use_dense),

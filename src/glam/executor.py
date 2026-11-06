@@ -21,6 +21,7 @@ from .passes.core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
 from .passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
+from .passes.core_analyze.monotone_swap_analysis import MonotoneSwapAnalysisPass
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -84,6 +85,7 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateConstructorElimination(),
     ScalarExprHoisting(),
     FormatSwappingAnalysisPass(),
+    MonotoneSwapAnalysisPass(),
     FormatSwapping(),
 )
 
@@ -247,6 +249,7 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             # created in a loop is not swapped in it.
             LoopInvariantCodeMotion(),
             FormatSwappingAnalysisPass(),
+            MonotoneSwapAnalysisPass(),
             FormatSwapping(),
         ]
     if PUSH_PULL in optimizations:
