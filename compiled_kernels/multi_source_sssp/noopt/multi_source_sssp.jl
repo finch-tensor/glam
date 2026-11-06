@@ -130,7 +130,7 @@ eval(let
         v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v4 = 1
         v5 = 1
-    Finch.@finch_kernel function kernel_92f8722f59ad4ad09112d8bb48279f33(v0,v1,v2,v3,v4,v5)
+    Finch.@finch_kernel function kernel_10874dcb0a2b487e8511e33d0539c19b(v0,v1,v2,v3,v4,v5)
         v2 .= Inf
         for v10 = 1:v4
             for v11 = 1:v5
@@ -156,7 +156,7 @@ eval(let
         v8 = 1
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_4f02efe4525c4804b7d9dfe1d93285e6(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
+    Finch.@finch_kernel function kernel_bd926afb38a4473a8bad49b16cf16607(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
         v2 .= Inf
         for v13 = 1:v5
             for v14 = 1:v6
@@ -188,9 +188,9 @@ eval(let
     end
 end)
 
-glam_alloc_1(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), d1 * d2)), d2), d1))
+glam_alloc_1(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Vector{Float64}(undef, d1 * d2)), d2), d1))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1, 1)))
-glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
+glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(false, Vector{Bool}(undef, 1)))
 const GLAM_POOL_2 = glam_pool(typeof(glam_alloc_2()))
 
 function multi_source_sssp(G, S)
@@ -198,13 +198,13 @@ function multi_source_sssp(G, S)
     glam_args = (G, S, )
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
     _changed_21357 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_changed_21357, D, G, ) = kernel_92f8722f59ad4ad09112d8bb48279f33(S, G, D, _changed_21357, finch_size(S, 0), finch_size(S, 1))
+    (_changed_21357, D, G, ) = kernel_10874dcb0a2b487e8511e33d0539c19b(S, G, D, _changed_21357, finch_size(S, 0), finch_size(S, 1))
     while _changed_21357[]
         _changed_21357 = glam_release!(_changed_21357, glam_args)
         _D_prev_21358 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         _changed_21357 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_changed_21357, D, G, ) = kernel_4f02efe4525c4804b7d9dfe1d93285e6(D, G, _D_prev_21358, D_new, _changed_21357, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
+        (_changed_21357, D, G, ) = kernel_bd926afb38a4473a8bad49b16cf16607(D, G, _D_prev_21358, D_new, _changed_21357, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
         _D_prev_21358 = glam_release!(_D_prev_21358, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end

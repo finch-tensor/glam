@@ -121,7 +121,7 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
 
     assert pools == (
         "glam_alloc_1(d1) = Finch.Tensor(Finch.DenseLevel("
-        "Finch.ElementLevel(0.0, fill(Float64(0.0), d1)), d1))\n"
+        "Finch.ElementLevel(0.0, Vector{Float64}(undef, d1)), d1))\n"
         "const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1)))\n\n"
     )
     assert driver == (

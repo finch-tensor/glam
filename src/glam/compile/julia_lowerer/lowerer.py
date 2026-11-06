@@ -88,16 +88,22 @@ def _plus_one(elem_t: str, length: str) -> str:
     return f"Finch.PlusOneVector(zeros({elem_t}, {length}))"
 
 
-def _level_alloc_str(level_ftype: Any, dims: tuple[str, ...], pos: str) -> str:
+def _level_alloc_str(
+    level_ftype: Any, dims: tuple[str, ...], pos: str, undef: bool = False
+) -> str:
     """Julia source for the level level_ftype.construct(dims, pos=pos) after
-    conversion to Julia."""
+    conversion to Julia. Given undef, values are left uninitialized."""
     match level_ftype:
         case ElementLevelFType():
             elem_t = _leaf_type_str(level_ftype.element_type)
             fill = _julia_literal(level_ftype.fill_value)
+            if undef:
+                return f"Finch.ElementLevel({fill}, Vector{{{elem_t}}}(undef, {pos}))"
             return f"Finch.ElementLevel({fill}, fill({elem_t}({fill}), {pos}))"
         case DenseLevelFType():
-            child = _level_alloc_str(level_ftype.lvl_t, dims[1:], _mul(pos, dims[0]))
+            child = _level_alloc_str(
+                level_ftype.lvl_t, dims[1:], _mul(pos, dims[0]), undef
+            )
             return f"Finch.DenseLevel({child}, {dims[0]})"
         case SparseListLevelFType():
             pos_t = _leaf_type_str(level_ftype.position_type)
@@ -110,7 +116,7 @@ def _level_alloc_str(level_ftype: Any, dims: tuple[str, ...], pos: str) -> str:
         case SparseByteMapLevelFType():
             pos_t = _leaf_type_str(level_ftype.position_type)
             child_pos = _mul(pos, dims[0])
-            child = _level_alloc_str(level_ftype.lvl_t, dims[1:], child_pos)
+            child = _level_alloc_str(level_ftype.lvl_t, dims[1:], child_pos, undef)
             return (
                 f"Finch.SparseByteMapLevel({child}, {dims[0]}, "
                 f"{_plus_one(pos_t, _succ(pos))}, zeros(Bool, {child_pos}), "
@@ -132,12 +138,15 @@ def _level_alloc_str(level_ftype: Any, dims: tuple[str, ...], pos: str) -> str:
     )
 
 
-def jl_alloc_str(ftype: TensorFType, dims: tuple[str, ...]) -> str:
+def jl_alloc_str(
+    ftype: TensorFType, dims: tuple[str, ...], undef: bool = False
+) -> str:
     """Julia source for ftype.construct(dims) after conversion to Julia, where
-    dims are Julia expressions for the extents."""
+    dims are Julia expressions for the extents. Given undef, the values of
+    Dense levels are left uninitialized."""
     match ftype:
         case FiberTensorFType():
-            return f"Finch.Tensor({_level_alloc_str(ftype.lvl_t, dims, '1')})"
+            return f"Finch.Tensor({_level_alloc_str(ftype.lvl_t, dims, '1', undef)})"
         case ScalarFType():
             elem_t = _leaf_type_str(ftype.element_type)
             fill = _julia_literal(ftype.fill_value)
@@ -239,10 +248,13 @@ class JuliaLowerer:
 
     @staticmethod
     def pool_alloc_str(block: OpaqueFinchKernel, alias: Alias) -> str:
-        """The source of the allocation of alias, in terms of dimensions d1, ..."""
+        """The source of the allocation of alias, in terms of dimensions d1,
+        .... Its values are left uninitialized: storage reacquired from the pool
+        holds stale values anyway, so each kernel declares the tensors it
+        overwrites before reading them, unless it writes every entry."""
         ndim = len(block.shape_vars[alias])
         dims = tuple(f"d{axis + 1}" for axis in range(ndim))
-        return jl_alloc_str(block.arguments[alias], dims)
+        return jl_alloc_str(block.arguments[alias], dims, undef=True)
 
     def collect_pools(self, function: Function) -> None:
         """Number the pools of the arguments the kernels of function overwrite."""

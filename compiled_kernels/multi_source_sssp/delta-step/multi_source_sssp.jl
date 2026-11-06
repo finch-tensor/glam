@@ -133,7 +133,7 @@ eval(let
         v6 = 1
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_9dd0e53db1644671be479b2c5d392fe6(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_84508801a38f42db80187edd7ee7d689(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v2 .= Inf
         for v11 = 1:v5
             for v12 = 1:v6
@@ -166,7 +166,7 @@ eval(let
         v7 = 1
         v8 = 1
         v9 = 1
-    Finch.@finch_kernel function kernel_537c13f8601f44acb0849994208f35e7(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
+    Finch.@finch_kernel function kernel_3e5433d9580646c4a72e01e81c2e51a3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
         v2[] <<Finch.initwrite(0.0)>>= 2.0
         v3 .= Inf
         for v10 = 1:v6
@@ -197,7 +197,7 @@ eval(let
         v4 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v5 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v6 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_fbba7efea23b402bb547c240e0706965(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_7c4fd9b5a0ae42dfb9b3270f51eb6a30(v0,v1,v2,v3,v4,v5,v6)
         v4[] <<Finch.initwrite(0)>>= 0
         v5[] <<Finch.initwrite(0)>>= 1
         v6 .= false
@@ -224,7 +224,7 @@ eval(let
         v11 = 1
         v14 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_baf1ceb0f6984b12a0f3ee2ba4e31fe2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v14,v15)
+    Finch.@finch_kernel function kernel_946ad778b68d4602ab698433cbe5eb1f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v14,v15)
         v5[] <<Finch.initwrite(0.0)>>= (v0[] + (v1[] * v2[]))
         v6[] <<Finch.initwrite(0.0)>>= (v0[] + ((v1[] + 1) * v2[]))
         v7 .= Inf
@@ -270,7 +270,7 @@ eval(let
         v19 = 1
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_5b5405cde43746caadaf5601976e1a7d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_9cfb60f84571419588f1d19e98c7a6aa(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v15,v16,v17,v18,v19,v20,v21)
         v9 .= Inf
         for v22 = 1:v18
             for v23 = 1:v19
@@ -319,7 +319,7 @@ eval(let
         v6 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_4fb2c6fed74a47b8b0e301fd4a4eb5ec(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_7c60dddf93824bd8a2b077d3a55f97a4(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v0[] += 1
         v5 .= 0
         for v11 = 1:v7
@@ -348,7 +348,7 @@ eval(let
         v8 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v9 = 1
         v10 = 1
-    Finch.@finch_kernel function kernel_e4f371ad854b43829eb72752decef7e2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_da91f6f34b07481c847ff9a254949216(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         v4 .= Inf
         for v17 = 1:v9
             for v18 = 1:v10
@@ -392,7 +392,7 @@ eval(let
         v12 = 1
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_baf492ffa1ce452c9869982ac559197c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v17,v18)
+    Finch.@finch_kernel function kernel_5ac4b069b2e04b6f81dcf9c2fe7438d9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v17,v18)
         v6[] <<Finch.initwrite(0.0)>>= (v0[] + (v1[] * v2[]))
         v7[] <<Finch.initwrite(0.0)>>= (v0[] + ((v1[] + 1) * v2[]))
         v8 .= Inf
@@ -439,7 +439,7 @@ eval(let
         v22 = 1
         v23 = 1
         v24 = 1
-    Finch.@finch_kernel function kernel_06aca882af7944df9481021df9997d4b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16,v17,v18,v21,v22,v23,v24)
+    Finch.@finch_kernel function kernel_4066a9cc7cf64dd69505d0c50ff2c8e9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16,v17,v18,v21,v22,v23,v24)
         v10 .= Inf
         for v25 = 1:v21
             for v26 = 1:v22
@@ -498,7 +498,7 @@ eval(let
         v19 = 1
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_080a243e276f4a6d95a43cbdf9ce4e61(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v15,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_361e3978063c4806b9314d85d6687fe2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v15,v18,v19,v20,v21)
         v8 .= Inf
         for v22 = 1:v12
             for v23 = 1:v13
@@ -542,7 +542,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v2 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_a8c3b0cec6a84b11bca8c0c27e0e23b4(v0,v1,v2)
+    Finch.@finch_kernel function kernel_e80a7fbeb5144983a6130edda390cf73(v0,v1,v2)
         v2[] <<Finch.initwrite(false)>>= true
         return v2,v0,v1
     end
@@ -562,7 +562,7 @@ eval(let
         v8 = 1
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_4f02efe4525c4804b7d9dfe1d93285e6(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
+    Finch.@finch_kernel function kernel_bd926afb38a4473a8bad49b16cf16607(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
         v2 .= Inf
         for v13 = 1:v5
             for v14 = 1:v6
@@ -594,19 +594,19 @@ eval(let
     end
 end)
 
-glam_alloc_1(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), d1 * d2)), d2), d1))
+glam_alloc_1(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Vector{Float64}(undef, d1 * d2)), d2), d1))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1, 1)))
-glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(true, fill(Bool(true), 1)))
+glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(true, Vector{Bool}(undef, 1)))
 const GLAM_POOL_2 = glam_pool(typeof(glam_alloc_2()))
-glam_alloc_3() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
+glam_alloc_3() = Finch.Tensor(Finch.ElementLevel(false, Vector{Bool}(undef, 1)))
 const GLAM_POOL_3 = glam_pool(typeof(glam_alloc_3()))
-glam_alloc_4() = Finch.Tensor(Finch.ElementLevel(0.0, fill(Float64(0.0), 1)))
+glam_alloc_4() = Finch.Tensor(Finch.ElementLevel(0.0, Vector{Float64}(undef, 1)))
 const GLAM_POOL_4 = glam_pool(typeof(glam_alloc_4()))
-glam_alloc_5() = Finch.Tensor(Finch.ElementLevel(Inf, fill(Float64(Inf), 1)))
+glam_alloc_5() = Finch.Tensor(Finch.ElementLevel(Inf, Vector{Float64}(undef, 1)))
 const GLAM_POOL_5 = glam_pool(typeof(glam_alloc_5()))
-glam_alloc_6() = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
+glam_alloc_6() = Finch.Tensor(Finch.ElementLevel(0, Vector{Int64}(undef, 1)))
 const GLAM_POOL_6 = glam_pool(typeof(glam_alloc_6()))
-glam_alloc_7(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), d1 * d2)), d2, Finch.PlusOneVector(zeros(Int64, d1 + 1)), zeros(Bool, d1 * d2), Finch.PlusOneVector(Int64[])), d1))
+glam_alloc_7(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Vector{Float64}(undef, d1 * d2)), d2, Finch.PlusOneVector(zeros(Int64, d1 + 1)), zeros(Bool, d1 * d2), Finch.PlusOneVector(Int64[])), d1))
 const GLAM_POOL_7 = glam_pool(typeof(glam_alloc_7(1, 1)))
 glam_alloc_8(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), 0)), d2, Finch.PlusOneVector(zeros(Int64, d1 + 1)), Finch.PlusOneVector(Int64[])), d1))
 const GLAM_POOL_8 = glam_pool(typeof(glam_alloc_8(1, 1)))
@@ -617,7 +617,7 @@ function multi_source_sssp(G, S)
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
     _ok_21926 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
     _condition_21927 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_condition_21927, D, G, ) = kernel_9dd0e53db1644671be479b2c5d392fe6(S, G, D, _ok_21926, _condition_21927, finch_size(S, 0), finch_size(S, 1), finch_size(G, 0), finch_size(G, 1))
+    (_condition_21927, D, G, ) = kernel_84508801a38f42db80187edd7ee7d689(S, G, D, _ok_21926, _condition_21927, finch_size(S, 0), finch_size(S, 1), finch_size(G, 0), finch_size(G, 1))
     _ok_21926 = glam_release!(_ok_21926, glam_args)
     if _condition_21927[]
         _condition_21927 = glam_release!(_condition_21927, glam_args)
@@ -625,14 +625,14 @@ function multi_source_sssp(G, S)
         _start_21888 = glam_acquire(glam_alloc_5, GLAM_POOL_5, ())
         _ok_21901 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
         _condition_21925 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_condition_21925, _delta_21887, _start_21888, D, G, ) = kernel_537c13f8601f44acb0849994208f35e7(D, G, _delta_21887, _start_21888, _ok_21901, _condition_21925, finch_size(D, 0), finch_size(D, 1), finch_size(G, 0), finch_size(G, 1))
+        (_condition_21925, _delta_21887, _start_21888, D, G, ) = kernel_3e5433d9580646c4a72e01e81c2e51a3(D, G, _delta_21887, _start_21888, _ok_21901, _condition_21925, finch_size(D, 0), finch_size(D, 1), finch_size(G, 0), finch_size(G, 1))
         _ok_21901 = glam_release!(_ok_21901, glam_args)
         if _condition_21925[]
             _condition_21925 = glam_release!(_condition_21925, glam_args)
             _bucket_21902 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _remaining_21903 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _condition_21911 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_bucket_21902, _condition_21911, _delta_21887, _start_21888, D, G, ) = kernel_fbba7efea23b402bb547c240e0706965(_delta_21887, _start_21888, D, G, _bucket_21902, _remaining_21903, _condition_21911)
+            (_bucket_21902, _condition_21911, _delta_21887, _start_21888, D, G, ) = kernel_7c4fd9b5a0ae42dfb9b3270f51eb6a30(_delta_21887, _start_21888, D, G, _bucket_21902, _remaining_21903, _condition_21911)
             _remaining_21903 = glam_release!(_remaining_21903, glam_args)
             while _condition_21911[]
                 _condition_21911 = glam_release!(_condition_21911, glam_args)
@@ -641,7 +641,7 @@ function multi_source_sssp(G, S)
                 _D_bucket_21889 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                 _count_21904 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_21910 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_D_bucket_21889, _bucket_21902, _condition_21910, _delta_21887, _hi_21906, _lo_21905, _start_21888, D, G, ) = kernel_baf1ceb0f6984b12a0f3ee2ba4e31fe2(_start_21888, _bucket_21902, _delta_21887, D, G, _lo_21905, _hi_21906, _D_bucket_21889, _count_21904, _condition_21910, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1))
+                (_D_bucket_21889, _bucket_21902, _condition_21910, _delta_21887, _hi_21906, _lo_21905, _start_21888, D, G, ) = kernel_946ad778b68d4602ab698433cbe5eb1f(_start_21888, _bucket_21902, _delta_21887, D, G, _lo_21905, _hi_21906, _D_bucket_21889, _count_21904, _condition_21910, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1))
                 _count_21904 = glam_release!(_count_21904, glam_args)
                 while _condition_21910[]
                     _condition_21910 = glam_release!(_condition_21910, glam_args)
@@ -650,7 +650,7 @@ function multi_source_sssp(G, S)
                     _count_21904 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _condition_21910 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _D_bucket_prev_21890, _D_bucket_21889 = _D_bucket_21889, _D_bucket_prev_21890
-                    (_D_bucket_21889, _bucket_21902, _condition_21910, _delta_21887, _hi_21906, _lo_21905, _start_21888, D, G, ) = kernel_5b5405cde43746caadaf5601976e1a7d(_D_bucket_21889, G, D, _lo_21905, _hi_21906, _bucket_21902, _delta_21887, _start_21888, _D_bucket_prev_21890, _D_reached_21907, _count_21904, _condition_21910, finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1), finch_size(G, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_21890, 0), finch_size(_D_bucket_prev_21890, 1), finch_size(_D_reached_21907, 0), finch_size(_D_reached_21907, 1))
+                    (_D_bucket_21889, _bucket_21902, _condition_21910, _delta_21887, _hi_21906, _lo_21905, _start_21888, D, G, ) = kernel_9cfb60f84571419588f1d19e98c7a6aa(_D_bucket_21889, G, D, _lo_21905, _hi_21906, _bucket_21902, _delta_21887, _start_21888, _D_bucket_prev_21890, _D_reached_21907, _count_21904, _condition_21910, finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1), finch_size(G, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_21890, 0), finch_size(_D_bucket_prev_21890, 1), finch_size(_D_reached_21907, 0), finch_size(_D_reached_21907, 1))
                     _D_bucket_prev_21890 = glam_release!(_D_bucket_prev_21890, glam_args)
                     _D_reached_21907 = glam_release!(_D_reached_21907, glam_args)
                     _count_21904 = glam_release!(_count_21904, glam_args)
@@ -658,7 +658,7 @@ function multi_source_sssp(G, S)
                 _condition_21910 = glam_release!(_condition_21910, glam_args)
                 _remaining_21903 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_21911 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_bucket_21902, _condition_21911, _delta_21887, _start_21888, D, G, ) = kernel_4fb2c6fed74a47b8b0e301fd4a4eb5ec(_bucket_21902, D, _start_21888, _delta_21887, G, _remaining_21903, _condition_21911, finch_size(D, 0), finch_size(D, 1))
+                (_bucket_21902, _condition_21911, _delta_21887, _start_21888, D, G, ) = kernel_7c60dddf93824bd8a2b077d3a55f97a4(_bucket_21902, D, _start_21888, _delta_21887, G, _remaining_21903, _condition_21911, finch_size(D, 0), finch_size(D, 1))
                 _D_bucket_21889 = glam_release!(_D_bucket_21889, glam_args)
                 _hi_21906 = glam_release!(_hi_21906, glam_args)
                 _lo_21905 = glam_release!(_lo_21905, glam_args)
@@ -675,7 +675,7 @@ function multi_source_sssp(G, S)
             _bucket_21912 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _remaining_21913 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _condition_21924 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_G_H_21898, _G_L_21895, _bucket_21912, _condition_21924, _delta_21887, _start_21888, D, ) = kernel_e4f371ad854b43829eb72752decef7e2(_delta_21887, G, _start_21888, D, _G_L_21895, _G_H_21898, _bucket_21912, _remaining_21913, _condition_21924, finch_size(G, 0), finch_size(G, 1))
+            (_G_H_21898, _G_L_21895, _bucket_21912, _condition_21924, _delta_21887, _start_21888, D, ) = kernel_da91f6f34b07481c847ff9a254949216(_delta_21887, G, _start_21888, D, _G_L_21895, _G_H_21898, _bucket_21912, _remaining_21913, _condition_21924, finch_size(G, 0), finch_size(G, 1))
             _remaining_21913 = glam_release!(_remaining_21913, glam_args)
             while _condition_21924[]
                 _condition_21924 = glam_release!(_condition_21924, glam_args)
@@ -684,7 +684,7 @@ function multi_source_sssp(G, S)
                 _D_bucket_21889 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                 _count_21914 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_21923 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_D_bucket_21889, _G_H_21898, _G_L_21895, _bucket_21912, _condition_21923, _delta_21887, _hi_21916, _lo_21915, _start_21888, D, ) = kernel_baf492ffa1ce452c9869982ac559197c(_start_21888, _bucket_21912, _delta_21887, D, _G_H_21898, _G_L_21895, _lo_21915, _hi_21916, _D_bucket_21889, _count_21914, _condition_21923, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1))
+                (_D_bucket_21889, _G_H_21898, _G_L_21895, _bucket_21912, _condition_21923, _delta_21887, _hi_21916, _lo_21915, _start_21888, D, ) = kernel_5ac4b069b2e04b6f81dcf9c2fe7438d9(_start_21888, _bucket_21912, _delta_21887, D, _G_H_21898, _G_L_21895, _lo_21915, _hi_21916, _D_bucket_21889, _count_21914, _condition_21923, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1))
                 _count_21914 = glam_release!(_count_21914, glam_args)
                 while _condition_21923[]
                     _condition_21923 = glam_release!(_condition_21923, glam_args)
@@ -693,7 +693,7 @@ function multi_source_sssp(G, S)
                     _count_21914 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _condition_21923 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _D_bucket_prev_21890, _D_bucket_21889 = _D_bucket_21889, _D_bucket_prev_21890
-                    (_D_bucket_21889, _G_H_21898, _G_L_21895, _bucket_21912, _condition_21923, _delta_21887, _hi_21916, _lo_21915, _start_21888, D, ) = kernel_06aca882af7944df9481021df9997d4b(_D_bucket_21889, _G_L_21895, D, _lo_21915, _hi_21916, _G_H_21898, _bucket_21912, _delta_21887, _start_21888, _D_bucket_prev_21890, _D_reached_21917, _count_21914, _condition_21923, finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1), finch_size(_G_L_21895, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_21890, 0), finch_size(_D_bucket_prev_21890, 1), finch_size(_D_reached_21917, 0), finch_size(_D_reached_21917, 1))
+                    (_D_bucket_21889, _G_H_21898, _G_L_21895, _bucket_21912, _condition_21923, _delta_21887, _hi_21916, _lo_21915, _start_21888, D, ) = kernel_4066a9cc7cf64dd69505d0c50ff2c8e9(_D_bucket_21889, _G_L_21895, D, _lo_21915, _hi_21916, _G_H_21898, _bucket_21912, _delta_21887, _start_21888, _D_bucket_prev_21890, _D_reached_21917, _count_21914, _condition_21923, finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1), finch_size(_G_L_21895, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_21890, 0), finch_size(_D_bucket_prev_21890, 1), finch_size(_D_reached_21917, 0), finch_size(_D_reached_21917, 1))
                     _D_bucket_prev_21890 = glam_release!(_D_bucket_prev_21890, glam_args)
                     _D_reached_21917 = glam_release!(_D_reached_21917, glam_args)
                     _count_21914 = glam_release!(_count_21914, glam_args)
@@ -704,7 +704,7 @@ function multi_source_sssp(G, S)
                 _D_reached_heavy_21920 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(D, 0), finch_size(D, 1), ))
                 _remaining_21913 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_21924 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_G_H_21898, _G_L_21895, _bucket_21912, _condition_21924, _delta_21887, _start_21888, D, ) = kernel_080a243e276f4a6d95a43cbdf9ce4e61(D, _lo_21915, _hi_21916, _G_H_21898, _bucket_21912, _start_21888, _delta_21887, _G_L_21895, _D_bucket_21889, _D_reached_heavy_21920, _remaining_21913, _condition_21924, finch_size(D, 0), finch_size(D, 1), finch_size(_G_H_21898, 1), finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1), finch_size(_D_reached_heavy_21920, 0), finch_size(_D_reached_heavy_21920, 1))
+                (_G_H_21898, _G_L_21895, _bucket_21912, _condition_21924, _delta_21887, _start_21888, D, ) = kernel_361e3978063c4806b9314d85d6687fe2(D, _lo_21915, _hi_21916, _G_H_21898, _bucket_21912, _start_21888, _delta_21887, _G_L_21895, _D_bucket_21889, _D_reached_heavy_21920, _remaining_21913, _condition_21924, finch_size(D, 0), finch_size(D, 1), finch_size(_G_H_21898, 1), finch_size(_D_bucket_21889, 0), finch_size(_D_bucket_21889, 1), finch_size(_D_reached_heavy_21920, 0), finch_size(_D_reached_heavy_21920, 1))
                 _D_bucket_21889 = glam_release!(_D_bucket_21889, glam_args)
                 _D_reached_heavy_21920 = glam_release!(_D_reached_heavy_21920, glam_args)
                 _hi_21916 = glam_release!(_hi_21916, glam_args)
@@ -721,13 +721,13 @@ function multi_source_sssp(G, S)
     else
         _condition_21927 = glam_release!(_condition_21927, glam_args)
         _changed_21928 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_changed_21928, D, G, ) = kernel_a8c3b0cec6a84b11bca8c0c27e0e23b4(D, G, _changed_21928)
+        (_changed_21928, D, G, ) = kernel_e80a7fbeb5144983a6130edda390cf73(D, G, _changed_21928)
         while _changed_21928[]
             _changed_21928 = glam_release!(_changed_21928, glam_args)
             _D_prev_21929 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
             D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
             _changed_21928 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_changed_21928, D, G, ) = kernel_4f02efe4525c4804b7d9dfe1d93285e6(D, G, _D_prev_21929, D_new, _changed_21928, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
+            (_changed_21928, D, G, ) = kernel_bd926afb38a4473a8bad49b16cf16607(D, G, _D_prev_21929, D_new, _changed_21928, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
             _D_prev_21929 = glam_release!(_D_prev_21929, glam_args)
             D_new = glam_release!(D_new, glam_args)
         end

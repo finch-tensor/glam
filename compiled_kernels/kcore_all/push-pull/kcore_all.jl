@@ -126,7 +126,7 @@ end
 eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_894f22b1e1354828bcc088c13744dba7(v0,v1)
+    Finch.@finch_kernel function kernel_125833d6e84042b39259c4d6c770e309(v0,v1)
         v1[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v1,v0
     end
@@ -147,7 +147,7 @@ eval(let
         v8 = 1
         v10 = 1
         v11 = 1
-    Finch.@finch_kernel function kernel_1a111e2bf47a440dbd6f7d1054234d97(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10,v11)
+    Finch.@finch_kernel function kernel_05c3d9f294274d4eb10bcb0a99d3c42d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10,v11)
         v2 .= 0
         for v12 = 1:v7
             for v13 = 1:v8
@@ -193,7 +193,7 @@ eval(let
         v17 = 1
         v18 = 1
         v24 = 1
-    Finch.@finch_kernel function kernel_782c4088ecff4d2897778abf1de9f4ba(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v24)
+    Finch.@finch_kernel function kernel_4f2cfdb5bc5d4159aa24d9b7eda9271a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v24)
         v0[] += 1
         v13 .= false
         for v25 = 1:v17
@@ -240,7 +240,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v18 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_260f6d76983b42ce959fc48664bef970(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_4606cf894c4046e39f6efea79f5580c8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17[] <<Finch.initwrite(false)>>= true
         v18[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v1,v2,v3,v4,v5,v6,v7,v8,v18,v9,v17,v10,v11,v12,v0,v13,v14,v15,v16
@@ -271,7 +271,7 @@ eval(let
         v17 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v18 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v19 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_ff000f7a4b72466dbe250bd5a67cc2d1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_5f6e0158bb5648d3ae31289de0fa5aec(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v19[] <<Finch.initwrite(false)>>= false
         return v0,v1,v2,v3,v4,v5,v6,v7,v8,v19,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18
     end
@@ -302,7 +302,7 @@ eval(let
         v18 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v19 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v21 = 1
-    Finch.@finch_kernel function kernel_cfd97179b2d842df8eaa73056c8d9e25(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
+    Finch.@finch_kernel function kernel_a14773389d6d4b0b843d80d46cc4eab2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
         v19[] <<Finch.initwrite(0)>>= (v0[] - v1[])
         for v30 = 1:v21
             v2[v30] &= !(v3[v30])
@@ -337,7 +337,7 @@ eval(let
         v19 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v20 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v21 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_37ccff0f434040fa88c62a31685565d5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_26165492829e47678848480f81c6eb20(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v19[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v0,0),finch_size(v1,0)),1) * max(min(v2[],v3[]),1))
         v20[] <<Finch.initwrite(0.0)>>= (max(min(v2[],finch_size(v4,0)),1) * max(min(v5[],finch_size(v1,0)),1))
         v21[] <<Finch.initwrite(false)>>= (v19[] <= v20[])
@@ -370,7 +370,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_f282885165df4467bbabd12f6c20594c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_a6861cf0e56b47eba5d1876316b9fb79(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= 0
         for v30 = 1:v20
             if !isequal(v2[v30],false)
@@ -408,7 +408,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_67595f28a6294cc1b1b36bb78f8eac90(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
+    Finch.@finch_kernel function kernel_540a9176777348c68f11faea8b04753e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
         v18 .= 0
         for v30 = 1:v19
             if !isequal(v0[v30],false)
@@ -449,7 +449,7 @@ eval(let
         v21 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v22 = 1
         v33 = 1
-    Finch.@finch_kernel function kernel_4ec8337e28d0477ea9213cb6e2519efc(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v33)
+    Finch.@finch_kernel function kernel_d29d09de0ade4c8abd252ee75de81387(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v33)
         v18 .= 0
         for v34 = 1:v22
             v18[v34] <<Finch.initwrite(0)>>= ifelse(v0[v34],(v1[v34] - v2[v34]),0)
@@ -494,7 +494,7 @@ eval(let
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v19 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_01355e02e7284b818b2db7f96ae1ab3c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_cb62ba794e2a4d4490dd88ab977277d0(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v19[] <<Finch.initwrite(0)>>= (v0[] - v1[])
         return v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19
     end
@@ -526,7 +526,7 @@ eval(let
         v19 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_daa3a50f3b0e412bab650b25b094c7b4(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_d8f344b7cc8e4ea6906d2ea7f058c60d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         for v30 = 1:v21
             v0[v30] &= !(v1[v30])
         end
@@ -564,7 +564,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])))
         v18 = 1
-    Finch.@finch_kernel function kernel_dca0346e0c2147088a1ed0d7861083a7(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_cc87348ae6fa4e099ebf57277a32a012(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17 .= false
         for v28 = 1:v18
             if !isequal(v0[v28],false)
@@ -597,7 +597,7 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = 1
-    Finch.@finch_kernel function kernel_6aa924aaf48b4691beec2137a91aca1a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v18)
+    Finch.@finch_kernel function kernel_8b2399e237024085b62aaec4394e3a1a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v18)
         for v27 = 1:v18
             v0[v27] &= !(v1[v27])
         end
@@ -628,7 +628,7 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_5553ca31e69142088b3ac7c5ccd1651b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_a8078640095842988cbb50457641e1c6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v18[] <<Finch.initwrite(false)>>= (v0[] > (0.1 * finch_size(v1,0)))
         return v2,v3,v4,v5,v6,v7,v8,v9,v10,v1,v18,v11,v12,v13,v14,v15,v16,v17
     end
@@ -657,7 +657,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v18 = 1
-    Finch.@finch_kernel function kernel_389a7a74bcb34ac6b008d6017cebbce2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_e80048c1c1014923a705f92e27820ab8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17 .= false
         for v28 = 1:v18
             v17[v28] <<Finch.initwrite(false)>>= v0[v28]
@@ -692,7 +692,7 @@ eval(let
         v19 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_ca044c9db18f4dac9a1f4b05336c0a36(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_15d383bc836746198dbe863786032647(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         for v30 = 1:v21
             v0[v30] &= !(v1[v30])
         end
@@ -710,7 +710,7 @@ end)
 # block kernel 17
 # arguments: remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False)), #remaining_use_dense#38801 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_in_dense#38808, #remaining_alt#38798, #remaining_use_dense#38801, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_dca0346e0c2147088a1ed0d7861083a7
+# reuses kernel_cc87348ae6fa4e099ebf57277a32a012
 
 # block kernel 18
 # arguments: #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -734,7 +734,7 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = 1
-    Finch.@finch_kernel function kernel_57976f25fbae466daa8ad3de7aff1fe5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v18)
+    Finch.@finch_kernel function kernel_55767afcfe124d0ba632af88a86e5bf3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v18)
         for v27 = 1:v18
             v0[v27] &= !(v1[v27])
         end
@@ -745,12 +745,12 @@ end)
 # block kernel 19
 # arguments: #remaining_stored#38804 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), #remaining_use_dense#38801 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_in_dense#38808, #remaining_alt#38798, #remaining_use_dense#38801, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_5553ca31e69142088b3ac7c5ccd1651b
+# reuses kernel_a8078640095842988cbb50457641e1c6
 
 # block kernel 20
 # arguments: #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False)), #remaining_use_dense#38801 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False)))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_in_dense#38808, #remaining_alt#38798, #remaining_use_dense#38801, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_389a7a74bcb34ac6b008d6017cebbce2
+# reuses kernel_e80048c1c1014923a705f92e27820ab8
 
 # block kernel 21
 # arguments: #remaining_use_dense#38801 :: FiberTensorFType(ElementLevelFType(fv=False)), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False)), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False))
@@ -775,7 +775,7 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_dd4f1f285e094e6491725ef623a3d1eb(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_856d5c3ada804acfb8c736915c277954(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v18 .= false
         v18[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v18,v0,v11,v12,v13,v14,v15,v16,v17
@@ -807,7 +807,7 @@ eval(let
         v18 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v19 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v20 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_b22750baf27b42bab03083b27bd52668(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_dedd88facc6e4be0ab216035b825fcc5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v0,0),finch_size(v1,0)),1) * max(min(finch_size(v2,0),v3[]),1))
         v19[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v2,0),finch_size(v4,0)),1) * max(min(v5[],finch_size(v1,0)),1))
         v20[] <<Finch.initwrite(false)>>= (v18[] <= v19[])
@@ -840,7 +840,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_57a16391d93745aa8352760956b8f2df(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_22b933bcd5244bc0ae0e31642ecc0d54(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= 0
         for v30 = 1:v20
             if !isequal(v2[v30],false)
@@ -878,7 +878,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_ce24c649217344dfaef8659dd9b37adf(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
+    Finch.@finch_kernel function kernel_bed61746ea7f4963a5860ec0f4e350dc(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
         v18 .= 0
         for v30 = 1:v19
             if !isequal(v0[v30],false)
@@ -917,7 +917,7 @@ eval(let
         v19 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v20 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v21 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_9e6dc22d88704123a941c16a03f13ad5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_94a98fe7bd20439e9d6532415eedde29(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v19[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v0,0),finch_size(v1,0)),1) * max(min(v2[],v3[]),1))
         v20[] <<Finch.initwrite(0.0)>>= (max(min(v2[],finch_size(v4,0)),1) * max(min(v5[],finch_size(v1,0)),1))
         v21[] <<Finch.initwrite(false)>>= (v19[] <= v20[])
@@ -950,7 +950,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_1df7794d441c45bd93cf0f03c64c2d43(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_f92275bc4e8a498ba64145cfd7d0241a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= 0
         for v30 = 1:v20
             if !isequal(v2[v30],false)
@@ -988,7 +988,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_8441d7603bb44c63acea9304e48e2762(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
+    Finch.@finch_kernel function kernel_16c0acfac61c4746a6050dabb12256d3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
         v18 .= 0
         for v30 = 1:v19
             if !isequal(v0[v30],false)
@@ -1027,7 +1027,7 @@ eval(let
         v19 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v20 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_9264d48e66a54e8f9b8c2b22cd48ee33(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v31)
+    Finch.@finch_kernel function kernel_83e81cc46b9a40ddab17ab1554f52655(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v31)
         v19 .= 0
         for v32 = 1:v20
             v19[v32] <<Finch.initwrite(0)>>= ifelse(v0[v32],(v1[v32] - v2[v32]),0)
@@ -1067,7 +1067,7 @@ eval(let
         v20 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v21 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_a2dd9add273242e19b6b965c9dc68aed(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v31)
+    Finch.@finch_kernel function kernel_1a582126d4ef4f8d9ea8b0453540b364(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v31)
         v17 .= false
         for v32 = 1:v21
             v17[v32] <<Finch.initwrite(false)>>= Finch.and(v0[v32],(v1[v32] <= v2[]))
@@ -1106,7 +1106,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])))
         v18 = 1
-    Finch.@finch_kernel function kernel_8e9610790cc84ed2b2fc4384c40cc4f8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_7a9deded98114064b95c6442974eb3b6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17 .= false
         for v28 = 1:v18
             if !isequal(v0[v28],false)
@@ -1140,7 +1140,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])))
         v18 = 1
-    Finch.@finch_kernel function kernel_a6f4042cb26a48308c1afcf809f50915(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_047940b6325642fabe8df569489b4647(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17 .= false
         for v29 = 1:v18
             if !isequal(Finch.and(v0[v29],(v1[v29] <= v2[])),false)
@@ -1174,7 +1174,7 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_d58fd353a9cb46dc8b2e06d270752f4a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_50cc9e258b874691b5b3ea0b59fa7a82(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v18[] <<Finch.initwrite(false)>>= (v0[] > (0.1 * finch_size(v1,0)))
         return v2,v3,v4,v5,v6,v7,v8,v9,v18,v10,v11,v12,v13,v14,v1,v15,v16,v17
     end
@@ -1203,7 +1203,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v18 = 1
-    Finch.@finch_kernel function kernel_1c1a4a1040824841827edc29fb97a694(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_d07a584153554944b1dd0877f2c84639(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17 .= false
         for v28 = 1:v18
             v17[v28] <<Finch.initwrite(false)>>= v0[v28]
@@ -1235,7 +1235,7 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_73062176ad35415196e3758600ef4504(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_6af4e1d3d01f4ceda82ecebbb986116e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v18 .= false
         v18[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v3,v4,v5,v6,v7,v8,v18,v9,v10,v11,v12,v13,v14,v15,v16,v17
@@ -1268,7 +1268,7 @@ eval(let
         v19 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v20 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v21 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_c2e65e12c8604b909a2a900f7f7c06a1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_fb5b44406a9b420e9d31b992df664e04(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v19[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v0,0),v1[]),1) * max(min(finch_size(v2,0),v3[]),1))
         v20[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v2,0),finch_size(v4,0)),1) * max(min(v5[],v1[]),1))
         v21[] <<Finch.initwrite(false)>>= (v19[] <= v20[])
@@ -1301,7 +1301,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_7b1591cb3e194a9683fd72275a2de924(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_b993eddeb91c4692b68bc5970bd770e9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= 0
         for v30 = 1:v20
             if !isequal(v2[v30],false)
@@ -1339,7 +1339,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_1a3c517077194eeb8aa08a5c25307286(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
+    Finch.@finch_kernel function kernel_0d35d01a541c4bdea4b02a888f74dd2e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
         v18 .= 0
         for v30 = 1:v19
             if !isequal(v0[v30],false)
@@ -1379,7 +1379,7 @@ eval(let
         v20 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v21 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v22 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_bddd944a5d88413d924aace449093267(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
+    Finch.@finch_kernel function kernel_01a73f84e9484c99ba15b3c8a501b7fd(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
         v20[] <<Finch.initwrite(0.0)>>= (max(min(finch_size(v0,0),v1[]),1) * max(min(v2[],v3[]),1))
         v21[] <<Finch.initwrite(0.0)>>= (max(min(v2[],finch_size(v4,0)),1) * max(min(v5[],v1[]),1))
         v22[] <<Finch.initwrite(false)>>= (v20[] <= v21[])
@@ -1412,7 +1412,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_9b1afff581c74b8da5925dc24898b9d8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_19abce4e69404edf975eb5000619238c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= 0
         for v30 = 1:v20
             if !isequal(v2[v30],false)
@@ -1450,7 +1450,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v19 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_734d62f0175a489c958fbcdeca970885(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
+    Finch.@finch_kernel function kernel_9f4e62ea8b8b48e18e0948e402d83ba0(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21)
         v18 .= 0
         for v30 = 1:v19
             if !isequal(v0[v30],false)
@@ -1489,7 +1489,7 @@ eval(let
         v19 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Int64[]), 1))
         v20 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_19fd691946194027b558cf953fbf8ebe(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v31)
+    Finch.@finch_kernel function kernel_d2e505a446694f3aa3e908cd284885f3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v31)
         v19 .= 0
         for v32 = 1:v20
             v19[v32] <<Finch.initwrite(0)>>= ifelse(v0[v32],(v1[v32] - v2[v32]),0)
@@ -1529,7 +1529,7 @@ eval(let
         v20 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v21 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_962c5f9ec30741b3aaa2547483498e15(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v31)
+    Finch.@finch_kernel function kernel_dc35f5b364654d90adbe3b4d6c57223b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v31)
         v17 .= false
         for v32 = 1:v21
             v17[v32] <<Finch.initwrite(false)>>= Finch.and(v0[v32],(v1[v32] <= v2[]))
@@ -1548,7 +1548,7 @@ end)
 # block kernel 43
 # arguments: #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_use_dense#38813 :: FiberTensorFType(ElementLevelFType(fv=False)), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_use_dense#38813, #remaining_alt#38798, #remaining_in_dense#38800, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_8e9610790cc84ed2b2fc4384c40cc4f8
+# reuses kernel_7a9deded98114064b95c6442974eb3b6
 
 # block kernel 44
 # arguments: #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), #degree#38789 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), k :: FiberTensorFType(ElementLevelFType(fv=0)), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))
@@ -1573,7 +1573,7 @@ eval(let
         v16 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v17 = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])))
         v18 = 1
-    Finch.@finch_kernel function kernel_62ad0682dc0a47839bae05916c268df1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_6e076304359f4b91937ba86a595a8099(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17 .= false
         for v29 = 1:v18
             if !isequal(Finch.and(v0[v29],(v1[v29] <= v2[])),false)
@@ -1587,17 +1587,17 @@ end)
 # block kernel 45
 # arguments: #frontier_stored#38816 :: FiberTensorFType(ElementLevelFType(fv=0.0)), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), #frontier_use_dense#38813 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_use_dense#38813, #remaining_alt#38798, #remaining_in_dense#38800, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_d58fd353a9cb46dc8b2e06d270752f4a
+# reuses kernel_50cc9e258b874691b5b3ea0b59fa7a82
 
 # block kernel 46
 # arguments: frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_use_dense#38813 :: FiberTensorFType(ElementLevelFType(fv=False)), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False)))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_use_dense#38813, #remaining_alt#38798, #remaining_in_dense#38800, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_1c1a4a1040824841827edc29fb97a694
+# reuses kernel_d07a584153554944b1dd0877f2c84639
 
 # block kernel 47
 # arguments: #frontier_use_dense#38813 :: FiberTensorFType(ElementLevelFType(fv=False)), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##G_T#38817_stored#38819, ##G_T#38824_stored#38825, ##G_T#38830_stored#38832, ##G_T#38837_stored#38839, ##G_T#38844_stored#38847, #G_T#38817, #G_stored#38820, #frontier_alt#38806, #frontier_in_dense#38808, #remaining_alt#38798, #remaining_in_dense#38800, G, decomp, degree, frontier, k, remaining, remaining_count
-# reuses kernel_73062176ad35415196e3758600ef4504
+# reuses kernel_6af4e1d3d01f4ceda82ecebbb986116e
 
 # block kernel 48
 # arguments: #frontier_alt#38806 :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), ##G_T#38817_stored#38819 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38824_stored#38825 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38830_stored#38832 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38837_stored#38839 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##G_T#38844_stored#38847 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_T#38817 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #G_stored#38820 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_in_dense#38808 :: FiberTensorFType(ElementLevelFType(fv=False)), #remaining_alt#38798 :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), #remaining_in_dense#38800 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), decomp :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), degree :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=0))), frontier :: FiberTensorFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))), k :: FiberTensorFType(ElementLevelFType(fv=0)), remaining :: FiberTensorFType(DenseLevelFType(ElementLevelFType(fv=False))), remaining_count :: FiberTensorFType(ElementLevelFType(fv=0)), frontier_count :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -1623,7 +1623,7 @@ eval(let
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v19 = 1
-    Finch.@finch_kernel function kernel_3a1cb9dc9a244421b60a4c00c18bd9ae(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_3a61e29801a9485b8a4ea007129ff9cf(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v18 .= 0
         for v29 = 1:v19
             v18[] += v0[v29]
@@ -1656,7 +1656,7 @@ eval(let
         v17 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v18 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v19 = 1
-    Finch.@finch_kernel function kernel_28b7a8bbe1a74747a9a39847c8bc0367(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_8c5f7be8cbd94b7f8613115bc3be7e81(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v18 .= 0
         for v29 = 1:v19
             v18[] += v0[v29]
@@ -1689,7 +1689,7 @@ eval(let
         v17 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v18 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v19 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_1ab273e2dd8f47beb970f8e29deb4eb0(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_71e85e822d4947b19a4726ff7da27140(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v19 .= false
         v19[] <<Finch.initwrite(false)>>= (v0[] > 0)
         return v1,v2,v3,v4,v5,v6,v7,v19,v8,v9,v10,v11,v12,v13,v14,v15,v0,v16,v17,v18
@@ -1717,7 +1717,7 @@ eval(let
         v14 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v15 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v16 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_c5f336a9c8ab45018931cf0ffee9eb7e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_a7f4efd5e19b44879e1d4b1f19ca4070(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         v16 .= false
         v16[] <<Finch.initwrite(false)>>= !(v0[])
         return v1,v2,v3,v4,v5,v6,v7,v8,v9,v16,v10,v11,v12,v13,v14,v15
@@ -1744,7 +1744,7 @@ eval(let
         v13 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v14 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v15 = 1
-    Finch.@finch_kernel function kernel_45e0dd6b947b472b889de1435edbe502(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_83590480edd5441593cb5685e80197b1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v14 .= false
         for v23 = 1:v15
             v14[v23] <<Finch.initwrite(false)>>= v0[v23]
@@ -1771,31 +1771,31 @@ eval(let
         v11 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1))
         v13 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_721583edcb134588886095e885f6bd48(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_9b73600b508a4e4f986974c1b029e346(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v13 .= false
         v13[] <<Finch.initwrite(false)>>= (v0[] > 0)
         return v1,v2,v3,v4,v5,v6,v7,v13,v8,v9,v10,v11,v12,v0
     end
 end)
 
-glam_alloc_1() = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
+glam_alloc_1() = Finch.Tensor(Finch.ElementLevel(0, Vector{Int64}(undef, 1)))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1()))
-glam_alloc_2(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, fill(Int64(0), d1)), d1))
+glam_alloc_2(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, Vector{Int64}(undef, d1)), d1))
 const GLAM_POOL_2 = glam_pool(typeof(glam_alloc_2(1)))
-glam_alloc_3(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, fill(Bool(false), d1)), d1))
+glam_alloc_3(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, Vector{Bool}(undef, d1)), d1))
 const GLAM_POOL_3 = glam_pool(typeof(glam_alloc_3(1)))
-glam_alloc_4() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
+glam_alloc_4() = Finch.Tensor(Finch.ElementLevel(false, Vector{Bool}(undef, 1)))
 const GLAM_POOL_4 = glam_pool(typeof(glam_alloc_4()))
-glam_alloc_5(d1) = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, fill(Bool(false), d1)), d1, Finch.PlusOneVector(zeros(Int64, 2)), zeros(Bool, d1), Finch.PlusOneVector(Int64[])))
+glam_alloc_5(d1) = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Vector{Bool}(undef, d1)), d1, Finch.PlusOneVector(zeros(Int64, 2)), zeros(Bool, d1), Finch.PlusOneVector(Int64[])))
 const GLAM_POOL_5 = glam_pool(typeof(glam_alloc_5(1)))
-glam_alloc_6() = Finch.Tensor(Finch.ElementLevel(0.0, fill(Float64(0.0), 1)))
+glam_alloc_6() = Finch.Tensor(Finch.ElementLevel(0.0, Vector{Float64}(undef, 1)))
 const GLAM_POOL_6 = glam_pool(typeof(glam_alloc_6()))
 
 function kcore_all(G)
     local _init_arg_38794, decomp, degree, remaining, remaining_count, k, _condition_38796, _G_T_38817, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, frontier, frontier_count, _condition_38797, _init_arg_38799, _remaining_alt_38798, _remaining_in_dense_38800, _init_arg_38807, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_count_38788, _frontier_stored_38818, _push_pull_cost_38821, _push_pull_cost_38822, _push_pull_condition_38823, delta, _degree_38789, _remaining_nnz_38803, _remaining_use_dense_38801, _remaining_to_sparse_38802, _remaining_stored_38804, _push_pull_cost_38827, _push_pull_cost_38828, _push_pull_condition_38829, _frontier_stored_38831, _push_pull_cost_38834, _push_pull_cost_38835, _push_pull_condition_38836, _frontier_nnz_38811, _frontier_use_dense_38809, _frontier_to_sparse_38810, _frontier_stored_38812, __remaining_alt_38798_stored_38838, _push_pull_cost_38841, _push_pull_cost_38842, _push_pull_condition_38843, __remaining_alt_38798_stored_38845, _frontier_stored_38846, _push_pull_cost_38849, _push_pull_cost_38850, _push_pull_condition_38851, _frontier_nnz_38815, _frontier_use_dense_38813, _frontier_to_sparse_38814, _frontier_stored_38816, _remaining_in_alt_38805
     glam_args = (G, )
     _init_arg_38794 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_38794, G, ) = kernel_894f22b1e1354828bcc088c13744dba7(G, _init_arg_38794)
+    (_init_arg_38794, G, ) = kernel_125833d6e84042b39259c4d6c770e309(G, _init_arg_38794)
     decomp = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, fill(Int64(0), Int(_init_arg_38794[]))), Int(_init_arg_38794[])))
     _init_arg_38794 = glam_release!(_init_arg_38794, glam_args)
     degree = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 0), ))
@@ -1803,7 +1803,7 @@ function kcore_all(G)
     remaining_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
     k = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
     _condition_38796 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-    (_condition_38796, G, decomp, degree, k, remaining, remaining_count, ) = kernel_1a111e2bf47a440dbd6f7d1054234d97(G, decomp, degree, remaining, remaining_count, k, _condition_38796, finch_size(G, 0), finch_size(G, 1), finch_size(degree, 0), finch_size(remaining, 0))
+    (_condition_38796, G, decomp, degree, k, remaining, remaining_count, ) = kernel_05c3d9f294274d4eb10bcb0a99d3c42d(G, decomp, degree, remaining, remaining_count, k, _condition_38796, finch_size(G, 0), finch_size(G, 1), finch_size(degree, 0), finch_size(remaining, 0))
     _G_T_38817 = glam_transpose(G, (1, 0,))
     _G_stored_38820 = glam_dimension_size(G, 1)
     __G_T_38817_stored_38819 = glam_dimension_size(_G_T_38817, 1)
@@ -1817,39 +1817,39 @@ function kcore_all(G)
         frontier_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
         _condition_38797 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
         _init_arg_38799 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _init_arg_38799, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_782c4088ecff4d2897778abf1de9f4ba(k, degree, remaining, decomp, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, G, remaining_count, frontier, frontier_count, _condition_38797, _init_arg_38799, finch_size(degree, 0), finch_size(remaining, 0), finch_size(frontier, 0))
+        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _init_arg_38799, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_4f2cfdb5bc5d4159aa24d9b7eda9271a(k, degree, remaining, decomp, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, G, remaining_count, frontier, frontier_count, _condition_38797, _init_arg_38799, finch_size(degree, 0), finch_size(remaining, 0), finch_size(frontier, 0))
         _remaining_alt_38798 = Finch.Tensor(Finch.SparseByteMapLevel(Finch.ElementLevel(false, fill(Bool(false), Int(_init_arg_38799[]))), Int(_init_arg_38799[]), Finch.PlusOneVector(zeros(Int64, 2)), zeros(Bool, Int(_init_arg_38799[])), Finch.PlusOneVector(Int64[])))
         _init_arg_38799 = glam_release!(_init_arg_38799, glam_args)
         _remaining_in_dense_38800 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
         _init_arg_38807 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _init_arg_38807, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_260f6d76983b42ce959fc48664bef970(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _remaining_alt_38798, G, decomp, degree, frontier_count, k, remaining, remaining_count, _remaining_in_dense_38800, _init_arg_38807)
+        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _init_arg_38807, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_4606cf894c4046e39f6efea79f5580c8(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _remaining_alt_38798, G, decomp, degree, frontier_count, k, remaining, remaining_count, _remaining_in_dense_38800, _init_arg_38807)
         _frontier_alt_38806 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(false, fill(Bool(false), Int(_init_arg_38807[]))), Int(_init_arg_38807[])))
         _init_arg_38807 = glam_release!(_init_arg_38807, glam_args)
         _frontier_in_dense_38808 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_ff000f7a4b72466dbe250bd5a67cc2d1(__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, _frontier_in_dense_38808)
+        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_5f6e0158bb5648d3ae31289de0fa5aec(__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, _frontier_in_dense_38808)
         while _condition_38797[]
             _condition_38797 = glam_release!(_condition_38797, glam_args)
             _remaining_count_38788 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
             glam_release!(remaining_count, glam_args)
-            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_cfd97179b2d842df8eaa73056c8d9e25(remaining_count, frontier_count, remaining, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, _remaining_count_38788, finch_size(frontier, 0))
+            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_a14773389d6d4b0b843d80d46cc4eab2(remaining_count, frontier_count, remaining, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, _remaining_count_38788, finch_size(frontier, 0))
             frontier_count = glam_release!(frontier_count, glam_args)
             _frontier_stored_38818 = glam_dimension_size(frontier, 0)
             _push_pull_cost_38821 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _push_pull_cost_38822 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _push_pull_condition_38823 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38823, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_37ccff0f434040fa88c62a31685565d5(_G_T_38817, remaining, _frontier_stored_38818, __G_T_38817_stored_38819, G, _G_stored_38820, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, _push_pull_cost_38821, _push_pull_cost_38822, _push_pull_condition_38823)
+            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38823, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_26165492829e47678848480f81c6eb20(_G_T_38817, remaining, _frontier_stored_38818, __G_T_38817_stored_38819, G, _G_stored_38820, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, _push_pull_cost_38821, _push_pull_cost_38822, _push_pull_condition_38823)
             _frontier_stored_38818 = glam_release!(_frontier_stored_38818, glam_args)
             _push_pull_cost_38821 = glam_release!(_push_pull_cost_38821, glam_args)
             _push_pull_cost_38822 = glam_release!(_push_pull_cost_38822, glam_args)
             if _push_pull_condition_38823[]
                 _push_pull_condition_38823 = glam_release!(_push_pull_condition_38823, glam_args)
                 delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(_G_T_38817, 0), ))
-                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, k, remaining, remaining_count, ) = kernel_f282885165df4467bbabd12f6c20594c(frontier, _G_T_38817, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(_G_T_38817, 0))
+                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, k, remaining, remaining_count, ) = kernel_a6861cf0e56b47eba5d1876316b9fb79(frontier, _G_T_38817, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(_G_T_38817, 0))
                 frontier = glam_release!(frontier, glam_args)
             else
                 _push_pull_condition_38823 = glam_release!(_push_pull_condition_38823, glam_args)
                 delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 1), ))
-                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, k, remaining, remaining_count, ) = kernel_67595f28a6294cc1b1b36bb78f8eac90(frontier, G, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(G, 1))
+                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, k, remaining, remaining_count, ) = kernel_540a9176777348c68f11faea8b04753e(frontier, G, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(G, 1))
                 frontier = glam_release!(frontier, glam_args)
             end
             _degree_38789 = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(remaining, 0), ))
@@ -1857,13 +1857,13 @@ function kcore_all(G)
             frontier_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
             _condition_38797 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
             glam_release!(degree, glam_args)
-            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_4ec8337e28d0477ea9213cb6e2519efc(remaining, degree, delta, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, remaining_count, _degree_38789, frontier, frontier_count, _condition_38797, finch_size(remaining, 0), finch_size(frontier, 0))
+            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_d29d09de0ade4c8abd252ee75de81387(remaining, degree, delta, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, remaining_count, _degree_38789, frontier, frontier_count, _condition_38797, finch_size(remaining, 0), finch_size(frontier, 0))
             delta = glam_release!(delta, glam_args)
             while _condition_38797[]
                 _condition_38797 = glam_release!(_condition_38797, glam_args)
                 _remaining_count_38788 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
                 glam_release!(remaining_count, glam_args)
-                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_01355e02e7284b818b2db7f96ae1ab3c(remaining_count, frontier_count, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, _remaining_count_38788)
+                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_cb62ba794e2a4d4490dd88ab977277d0(remaining_count, frontier_count, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, _remaining_count_38788)
                 frontier_count = glam_release!(frontier_count, glam_args)
                 if _frontier_in_dense_38808[]
                     if _remaining_in_dense_38800[]
@@ -1871,27 +1871,27 @@ function kcore_all(G)
                         _remaining_nnz_38803 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
                         _remaining_use_dense_38801 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                         _remaining_to_sparse_38802 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_to_sparse_38802, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_daa3a50f3b0e412bab650b25b094c7b4(remaining, _frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining_count, _remaining_nnz_38803, _remaining_use_dense_38801, _remaining_to_sparse_38802, finch_size(remaining, 0), finch_size(_frontier_alt_38806, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_to_sparse_38802, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_d8f344b7cc8e4ea6906d2ea7f058c60d(remaining, _frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining_count, _remaining_nnz_38803, _remaining_use_dense_38801, _remaining_to_sparse_38802, finch_size(remaining, 0), finch_size(_frontier_alt_38806, 0))
                         _remaining_nnz_38803 = glam_release!(_remaining_nnz_38803, glam_args)
                         if _remaining_to_sparse_38802[]
                             _remaining_to_sparse_38802 = glam_release!(_remaining_to_sparse_38802, glam_args)
                             _remaining_alt_38798 = glam_release!(_remaining_alt_38798, glam_args)
                             _remaining_alt_38798 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(remaining, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_dca0346e0c2147088a1ed0d7861083a7(remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, _remaining_alt_38798, finch_size(remaining, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_cc87348ae6fa4e099ebf57277a32a012(remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, _remaining_alt_38798, finch_size(remaining, 0))
                         else
                             _remaining_to_sparse_38802 = glam_release!(_remaining_to_sparse_38802, glam_args)
                         end
                     else
                         _remaining_in_dense_38800 = glam_release!(_remaining_in_dense_38800, glam_args)
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_6aa924aaf48b4691beec2137a91aca1a(_remaining_alt_38798, _frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, G, decomp, degree, frontier, k, remaining, remaining_count, finch_size(_frontier_alt_38806, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_8b2399e237024085b62aaec4394e3a1a(_remaining_alt_38798, _frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, G, decomp, degree, frontier, k, remaining, remaining_count, finch_size(_frontier_alt_38806, 0))
                         _remaining_stored_38804 = glam_dimension_size(_remaining_alt_38798, 0)
                         _remaining_use_dense_38801 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_5553ca31e69142088b3ac7c5ccd1651b(_remaining_stored_38804, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, G, decomp, degree, frontier, k, remaining, remaining_count, _remaining_use_dense_38801)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_a8078640095842988cbb50457641e1c6(_remaining_stored_38804, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, G, decomp, degree, frontier, k, remaining, remaining_count, _remaining_use_dense_38801)
                         _remaining_stored_38804 = glam_release!(_remaining_stored_38804, glam_args)
                         if _remaining_use_dense_38801[]
                             remaining = glam_release!(remaining, glam_args)
                             remaining = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(_remaining_alt_38798, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_389a7a74bcb34ac6b008d6017cebbce2(_remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, remaining, finch_size(_remaining_alt_38798, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_e80048c1c1014923a705f92e27820ab8(_remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, remaining, finch_size(_remaining_alt_38798, 0))
                         end
                     end
                 else
@@ -1900,71 +1900,71 @@ function kcore_all(G)
                         _remaining_nnz_38803 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
                         _remaining_use_dense_38801 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                         _remaining_to_sparse_38802 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_to_sparse_38802, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_ca044c9db18f4dac9a1f4b05336c0a36(remaining, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, k, remaining_count, _remaining_nnz_38803, _remaining_use_dense_38801, _remaining_to_sparse_38802, finch_size(remaining, 0), finch_size(frontier, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_to_sparse_38802, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_15d383bc836746198dbe863786032647(remaining, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, k, remaining_count, _remaining_nnz_38803, _remaining_use_dense_38801, _remaining_to_sparse_38802, finch_size(remaining, 0), finch_size(frontier, 0))
                         _remaining_nnz_38803 = glam_release!(_remaining_nnz_38803, glam_args)
                         if _remaining_to_sparse_38802[]
                             _remaining_to_sparse_38802 = glam_release!(_remaining_to_sparse_38802, glam_args)
                             _remaining_alt_38798 = glam_release!(_remaining_alt_38798, glam_args)
                             _remaining_alt_38798 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(remaining, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_dca0346e0c2147088a1ed0d7861083a7(remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, _remaining_alt_38798, finch_size(remaining, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_cc87348ae6fa4e099ebf57277a32a012(remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, _remaining_alt_38798, finch_size(remaining, 0))
                         else
                             _remaining_to_sparse_38802 = glam_release!(_remaining_to_sparse_38802, glam_args)
                         end
                     else
                         _remaining_in_dense_38800 = glam_release!(_remaining_in_dense_38800, glam_args)
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_57976f25fbae466daa8ad3de7aff1fe5(_remaining_alt_38798, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, G, decomp, degree, k, remaining, remaining_count, finch_size(frontier, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_55767afcfe124d0ba632af88a86e5bf3(_remaining_alt_38798, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, G, decomp, degree, k, remaining, remaining_count, finch_size(frontier, 0))
                         _remaining_stored_38804 = glam_dimension_size(_remaining_alt_38798, 0)
                         _remaining_use_dense_38801 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_5553ca31e69142088b3ac7c5ccd1651b(_remaining_stored_38804, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, G, decomp, degree, frontier, k, remaining, remaining_count, _remaining_use_dense_38801)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_a8078640095842988cbb50457641e1c6(_remaining_stored_38804, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, G, decomp, degree, frontier, k, remaining, remaining_count, _remaining_use_dense_38801)
                         _remaining_stored_38804 = glam_release!(_remaining_stored_38804, glam_args)
                         if _remaining_use_dense_38801[]
                             remaining = glam_release!(remaining, glam_args)
                             remaining = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(_remaining_alt_38798, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_389a7a74bcb34ac6b008d6017cebbce2(_remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, remaining, finch_size(_remaining_alt_38798, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_e80048c1c1014923a705f92e27820ab8(_remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining_count, remaining, finch_size(_remaining_alt_38798, 0))
                         end
                     end
                 end
                 _remaining_in_dense_38800 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_dd4f1f285e094e6491725ef623a3d1eb(_remaining_use_dense_38801, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining, remaining_count, _remaining_in_dense_38800)
+                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, _remaining_use_dense_38801, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_856d5c3ada804acfb8c736915c277954(_remaining_use_dense_38801, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, frontier, k, remaining, remaining_count, _remaining_in_dense_38800)
                 if _remaining_use_dense_38801[]
                     _remaining_use_dense_38801 = glam_release!(_remaining_use_dense_38801, glam_args)
                     if _frontier_in_dense_38808[]
                         _push_pull_cost_38827 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_cost_38828 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_condition_38829 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38829, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_b22750baf27b42bab03083b27bd52668(_G_T_38817, remaining, _frontier_alt_38806, __G_T_38824_stored_38825, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, _push_pull_cost_38827, _push_pull_cost_38828, _push_pull_condition_38829)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38829, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_dedd88facc6e4be0ab216035b825fcc5(_G_T_38817, remaining, _frontier_alt_38806, __G_T_38824_stored_38825, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, _push_pull_cost_38827, _push_pull_cost_38828, _push_pull_condition_38829)
                         _push_pull_cost_38827 = glam_release!(_push_pull_cost_38827, glam_args)
                         _push_pull_cost_38828 = glam_release!(_push_pull_cost_38828, glam_args)
                         if _push_pull_condition_38829[]
                             _push_pull_condition_38829 = glam_release!(_push_pull_condition_38829, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(_G_T_38817, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_57a16391d93745aa8352760956b8f2df(_frontier_alt_38806, _G_T_38817, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(_G_T_38817, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_22b933bcd5244bc0ae0e31642ecc0d54(_frontier_alt_38806, _G_T_38817, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(_G_T_38817, 0))
                         else
                             _push_pull_condition_38829 = glam_release!(_push_pull_condition_38829, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 1), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_ce24c649217344dfaef8659dd9b37adf(_frontier_alt_38806, G, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(G, 1))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_bed61746ea7f4963a5860ec0f4e350dc(_frontier_alt_38806, G, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(G, 1))
                         end
                     else
                         _frontier_stored_38831 = glam_dimension_size(frontier, 0)
                         _push_pull_cost_38834 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_cost_38835 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_condition_38836 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38836, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_9e6dc22d88704123a941c16a03f13ad5(_G_T_38817, remaining, _frontier_stored_38831, __G_T_38830_stored_38832, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, _push_pull_cost_38834, _push_pull_cost_38835, _push_pull_condition_38836)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38836, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_94a98fe7bd20439e9d6532415eedde29(_G_T_38817, remaining, _frontier_stored_38831, __G_T_38830_stored_38832, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining_count, _push_pull_cost_38834, _push_pull_cost_38835, _push_pull_condition_38836)
                         _frontier_stored_38831 = glam_release!(_frontier_stored_38831, glam_args)
                         _push_pull_cost_38834 = glam_release!(_push_pull_cost_38834, glam_args)
                         _push_pull_cost_38835 = glam_release!(_push_pull_cost_38835, glam_args)
                         if _push_pull_condition_38836[]
                             _push_pull_condition_38836 = glam_release!(_push_pull_condition_38836, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(_G_T_38817, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_1df7794d441c45bd93cf0f03c64c2d43(frontier, _G_T_38817, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(_G_T_38817, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_f92275bc4e8a498ba64145cfd7d0241a(frontier, _G_T_38817, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(_G_T_38817, 0))
                         else
                             _push_pull_condition_38836 = glam_release!(_push_pull_condition_38836, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 1), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_8441d7603bb44c63acea9304e48e2762(frontier, G, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(G, 1))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_16c0acfac61c4746a6050dabb12256d3(frontier, G, remaining, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, k, remaining_count, delta, finch_size(frontier, 0), finch_size(G, 1))
                         end
                     end
                     _degree_38789 = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(remaining, 0), ))
-                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _degree_38789, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_9264d48e66a54e8f9b8c2b22cd48ee33(remaining, degree, delta, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, frontier, k, remaining_count, _degree_38789, finch_size(remaining, 0), finch_size(_degree_38789, 0))
+                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _degree_38789, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_83e81cc46b9a40ddab17ab1554f52655(remaining, degree, delta, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, frontier, k, remaining_count, _degree_38789, finch_size(remaining, 0), finch_size(_degree_38789, 0))
                     delta = glam_release!(delta, glam_args)
                     if _frontier_in_dense_38808[]
                         _frontier_in_dense_38808 = glam_release!(_frontier_in_dense_38808, glam_args)
@@ -1973,14 +1973,14 @@ function kcore_all(G)
                         _frontier_nnz_38811 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
                         _frontier_use_dense_38809 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                         _frontier_to_sparse_38810 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_to_sparse_38810, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_a2dd9add273242e19b6b965c9dc68aed(remaining, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, remaining_count, _frontier_alt_38806, _frontier_nnz_38811, _frontier_use_dense_38809, _frontier_to_sparse_38810, finch_size(remaining, 0), finch_size(_frontier_alt_38806, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_to_sparse_38810, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_1a582126d4ef4f8d9ea8b0453540b364(remaining, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, remaining_count, _frontier_alt_38806, _frontier_nnz_38811, _frontier_use_dense_38809, _frontier_to_sparse_38810, finch_size(remaining, 0), finch_size(_frontier_alt_38806, 0))
                         _degree_38789 = glam_release!(_degree_38789, glam_args)
                         _frontier_nnz_38811 = glam_release!(_frontier_nnz_38811, glam_args)
                         if _frontier_to_sparse_38810[]
                             _frontier_to_sparse_38810 = glam_release!(_frontier_to_sparse_38810, glam_args)
                             frontier = glam_release!(frontier, glam_args)
                             frontier = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(_frontier_alt_38806, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_8e9610790cc84ed2b2fc4384c40cc4f8(_frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, frontier, finch_size(_frontier_alt_38806, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_7a9deded98114064b95c6442974eb3b6(_frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, frontier, finch_size(_frontier_alt_38806, 0))
                         else
                             _frontier_to_sparse_38810 = glam_release!(_frontier_to_sparse_38810, glam_args)
                         end
@@ -1988,20 +1988,20 @@ function kcore_all(G)
                         _frontier_in_dense_38808 = glam_release!(_frontier_in_dense_38808, glam_args)
                         frontier = glam_release!(frontier, glam_args)
                         frontier = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(remaining, 0), ))
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_a6f4042cb26a48308c1afcf809f50915(remaining, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, remaining_count, frontier, finch_size(remaining, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_047940b6325642fabe8df569489b4647(remaining, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, remaining_count, frontier, finch_size(remaining, 0))
                         _degree_38789 = glam_release!(_degree_38789, glam_args)
                         _frontier_stored_38812 = glam_dimension_size(frontier, 0)
                         _frontier_use_dense_38809 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_d58fd353a9cb46dc8b2e06d270752f4a(_frontier_stored_38812, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_use_dense_38809)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_50cc9e258b874691b5b3ea0b59fa7a82(_frontier_stored_38812, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_use_dense_38809)
                         _frontier_stored_38812 = glam_release!(_frontier_stored_38812, glam_args)
                         if _frontier_use_dense_38809[]
                             _frontier_alt_38806 = glam_release!(_frontier_alt_38806, glam_args)
                             _frontier_alt_38806 = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(frontier, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_1c1a4a1040824841827edc29fb97a694(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_alt_38806, finch_size(frontier, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_d07a584153554944b1dd0877f2c84639(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38809, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_alt_38806, finch_size(frontier, 0))
                         end
                     end
                     _frontier_in_dense_38808 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_73062176ad35415196e3758600ef4504(_frontier_use_dense_38809, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, _frontier_in_dense_38808)
+                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_6af4e1d3d01f4ceda82ecebbb986116e(_frontier_use_dense_38809, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, _frontier_in_dense_38808)
                     _frontier_use_dense_38809 = glam_release!(_frontier_use_dense_38809, glam_args)
                 else
                     _remaining_use_dense_38801 = glam_release!(_remaining_use_dense_38801, glam_args)
@@ -2010,18 +2010,18 @@ function kcore_all(G)
                         _push_pull_cost_38841 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_cost_38842 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_condition_38843 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38843, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_c2e65e12c8604b909a2a900f7f7c06a1(_G_T_38817, __remaining_alt_38798_stored_38838, _frontier_alt_38806, __G_T_38837_stored_38839, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38844_stored_38847, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining, remaining_count, _push_pull_cost_38841, _push_pull_cost_38842, _push_pull_condition_38843)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38843, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_fb5b44406a9b420e9d31b992df664e04(_G_T_38817, __remaining_alt_38798_stored_38838, _frontier_alt_38806, __G_T_38837_stored_38839, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38844_stored_38847, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining, remaining_count, _push_pull_cost_38841, _push_pull_cost_38842, _push_pull_condition_38843)
                         __remaining_alt_38798_stored_38838 = glam_release!(__remaining_alt_38798_stored_38838, glam_args)
                         _push_pull_cost_38841 = glam_release!(_push_pull_cost_38841, glam_args)
                         _push_pull_cost_38842 = glam_release!(_push_pull_cost_38842, glam_args)
                         if _push_pull_condition_38843[]
                             _push_pull_condition_38843 = glam_release!(_push_pull_condition_38843, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(_G_T_38817, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_7b1591cb3e194a9683fd72275a2de924(_frontier_alt_38806, _G_T_38817, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_in_dense_38808, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(_G_T_38817, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_b993eddeb91c4692b68bc5970bd770e9(_frontier_alt_38806, _G_T_38817, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_in_dense_38808, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(_G_T_38817, 0))
                         else
                             _push_pull_condition_38843 = glam_release!(_push_pull_condition_38843, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 1), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_1a3c517077194eeb8aa08a5c25307286(_frontier_alt_38806, G, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(G, 1))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_0d35d01a541c4bdea4b02a888f74dd2e(_frontier_alt_38806, G, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining, remaining_count, delta, finch_size(_frontier_alt_38806, 0), finch_size(G, 1))
                         end
                     else
                         __remaining_alt_38798_stored_38845 = glam_dimension_size(_remaining_alt_38798, 0)
@@ -2029,7 +2029,7 @@ function kcore_all(G)
                         _push_pull_cost_38849 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_cost_38850 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _push_pull_condition_38851 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38851, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_bddd944a5d88413d924aace449093267(_G_T_38817, __remaining_alt_38798_stored_38845, _frontier_stored_38846, __G_T_38844_stored_38847, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining, remaining_count, _push_pull_cost_38849, _push_pull_cost_38850, _push_pull_condition_38851)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _push_pull_condition_38851, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_01a73f84e9484c99ba15b3c8a501b7fd(_G_T_38817, __remaining_alt_38798_stored_38845, _frontier_stored_38846, __G_T_38844_stored_38847, G, _G_stored_38820, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, decomp, degree, frontier, k, remaining, remaining_count, _push_pull_cost_38849, _push_pull_cost_38850, _push_pull_condition_38851)
                         __remaining_alt_38798_stored_38845 = glam_release!(__remaining_alt_38798_stored_38845, glam_args)
                         _frontier_stored_38846 = glam_release!(_frontier_stored_38846, glam_args)
                         _push_pull_cost_38849 = glam_release!(_push_pull_cost_38849, glam_args)
@@ -2037,15 +2037,15 @@ function kcore_all(G)
                         if _push_pull_condition_38851[]
                             _push_pull_condition_38851 = glam_release!(_push_pull_condition_38851, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(_G_T_38817, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_9b1afff581c74b8da5925dc24898b9d8(frontier, _G_T_38817, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, delta, finch_size(frontier, 0), finch_size(_G_T_38817, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_19abce4e69404edf975eb5000619238c(frontier, _G_T_38817, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, delta, finch_size(frontier, 0), finch_size(_G_T_38817, 0))
                         else
                             _push_pull_condition_38851 = glam_release!(_push_pull_condition_38851, glam_args)
                             delta = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 1), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_734d62f0175a489c958fbcdeca970885(frontier, G, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_in_dense_38800, decomp, degree, k, remaining, remaining_count, delta, finch_size(frontier, 0), finch_size(G, 1))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, delta, frontier, k, remaining, remaining_count, ) = kernel_9f4e62ea8b8b48e18e0948e402d83ba0(frontier, G, _remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_in_dense_38800, decomp, degree, k, remaining, remaining_count, delta, finch_size(frontier, 0), finch_size(G, 1))
                         end
                     end
                     _degree_38789 = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(_remaining_alt_38798, 0), ))
-                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _degree_38789, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_19fd691946194027b558cf953fbf8ebe(_remaining_alt_38798, degree, delta, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_in_dense_38800, G, decomp, frontier, k, remaining, remaining_count, _degree_38789, finch_size(_remaining_alt_38798, 0), finch_size(_degree_38789, 0))
+                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _degree_38789, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_d2e505a446694f3aa3e908cd284885f3(_remaining_alt_38798, degree, delta, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_in_dense_38800, G, decomp, frontier, k, remaining, remaining_count, _degree_38789, finch_size(_remaining_alt_38798, 0), finch_size(_degree_38789, 0))
                     delta = glam_release!(delta, glam_args)
                     if _frontier_in_dense_38808[]
                         _frontier_in_dense_38808 = glam_release!(_frontier_in_dense_38808, glam_args)
@@ -2054,14 +2054,14 @@ function kcore_all(G)
                         _frontier_nnz_38815 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
                         _frontier_use_dense_38813 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                         _frontier_to_sparse_38814 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_to_sparse_38814, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_962c5f9ec30741b3aaa2547483498e15(_remaining_alt_38798, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _remaining_in_dense_38800, G, decomp, degree, frontier, remaining, remaining_count, _frontier_alt_38806, _frontier_nnz_38815, _frontier_use_dense_38813, _frontier_to_sparse_38814, finch_size(_remaining_alt_38798, 0), finch_size(_frontier_alt_38806, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_to_sparse_38814, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_dc35f5b364654d90adbe3b4d6c57223b(_remaining_alt_38798, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _remaining_in_dense_38800, G, decomp, degree, frontier, remaining, remaining_count, _frontier_alt_38806, _frontier_nnz_38815, _frontier_use_dense_38813, _frontier_to_sparse_38814, finch_size(_remaining_alt_38798, 0), finch_size(_frontier_alt_38806, 0))
                         _degree_38789 = glam_release!(_degree_38789, glam_args)
                         _frontier_nnz_38815 = glam_release!(_frontier_nnz_38815, glam_args)
                         if _frontier_to_sparse_38814[]
                             _frontier_to_sparse_38814 = glam_release!(_frontier_to_sparse_38814, glam_args)
                             frontier = glam_release!(frontier, glam_args)
                             frontier = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(_frontier_alt_38806, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_8e9610790cc84ed2b2fc4384c40cc4f8(_frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, frontier, finch_size(_frontier_alt_38806, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_7a9deded98114064b95c6442974eb3b6(_frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, frontier, finch_size(_frontier_alt_38806, 0))
                         else
                             _frontier_to_sparse_38814 = glam_release!(_frontier_to_sparse_38814, glam_args)
                         end
@@ -2069,38 +2069,38 @@ function kcore_all(G)
                         _frontier_in_dense_38808 = glam_release!(_frontier_in_dense_38808, glam_args)
                         frontier = glam_release!(frontier, glam_args)
                         frontier = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(_remaining_alt_38798, 0), ))
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_62ad0682dc0a47839bae05916c268df1(_remaining_alt_38798, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_in_dense_38800, G, decomp, degree, remaining, remaining_count, frontier, finch_size(_remaining_alt_38798, 0))
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_6e076304359f4b91937ba86a595a8099(_remaining_alt_38798, _degree_38789, k, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_in_dense_38800, G, decomp, degree, remaining, remaining_count, frontier, finch_size(_remaining_alt_38798, 0))
                         _degree_38789 = glam_release!(_degree_38789, glam_args)
                         _frontier_stored_38816 = glam_dimension_size(frontier, 0)
                         _frontier_use_dense_38813 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_d58fd353a9cb46dc8b2e06d270752f4a(_frontier_stored_38816, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_use_dense_38813)
+                        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_50cc9e258b874691b5b3ea0b59fa7a82(_frontier_stored_38816, frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_use_dense_38813)
                         _frontier_stored_38816 = glam_release!(_frontier_stored_38816, glam_args)
                         if _frontier_use_dense_38813[]
                             _frontier_alt_38806 = glam_release!(_frontier_alt_38806, glam_args)
                             _frontier_alt_38806 = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(frontier, 0), ))
-                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_1c1a4a1040824841827edc29fb97a694(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_alt_38806, finch_size(frontier, 0))
+                            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_d07a584153554944b1dd0877f2c84639(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_use_dense_38813, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, _frontier_alt_38806, finch_size(frontier, 0))
                         end
                     end
                     _frontier_in_dense_38808 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_73062176ad35415196e3758600ef4504(_frontier_use_dense_38813, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, _frontier_in_dense_38808)
+                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, ) = kernel_6af4e1d3d01f4ceda82ecebbb986116e(_frontier_use_dense_38813, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, _frontier_in_dense_38808)
                     _frontier_use_dense_38813 = glam_release!(_frontier_use_dense_38813, glam_args)
                 end
                 if _frontier_in_dense_38808[]
                     frontier_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_3a1cb9dc9a244421b60a4c00c18bd9ae(_frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, frontier_count, finch_size(_frontier_alt_38806, 0))
+                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_3a61e29801a9485b8a4ea007129ff9cf(_frontier_alt_38806, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, frontier_count, finch_size(_frontier_alt_38806, 0))
                 else
                     frontier_count = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_28b7a8bbe1a74747a9a39847c8bc0367(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, frontier_count, finch_size(frontier, 0))
+                    (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_8c5f7be8cbd94b7f8613115bc3be7e81(frontier, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, k, remaining, remaining_count, frontier_count, finch_size(frontier, 0))
                 end
                 _condition_38797 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_1ab273e2dd8f47beb970f8e29deb4eb0(frontier_count, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, _condition_38797)
+                (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38797, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, frontier_count, k, remaining, remaining_count, ) = kernel_71e85e822d4947b19a4726ff7da27140(frontier_count, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_alt_38806, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_dense_38800, G, decomp, degree, frontier, k, remaining, remaining_count, _condition_38797)
             end
             _condition_38797 = glam_release!(_condition_38797, glam_args)
             break
         end
         _condition_38797 = glam_release!(_condition_38797, glam_args)
         _remaining_in_alt_38805 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_alt_38805, G, decomp, degree, k, remaining, remaining_count, ) = kernel_c5f336a9c8ab45018931cf0ffee9eb7e(_remaining_in_dense_38800, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, k, remaining, remaining_count, _remaining_in_alt_38805)
+        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, _remaining_in_alt_38805, G, decomp, degree, k, remaining, remaining_count, ) = kernel_a7f4efd5e19b44879e1d4b1f19ca4070(_remaining_in_dense_38800, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, _remaining_alt_38798, G, decomp, degree, k, remaining, remaining_count, _remaining_in_alt_38805)
         _frontier_alt_38806 = glam_release!(_frontier_alt_38806, glam_args)
         _remaining_in_dense_38800 = glam_release!(_remaining_in_dense_38800, glam_args)
         frontier = glam_release!(frontier, glam_args)
@@ -2109,7 +2109,7 @@ function kcore_all(G)
             _remaining_in_alt_38805 = glam_release!(_remaining_in_alt_38805, glam_args)
             remaining = glam_release!(remaining, glam_args)
             remaining = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(_remaining_alt_38798, 0), ))
-            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, G, decomp, degree, k, remaining, remaining_count, ) = kernel_45e0dd6b947b472b889de1435edbe502(_remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, G, decomp, degree, k, remaining_count, remaining, finch_size(_remaining_alt_38798, 0))
+            (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, G, decomp, degree, k, remaining, remaining_count, ) = kernel_83590480edd5441593cb5685e80197b1(_remaining_alt_38798, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _frontier_in_dense_38808, G, decomp, degree, k, remaining_count, remaining, finch_size(_remaining_alt_38798, 0))
             _remaining_alt_38798 = glam_release!(_remaining_alt_38798, glam_args)
         else
             _remaining_in_alt_38805 = glam_release!(_remaining_in_alt_38805, glam_args)
@@ -2121,7 +2121,7 @@ function kcore_all(G)
             _frontier_in_dense_38808 = glam_release!(_frontier_in_dense_38808, glam_args)
         end
         _condition_38796 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
-        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38796, G, decomp, degree, k, remaining, remaining_count, ) = kernel_721583edcb134588886095e885f6bd48(remaining_count, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, G, decomp, degree, k, remaining, _condition_38796)
+        (__G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, _condition_38796, G, decomp, degree, k, remaining, remaining_count, ) = kernel_9b73600b508a4e4f986974c1b029e346(remaining_count, __G_T_38817_stored_38819, __G_T_38824_stored_38825, __G_T_38830_stored_38832, __G_T_38837_stored_38839, __G_T_38844_stored_38847, _G_T_38817, _G_stored_38820, G, decomp, degree, k, remaining, _condition_38796)
     end
     _condition_38796 = glam_release!(_condition_38796, glam_args)
     return (decomp, )

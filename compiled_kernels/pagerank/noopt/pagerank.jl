@@ -129,7 +129,7 @@ eval(let
         v2 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v3 = Finch.Tensor(Finch.ElementLevel(0.0, Float64[]))
         v4 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_55306c4577fd48a6bd06f7a4f0acd8c0(v0,v1,v2,v3,v4)
+    Finch.@finch_kernel function kernel_7ec720f02c3a4563a46835777f633dc6(v0,v1,v2,v3,v4)
         v4[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v4,v0,v1,v2,v3
     end
@@ -155,7 +155,7 @@ eval(let
         v13 = 1
         v14 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_2de5c23209124d5f9120f7edf72eab16(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_4e199802765d4fa6814ced17635ce66e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v5 .= 0.0
         for v18 = 1:v12
             for v19 = 1:v13
@@ -199,7 +199,7 @@ eval(let
         v14 = 1
         v15 = 1
         v17 = 1
-    Finch.@finch_kernel function kernel_0be5d7fcfbf44d1b9007d8707be73574(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v14,v15,v17)
+    Finch.@finch_kernel function kernel_70da9dab60ef4ca98218aa1199d5605f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v14,v15,v17)
         for v19 = 1:v12
             v7[v19] <<Finch.initwrite(0.0)>>= (v0[v19] / v1[v19])
         end
@@ -224,20 +224,20 @@ eval(let
     end
 end)
 
-glam_alloc_1() = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
+glam_alloc_1() = Finch.Tensor(Finch.ElementLevel(0, Vector{Int64}(undef, 1)))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1()))
-glam_alloc_2(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, fill(Float64(0.0), d1)), d1))
+glam_alloc_2(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Vector{Float64}(undef, d1)), d1))
 const GLAM_POOL_2 = glam_pool(typeof(glam_alloc_2(1)))
-glam_alloc_3() = Finch.Tensor(Finch.ElementLevel(0.0, fill(Float64(0.0), 1)))
+glam_alloc_3() = Finch.Tensor(Finch.ElementLevel(0.0, Vector{Float64}(undef, 1)))
 const GLAM_POOL_3 = glam_pool(typeof(glam_alloc_3()))
-glam_alloc_4() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
+glam_alloc_4() = Finch.Tensor(Finch.ElementLevel(false, Vector{Bool}(undef, 1)))
 const GLAM_POOL_4 = glam_pool(typeof(glam_alloc_4()))
 
 function pagerank(G, damping, tolerance, max_iter)
     local _init_arg_33631, rank, degree, _degree_33627, teleport, _rank_33628, rank_diff, iter, _condition_33637, weight, new_rank, _new_rank_33629
     glam_args = (G, damping, tolerance, max_iter, )
     _init_arg_33631 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_33631, G, damping, max_iter, tolerance, ) = kernel_55306c4577fd48a6bd06f7a4f0acd8c0(G, damping, max_iter, tolerance, _init_arg_33631)
+    (_init_arg_33631, G, damping, max_iter, tolerance, ) = kernel_7ec720f02c3a4563a46835777f633dc6(G, damping, max_iter, tolerance, _init_arg_33631)
     rank = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, fill(Float64(0.0), Int(_init_arg_33631[]))), Int(_init_arg_33631[])))
     _init_arg_33631 = glam_release!(_init_arg_33631, glam_args)
     degree = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(G, 0), ))
@@ -249,7 +249,7 @@ function pagerank(G, damping, tolerance, max_iter)
     _condition_33637 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
     glam_release!(degree, glam_args)
     glam_release!(rank, glam_args)
-    (_condition_33637, G, degree, iter, max_iter, rank, teleport, tolerance, ) = kernel_2de5c23209124d5f9120f7edf72eab16(G, damping, rank, max_iter, tolerance, degree, _degree_33627, teleport, _rank_33628, rank_diff, iter, _condition_33637, finch_size(G, 0), finch_size(G, 1), finch_size(rank, 0), finch_size(degree, 0))
+    (_condition_33637, G, degree, iter, max_iter, rank, teleport, tolerance, ) = kernel_4e199802765d4fa6814ced17635ce66e(G, damping, rank, max_iter, tolerance, degree, _degree_33627, teleport, _rank_33628, rank_diff, iter, _condition_33637, finch_size(G, 0), finch_size(G, 1), finch_size(rank, 0), finch_size(degree, 0))
     rank_diff = glam_release!(rank_diff, glam_args)
     while _condition_33637[]
         _condition_33637 = glam_release!(_condition_33637, glam_args)
@@ -259,7 +259,7 @@ function pagerank(G, damping, tolerance, max_iter)
         rank_diff = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
         _condition_33637 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
         glam_release!(rank, glam_args)
-        (_condition_33637, G, degree, iter, max_iter, rank, teleport, tolerance, ) = kernel_0be5d7fcfbf44d1b9007d8707be73574(rank, degree, G, teleport, iter, max_iter, tolerance, weight, new_rank, _new_rank_33629, rank_diff, _condition_33637, finch_size(rank, 0), finch_size(G, 0), finch_size(G, 1), finch_size(new_rank, 0))
+        (_condition_33637, G, degree, iter, max_iter, rank, teleport, tolerance, ) = kernel_70da9dab60ef4ca98218aa1199d5605f(rank, degree, G, teleport, iter, max_iter, tolerance, weight, new_rank, _new_rank_33629, rank_diff, _condition_33637, finch_size(rank, 0), finch_size(G, 0), finch_size(G, 1), finch_size(new_rank, 0))
         new_rank = glam_release!(new_rank, glam_args)
         rank_diff = glam_release!(rank_diff, glam_args)
         weight = glam_release!(weight, glam_args)

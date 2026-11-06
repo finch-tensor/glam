@@ -127,7 +127,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_c605fab1e333455c9bd5cc36335fa2eb(v0,v1,v2)
+    Finch.@finch_kernel function kernel_117fd50f1597465fa13cff784eded2d4(v0,v1,v2)
         v2[] <<Finch.initwrite(0)>>= finch_size(v0,0)
         return v2,v0,v1
     end
@@ -141,7 +141,7 @@ eval(let
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_2ff1bd9026514163a6ec34f931e40a0f(v0,v1,v2,v3)
+    Finch.@finch_kernel function kernel_d8e9811a2a6147259168bda04fb304b4(v0,v1,v2,v3)
         v0 .= Inf
         v0[identity(v1[] + 1)] := 0.0
         v3[] <<Finch.initwrite(false)>>= true
@@ -161,7 +161,7 @@ eval(let
         v5 = 1
         v7 = 1
         v9 = 1
-    Finch.@finch_kernel function kernel_a834fb2e00ed44fcba38a152fae0ef66(v0,v1,v2,v3,v4,v5,v7,v9)
+    Finch.@finch_kernel function kernel_eb53e7d1c3e44cb99400103eea3e3dc5(v0,v1,v2,v3,v4,v5,v7,v9)
         v2 .= Inf
         for v10 = 1:v5
             v2[v10] <<Finch.initwrite(Inf)>>= v0[v10]
@@ -185,28 +185,28 @@ eval(let
     end
 end)
 
-glam_alloc_1() = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
+glam_alloc_1() = Finch.Tensor(Finch.ElementLevel(0, Vector{Int64}(undef, 1)))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1()))
-glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))
+glam_alloc_2() = Finch.Tensor(Finch.ElementLevel(false, Vector{Bool}(undef, 1)))
 const GLAM_POOL_2 = glam_pool(typeof(glam_alloc_2()))
-glam_alloc_3(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), d1)), d1))
+glam_alloc_3(d1) = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, Vector{Float64}(undef, d1)), d1))
 const GLAM_POOL_3 = glam_pool(typeof(glam_alloc_3(1)))
 
 function sssp(G, source)
     local _init_arg_10954, D, _changed_10956, _D_prev_10957, D_new
     glam_args = (G, source, )
     _init_arg_10954 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_10954, G, source, ) = kernel_c605fab1e333455c9bd5cc36335fa2eb(G, source, _init_arg_10954)
+    (_init_arg_10954, G, source, ) = kernel_117fd50f1597465fa13cff784eded2d4(G, source, _init_arg_10954)
     D = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_10954[]))), Int(_init_arg_10954[])))
     _init_arg_10954 = glam_release!(_init_arg_10954, glam_args)
     _changed_10956 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_changed_10956, D, G, ) = kernel_2ff1bd9026514163a6ec34f931e40a0f(D, source, G, _changed_10956)
+    (_changed_10956, D, G, ) = kernel_d8e9811a2a6147259168bda04fb304b4(D, source, G, _changed_10956)
     while _changed_10956[]
         _changed_10956 = glam_release!(_changed_10956, glam_args)
         _D_prev_10957 = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         D_new = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         _changed_10956 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_changed_10956, D, G, ) = kernel_a834fb2e00ed44fcba38a152fae0ef66(D, G, _D_prev_10957, D_new, _changed_10956, finch_size(D, 0), finch_size(G, 1), finch_size(D_new, 0))
+        (_changed_10956, D, G, ) = kernel_eb53e7d1c3e44cb99400103eea3e3dc5(D, G, _D_prev_10957, D_new, _changed_10956, finch_size(D, 0), finch_size(G, 1), finch_size(D_new, 0))
         _D_prev_10957 = glam_release!(_D_prev_10957, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end
