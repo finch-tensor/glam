@@ -1,11 +1,12 @@
 """Find the reductions whose loop order is picked at runtime, and the loop
 orders each may run in.
 
-A statement A[out] f= g(operands...) in a loop is a candidate when g merges
-its operands by intersection, as each fill annihilates g, or by union, as
-each fill is the identity of g, each operand which reads several indices is
-an access of distinct indices, and it reads a loop invariant tensor of
-several dimensions.
+A statement A[out] f= g(operands...) in a loop is a candidate when each
+operand which reads an index is an access of distinct indices whose fill is
+either 1_S, the identity of g, or 0_S, the annihilator of g which is the
+identity of f. NormalizePushPullOperands first hoists the other operands into
+tensors of their own. The tensors with fill 1_S are merged by union and those
+with fill 0_S by intersection.
 
 A tensor of several dimensions is fixed when it is only visited in storage
 order: it is loop dependent, is the tensor the statement writes, or is not
@@ -23,14 +24,12 @@ from dataclasses import dataclass
 from itertools import permutations
 from typing import Any
 
-import numpy as np
 from finch.algebra import (
     TensorFType,
     ffuncs,
     is_annihilator,
     is_dynamic,
     is_identity,
-    np_dtype,
 )
 
 from ...ir.core_nodes import (
@@ -44,7 +43,7 @@ from ...ir.core_nodes import (
     Literal,
 )
 from ..passes import Pass, GlamPassContext
-from ..utils import element_type, expression_idxs
+from ..utils import expression_idxs
 from .loop_dependence_analysis import LoopDependenceAnalysisPass, LoopDependenceInfo
 
 # Candidates with more loop orders than this, or more indices than are cheap
@@ -87,56 +86,39 @@ def operand_fill(operand: Expression, formats: Mapping[Alias, TensorFType]) -> A
             return None
 
 
-def is_intersection_operand(
-    g: Any, operand: Expression, formats: Mapping[Alias, TensorFType]
-) -> bool:
-    """Whether operand only contributes to g where it is not g's annihilator,
-    so g merges it by intersection. A boolean operand is either its fill or
-    the other boolean, so one of the two is the annihilator when g has a
-    boolean annihilator."""
-    types = {alias: fmt.element_type for alias, fmt in formats.items()}
-    if np_dtype(element_type(operand, types)) == np.bool_:
-        return is_annihilator(g.ftype, False) or is_annihilator(g.ftype, True)
-    fill = operand_fill(operand, formats)
-    return fill is not None and is_annihilator(g.ftype, fill)
-
-
-def is_union_operand(
-    g: Any, operand: Expression, formats: Mapping[Alias, TensorFType]
-) -> bool:
-    """Whether operand holds the identity of g where the tensors it reads
-    hold their fill, so g merges it by union."""
-    fill = operand_fill(operand, formats)
-    return fill is not None and is_identity(g.ftype, fill)
-
-
 def _is_tensor(operand: Expression) -> bool:
     """Whether operand reads a tensor of several dimensions."""
     return isinstance(operand, Access) and len(operand.idxs) > 1
 
 
 def _is_distinct_access(operand: Expression) -> bool:
-    """Whether operand reads at most one index, or is an access of distinct
-    indices."""
-    idxs = expression_idxs(operand)
-    return len(idxs) <= 1 or (_is_tensor(operand) and len(set(idxs)) == len(idxs))
+    """Whether operand is an access of distinct indices."""
+    return isinstance(operand, Access) and len(set(operand.idxs)) == len(operand.idxs)
 
 
-def merge_op(statement: Einsum, formats: Mapping[Alias, TensorFType]) -> Any:
-    """How the costs of the tensors which read an index combine: min when g
-    merges every operand by intersection, add when by union, and
-    None when neither, or an operand which reads several indices is not an
-    access of distinct indices. Union is checked first, as every boolean
-    operand counts as an intersection operand of or."""
+def operand_groups(
+    statement: Einsum, formats: Mapping[Alias, TensorFType]
+) -> frozenset[Access] | None:
+    """The operands of statement which read an index and have fill 1_S, or
+    None unless each other operand which reads an index has fill 0_S. Each
+    must be an access of distinct indices. 1_S is checked first, so an
+    operand whose fill is both, as 0.0 for += of +, is merged by union."""
+    f = statement.op.val
     g = statement.arg.op.val
-    operands = flatten_operands(statement.arg)
-    if not all(_is_distinct_access(operand) for operand in operands):
-        return None
-    if all(is_union_operand(g, operand, formats) for operand in operands):
-        return ffuncs.add
-    if all(is_intersection_operand(g, operand, formats) for operand in operands):
-        return ffuncs.min
-    return None
+    ones = []
+    for operand in flatten_operands(statement.arg):
+        if not expression_idxs(operand):
+            continue
+        if not _is_distinct_access(operand):
+            return None
+        fill = operand_fill(operand, formats)
+        if fill is None:
+            return None
+        if is_identity(g.ftype, fill):
+            ones.append(operand)
+        elif not (is_annihilator(g.ftype, fill) and is_identity(f.ftype, fill)):
+            return None
+    return frozenset(ones)
 
 
 def _tensors(
@@ -180,26 +162,19 @@ def valid_orders(
     return tuple(order for order in permutations(nodes) if _respects(order, fixed))
 
 
-def push_pull_orders(
-    statement: Any,
-    loop_dependence: LoopDependenceInfo,
+def statement_orders(
+    statement: Einsum,
+    loop_dependent: Set[Alias],
     formats: Mapping[Alias, TensorFType],
     candidates: Set[str] | None = None,
-) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], Any] | None:
-    """The tensors statement reads in any orientation, the loop orders it
-    may run in, written indices first, and how the costs of the tensors
-    which read an index combine, or None if it is not a candidate. Only
-    tensors named by candidates are read through a transpose, unless it is
-    None."""
-    if (
-        not isinstance(statement, Einsum)
-        or statement.op.val is ffuncs.overwrite
-        or not isinstance(statement.arg, Call)
-        or loop_dependence.loop_info.get_loop_for_stmt(statement) is None
-    ):
-        return None
-    merge = merge_op(statement, formats)
-    if merge is None:
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], frozenset[Access]] | None:
+    """The tensors statement, a reduction in a loop reading the loop
+    dependent aliases, reads in any orientation, the loop orders it may run
+    in, written indices first, and its operands with fill 1_S, or None if it
+    is not a candidate. Only tensors named by candidates are read through a
+    transpose, unless it is None."""
+    ones = operand_groups(statement, formats)
+    if ones is None:
         return None
     nodes = tuple(
         dict.fromkeys((*statement.idxs, *expression_idxs(statement.arg)))
@@ -210,21 +185,44 @@ def push_pull_orders(
         or len(nodes) > MAX_INDICES
     ):
         return None
-    loop_dependent = loop_dependence.get_loop_dependent_args(statement)
     free, fixed = _tensors(statement, loop_dependent, candidates)
     orders = valid_orders(nodes, fixed)
     if not 1 < len(orders) <= MAX_VARIANTS:
         return None
-    return free, orders, merge
+    return free, orders, ones
+
+
+def is_reduction_in_loop(statement: Any, loop_dependence: LoopDependenceInfo) -> bool:
+    """Whether statement reduces a call in a loop."""
+    return (
+        isinstance(statement, Einsum)
+        and statement.op.val is not ffuncs.overwrite
+        and isinstance(statement.arg, Call)
+        and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
+    )
+
+
+def push_pull_orders(
+    statement: Any,
+    loop_dependence: LoopDependenceInfo,
+    formats: Mapping[Alias, TensorFType],
+    candidates: Set[str] | None = None,
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], frozenset[Access]] | None:
+    """statement_orders of statement, or None if it is not a reduction in a
+    loop."""
+    if not is_reduction_in_loop(statement, loop_dependence):
+        return None
+    loop_dependent = loop_dependence.get_loop_dependent_args(statement)
+    return statement_orders(statement, loop_dependent, formats, candidates)
 
 
 @dataclass
 class PushPullInfo:
-    """The free tensors and loop orders of each candidate, and how the costs
-    of the tensors which read an index combine."""
+    """The free tensors and loop orders of each candidate, and its operands
+    with fill 1_S."""
 
     orders: dict[int, tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]]
-    merges: dict[int, Any]
+    ones: dict[int, frozenset[Access]]
 
     def get_orders(
         self, statement: Einsum
@@ -233,10 +231,10 @@ class PushPullInfo:
         candidate."""
         return self.orders.get(id(statement))
 
-    def get_merge(self, statement: Einsum) -> Any:
-        """min if statement merges its operands by intersection, and add if
-        by union."""
-        return self.merges.get(id(statement))
+    def get_ones(self, statement: Einsum) -> frozenset[Access]:
+        """The operands of statement with fill 1_S, merged by union. Its
+        other operands have fill 0_S, and are merged by intersection."""
+        return self.ones.get(id(statement), frozenset())
 
 
 class PushPullAnalysisPass(Pass[Function]):
@@ -247,15 +245,15 @@ class PushPullAnalysisPass(Pass[Function]):
         names = context.metadata.get(PUSH_PULL_TRANSPOSES)
         candidates = None if names is None else frozenset(names)
         orders = {}
-        merges = {}
+        ones = {}
         for block in context.cfg.blocks.values():
             for statement in block.statements:
                 found = push_pull_orders(
                     statement, loop_dependence, context.formats, candidates
                 )
                 if found is not None:
-                    free, statement_orders, merge = found
+                    free, statement_orders, statement_ones = found
                     orders[id(statement)] = (free, statement_orders)
-                    merges[id(statement)] = merge
-        context.set_result(self, PushPullInfo(orders, merges))
+                    ones[id(statement)] = statement_ones
+        context.set_result(self, PushPullInfo(orders, ones))
         return program

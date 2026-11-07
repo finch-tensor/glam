@@ -8,7 +8,7 @@ function bfs(G, source)
     level = Tensor(size(G, 0))
     visited = Tensor(size(G, 0))
     level_idx[] = 1
-    nonempty[] or= frontier[i]
+    nonempty[] = true
     while nonempty[]
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] or= frontier[i]

@@ -37,6 +37,9 @@ from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
 from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.lower_transposes import LowerTransposes
+from .passes.core_normalize.normalize_push_pull_operands import (
+    NormalizePushPullOperands,
+)
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -65,6 +68,9 @@ from .passes.core_optimize.duplicate_constructor_elimination import (
 from .passes.core_optimize.format_swapping import (
     FORMAT_SWAP_DENSITY,
     FormatSwapping,
+)
+from .passes.core_optimize.inline_push_pull_boolean_operands import (
+    InlinePushPullBooleanOperands,
 )
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
@@ -263,8 +269,15 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
         passes += [
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
+            # Each candidate reads its operands as tensors, so their costs are
+            # those of tensors; the operands of booleans are inlined back once
+            # costed.
+            NormalizePushPullOperands(),
+            LoopAnalysisPass(),
+            LoopDependenceAnalysisPass(),
             PushPullAnalysisPass(),
             InsertPushPullTraversal(),
+            InlinePushPullBooleanOperands(),
         ]
     return (*passes, *FINALIZATION_PIPELINE)
 

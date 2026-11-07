@@ -1,7 +1,7 @@
 """Choose the loop order of a reduction in a loop at runtime.
 
-A statement A[out] f= g(operands...) in a loop, where g merges its operands
-by intersection or by union, may read
+A statement A[out] f= g(operands...) in a loop, whose operands have fill 1_S
+or 0_S of the semiring of f and g, may read
 
     1. a loop invariant tensor and loop dependent vectors, as BFS does,
     2. several loop invariant tensors and vectors, or
@@ -18,10 +18,10 @@ order in that order. This pass then
        the order it visits the indices of the tensor in.
 
 The cost of a loop order is the product of the costs of its levels. A level
-costs the least of the costs of the levels of the tensors which read its
-index when g intersects, the sum of them, at most the extent of the index,
-when g unions, and at least 1. With each tensor in the orientation the order
-reads it, its level of the index costs
+costs the least of the sum of the costs of the levels of the tensors with
+fill 1_S which read its index, at most the extent of the index, and the costs
+of those with fill 0_S, and at least 1. With each tensor in the orientation
+the order reads it, its level of the index costs
 
     1. the extent of the level when it is dense, or
     2. the positions the level stores, over the positions the level above it
@@ -63,11 +63,13 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import level_names
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
+from ..core_normalize.normalize_push_pull_operands import PUSH_PULL_OPERAND
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import Pass, GlamPassContext
 from ..utils import (
     expression_accesses,
     make_transpose,
+    nested_statements,
     reduced_idxs,
     scalar_format,
     substitute,
@@ -164,6 +166,21 @@ def _scalar(alias: Alias) -> Access:
     return Access(alias, ())
 
 
+def stored_count(
+    tns: Alias, level: int, formats: dict[Alias, TensorFType]
+) -> tuple[CustomConstructor, Access]:
+    """The statement which counts the positions level of tns stores per
+    position of the level above it into a fresh scalar, and the scalar. Its
+    format is added to formats, e.g.
+
+        G_stored = stored(G, 1)
+    """
+    count = Alias(gensym(f"{tns.name}_stored"))
+    formats[count] = STORED_FORMAT
+    call = CustomConstructor(count, Literal("stored"), (tns, Literal(level)))
+    return call, _scalar(count)
+
+
 def _call(op: Any, *args: Expression) -> Call:
     return Call(Literal(op), args)
 
@@ -182,6 +199,12 @@ class InsertPushPullTraversal(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.push_pull = context.get_result(PushPullAnalysisPass)
         self.formats = context.formats
+        self.hoisted = {
+            statement.tns
+            for statement in nested_statements(program.body.bodies)
+            if isinstance(statement, Einsum)
+            and statement.get_metadata(PUSH_PULL_OPERAND)
+        }
         self.changed = False
         bodies = self._rewrite(program.body.bodies)
         if not self.changed:
@@ -220,21 +243,24 @@ class InsertPushPullTraversal(Pass[Function]):
             frontier_stored = stored(frontier, 0)
             G_T_stored = stored(G_T, 1)
             G_stored = stored(G, 1)
-            push_pull_cost_0[] = max(min(size(G_T, 0), size(visited, 0)), 1)
+            push_pull_cost_0[] = max(min(size(unvisited, 0), size(G_T, 0)), 1)
                 * max(min(frontier_stored[], G_T_stored[]), 1)
             push_pull_cost_1[] = max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(G_stored[], size(visited, 0)), 1)
+                * max(min(size(unvisited, 0), G_stored[]), 1)
             push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
             if push_pull_condition[]
-                frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
+                frontier[j] or= frontier[i] and G_T[j, i] and unvisited[j]
             else
-                frontier[j] or= frontier[i] and G[i, j] and not visited[j]
+                frontier[j] or= frontier[i] and G[i, j] and unvisited[j]
             end
+
+        where unvisited[j] = not visited[j] is hoisted by
+        NormalizePushPullOperands.
         """
         free, orders = self.push_pull.get_orders(statement)
         orders = reduced_innermost_first(statement, orders)
         self.statement = statement
-        self.merge = self.push_pull.get_merge(statement)
+        self.ones = self.push_pull.get_ones(statement)
         self.transposes: dict[tuple[Alias, tuple[int, ...]], Alias] = {}
         self.stored: dict[tuple[Alias, int], Access] = {}
         for order in orders:
@@ -314,30 +340,56 @@ class InsertPushPullTraversal(Pass[Function]):
         self, order: tuple[Index, ...], statements: list[Node]
     ) -> Expression:
         """The product of the costs of the levels of order, each the least of
-        the costs of its tensors when the statement intersects and their sum,
-        at most the extent of the index, when it unions, e.g. for the BFS
+        the sum of the costs of its tensors with fill 1_S, at most the extent
+        of the index, and the costs of those with fill 0_S, e.g. for the BFS
         frontier update in the order (i, j)
 
             max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(G_stored[], size(visited, 0)), 1)
+                * max(min(size(unvisited, 0), G_stored[]), 1)
         """
         accesses = [
             a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
         ]
         cost_per_level: list[Expression] = []
         for idx in order:
-            reads = [
-                oriented(access, order, self.transposes)
-                for access in accesses
-                if idx in access.idxs
-            ]
-            costs = [self._level_cost(read, idx, statements) for read in reads]
-            merged = _fold(self.merge, costs)
-            if self.merge is ffuncs.add and len(reads) > 1:
-                extent = _call(size, reads[0].tns, Literal(reads[0].idxs.index(idx)))
-                merged = _call(ffuncs.min, merged, extent)
-            cost_per_level.append(_call(ffuncs.max, merged, Literal(1)))
+            reads = [access for access in accesses if idx in access.idxs]
+            ones = [read for read in reads if read in self.ones]
+            zeros = [read for read in reads if read not in self.ones]
+            costs = [self._read_cost(read, order, idx, statements) for read in zeros]
+            if ones:
+                union = _fold(
+                    ffuncs.add,
+                    [self._read_cost(read, order, idx, statements) for read in ones],
+                )
+                if len(ones) > 1:
+                    union = _call(ffuncs.min, union, self._extent(ones, order, idx))
+                costs.insert(0, union)
+            cost_per_level.append(
+                _call(ffuncs.max, _fold(ffuncs.min, costs), Literal(1))
+            )
         return _fold(ffuncs.mul, cost_per_level)
+
+    def _read_cost(
+        self,
+        access: Access,
+        order: tuple[Index, ...],
+        idx: Index,
+        statements: list[Node],
+    ) -> Expression:
+        """The cost of the level of access which idx reads, in the
+        orientation order reads it."""
+        read = oriented(access, order, self.transposes)
+        return self._level_cost(read, idx, statements)
+
+    def _extent(
+        self, accesses: list[Access], order: tuple[Index, ...], idx: Index
+    ) -> Call:
+        """The extent of idx, read from the first of accesses which
+        NormalizePushPullOperands did not hoist, if any, as
+        InlinePushPullBooleanOperands rewrites the sizes of those."""
+        access = next((a for a in accesses if a.tns not in self.hoisted), accesses[0])
+        read = oriented(access, order, self.transposes)
+        return _call(size, read.tns, Literal(read.idxs.index(idx)))
 
     def _level_cost(
         self, access: Access, idx: Index, statements: list[Node]
@@ -362,9 +414,7 @@ class InsertPushPullTraversal(Pass[Function]):
             G_stored = stored(G, 1)
         """
         if (tns, level) not in self.stored:
-            count = Alias(gensym(f"{tns.name}_stored"))
-            self.formats[count] = STORED_FORMAT
-            call = CustomConstructor(count, Literal("stored"), (tns, Literal(level)))
+            call, count = stored_count(tns, level, self.formats)
             statements.append(call)
-            self.stored[tns, level] = _scalar(count)
+            self.stored[tns, level] = count
         return self.stored[tns, level]

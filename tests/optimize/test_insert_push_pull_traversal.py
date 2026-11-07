@@ -31,6 +31,13 @@ from glam.passes.core_analyze.push_pull_analysis import (
     PUSH_PULL_TRANSPOSES,
     PushPullAnalysisPass,
 )
+from glam.passes.core_normalize.normalize_push_pull_operands import (
+    PUSH_PULL_OPERAND,
+    NormalizePushPullOperands,
+)
+from glam.passes.core_optimize.inline_push_pull_boolean_operands import (
+    InlinePushPullBooleanOperands,
+)
 from glam.passes.core_optimize.insert_push_pull_traversal import (
     InsertPushPullTraversal,
     einsum_variant_for_order,
@@ -39,7 +46,7 @@ from glam.passes.core_optimize.insert_push_pull_traversal import (
 )
 from glam.passes.core_optimize.loop_ordering import LOOP_ORDER
 from glam.passes.passes import GlamPassContext, run_pipeline
-from glam.passes.utils import expression_accesses
+from glam.passes.utils import expression_accesses, nested_statements
 
 # BFS with a dense frontier, so visited is not counted.
 DENSE_BFS = """
@@ -72,21 +79,25 @@ fnz_count: Scalar(0)
 i, j, k = Index("i"), Index("j"), Index("k")
 B, G, H, T = Alias("B"), Alias("G"), Alias("H"), Alias("T")
 frontier, visited = Alias("frontier"), Alias("visited")
-unvisited = Alias("unvisited")
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
 
 def _rewritten(source: str, metadata=None):
-    """The function of source after InsertPushPullTraversal, and its context."""
+    """The function of source after InlinePushPullBooleanOperands, and its
+    context."""
     function, formats = GlamParser().parse_glam(source)
     context = GlamPassContext(function, formats, metadata=metadata)
     passes = (
         *NORMALIZATION_PIPELINE,
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
+        NormalizePushPullOperands(),
+        LoopAnalysisPass(),
+        LoopDependenceAnalysisPass(),
         PushPullAnalysisPass(),
         InsertPushPullTraversal(),
+        InlinePushPullBooleanOperands(),
     )
     return run_pipeline(passes, function, context), context
 
@@ -183,27 +194,43 @@ def test_bfs_costs_every_level_by_its_tensors():
     bodies = _loop(function).bodies
     (g_t,) = _transposes(bodies)
     counts = _counts(bodies)
-    assert set(counts) == {(frontier, 0), (g_t, 1), (G, 1)}
+    assert set(counts) == {(frontier, 0), (visited, 0), (g_t, 1), (G, 1)}
+    unvisited = _sub(_sizes(visited, Literal(0)), counts[visited, 0])
     pull, push = _defining(bodies, "#push_pull_cost")
-    # Pulling visits the fewer of the rows of the transpose of G and the
-    # vertices, then the fewer of the frontier and the entries of the
+    # Pulling visits the fewer of the unvisited vertices and the rows of the
+    # transpose of G, then the fewer of the frontier and the entries of the
     # transpose per row.
     assert pull.arg == Call(
         Literal(ffuncs.mul),
         (
-            _at_least_one(_min(_sizes(g_t, Literal(0)), _sizes(unvisited, Literal(0)))),
+            _at_least_one(_min(unvisited, _sizes(g_t, Literal(0)))),
             _at_least_one(_min(counts[frontier, 0], counts[g_t, 1])),
         ),
     )
     # Pushing visits the fewer of the frontier and the rows of G, then the
-    # fewer of the entries of G per row and the vertices.
+    # fewer of the unvisited vertices and the entries of G per row.
     assert push.arg == Call(
         Literal(ffuncs.mul),
         (
             _at_least_one(_min(counts[frontier, 0], _sizes(G, Literal(0)))),
-            _at_least_one(_min(counts[G, 1], _sizes(unvisited, Literal(0)))),
+            _at_least_one(_min(unvisited, counts[G, 1])),
         ),
     )
+
+
+def test_bfs_complement_of_visited_is_inlined():
+    function, context = _rewritten(bfs_prgm)
+    statements = nested_statements(function.body.bodies)
+    assert not any(
+        isinstance(body, Einsum) and body.get_metadata(PUSH_PULL_OPERAND)
+        for body in statements
+    )
+    assert not any(
+        alias.name.startswith("#push_pull_operand") for alias in context.formats
+    )
+    (variant, *_) = _leaves(_loop(function).bodies)
+    unvisited = Call(Literal(ffuncs.logical_not), (Access(visited, (j,)),))
+    assert unvisited in variant.arg.args
 
 
 def test_only_sparse_levels_are_counted():
@@ -232,18 +259,40 @@ def test_bfs_branches_to_the_cheaper_variant():
 
 
 def test_dense_filters_cost_their_extent():
-    # The dense frontier costs its extent too, without counting its entries.
+    # The dense frontier costs its extent too, without counting its entries,
+    # and so does the complement of the dense visited.
     function, _ = _rewritten(DENSE_BFS)
     bodies = _loop(function).bodies
     assert (frontier, 0) not in _counts(bodies)
+    assert (visited, 0) not in _counts(bodies)
     _, push = _defining(bodies, "#push_pull_cost")
     assert push.arg.args[0] == _at_least_one(
         _min(_sizes(frontier, Literal(0)), _sizes(G, Literal(0)))
+    )
+    assert push.arg.args[1] == _at_least_one(
+        _min(_sizes(visited, Literal(0)), _counts(bodies)[G, 1])
+    )
+
+
+def test_other_hoisted_operands_stay_materialized():
+    # 1.0 + B[i] holds 1.0, the identity of *, so it is hoisted and costed as
+    # a dense union operand, and stays computed.
+    function, _ = _rewritten(_matrix_program("Y[i] += (1.0 + B[i]) * G[i, j]"))
+    bodies = _loop(function).bodies
+    (hoisted,) = [body for body in bodies if body.get_metadata(PUSH_PULL_OPERAND)]
+    assert hoisted.arg == Call(Literal(ffuncs.add), (Literal(1.0), Access(B, (i,))))
+    assert all(
+        Access(hoisted.tns, (i,)) in variant.arg.args
+        for variant in _leaves(bodies)
     )
 
 
 def _add(a, b):
     return Call(Literal(ffuncs.add), (a, b))
+
+
+def _sub(a, b):
+    return Call(Literal(ffuncs.sub), (a, b))
 
 
 def test_union_costs_every_level_by_the_sum_of_its_tensors():

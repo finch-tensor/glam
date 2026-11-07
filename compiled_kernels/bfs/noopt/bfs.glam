@@ -7,7 +7,7 @@ function bfs(G, source)
     #init_arg#3[] overwrite= size(G, 0)
     visited = Tensor(#init_arg#3[])
     level_idx[] overwrite= 1
-    nonempty[] logical_or= frontier[i]
+    nonempty[] overwrite= True
     #init_arg#4[] overwrite= size(frontier, 0)
     #frontier#0 = Tensor(#init_arg#4[])
     #init_arg#7[] overwrite= size(frontier, 0)
