@@ -50,6 +50,7 @@ from ...passes.utils import (
     shape_vars,
     statement_reads,
 )
+from .fuse_loops import fuse_loops
 from .short_circuit import (
     is_short_circuit_eligible,
     short_circuit_ftype,
@@ -154,6 +155,9 @@ class NotationLowerer:
         self.staged_temps: dict[int, Alias] = {}
         # The tensor each argmin or staged temp is copied into.
         self.temp_outputs: dict[Alias, Alias] = {}
+        # The dimension each dimension is measured by, shared by the
+        # dimensions which must be equal, so their loops can fuse.
+        self.extents: dict[ntn.Variable, ntn.Variable] = {}
 
     def _freeze(self, alias: Alias) -> tuple[ntn.NotationStatement, ...]:
         match self.modes[alias]:
@@ -276,7 +280,7 @@ class NotationLowerer:
         lhs = Access(tns, statement.idxs)
         for access in (*expression_accesses(statement.arg), lhs):
             for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
-                dims.setdefault(idx, dim)
+                dims.setdefault(idx, self.extents.get(dim, dim))
         order = statement.get_metadata(LOOP_ORDER)
         if order is None:
             raise ValueError(
@@ -469,6 +473,23 @@ class NotationLowerer:
             *self._lower_statement(copy, None),
         )
 
+    def _share_extents(
+        self,
+        block: Statements,
+        produces: tuple[Alias, ...],
+        ftypes: dict[Alias, TensorFType],
+    ) -> None:
+        """Measure the dimensions of block which must be equal by the first
+        of them."""
+        arguments = {
+            alias: ftypes[alias] for alias in block_arguments(block, produces)
+        }
+        representatives: dict[Index, ntn.Variable] = {}
+        for alias, names in shape_vars(block, arguments).items():
+            for name, dim in zip(names, self.shapes[alias], strict=True):
+                if name is not None:
+                    self.extents[dim] = representatives.setdefault(name, dim)
+
     def lower_block(
         self,
         block: Statements,
@@ -480,6 +501,7 @@ class NotationLowerer:
         self.ftypes = dict(ftypes)
         self.slots = {}
         self.shapes = {}
+        self.extents = {}
         self.modes = {}
         self.scalars = {}
         self.argmin_temps = {}
@@ -526,12 +548,17 @@ class NotationLowerer:
                 )
                 shape.append(dim)
             self.shapes[alias] = tuple(shape)
+        self._share_extents(block, produces, ftypes)
 
-        stmts = [
-            stmt
-            for statement, init in statements
-            for stmt in self._lower_statement(statement, init)
-        ]
+        stmts = list(
+            fuse_loops(
+                tuple(
+                    stmt
+                    for statement, init in statements
+                    for stmt in self._lower_statement(statement, init)
+                )
+            )
+        )
         stmts.extend(stmt for alias in self.ftypes for stmt in self._freeze(alias))
         stmts.extend(
             ntn.Repack(self.slots[alias], args[alias]) for alias in self.ftypes

@@ -53,6 +53,7 @@ from .passes.core_optimize.active_set import (
     STRICT,
     ActiveSetPass,
 )
+from .passes.core_optimize.branch_sinking import BranchSinking
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.delta_stepping import (
     DELTA_STEPPING_DELTA,
@@ -104,7 +105,8 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 # format swapping has costed them. Transposes and fixpoint loops are lowered
 # last, as the passes after only annotate or analyze, but for the cleanup of
 # the copies the lowering duplicates, and the loops of the statements the
-# passes since add are ordered.
+# passes since add are ordered. Statements sink into branches once the
+# branches are final, so the copies sinking makes are ordered too.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
@@ -121,6 +123,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateCopiesAnalysisPass(),
     DuplicateCopyElimination(),
     DeadCodeEliminationPass(),
+    BranchSinking(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
     IdentifyFullOverwritesPass(),
