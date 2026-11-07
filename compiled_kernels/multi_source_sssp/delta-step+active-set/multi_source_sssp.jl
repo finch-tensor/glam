@@ -160,7 +160,7 @@ eval(let
         v6 = 1
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_db0d57b960184f9db5016160b8412715(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_2cc2f0a07f4d40928f7a1ec463597eab(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v2 .= Inf
         for v11 = 1:v5
             for v12 = 1:v6
@@ -191,7 +191,7 @@ eval(let
         v5 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v6 = 1
         v7 = 1
-    Finch.@finch_kernel function kernel_d5089eab310849ebace765deac59d110(v0,v1,v2,v3,v4,v5,v6,v7)
+    Finch.@finch_kernel function kernel_c2605da6697c4250bdb1ce1f795172f2(v0,v1,v2,v3,v4,v5,v6,v7)
         v2[] := 2.0
         v3 .= Inf
         for v10 = 1:v6
@@ -218,7 +218,7 @@ eval(let
         v6 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_4827953309ef4a0c8aea94d477918b81(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_e18bb534f247430294cf31f0258ddfbb(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v5 .= true
         for v13 = 1:v7
             for v14 = 1:v8
@@ -245,7 +245,7 @@ eval(let
         v7 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v8 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v9 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_1da8c1f4d55d4155858f93601944f60e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
+    Finch.@finch_kernel function kernel_ce0fb6e25d094ce7b136e370ef92462e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
         v5[] := 0
         v6[] := 1
         v7 .= false
@@ -275,7 +275,7 @@ eval(let
         v12 = 1
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_db731759037c4c0eb9f9ff3bc2e5b01e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v17,v18)
+    Finch.@finch_kernel function kernel_06ec7d4c22e1413a84b2a41315c6f75f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v17,v18)
         v6[] := (v0[] + (v1[] * v2[]))
         v7[] := (v0[] + ((v1[] + 1) * v2[]))
         v8 .= Inf
@@ -324,7 +324,7 @@ eval(let
         v24 = 1
         v25 = 1
         v26 = 1
-    Finch.@finch_kernel function kernel_62ddf6902bfd4cf2a06a8354c9e4a605(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v18,v19,v20,v23,v24,v25,v26)
+    Finch.@finch_kernel function kernel_3a818bf5f16f4e0080e89c9d1ef89f12(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v18,v19,v20,v23,v24,v25,v26)
         v10 .= Inf
         for v27 = 1:v23
             for v28 = 1:v24
@@ -379,7 +379,7 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v12 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_7abddd87f7ba4466a989f9f4ad603323(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_3ffc9bac0f7343e5a674330eef47210b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12[] := true
         return v0,v12,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11
     end
@@ -415,7 +415,7 @@ eval(let
         v26 = 1
         v27 = 1
         v28 = 1
-    Finch.@finch_kernel function kernel_e7ece3c64d8240b68b1c7db9f32bfcf9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v20,v21,v22,v25,v26,v27,v28)
+    Finch.@finch_kernel function kernel_b2080af74c4d4bc8b7421a6ad3b38304(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v20,v21,v22,v25,v26,v27,v28)
         v11 .= Inf
         for v29 = 1:v15
             for v30 = 1:v16
@@ -486,7 +486,7 @@ eval(let
         v15 = 1
         v24 = 1
         v25 = 1
-    Finch.@finch_kernel function kernel_e05b89cd66054bd58614aea499cf9c17(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v24,v25)
+    Finch.@finch_kernel function kernel_cbc7c42e671d4137b13b0224fe095b13(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v24,v25)
         v10 .= Inf
         for v26 = 1:v14
             for v27 = 1:v15
@@ -524,7 +524,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_7efb5d3499c4445f886646b57c22c4dd(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_b0d23a0e694a4958bbf86b447363b442(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v11 .= Inf
         for v24 = 1:v12
             for v25 = 1:v13
@@ -554,7 +554,7 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_0dc749583ce04c138e7589008346fd4f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_8f36b9f448dd41489b8fbd682e01cbc5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v10 .= Inf
         for v23 = 1:v11
             for v24 = 1:v12
@@ -584,7 +584,7 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v12 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_40546ab837834875bff80fefeb884966(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_4c39e1c18f9d46edae4b01ff6be7ed93(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12[] := (v0[] > (0.1 * finch_size(v1,1)))
         return v1,v12,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11
     end
@@ -608,7 +608,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_1c593f5547954ef7a6e50174f7c927cb(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_7f8850ecf06a4a7caf987a73e80a347b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v11 .= Inf
         for v24 = 1:v12
             for v25 = 1:v13
@@ -636,7 +636,7 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v12 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_9f8bf989d6fb4c629df1db52f265bab6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_6b791062561d4f1dbb09013820b28b67(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12 .= false
         v12[] <<Finch.initwrite(false)>>= v0[]
         return v1,v12,v0,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11
@@ -663,7 +663,7 @@ eval(let
         v13 = 1
         v14 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_bdafdcf385f34cbb8db84c65c6982f4d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
+    Finch.@finch_kernel function kernel_7f13f14351c1419e8a2b6f70e2fcab0d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
         for v27 = 1:v13
             for v28 = 1:v14
                 if !isequal(v0[v28,v27],Inf)
@@ -707,7 +707,7 @@ eval(let
         v13 = 1
         v14 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_b5f2ba9c572241bfb7454b8a207c7c17(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
+    Finch.@finch_kernel function kernel_7e5076653d4b4170984e3443abce2474(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
         for v27 = 1:v13
             for v28 = 1:v14
                 if !isequal(v0[v28,v27],Inf)
@@ -756,7 +756,7 @@ eval(let
         v18 = 1
         v27 = 1
         v28 = 1
-    Finch.@finch_kernel function kernel_2dd3b1e1ab8046bf9104f2d3ca079b53(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v27,v28)
+    Finch.@finch_kernel function kernel_7087507bac9a4b6f8bfc2b164234ea16(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v27,v28)
         for v29 = 1:v17
             for v30 = 1:v18
                 v0[v30,v29] <<min>>= v1[v30,v29]
@@ -793,7 +793,7 @@ eval(let
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v7 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v8 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_3150441d65d44f2587505281387b1099(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_5ee692e22d6e404287fec5f513ed1af6(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v8 .= false
         v8[] <<Finch.initwrite(false)>>= !(v0[])
         return v1,v8,v2,v3,v4,v5,v6,v7
@@ -813,7 +813,7 @@ eval(let
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_97ffec2afdbc4b02962d365281a50e90(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_d79ecc366f444f35ab31690566f3d368(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v6 .= Inf
         for v15 = 1:v7
             for v16 = 1:v8
@@ -838,7 +838,7 @@ eval(let
         v7 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v8 = 1
         v9 = 1
-    Finch.@finch_kernel function kernel_b734a4e7a7fd4eda9c9f88275154cda9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
+    Finch.@finch_kernel function kernel_4674bccf020e456e9032a7ccde451ab3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
         v0[] += 1
         v6 .= 0
         for v14 = 1:v8
@@ -867,7 +867,7 @@ eval(let
         v8 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v9 = 1
         v10 = 1
-    Finch.@finch_kernel function kernel_a6029ade5fe7412c95289f710302743b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_c30170af222a4f8cb49bb8b6ef04da2e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         v4 .= Inf
         for v17 = 1:v9
             for v18 = 1:v10
@@ -911,7 +911,7 @@ eval(let
         v12 = 1
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_aa742df86685417a8b49d82c2b7d193d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v17,v18)
+    Finch.@finch_kernel function kernel_46270cad93334b66ab2a4881b1747c3e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v17,v18)
         v6[] := (v0[] + (v1[] * v2[]))
         v7[] := (v0[] + ((v1[] + 1) * v2[]))
         v8 .= Inf
@@ -950,7 +950,7 @@ eval(let
         v11 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_ec4a896036e447928a051e8355a4b771(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_9b4cf204a5f64cefb67fd231d85ef3e6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v9 .= Inf
         for v22 = 1:v12
             for v23 = 1:v13
@@ -990,7 +990,7 @@ eval(let
         v21 = 1
         v28 = 1
         v29 = 1
-    Finch.@finch_kernel function kernel_f3f12388e4d647499df9763a7a47e2ed(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v19,v20,v21,v28,v29)
+    Finch.@finch_kernel function kernel_170e03a0601840288c3e104d68c7dc81(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v19,v20,v21,v28,v29)
         v11 .= Inf
         for v30 = 1:v16
             for v31 = 1:v17
@@ -1045,7 +1045,7 @@ eval(let
         v10 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v12 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_87d73249c20d48e0ad5a46d674bf9515(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_87a8c4ce527d4f0c8fd1f96d8d5ad58b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12[] := true
         return v0,v12,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11
     end
@@ -1082,7 +1082,7 @@ eval(let
         v29 = 1
         v30 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_3a0afb31f45a4e26af4d239d9b52e0a8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21,v22,v23,v28,v29,v30,v31)
+    Finch.@finch_kernel function kernel_977999903f434b019d0e563d1d8612a3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v21,v22,v23,v28,v29,v30,v31)
         v12 .= Inf
         for v32 = 1:v16
             for v33 = 1:v17
@@ -1154,7 +1154,7 @@ eval(let
         v16 = 1
         v27 = 1
         v28 = 1
-    Finch.@finch_kernel function kernel_eb926525c972404899d3690acbd9c4a3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v27,v28)
+    Finch.@finch_kernel function kernel_1b93a1854c6749cbaa9a2b1a57d979b7(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v27,v28)
         v11 .= Inf
         for v29 = 1:v15
             for v30 = 1:v16
@@ -1193,7 +1193,7 @@ eval(let
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v13 = 1
         v14 = 1
-    Finch.@finch_kernel function kernel_c7fc81d0072f4fd3b51f76a79e93a5e5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
+    Finch.@finch_kernel function kernel_082318486db04837b1ea7bd05b719e43(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
         v12 .= Inf
         for v27 = 1:v13
             for v28 = 1:v14
@@ -1224,7 +1224,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_c138044375af4252ae5814ffeb7558b1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_623cbe8d3b53403ead946f046b2a144f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v11 .= Inf
         for v26 = 1:v12
             for v27 = 1:v13
@@ -1255,7 +1255,7 @@ eval(let
         v11 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v13 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_ac293af689644cb186ec9326c8a807a6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_ee9e6c5029174a2b9b55697e1a4bf162(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v13[] := (v0[] > (0.1 * finch_size(v1,1)))
         return v1,v13,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12
     end
@@ -1280,7 +1280,7 @@ eval(let
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v13 = 1
         v14 = 1
-    Finch.@finch_kernel function kernel_9323b08aac4e4f899621a8f9d9b46d44(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
+    Finch.@finch_kernel function kernel_fbfb94df24624caaa53f42e487e067ef(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
         v12 .= Inf
         for v27 = 1:v13
             for v28 = 1:v14
@@ -1309,7 +1309,7 @@ eval(let
         v11 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v13 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_ca6e46c85c8744868a09e40f02c3ca02(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_f448e922592e4c349992f295233a2fcc(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v13 .= false
         v13[] <<Finch.initwrite(false)>>= v0[]
         return v1,v13,v0,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12
@@ -1337,7 +1337,7 @@ eval(let
         v14 = 1
         v15 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_e6626fe5fdcc4d05af634d4b04a7a3b6(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v21)
+    Finch.@finch_kernel function kernel_084b3cb551ca42e69b3cc4036a9173f7(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v21)
         for v30 = 1:v14
             for v31 = 1:v15
                 if !isequal(v0[v31,v30],Inf)
@@ -1382,7 +1382,7 @@ eval(let
         v14 = 1
         v15 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_f2f38742ba2e453c856215bda2c9541e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v21)
+    Finch.@finch_kernel function kernel_cb18861ec6c945318dd64f2cf7908242(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v21)
         for v30 = 1:v14
             for v31 = 1:v15
                 if !isequal(v0[v31,v30],Inf)
@@ -1432,7 +1432,7 @@ eval(let
         v19 = 1
         v30 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_d082b8bbf75d420d99c3dbdafbab91f8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v30,v31)
+    Finch.@finch_kernel function kernel_5649e40ac21c4658b0827277dab9d1b1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v30,v31)
         for v32 = 1:v18
             for v33 = 1:v19
                 v0[v33,v32] <<min>>= v1[v33,v32]
@@ -1470,7 +1470,7 @@ eval(let
         v7 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v8 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v9 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_82ca6f378280493ca76f0754a74d1a32(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
+    Finch.@finch_kernel function kernel_b9f2070585d849d98c5ec67e8f97e85b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
         v9 .= false
         v9[] <<Finch.initwrite(false)>>= !(v0[])
         return v9,v1,v2,v3,v4,v5,v6,v7,v8
@@ -1497,7 +1497,7 @@ eval(let
         v13 = 1
         v18 = 1
         v19 = 1
-    Finch.@finch_kernel function kernel_6f54473e13c74384955822c05fa5b77c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v18,v19)
+    Finch.@finch_kernel function kernel_44f81bb337964ef5a6cbab938fed43d9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v18,v19)
         v8 .= Inf
         for v22 = 1:v12
             for v23 = 1:v13
@@ -1541,7 +1541,7 @@ eval(let
         v19 = 1
         v26 = 1
         v27 = 1
-    Finch.@finch_kernel function kernel_25faf316724d487687977d4de9ff16ff(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v17,v18,v19,v26,v27)
+    Finch.@finch_kernel function kernel_1ca49beb01034e579b9e1ca6e0f62af0(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v17,v18,v19,v26,v27)
         v9 .= Inf
         for v28 = 1:v14
             for v29 = 1:v15
@@ -1590,7 +1590,7 @@ eval(let
         v9 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v10 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v11 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_89a4d8d8fb914af2a9821291ec5b9b5d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11)
+    Finch.@finch_kernel function kernel_2ebbcaca541d482f8af27913d26a2e43(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11)
         v10[] := finch_size(v0,0)
         v11[] := finch_size(v0,1)
         return v1,v2,v3,v4,v5,v6,v7,v10,v11,v8,v9
@@ -1612,7 +1612,7 @@ eval(let
         v8 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v9 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v10 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_55bd491662dd4bb5b85e56fc3a0f9b11(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_2ade4c32b44c4cbd89362f9a6a1c41c4(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         v10[] := true
         return v0,v1,v10,v2,v3,v4,v5,v6,v7,v8,v9
     end
@@ -1641,7 +1641,7 @@ eval(let
         v16 = 1
         v27 = 1
         v28 = 1
-    Finch.@finch_kernel function kernel_59eb62ebfd1949b4b7e2cc709c3406cd(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v27,v28)
+    Finch.@finch_kernel function kernel_d4c9a4633fd54da798aa3b4a0067acad(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v27,v28)
         v10[] := (v0[] + (v1[] * v2[]))
         v11[] := (v0[] + ((v1[] + 1) * v2[]))
         v12 .= Inf
@@ -1694,7 +1694,7 @@ eval(let
         v34 = 1
         v35 = 1
         v36 = 1
-    Finch.@finch_kernel function kernel_5221a718e313459483966cd7c507dfd3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v22,v23,v24,v33,v34,v35,v36)
+    Finch.@finch_kernel function kernel_4af8346044f5478987d1751ffb6157aa(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v22,v23,v24,v33,v34,v35,v36)
         v14 .= Inf
         for v37 = 1:v33
             for v38 = 1:v34
@@ -1753,7 +1753,7 @@ eval(let
         v14 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v16 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_28bfec733698401f84af55a1e56a2a24(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_1cd91bdf3466422f8143dfe848be27ff(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         v16[] := true
         return v0,v1,v16,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15
     end
@@ -1793,7 +1793,7 @@ eval(let
         v36 = 1
         v37 = 1
         v38 = 1
-    Finch.@finch_kernel function kernel_15e7e40afc624361ac687951117b8532(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v24,v25,v26,v35,v36,v37,v38)
+    Finch.@finch_kernel function kernel_085fa87b6a9a4639a04e0afbe25c5e56(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v24,v25,v26,v35,v36,v37,v38)
         v15 .= Inf
         for v39 = 1:v19
             for v40 = 1:v20
@@ -1868,7 +1868,7 @@ eval(let
         v19 = 1
         v34 = 1
         v35 = 1
-    Finch.@finch_kernel function kernel_74bf9e1847354df89724f66866e0f82d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v34,v35)
+    Finch.@finch_kernel function kernel_480dff758cea485b93e4fc1df286d255(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v34,v35)
         v14 .= Inf
         for v36 = 1:v18
             for v37 = 1:v19
@@ -1910,7 +1910,7 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v16 = 1
         v17 = 1
-    Finch.@finch_kernel function kernel_d2aa1eedcfc44c54ac0c9bc05e90beae(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_88d3a8fe68bc45cbab25e40436a24c87(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v15 .= Inf
         for v34 = 1:v16
             for v35 = 1:v17
@@ -1944,7 +1944,7 @@ eval(let
         v14 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v15 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_64ab5307cee0472ca0152ae3657149d4(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_cf47a17f819148eeafddadd027f39c00(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         v14 .= Inf
         for v33 = 1:v15
             for v34 = 1:v16
@@ -1978,7 +1978,7 @@ eval(let
         v14 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v16 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_6ee6e99b33be4cba9e34b32251cb4d32(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_ea000a11766a46f8881642bc5efc633c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         v16[] := (v0[] > (0.1 * finch_size(v1,1)))
         return v2,v1,v16,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15
     end
@@ -2006,7 +2006,7 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v16 = 1
         v17 = 1
-    Finch.@finch_kernel function kernel_4b4590452097434eb1a9451138276cc3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_89f3b9dc353e475b8609a7f66c758a82(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v15 .= Inf
         for v34 = 1:v16
             for v35 = 1:v17
@@ -2038,7 +2038,7 @@ eval(let
         v14 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v16 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_f1375187f22748228c936b1051c26234(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_bdd8bfce5d2e458ea066612f018bdde4(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         v16 .= false
         v16[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v16,v0,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15
@@ -2069,7 +2069,7 @@ eval(let
         v17 = 1
         v18 = 1
         v24 = 1
-    Finch.@finch_kernel function kernel_31cc361f3b234b98ad1d58885eb67a0c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v24)
+    Finch.@finch_kernel function kernel_53ff0778c1e0489bb2a1d666d6164efd(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v24)
         for v37 = 1:v17
             for v38 = 1:v18
                 if !isequal(v0[v38,v37],Inf)
@@ -2117,7 +2117,7 @@ eval(let
         v17 = 1
         v18 = 1
         v24 = 1
-    Finch.@finch_kernel function kernel_e21bc856f7e2477ba2f0128ce82f6ced(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v24)
+    Finch.@finch_kernel function kernel_9163bc9a11f8497ab4fda529138372c9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v24)
         for v37 = 1:v17
             for v38 = 1:v18
                 if !isequal(v0[v38,v37],Inf)
@@ -2170,7 +2170,7 @@ eval(let
         v22 = 1
         v37 = 1
         v38 = 1
-    Finch.@finch_kernel function kernel_d8c5e060417f410aab0b0ef8afe505d3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v37,v38)
+    Finch.@finch_kernel function kernel_df5154ba374d435993f3ce22f74e2e36(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v37,v38)
         for v39 = 1:v21
             for v40 = 1:v22
                 v0[v40,v39] <<min>>= v1[v40,v39]
@@ -2213,7 +2213,7 @@ eval(let
         v12 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v13 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v14 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_b3d4571357f9495fb7d1f521aac84fae(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
+    Finch.@finch_kernel function kernel_20bfdf23b61e4584b099d6a157e5ab8e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
         v14 .= false
         v14[] <<Finch.initwrite(false)>>= !(v0[])
         return v1,v2,v14,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13
@@ -2239,7 +2239,7 @@ eval(let
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v13 = 1
         v14 = 1
-    Finch.@finch_kernel function kernel_a3dd9fa7964f4fcdb42d15fe211b13ea(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
+    Finch.@finch_kernel function kernel_997cad1adad74975b2cf79537dcff090(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
         v12 .= Inf
         for v27 = 1:v13
             for v28 = 1:v14
@@ -2280,7 +2280,7 @@ eval(let
         v32 = 1
         v33 = 1
         v34 = 1
-    Finch.@finch_kernel function kernel_3c7ec47ba95745e9a85a5ed7ff2c9f5b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v22,v31,v32,v33,v34)
+    Finch.@finch_kernel function kernel_46925b60c1314b1ca546ac97e56ba50f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v22,v31,v32,v33,v34)
         v12 .= Inf
         for v35 = 1:v17
             for v36 = 1:v18
@@ -2354,7 +2354,7 @@ eval(let
         v17 = 1
         v30 = 1
         v31 = 1
-    Finch.@finch_kernel function kernel_456cb40db4a44a59aaea4efce77e377c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v30,v31)
+    Finch.@finch_kernel function kernel_35fc56cef0c84d178b955dd7b6570f7e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v30,v31)
         v11[] := (v0[] + (v1[] * v2[]))
         v12[] := (v0[] + ((v1[] + 1) * v2[]))
         v13 .= Inf
@@ -2408,7 +2408,7 @@ eval(let
         v37 = 1
         v38 = 1
         v39 = 1
-    Finch.@finch_kernel function kernel_ba1c0b17d7d34b1ab0614259d8ad7989(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23,v24,v25,v36,v37,v38,v39)
+    Finch.@finch_kernel function kernel_30e3ae76af1b49f78b9b28b763862f3c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23,v24,v25,v36,v37,v38,v39)
         v15 .= Inf
         for v40 = 1:v36
             for v41 = 1:v37
@@ -2468,7 +2468,7 @@ eval(let
         v15 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_98e2d9a55b31455e8aa836c1e8d44525(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_b9e7ae47958247519ca886b2c98acd2a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v17[] := true
         return v0,v1,v17,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16
     end
@@ -2509,7 +2509,7 @@ eval(let
         v39 = 1
         v40 = 1
         v41 = 1
-    Finch.@finch_kernel function kernel_5bce5eae77cd460b930c0a49df4db554(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v25,v26,v27,v38,v39,v40,v41)
+    Finch.@finch_kernel function kernel_dc3205b6d4a84972aa7aecf8a678dd9e(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v25,v26,v27,v38,v39,v40,v41)
         v16 .= Inf
         for v42 = 1:v20
             for v43 = 1:v21
@@ -2585,7 +2585,7 @@ eval(let
         v20 = 1
         v37 = 1
         v38 = 1
-    Finch.@finch_kernel function kernel_d36fc22566f448538d6da0ef2b737d89(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v37,v38)
+    Finch.@finch_kernel function kernel_f43c0682e60049a481ce88b65b857c6b(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v37,v38)
         v15 .= Inf
         for v39 = 1:v19
             for v40 = 1:v20
@@ -2628,7 +2628,7 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_c6da6bda6cf446ff890a9558a48cf6ac(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_d28baeace9a74c6a94a497e17a9f0fd9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v16 .= Inf
         for v37 = 1:v17
             for v38 = 1:v18
@@ -2663,7 +2663,7 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v16 = 1
         v17 = 1
-    Finch.@finch_kernel function kernel_b974125d68aa404f8eb41ce2d25b23cc(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_57f017cfb357454a984ab944f6ff5675(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v15 .= Inf
         for v36 = 1:v16
             for v37 = 1:v17
@@ -2698,7 +2698,7 @@ eval(let
         v15 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_29135f5f7f204fd6a8046cb68297da53(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_4538b0bf5fb24a2eb70ae63f1821ccc3(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v17[] := (v0[] > (0.1 * finch_size(v1,1)))
         return v2,v1,v17,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16
     end
@@ -2727,7 +2727,7 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_c65ea4b5a778461093d3406d399cd8fa(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_8b3409fbf2044df48053c97d810e9a35(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v16 .= Inf
         for v37 = 1:v17
             for v38 = 1:v18
@@ -2760,7 +2760,7 @@ eval(let
         v15 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v17 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_c66dc768da15430f92f431a20d1a518f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_289c013e0e9e414b8204d66b50222031(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v17 .= false
         v17[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v17,v0,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16
@@ -2792,7 +2792,7 @@ eval(let
         v18 = 1
         v19 = 1
         v25 = 1
-    Finch.@finch_kernel function kernel_c27de194899f430aa780236428cdbcb0(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v25)
+    Finch.@finch_kernel function kernel_d9523b0b55f14ac18e6142c6caea3ae2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v25)
         for v40 = 1:v18
             for v41 = 1:v19
                 if !isequal(v0[v41,v40],Inf)
@@ -2841,7 +2841,7 @@ eval(let
         v18 = 1
         v19 = 1
         v25 = 1
-    Finch.@finch_kernel function kernel_8a573b7f4aed4c08879615c8abd6fd0d(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v25)
+    Finch.@finch_kernel function kernel_d6df145114d34d858b253d86c7098eee(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v25)
         for v40 = 1:v18
             for v41 = 1:v19
                 if !isequal(v0[v41,v40],Inf)
@@ -2895,7 +2895,7 @@ eval(let
         v23 = 1
         v40 = 1
         v41 = 1
-    Finch.@finch_kernel function kernel_7a186f53109046629888a0b07df8b513(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v40,v41)
+    Finch.@finch_kernel function kernel_996b996ee6184a56ae0594476f907f7f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v40,v41)
         for v42 = 1:v22
             for v43 = 1:v23
                 v0[v43,v42] <<min>>= v1[v43,v42]
@@ -2939,7 +2939,7 @@ eval(let
         v13 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v14 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v15 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_5f18d176944b4f88911e6d45768fc908(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_6c4e3b85669e468a84d8e824e9f58199(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v15 .= false
         v15[] <<Finch.initwrite(false)>>= !(v0[])
         return v1,v2,v15,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14
@@ -2966,7 +2966,7 @@ eval(let
         v13 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v14 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_7d08620936b4415f87abe63e3a4843a9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_f123564902634ce1830b6db609d94666(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v13 .= Inf
         for v30 = 1:v14
             for v31 = 1:v15
@@ -2997,7 +2997,7 @@ eval(let
         v13 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v14 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_bd2d323a4ff041c8b0bcaaf120e7d151(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_c45a4725bf4c471d8a2881f6054aca13(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v13 .= Inf
         for v30 = 1:v14
             for v31 = 1:v15
@@ -3030,7 +3030,7 @@ eval(let
         v15 = 1
         v28 = 1
         v29 = 1
-    Finch.@finch_kernel function kernel_48c80da3f7444b00a248d81f028310f8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v28,v29)
+    Finch.@finch_kernel function kernel_cc42713885be4eef9cdb461a7ac425e8(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v28,v29)
         v10 .= Inf
         for v30 = 1:v14
             for v31 = 1:v15
@@ -3068,7 +3068,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_c17b3925dbbc416cb9a66f12f73ce381(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_afb7d8ae23134460a8a0398174e27385(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v11 .= Inf
         for v28 = 1:v12
             for v29 = 1:v13
@@ -3098,7 +3098,7 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_7a690318b3864d3d916f3ab80e0f6bbe(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_e8cf309da8aa466d8078c594668d9875(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v10 .= Inf
         for v27 = 1:v11
             for v28 = 1:v12
@@ -3128,7 +3128,7 @@ eval(let
         v10 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v12 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_2ecadb65bb3f482285c1cc9edd3c31f5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_e54122e17c924e539f3aa388432094a9(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12[] := (v0[] > (0.1 * finch_size(v1,1)))
         return v2,v1,v12,v3,v4,v5,v6,v7,v8,v9,v10,v11
     end
@@ -3152,7 +3152,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_3afde997b7944f579bfc0d70b99ba0eb(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_7dc75695529b4b01ac4c7b1d058f5efe(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v11 .= Inf
         for v28 = 1:v12
             for v29 = 1:v13
@@ -3180,7 +3180,7 @@ eval(let
         v10 = Finch.Tensor(Finch.ElementLevel(Inf, Float64[]))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v12 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_0642325b934346e4a44f7e75af7d6ede(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_845e32791bf14cb29290cb84851c66ad(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12 .= false
         v12[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v12,v0,v3,v4,v5,v6,v7,v8,v9,v10,v11
@@ -3207,7 +3207,7 @@ eval(let
         v13 = 1
         v14 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_e2f69a1893d442e7ae55733c64cd4416(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
+    Finch.@finch_kernel function kernel_6d06bdef3b344da3934cd068501a9dfe(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
         for v31 = 1:v13
             for v32 = 1:v14
                 if !isequal(v0[v32,v31],Inf)
@@ -3251,7 +3251,7 @@ eval(let
         v13 = 1
         v14 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_79c24b24663743c994a5bcb805e58a58(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
+    Finch.@finch_kernel function kernel_b74743ced26b4dfb982e3ad363dfc849(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v20)
         for v31 = 1:v13
             for v32 = 1:v14
                 if !isequal(v0[v32,v31],Inf)
@@ -3297,7 +3297,7 @@ eval(let
         v15 = 1
         v16 = 1
         v17 = 1
-    Finch.@finch_kernel function kernel_354cdd05c5a543c58ba6b2f9451dfd58(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_9c7a9e253c6448549812d9bb9f8aba52(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         for v30 = 1:v16
             for v31 = 1:v17
                 v0[v31,v30] <<min>>= v1[v31,v30]
@@ -3323,7 +3323,7 @@ eval(let
         v0 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v2 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_483f8c5620cc496899171618501e4216(v0,v1,v2)
+    Finch.@finch_kernel function kernel_7b260b6f07904d9ab9f262c700b0c59f(v0,v1,v2)
         v2 .= false
         v2[] <<Finch.initwrite(false)>>= !(v0[])
         return v2,v1
@@ -3337,7 +3337,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v2 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_c01ac7c994ea40049d2938f227d4801b(v0,v1,v2)
+    Finch.@finch_kernel function kernel_bbf8c1aed09945b39c418f3ed60b8fa8(v0,v1,v2)
         v2[] := true
         return v2,v0,v1
     end
@@ -3354,7 +3354,7 @@ eval(let
         v4 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v5 = 1
         v6 = 1
-    Finch.@finch_kernel function kernel_891a93675e504879891807b068c2ab60(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_f7880d84319b490099a08088cfb38397(v0,v1,v2,v3,v4,v5,v6)
         v2 .= Inf
         for v11 = 1:v5
             for v12 = 1:v6
@@ -3383,7 +3383,7 @@ eval(let
         v10 = 1
         v15 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_912ab337a1dd413ab512a7b035ba4f76(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10,v15,v16)
+    Finch.@finch_kernel function kernel_c1891b46c5c94054814c829392f27ff1(v0,v1,v2,v3,v4,v5,v6,v7,v8,v10,v15,v16)
         v4 .= Inf
         for v17 = 1:v7
             for v18 = 1:v8
@@ -3415,7 +3415,7 @@ eval(let
         v3 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v4 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v5 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_66a8f6ef1f1a45e090911dc9b97b2acd(v0,v1,v2,v3,v4,v5)
+    Finch.@finch_kernel function kernel_9e67e61fd8654b4aacc6bbe27c113389(v0,v1,v2,v3,v4,v5)
         v4[] := true
         v5[] := true
         return v0,v4,v1,v5,v2,v3
@@ -3441,7 +3441,7 @@ eval(let
         v17 = 1
         v18 = 1
         v19 = 1
-    Finch.@finch_kernel function kernel_94664320ab944bd08b33e5da51b14deb(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v13,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_5825f9fddb2747aa9f7662a9273f235c(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v13,v16,v17,v18,v19)
         v5 .= Inf
         for v20 = 1:v8
             for v21 = 1:v9
@@ -3488,7 +3488,7 @@ eval(let
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_01cf7f88aae14e2988664d9e84468b24(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_cb8c78a9fca94508aa9ccd43ef3254a5(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v6 .= Inf
         for v19 = 1:v7
             for v20 = 1:v8
@@ -3516,7 +3516,7 @@ eval(let
         v10 = 1
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_fcdf981553094d9d89543220dacff3d5(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v19,v20)
+    Finch.@finch_kernel function kernel_3f34ba583b6745ed80cdffa0507143f4(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v19,v20)
         v5 .= Inf
         for v21 = 1:v9
             for v22 = 1:v10
@@ -3549,7 +3549,7 @@ eval(let
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_a62fc1838dd04641b429d158b56622ea(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_ded437df38f04b9d86f734276a65645c(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v6 .= Inf
         for v19 = 1:v7
             for v20 = 1:v8
@@ -3574,7 +3574,7 @@ eval(let
         v5 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v6 = 1
         v7 = 1
-    Finch.@finch_kernel function kernel_5dc731be6aff4b349ec431396b643daa(v0,v1,v2,v3,v4,v5,v6,v7)
+    Finch.@finch_kernel function kernel_2c5fa9c44dd04f8687683523a4b3a79e(v0,v1,v2,v3,v4,v5,v6,v7)
         v5 .= Inf
         for v18 = 1:v6
             for v19 = 1:v7
@@ -3599,7 +3599,7 @@ eval(let
         v5 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v7 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_e46833bb40d14650a11d9f77e692bd9d(v0,v1,v2,v3,v4,v5,v6,v7)
+    Finch.@finch_kernel function kernel_7ffdeacc900a42c4bda90c82ae1b1512(v0,v1,v2,v3,v4,v5,v6,v7)
         v7[] := (v0[] > (0.1 * finch_size(v1,1)))
         return v2,v1,v7,v3,v4,v5,v6
     end
@@ -3618,7 +3618,7 @@ eval(let
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_f4e4f32e142143c0a08f2acaae4e2b1f(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_9ae775b938c7404d9b5f107e90b1ae1f(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v6 .= Inf
         for v19 = 1:v7
             for v20 = 1:v8
@@ -3641,7 +3641,7 @@ eval(let
         v5 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v6 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v7 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_95985932f0534470bf38db862e5a28c4(v0,v1,v2,v3,v4,v5,v6,v7)
+    Finch.@finch_kernel function kernel_fcbe9cb772f5499abc88953af8649578(v0,v1,v2,v3,v4,v5,v6,v7)
         v7 .= false
         v7[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v7,v0,v3,v4,v5,v6
@@ -3663,7 +3663,7 @@ eval(let
         v8 = 1
         v9 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_3bf0537412b144eabf237a208eeee5e2(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v15)
+    Finch.@finch_kernel function kernel_4422c21978314d568661f2e84af89535(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v15)
         for v22 = 1:v8
             for v23 = 1:v9
                 if !isequal(v0[v23,v22],Inf)
@@ -3700,7 +3700,7 @@ eval(let
         v8 = 1
         v9 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_5d89212f5ffc42ef9e5c093f15f0232f(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v15)
+    Finch.@finch_kernel function kernel_29f55ccb072645cc8ff852bad83c9f66(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v15)
         for v22 = 1:v8
             for v23 = 1:v9
                 if !isequal(v0[v23,v22],Inf)
@@ -3743,7 +3743,7 @@ eval(let
         v14 = 1
         v15 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_65211e0ce0954bb6bb96f616fb88aa3a(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_df3cedd316704806adfcd3bef1a8e230(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         for v25 = 1:v13
             for v26 = 1:v14
                 v0[v26,v25] <<min>>= v1[v26,v25]
@@ -3769,7 +3769,7 @@ end)
 # block kernel 97
 # arguments: ##active#16317_in_dense#16367 :: FiberTensorFType(ElementLevelFType(fv=False)), D :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=inf)))), ##active#16317_in_alt#16372 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##active#16317_in_alt#16372, D
-# reuses kernel_483f8c5620cc496899171618501e4216
+# reuses kernel_7b260b6f07904d9ab9f262c700b0c59f
 
 glam_alloc_1(d1, d2) = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Vector{Float64}(undef, d1 * d2)), d2), d1))
 const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1, 1)))
@@ -3794,7 +3794,7 @@ function multi_source_sssp(G, S)
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
     _ok_16310 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
     _condition_16311 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_condition_16311, D, G, ) = kernel_db0d57b960184f9db5016160b8412715(S, G, D, _ok_16310, _condition_16311, finch_size(S, 0), finch_size(S, 1), finch_size(G, 0), finch_size(G, 1))
+    (_condition_16311, D, G, ) = kernel_2cc2f0a07f4d40928f7a1ec463597eab(S, G, D, _ok_16310, _condition_16311, finch_size(S, 0), finch_size(S, 1), finch_size(G, 0), finch_size(G, 1))
     _ok_16310 = glam_release!(_ok_16310, glam_args)
     if _condition_16311[]
         _condition_16311 = glam_release!(_condition_16311, glam_args)
@@ -3802,13 +3802,13 @@ function multi_source_sssp(G, S)
         _start_16272 = glam_acquire(glam_alloc_5, GLAM_POOL_5, ())
         _init_arg_16275 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
         _init_arg_16276 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-        (_delta_16271, _init_arg_16275, _init_arg_16276, _start_16272, D, G, ) = kernel_d5089eab310849ebace765deac59d110(D, G, _delta_16271, _start_16272, _init_arg_16275, _init_arg_16276, finch_size(D, 0), finch_size(D, 1))
+        (_delta_16271, _init_arg_16275, _init_arg_16276, _start_16272, D, G, ) = kernel_c2605da6697c4250bdb1ce1f795172f2(D, G, _delta_16271, _start_16272, _init_arg_16275, _init_arg_16276, finch_size(D, 0), finch_size(D, 1))
         _D_bucket_16273 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16275[]) * Int(_init_arg_16276[]))), Int(_init_arg_16276[])), Int(_init_arg_16275[])))
         _init_arg_16275 = glam_release!(_init_arg_16275, glam_args)
         _init_arg_16276 = glam_release!(_init_arg_16276, glam_args)
         _ok_16285 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
         _condition_16309 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_D_bucket_16273, _condition_16309, _delta_16271, _start_16272, D, G, ) = kernel_4827953309ef4a0c8aea94d477918b81(G, _delta_16271, _D_bucket_16273, _start_16272, D, _ok_16285, _condition_16309, finch_size(G, 0), finch_size(G, 1))
+        (_D_bucket_16273, _condition_16309, _delta_16271, _start_16272, D, G, ) = kernel_e18bb534f247430294cf31f0258ddfbb(G, _delta_16271, _D_bucket_16273, _start_16272, D, _ok_16285, _condition_16309, finch_size(G, 0), finch_size(G, 1))
         _ok_16285 = glam_release!(_ok_16285, glam_args)
         if _condition_16309[]
             _condition_16309 = glam_release!(_condition_16309, glam_args)
@@ -3817,7 +3817,7 @@ function multi_source_sssp(G, S)
             _condition_16295 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
             _init_arg_16318 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _init_arg_16319 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-            (_bucket_16286, _condition_16295, _delta_16271, _init_arg_16318, _init_arg_16319, _start_16272, D, G, ) = kernel_1da8c1f4d55d4155858f93601944f60e(_D_bucket_16273, _delta_16271, _start_16272, D, G, _bucket_16286, _remaining_16287, _condition_16295, _init_arg_16318, _init_arg_16319)
+            (_bucket_16286, _condition_16295, _delta_16271, _init_arg_16318, _init_arg_16319, _start_16272, D, G, ) = kernel_ce0fb6e25d094ce7b136e370ef92462e(_D_bucket_16273, _delta_16271, _start_16272, D, G, _bucket_16286, _remaining_16287, _condition_16295, _init_arg_16318, _init_arg_16319)
             _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
             _remaining_16287 = glam_release!(_remaining_16287, glam_args)
             _active_16312 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16318[]) * Int(_init_arg_16319[]))), Int(_init_arg_16319[])), Int(_init_arg_16318[])))
@@ -3830,7 +3830,7 @@ function multi_source_sssp(G, S)
                 _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                 _count_16288 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_16294 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_D_bucket_16273, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_db731759037c4c0eb9f9ff3bc2e5b01e(_start_16272, _bucket_16286, _delta_16271, D, _active_16312, G, _lo_16289, _hi_16290, _D_bucket_16273, _count_16288, _condition_16294, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                (_D_bucket_16273, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_06ec7d4c22e1413a84b2a41315c6f75f(_start_16272, _bucket_16286, _delta_16271, D, _active_16312, G, _lo_16289, _hi_16290, _D_bucket_16273, _count_16288, _condition_16294, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                 _count_16288 = glam_release!(_count_16288, glam_args)
                 while _condition_16294[]
                     _condition_16294 = glam_release!(_condition_16294, glam_args)
@@ -3841,14 +3841,14 @@ function multi_source_sssp(G, S)
                     _init_arg_16329 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _init_arg_16330 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _D_bucket_prev_16274, _D_bucket_16273 = _D_bucket_16273, _D_bucket_prev_16274
-                    (_D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _init_arg_16329, _init_arg_16330, _lo_16289, _start_16272, D, G, ) = kernel_62ddf6902bfd4cf2a06a8354c9e4a605(_D_bucket_16273, G, D, _lo_16289, _hi_16290, _active_16312, _bucket_16286, _delta_16271, _start_16272, _D_bucket_prev_16274, _D_reached_16291, _count_16288, _condition_16294, _init_arg_16329, _init_arg_16330, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(G, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_reached_16291, 0), finch_size(_D_reached_16291, 1))
+                    (_D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _init_arg_16329, _init_arg_16330, _lo_16289, _start_16272, D, G, ) = kernel_3a818bf5f16f4e0080e89c9d1ef89f12(_D_bucket_16273, G, D, _lo_16289, _hi_16290, _active_16312, _bucket_16286, _delta_16271, _start_16272, _D_bucket_prev_16274, _D_reached_16291, _count_16288, _condition_16294, _init_arg_16329, _init_arg_16330, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(G, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_reached_16291, 0), finch_size(_D_reached_16291, 1))
                     _D_reached_16291 = glam_release!(_D_reached_16291, glam_args)
                     _count_16288 = glam_release!(_count_16288, glam_args)
                     __active_16312_alt_16328 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16329[]) * Int(_init_arg_16330[]))), Int(_init_arg_16330[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_16329[]) + 1)), zeros(Bool, Int(_init_arg_16329[]) * Int(_init_arg_16330[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_16329[])))
                     _init_arg_16329 = glam_release!(_init_arg_16329, glam_args)
                     _init_arg_16330 = glam_release!(_init_arg_16330, glam_args)
                     __active_16312_in_dense_16331 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_7abddd87f7ba4466a989f9f4ad603323(__active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_in_dense_16331)
+                    (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_3ffc9bac0f7343e5a674330eef47210b(__active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_in_dense_16331)
                     while _condition_16294[]
                         _condition_16294 = glam_release!(_condition_16294, glam_args)
                         _active_16312 = glam_release!(_active_16312, glam_args)
@@ -3856,7 +3856,7 @@ function multi_source_sssp(G, S)
                         _D_reached_16291 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
                         _count_16288 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _condition_16294 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_e7ece3c64d8240b68b1c7db9f32bfcf9(_D_bucket_prev_16274, _D_bucket_16273, G, D, _lo_16289, _hi_16290, __active_16312_alt_16328, __active_16312_in_dense_16331, _bucket_16286, _delta_16271, _start_16272, _active_16312, _D_reached_16291, _count_16288, _condition_16294, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(G, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16312, 0), finch_size(_active_16312, 1), finch_size(_D_reached_16291, 0), finch_size(_D_reached_16291, 1))
+                        (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_b2080af74c4d4bc8b7421a6ad3b38304(_D_bucket_prev_16274, _D_bucket_16273, G, D, _lo_16289, _hi_16290, __active_16312_alt_16328, __active_16312_in_dense_16331, _bucket_16286, _delta_16271, _start_16272, _active_16312, _D_reached_16291, _count_16288, _condition_16294, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(G, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16312, 0), finch_size(_active_16312, 1), finch_size(_D_reached_16291, 0), finch_size(_D_reached_16291, 1))
                         _D_reached_16291 = glam_release!(_D_reached_16291, glam_args)
                         _count_16288 = glam_release!(_count_16288, glam_args)
                         while _condition_16294[]
@@ -3868,13 +3868,13 @@ function multi_source_sssp(G, S)
                                 __active_16312_nnz_16334 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                 __active_16312_use_dense_16332 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                                 __active_16312_to_sparse_16333 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__active_16312_alt_16328, __active_16312_to_sparse_16333, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_e05b89cd66054bd58614aea499cf9c17(_D_bucket_prev_16274, _D_bucket_16273, __active_16312_alt_16328, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, _active_16312, __active_16312_nnz_16334, __active_16312_use_dense_16332, __active_16312_to_sparse_16333, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16312, 0), finch_size(_active_16312, 1))
+                                (__active_16312_alt_16328, __active_16312_to_sparse_16333, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_cbc7c42e671d4137b13b0224fe095b13(_D_bucket_prev_16274, _D_bucket_16273, __active_16312_alt_16328, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, _active_16312, __active_16312_nnz_16334, __active_16312_use_dense_16332, __active_16312_to_sparse_16333, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16312, 0), finch_size(_active_16312, 1))
                                 __active_16312_nnz_16334 = glam_release!(__active_16312_nnz_16334, glam_args)
                                 if __active_16312_to_sparse_16333[]
                                     __active_16312_to_sparse_16333 = glam_release!(__active_16312_to_sparse_16333, glam_args)
                                     __active_16312_alt_16328 = glam_release!(__active_16312_alt_16328, glam_args)
                                     __active_16312_alt_16328 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16312, 0), finch_size(_active_16312, 1), ))
-                                    (__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_7efb5d3499c4445f886646b57c22c4dd(_active_16312, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_alt_16328, finch_size(_active_16312, 0), finch_size(_active_16312, 1))
+                                    (__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_b0d23a0e694a4958bbf86b447363b442(_active_16312, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_alt_16328, finch_size(_active_16312, 0), finch_size(_active_16312, 1))
                                 else
                                     __active_16312_to_sparse_16333 = glam_release!(__active_16312_to_sparse_16333, glam_args)
                                 end
@@ -3882,34 +3882,34 @@ function multi_source_sssp(G, S)
                                 __active_16312_in_dense_16331 = glam_release!(__active_16312_in_dense_16331, glam_args)
                                 __active_16312_alt_16328 = glam_release!(__active_16312_alt_16328, glam_args)
                                 __active_16312_alt_16328 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
-                                (__active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_0dc749583ce04c138e7589008346fd4f(_D_bucket_prev_16274, _D_bucket_16273, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_alt_16328, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
+                                (__active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_8f36b9f448dd41489b8fbd682e01cbc5(_D_bucket_prev_16274, _D_bucket_16273, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_alt_16328, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
                                 __active_16312_stored_16335 = glam_dimension_size(__active_16312_alt_16328, 1)
                                 __active_16312_use_dense_16332 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_40546ab837834875bff80fefeb884966(__active_16312_stored_16335, __active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_use_dense_16332)
+                                (__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_4c39e1c18f9d46edae4b01ff6be7ed93(__active_16312_stored_16335, __active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_use_dense_16332)
                                 __active_16312_stored_16335 = glam_release!(__active_16312_stored_16335, glam_args)
                                 if __active_16312_use_dense_16332[]
                                     _active_16312 = glam_release!(_active_16312, glam_args)
                                     _active_16312 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1), ))
-                                    (__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_1c593f5547954ef7a6e50174f7c927cb(__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, _active_16312, finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1))
+                                    (__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_7f8850ecf06a4a7caf987a73e80a347b(__active_16312_alt_16328, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, _active_16312, finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1))
                                 end
                             end
                             __active_16312_in_dense_16331 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__active_16312_alt_16328, __active_16312_in_dense_16331, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_9f8bf989d6fb4c629df1db52f265bab6(__active_16312_use_dense_16332, __active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_in_dense_16331)
+                            (__active_16312_alt_16328, __active_16312_in_dense_16331, __active_16312_use_dense_16332, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_6b791062561d4f1dbb09013820b28b67(__active_16312_use_dense_16332, __active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, __active_16312_in_dense_16331)
                             if __active_16312_use_dense_16332[]
                                 __active_16312_use_dense_16332 = glam_release!(__active_16312_use_dense_16332, glam_args)
                                 _D_reached_16291 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16312, 0), finch_size(G, 1), ))
-                                (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_prev_16274, _D_reached_16291, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_bdafdcf385f34cbb8db84c65c6982f4d(_active_16312, _D_bucket_16273, _D_bucket_prev_16274, G, __active_16312_alt_16328, __active_16312_in_dense_16331, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, _D_reached_16291, finch_size(_active_16312, 0), finch_size(_active_16312, 1), finch_size(G, 1))
+                                (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_prev_16274, _D_reached_16291, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_7f13f14351c1419e8a2b6f70e2fcab0d(_active_16312, _D_bucket_16273, _D_bucket_prev_16274, G, __active_16312_alt_16328, __active_16312_in_dense_16331, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, _D_reached_16291, finch_size(_active_16312, 0), finch_size(_active_16312, 1), finch_size(G, 1))
                                 _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                             else
                                 __active_16312_use_dense_16332 = glam_release!(__active_16312_use_dense_16332, glam_args)
                                 _D_reached_16291 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__active_16312_alt_16328, 0), finch_size(G, 1), ))
-                                (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_prev_16274, _D_reached_16291, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_b5f2ba9c572241bfb7454b8a207c7c17(__active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, G, __active_16312_in_dense_16331, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, _D_reached_16291, finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1), finch_size(G, 1))
+                                (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_prev_16274, _D_reached_16291, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_7e5076653d4b4170984e3443abce2474(__active_16312_alt_16328, _D_bucket_16273, _D_bucket_prev_16274, G, __active_16312_in_dense_16331, _active_16312, _bucket_16286, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, _D_reached_16291, finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1), finch_size(G, 1))
                                 _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                             end
                             _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                             _count_16288 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                             _condition_16294 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_2dd3b1e1ab8046bf9104f2d3ca079b53(D, _D_reached_16291, _lo_16289, _hi_16290, _D_bucket_prev_16274, __active_16312_alt_16328, __active_16312_in_dense_16331, _active_16312, _bucket_16286, _delta_16271, _start_16272, G, _D_bucket_16273, _count_16288, _condition_16294, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16291, 0), finch_size(_D_reached_16291, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                            (__active_16312_alt_16328, __active_16312_in_dense_16331, _D_bucket_16273, _D_bucket_prev_16274, _active_16312, _bucket_16286, _condition_16294, _delta_16271, _hi_16290, _lo_16289, _start_16272, D, G, ) = kernel_7087507bac9a4b6f8bfc2b164234ea16(D, _D_reached_16291, _lo_16289, _hi_16290, _D_bucket_prev_16274, __active_16312_alt_16328, __active_16312_in_dense_16331, _active_16312, _bucket_16286, _delta_16271, _start_16272, G, _D_bucket_16273, _count_16288, _condition_16294, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16291, 0), finch_size(_D_reached_16291, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                             _D_reached_16291 = glam_release!(_D_reached_16291, glam_args)
                             _count_16288 = glam_release!(_count_16288, glam_args)
                         end
@@ -3918,7 +3918,7 @@ function multi_source_sssp(G, S)
                     end
                     _condition_16294 = glam_release!(_condition_16294, glam_args)
                     __active_16312_in_alt_16336 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__active_16312_alt_16328, __active_16312_in_alt_16336, _active_16312, _bucket_16286, _delta_16271, _start_16272, D, G, ) = kernel_3150441d65d44f2587505281387b1099(__active_16312_in_dense_16331, __active_16312_alt_16328, _active_16312, _bucket_16286, _delta_16271, _start_16272, D, G, __active_16312_in_alt_16336)
+                    (__active_16312_alt_16328, __active_16312_in_alt_16336, _active_16312, _bucket_16286, _delta_16271, _start_16272, D, G, ) = kernel_5ee692e22d6e404287fec5f513ed1af6(__active_16312_in_dense_16331, __active_16312_alt_16328, _active_16312, _bucket_16286, _delta_16271, _start_16272, D, G, __active_16312_in_alt_16336)
                     __active_16312_in_dense_16331 = glam_release!(__active_16312_in_dense_16331, glam_args)
                     _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                     _D_bucket_prev_16274 = glam_release!(_D_bucket_prev_16274, glam_args)
@@ -3928,7 +3928,7 @@ function multi_source_sssp(G, S)
                         __active_16312_in_alt_16336 = glam_release!(__active_16312_in_alt_16336, glam_args)
                         _active_16312 = glam_release!(_active_16312, glam_args)
                         _active_16312 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1), ))
-                        (_active_16312, _bucket_16286, _delta_16271, _start_16272, D, G, ) = kernel_97ffec2afdbc4b02962d365281a50e90(__active_16312_alt_16328, _bucket_16286, _delta_16271, _start_16272, D, G, _active_16312, finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1))
+                        (_active_16312, _bucket_16286, _delta_16271, _start_16272, D, G, ) = kernel_d79ecc366f444f35ab31690566f3d368(__active_16312_alt_16328, _bucket_16286, _delta_16271, _start_16272, D, G, _active_16312, finch_size(__active_16312_alt_16328, 0), finch_size(__active_16312_alt_16328, 1))
                         __active_16312_alt_16328 = glam_release!(__active_16312_alt_16328, glam_args)
                     else
                         __active_16312_in_alt_16336 = glam_release!(__active_16312_in_alt_16336, glam_args)
@@ -3939,7 +3939,7 @@ function multi_source_sssp(G, S)
                 _condition_16294 = glam_release!(_condition_16294, glam_args)
                 _remaining_16287 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_16295 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_active_16312, _bucket_16286, _condition_16295, _delta_16271, _start_16272, D, G, ) = kernel_b734a4e7a7fd4eda9c9f88275154cda9(_bucket_16286, D, _start_16272, _delta_16271, _active_16312, G, _remaining_16287, _condition_16295, finch_size(D, 0), finch_size(D, 1))
+                (_active_16312, _bucket_16286, _condition_16295, _delta_16271, _start_16272, D, G, ) = kernel_4674bccf020e456e9032a7ccde451ab3(_bucket_16286, D, _start_16272, _delta_16271, _active_16312, G, _remaining_16287, _condition_16295, finch_size(D, 0), finch_size(D, 1))
                 _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                 _hi_16290 = glam_release!(_hi_16290, glam_args)
                 _lo_16289 = glam_release!(_lo_16289, glam_args)
@@ -3957,7 +3957,7 @@ function multi_source_sssp(G, S)
             _bucket_16296 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _remaining_16297 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _condition_16308 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_G_H_16282, _G_L_16279, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_a6029ade5fe7412c95289f710302743b(_delta_16271, G, _start_16272, D, _G_L_16279, _G_H_16282, _bucket_16296, _remaining_16297, _condition_16308, finch_size(G, 0), finch_size(G, 1))
+            (_G_H_16282, _G_L_16279, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_c30170af222a4f8cb49bb8b6ef04da2e(_delta_16271, G, _start_16272, D, _G_L_16279, _G_H_16282, _bucket_16296, _remaining_16297, _condition_16308, finch_size(G, 0), finch_size(G, 1))
             _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
             _remaining_16297 = glam_release!(_remaining_16297, glam_args)
             while _condition_16308[]
@@ -3967,14 +3967,14 @@ function multi_source_sssp(G, S)
                 _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                 _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_D_bucket_16273, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_aa742df86685417a8b49d82c2b7d193d(_start_16272, _bucket_16296, _delta_16271, D, _G_H_16282, _G_L_16279, _lo_16299, _hi_16300, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                (_D_bucket_16273, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_46270cad93334b66ab2a4881b1747c3e(_start_16272, _bucket_16296, _delta_16271, D, _G_H_16282, _G_L_16279, _lo_16299, _hi_16300, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                 _count_16298 = glam_release!(_count_16298, glam_args)
                 while _condition_16307[]
                     _condition_16307 = glam_release!(_condition_16307, glam_args)
                     _D_bucket_prev_16274 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), ))
                     _init_arg_16322 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _init_arg_16323 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-                    (_D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _init_arg_16322, _init_arg_16323, _lo_16299, _start_16272, D, ) = kernel_ec4a896036e447928a051e8355a4b771(_D_bucket_16273, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_bucket_prev_16274, _init_arg_16322, _init_arg_16323, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                    (_D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _init_arg_16322, _init_arg_16323, _lo_16299, _start_16272, D, ) = kernel_9b4cf204a5f64cefb67fd231d85ef3e6(_D_bucket_16273, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_bucket_prev_16274, _init_arg_16322, _init_arg_16323, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                     _active_16313 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16322[]) * Int(_init_arg_16323[]))), Int(_init_arg_16323[])), Int(_init_arg_16322[])))
                     _init_arg_16322 = glam_release!(_init_arg_16322, glam_args)
                     _init_arg_16323 = glam_release!(_init_arg_16323, glam_args)
@@ -3983,7 +3983,7 @@ function multi_source_sssp(G, S)
                     _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _init_arg_16338 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _init_arg_16339 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-                    (_D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _init_arg_16338, _init_arg_16339, _lo_16299, _start_16272, D, ) = kernel_f3f12388e4d647499df9763a7a47e2ed(_D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, _D_bucket_prev_16274, _active_16313, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _D_reached_16301, _count_16298, _condition_16307, _init_arg_16338, _init_arg_16339, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
+                    (_D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _init_arg_16338, _init_arg_16339, _lo_16299, _start_16272, D, ) = kernel_170e03a0601840288c3e104d68c7dc81(_D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, _D_bucket_prev_16274, _active_16313, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _D_reached_16301, _count_16298, _condition_16307, _init_arg_16338, _init_arg_16339, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
                     _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                     _active_16313 = glam_release!(_active_16313, glam_args)
                     _count_16298 = glam_release!(_count_16298, glam_args)
@@ -3991,14 +3991,14 @@ function multi_source_sssp(G, S)
                     _init_arg_16338 = glam_release!(_init_arg_16338, glam_args)
                     _init_arg_16339 = glam_release!(_init_arg_16339, glam_args)
                     __active_16313_in_dense_16340 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_87d73249c20d48e0ad5a46d674bf9515(__active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16340)
+                    (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_87a8c4ce527d4f0c8fd1f96d8d5ad58b(__active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16340)
                     while _condition_16307[]
                         _condition_16307 = glam_release!(_condition_16307, glam_args)
                         _active_16313 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
                         _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
                         _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_3a0afb31f45a4e26af4d239d9b52e0a8(_D_bucket_prev_16274, _D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, __active_16313_alt_16337, __active_16313_in_dense_16340, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _active_16313, _D_reached_16301, _count_16298, _condition_16307, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
+                        (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_977999903f434b019d0e563d1d8612a3(_D_bucket_prev_16274, _D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, __active_16313_alt_16337, __active_16313_in_dense_16340, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _active_16313, _D_reached_16301, _count_16298, _condition_16307, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
                         _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                         _count_16298 = glam_release!(_count_16298, glam_args)
                         while _condition_16307[]
@@ -4010,13 +4010,13 @@ function multi_source_sssp(G, S)
                                 __active_16313_nnz_16343 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                 __active_16313_use_dense_16341 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                                 __active_16313_to_sparse_16342 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__active_16313_alt_16337, __active_16313_to_sparse_16342, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_eb926525c972404899d3690acbd9c4a3(_D_bucket_prev_16274, _D_bucket_16273, __active_16313_alt_16337, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, __active_16313_nnz_16343, __active_16313_use_dense_16341, __active_16313_to_sparse_16342, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1))
+                                (__active_16313_alt_16337, __active_16313_to_sparse_16342, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_1b93a1854c6749cbaa9a2b1a57d979b7(_D_bucket_prev_16274, _D_bucket_16273, __active_16313_alt_16337, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, __active_16313_nnz_16343, __active_16313_use_dense_16341, __active_16313_to_sparse_16342, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1))
                                 __active_16313_nnz_16343 = glam_release!(__active_16313_nnz_16343, glam_args)
                                 if __active_16313_to_sparse_16342[]
                                     __active_16313_to_sparse_16342 = glam_release!(__active_16313_to_sparse_16342, glam_args)
                                     __active_16313_alt_16337 = glam_release!(__active_16313_alt_16337, glam_args)
                                     __active_16313_alt_16337 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16313, 0), finch_size(_active_16313, 1), ))
-                                    (__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_c7fc81d0072f4fd3b51f76a79e93a5e5(_active_16313, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16337, finch_size(_active_16313, 0), finch_size(_active_16313, 1))
+                                    (__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_082318486db04837b1ea7bd05b719e43(_active_16313, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16337, finch_size(_active_16313, 0), finch_size(_active_16313, 1))
                                 else
                                     __active_16313_to_sparse_16342 = glam_release!(__active_16313_to_sparse_16342, glam_args)
                                 end
@@ -4024,34 +4024,34 @@ function multi_source_sssp(G, S)
                                 __active_16313_in_dense_16340 = glam_release!(__active_16313_in_dense_16340, glam_args)
                                 __active_16313_alt_16337 = glam_release!(__active_16313_alt_16337, glam_args)
                                 __active_16313_alt_16337 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
-                                (__active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_c138044375af4252ae5814ffeb7558b1(_D_bucket_prev_16274, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16337, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
+                                (__active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_623cbe8d3b53403ead946f046b2a144f(_D_bucket_prev_16274, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16337, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
                                 __active_16313_stored_16344 = glam_dimension_size(__active_16313_alt_16337, 1)
                                 __active_16313_use_dense_16341 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_ac293af689644cb186ec9326c8a807a6(__active_16313_stored_16344, __active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_use_dense_16341)
+                                (__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_ee9e6c5029174a2b9b55697e1a4bf162(__active_16313_stored_16344, __active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_use_dense_16341)
                                 __active_16313_stored_16344 = glam_release!(__active_16313_stored_16344, glam_args)
                                 if __active_16313_use_dense_16341[]
                                     _active_16313 = glam_release!(_active_16313, glam_args)
                                     _active_16313 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16313_alt_16337, 0), finch_size(__active_16313_alt_16337, 1), ))
-                                    (__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_9323b08aac4e4f899621a8f9d9b46d44(__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16337, 0), finch_size(__active_16313_alt_16337, 1))
+                                    (__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_fbfb94df24624caaa53f42e487e067ef(__active_16313_alt_16337, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16337, 0), finch_size(__active_16313_alt_16337, 1))
                                 end
                             end
                             __active_16313_in_dense_16340 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__active_16313_alt_16337, __active_16313_in_dense_16340, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_ca6e46c85c8744868a09e40f02c3ca02(__active_16313_use_dense_16341, __active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16340)
+                            (__active_16313_alt_16337, __active_16313_in_dense_16340, __active_16313_use_dense_16341, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_f448e922592e4c349992f295233a2fcc(__active_16313_use_dense_16341, __active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16340)
                             if __active_16313_use_dense_16341[]
                                 __active_16313_use_dense_16341 = glam_release!(__active_16313_use_dense_16341, glam_args)
                                 _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16313, 0), finch_size(_G_L_16279, 1), ))
-                                (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_e6626fe5fdcc4d05af634d4b04a7a3b6(_active_16313, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __active_16313_alt_16337, __active_16313_in_dense_16340, _G_H_16282, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_G_L_16279, 1))
+                                (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_084b3cb551ca42e69b3cc4036a9173f7(_active_16313, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __active_16313_alt_16337, __active_16313_in_dense_16340, _G_H_16282, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_G_L_16279, 1))
                                 _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                             else
                                 __active_16313_use_dense_16341 = glam_release!(__active_16313_use_dense_16341, glam_args)
                                 _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__active_16313_alt_16337, 0), finch_size(_G_L_16279, 1), ))
-                                (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_f2f38742ba2e453c856215bda2c9541e(__active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __active_16313_in_dense_16340, _G_H_16282, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(__active_16313_alt_16337, 0), finch_size(__active_16313_alt_16337, 1), finch_size(_G_L_16279, 1))
+                                (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_cb18861ec6c945318dd64f2cf7908242(__active_16313_alt_16337, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __active_16313_in_dense_16340, _G_H_16282, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(__active_16313_alt_16337, 0), finch_size(__active_16313_alt_16337, 1), finch_size(_G_L_16279, 1))
                                 _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                             end
                             _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                             _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                             _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d082b8bbf75d420d99c3dbdafbab91f8(D, _D_reached_16301, _lo_16299, _hi_16300, _D_bucket_prev_16274, __active_16313_alt_16337, __active_16313_in_dense_16340, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                            (__active_16313_alt_16337, __active_16313_in_dense_16340, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_5649e40ac21c4658b0827277dab9d1b1(D, _D_reached_16301, _lo_16299, _hi_16300, _D_bucket_prev_16274, __active_16313_alt_16337, __active_16313_in_dense_16340, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                             _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                             _count_16298 = glam_release!(_count_16298, glam_args)
                         end
@@ -4060,7 +4060,7 @@ function multi_source_sssp(G, S)
                     end
                     _condition_16307 = glam_release!(_condition_16307, glam_args)
                     __active_16313_in_alt_16345 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__active_16313_in_alt_16345, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_82ca6f378280493ca76f0754a74d1a32(__active_16313_in_dense_16340, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_alt_16345)
+                    (__active_16313_in_alt_16345, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_b9f2070585d849d98c5ec67e8f97e85b(__active_16313_in_dense_16340, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_alt_16345)
                     __active_16313_alt_16337 = glam_release!(__active_16313_alt_16337, glam_args)
                     __active_16313_in_dense_16340 = glam_release!(__active_16313_in_dense_16340, glam_args)
                     _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
@@ -4079,7 +4079,7 @@ function multi_source_sssp(G, S)
                 __D_bucket_16273_prev_16314 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                 _init_arg_16324 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _init_arg_16325 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-                (__D_bucket_16273_prev_16314, _D_bucket_16273, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _init_arg_16324, _init_arg_16325, _start_16272, D, ) = kernel_6f54473e13c74384955822c05fa5b77c(D, _lo_16299, _hi_16300, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, __D_bucket_16273_prev_16314, _init_arg_16324, _init_arg_16325, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                (__D_bucket_16273_prev_16314, _D_bucket_16273, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _init_arg_16324, _init_arg_16325, _start_16272, D, ) = kernel_44f81bb337964ef5a6cbab938fed43d9(D, _lo_16299, _hi_16300, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, __D_bucket_16273_prev_16314, _init_arg_16324, _init_arg_16325, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                 _hi_16300 = glam_release!(_hi_16300, glam_args)
                 _lo_16299 = glam_release!(_lo_16299, glam_args)
                 _active_16315 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16324[]) * Int(_init_arg_16325[]))), Int(_init_arg_16325[])), Int(_init_arg_16324[])))
@@ -4090,7 +4090,7 @@ function multi_source_sssp(G, S)
                 _condition_16308 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                 _init_arg_16320 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _init_arg_16321 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-                (__D_bucket_16273_prev_16314, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _condition_16308, _delta_16271, _init_arg_16320, _init_arg_16321, _start_16272, D, ) = kernel_25faf316724d487687977d4de9ff16ff(_D_bucket_16273, _G_H_16282, D, _bucket_16296, _start_16272, _delta_16271, __D_bucket_16273_prev_16314, _G_L_16279, _active_16315, _D_reached_heavy_16304, _remaining_16297, _condition_16308, _init_arg_16320, _init_arg_16321, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_H_16282, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_heavy_16304, 0), finch_size(_D_reached_heavy_16304, 1))
+                (__D_bucket_16273_prev_16314, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _condition_16308, _delta_16271, _init_arg_16320, _init_arg_16321, _start_16272, D, ) = kernel_1ca49beb01034e579b9e1ca6e0f62af0(_D_bucket_16273, _G_H_16282, D, _bucket_16296, _start_16272, _delta_16271, __D_bucket_16273_prev_16314, _G_L_16279, _active_16315, _D_reached_heavy_16304, _remaining_16297, _condition_16308, _init_arg_16320, _init_arg_16321, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_H_16282, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_heavy_16304, 0), finch_size(_D_reached_heavy_16304, 1))
                 _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                 _D_reached_heavy_16304 = glam_release!(_D_reached_heavy_16304, glam_args)
                 _remaining_16297 = glam_release!(_remaining_16297, glam_args)
@@ -4099,13 +4099,13 @@ function multi_source_sssp(G, S)
                 _init_arg_16321 = glam_release!(_init_arg_16321, glam_args)
                 _init_arg_16356 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _init_arg_16357 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-                (__D_bucket_16273_prev_16314, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _init_arg_16356, _init_arg_16357, _start_16272, D, ) = kernel_89a4d8d8fb914af2a9821291ec5b9b5d(_active_16315, __D_bucket_16273_prev_16314, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, _init_arg_16356, _init_arg_16357)
+                (__D_bucket_16273_prev_16314, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _init_arg_16356, _init_arg_16357, _start_16272, D, ) = kernel_2ebbcaca541d482f8af27913d26a2e43(_active_16315, __D_bucket_16273_prev_16314, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, _init_arg_16356, _init_arg_16357)
                 _active_16315 = glam_release!(_active_16315, glam_args)
                 __active_16315_alt_16355 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16356[]) * Int(_init_arg_16357[]))), Int(_init_arg_16357[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_16356[]) + 1)), zeros(Bool, Int(_init_arg_16356[]) * Int(_init_arg_16357[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_16356[])))
                 _init_arg_16356 = glam_release!(_init_arg_16356, glam_args)
                 _init_arg_16357 = glam_release!(_init_arg_16357, glam_args)
                 __active_16315_in_dense_16358 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_55bd491662dd4bb5b85e56fc3a0f9b11(__D_bucket_16273_prev_16314, __active_16315_alt_16355, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, __active_16315_in_dense_16358)
+                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_2ade4c32b44c4cbd89362f9a6a1c41c4(__D_bucket_16273_prev_16314, __active_16315_alt_16355, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, __active_16315_in_dense_16358)
                 while _condition_16308[]
                     _condition_16308 = glam_release!(_condition_16308, glam_args)
                     _lo_16299 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
@@ -4113,7 +4113,7 @@ function multi_source_sssp(G, S)
                     _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                     _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_59eb62ebfd1949b4b7e2cc709c3406cd(_start_16272, _bucket_16296, _delta_16271, D, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _lo_16299, _hi_16300, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                    (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d4c9a4633fd54da798aa3b4a0067acad(_start_16272, _bucket_16296, _delta_16271, D, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _lo_16299, _hi_16300, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                     _count_16298 = glam_release!(_count_16298, glam_args)
                     while _condition_16307[]
                         _condition_16307 = glam_release!(_condition_16307, glam_args)
@@ -4124,14 +4124,14 @@ function multi_source_sssp(G, S)
                         _init_arg_16347 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _init_arg_16348 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _D_bucket_prev_16274, _D_bucket_16273 = _D_bucket_16273, _D_bucket_prev_16274
-                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _init_arg_16347, _init_arg_16348, _lo_16299, _start_16272, D, ) = kernel_5221a718e313459483966cd7c507dfd3(_D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, _active_16313, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _D_bucket_prev_16274, _D_reached_16301, _count_16298, _condition_16307, _init_arg_16347, _init_arg_16348, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
+                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _init_arg_16347, _init_arg_16348, _lo_16299, _start_16272, D, ) = kernel_4af8346044f5478987d1751ffb6157aa(_D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, _active_16313, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _D_bucket_prev_16274, _D_reached_16301, _count_16298, _condition_16307, _init_arg_16347, _init_arg_16348, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
                         _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                         _count_16298 = glam_release!(_count_16298, glam_args)
                         __active_16313_alt_16346 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16347[]) * Int(_init_arg_16348[]))), Int(_init_arg_16348[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_16347[]) + 1)), zeros(Bool, Int(_init_arg_16347[]) * Int(_init_arg_16348[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_16347[])))
                         _init_arg_16347 = glam_release!(_init_arg_16347, glam_args)
                         _init_arg_16348 = glam_release!(_init_arg_16348, glam_args)
                         __active_16313_in_dense_16349 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_28bfec733698401f84af55a1e56a2a24(__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
+                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_1cd91bdf3466422f8143dfe848be27ff(__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
                         while _condition_16307[]
                             _condition_16307 = glam_release!(_condition_16307, glam_args)
                             _active_16313 = glam_release!(_active_16313, glam_args)
@@ -4139,7 +4139,7 @@ function multi_source_sssp(G, S)
                             _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
                             _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                             _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_15e7e40afc624361ac687951117b8532(_D_bucket_prev_16274, _D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _active_16313, _D_reached_16301, _count_16298, _condition_16307, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
+                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_085fa87b6a9a4639a04e0afbe25c5e56(_D_bucket_prev_16274, _D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _bucket_16296, _delta_16271, _start_16272, _active_16313, _D_reached_16301, _count_16298, _condition_16307, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
                             _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                             _count_16298 = glam_release!(_count_16298, glam_args)
                             while _condition_16307[]
@@ -4151,13 +4151,13 @@ function multi_source_sssp(G, S)
                                     __active_16313_nnz_16352 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                     __active_16313_use_dense_16350 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                                     __active_16313_to_sparse_16351 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_to_sparse_16351, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_74bf9e1847354df89724f66866e0f82d(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, __active_16313_nnz_16352, __active_16313_use_dense_16350, __active_16313_to_sparse_16351, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1))
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_to_sparse_16351, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_480dff758cea485b93e4fc1df286d255(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, __active_16313_nnz_16352, __active_16313_use_dense_16350, __active_16313_to_sparse_16351, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1))
                                     __active_16313_nnz_16352 = glam_release!(__active_16313_nnz_16352, glam_args)
                                     if __active_16313_to_sparse_16351[]
                                         __active_16313_to_sparse_16351 = glam_release!(__active_16313_to_sparse_16351, glam_args)
                                         __active_16313_alt_16346 = glam_release!(__active_16313_alt_16346, glam_args)
                                         __active_16313_alt_16346 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16313, 0), finch_size(_active_16313, 1), ))
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d2aa1eedcfc44c54ac0c9bc05e90beae(_active_16313, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_active_16313, 0), finch_size(_active_16313, 1))
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_88d3a8fe68bc45cbab25e40436a24c87(_active_16313, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_active_16313, 0), finch_size(_active_16313, 1))
                                     else
                                         __active_16313_to_sparse_16351 = glam_release!(__active_16313_to_sparse_16351, glam_args)
                                     end
@@ -4165,34 +4165,34 @@ function multi_source_sssp(G, S)
                                     __active_16313_in_dense_16349 = glam_release!(__active_16313_in_dense_16349, glam_args)
                                     __active_16313_alt_16346 = glam_release!(__active_16313_alt_16346, glam_args)
                                     __active_16313_alt_16346 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_64ab5307cee0472ca0152ae3657149d4(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_cf47a17f819148eeafddadd027f39c00(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
                                     __active_16313_stored_16353 = glam_dimension_size(__active_16313_alt_16346, 1)
                                     __active_16313_use_dense_16350 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_6ee6e99b33be4cba9e34b32251cb4d32(__active_16313_stored_16353, __active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_use_dense_16350)
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_ea000a11766a46f8881642bc5efc633c(__active_16313_stored_16353, __active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_use_dense_16350)
                                     __active_16313_stored_16353 = glam_release!(__active_16313_stored_16353, glam_args)
                                     if __active_16313_use_dense_16350[]
                                         _active_16313 = glam_release!(_active_16313, glam_args)
                                         _active_16313 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), ))
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_4b4590452097434eb1a9451138276cc3(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_89f3b9dc353e475b8609a7f66c758a82(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
                                     end
                                 end
                                 __active_16313_in_dense_16349 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_f1375187f22748228c936b1051c26234(__active_16313_use_dense_16350, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
+                                (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_bdd8bfce5d2e458ea066612f018bdde4(__active_16313_use_dense_16350, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
                                 if __active_16313_use_dense_16350[]
                                     __active_16313_use_dense_16350 = glam_release!(__active_16313_use_dense_16350, glam_args)
                                     _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16313, 0), finch_size(_G_L_16279, 1), ))
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_31cc361f3b234b98ad1d58885eb67a0c(_active_16313, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_G_L_16279, 1))
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_53ff0778c1e0489bb2a1d666d6164efd(_active_16313, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_G_L_16279, 1))
                                     _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                                 else
                                     __active_16313_use_dense_16350 = glam_release!(__active_16313_use_dense_16350, glam_args)
                                     _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__active_16313_alt_16346, 0), finch_size(_G_L_16279, 1), ))
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_e21bc856f7e2477ba2f0128ce82f6ced(__active_16313_alt_16346, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), finch_size(_G_L_16279, 1))
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_9163bc9a11f8497ab4fda529138372c9(__active_16313_alt_16346, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), finch_size(_G_L_16279, 1))
                                     _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                                 end
                                 _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                                 _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                 _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d8c5e060417f410aab0b0ef8afe505d3(D, _D_reached_16301, _lo_16299, _hi_16300, _D_bucket_prev_16274, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                                (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_df5154ba374d435993f3ce22f74e2e36(D, _D_reached_16301, _lo_16299, _hi_16300, _D_bucket_prev_16274, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                                 _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                                 _count_16298 = glam_release!(_count_16298, glam_args)
                             end
@@ -4201,7 +4201,7 @@ function multi_source_sssp(G, S)
                         end
                         _condition_16307 = glam_release!(_condition_16307, glam_args)
                         __active_16313_in_alt_16354 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_alt_16354, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_b3d4571357f9495fb7d1f521aac84fae(__active_16313_in_dense_16349, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_alt_16354)
+                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_alt_16354, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_20bfdf23b61e4584b099d6a157e5ab8e(__active_16313_in_dense_16349, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_alt_16354)
                         __active_16313_in_dense_16349 = glam_release!(__active_16313_in_dense_16349, glam_args)
                         _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                         _D_bucket_prev_16274 = glam_release!(_D_bucket_prev_16274, glam_args)
@@ -4209,7 +4209,7 @@ function multi_source_sssp(G, S)
                             __active_16313_in_alt_16354 = glam_release!(__active_16313_in_alt_16354, glam_args)
                             _active_16313 = glam_release!(_active_16313, glam_args)
                             _active_16313 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), ))
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_a3dd9fa7964f4fcdb42d15fe211b13ea(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_997cad1adad74975b2cf79537dcff090(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
                             __active_16313_alt_16346 = glam_release!(__active_16313_alt_16346, glam_args)
                         else
                             __active_16313_in_alt_16354 = glam_release!(__active_16313_in_alt_16354, glam_args)
@@ -4224,7 +4224,7 @@ function multi_source_sssp(G, S)
                     _D_reached_heavy_16304 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(D, 0), finch_size(D, 1), ))
                     _remaining_16297 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                     _condition_16308 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_3c7ec47ba95745e9a85a5ed7ff2c9f5b(D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, _G_H_16282, _bucket_16296, _start_16272, _delta_16271, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_L_16279, _active_16313, _D_bucket_16273, _active_16315, _D_reached_heavy_16304, _remaining_16297, _condition_16308, finch_size(D, 0), finch_size(D, 1), finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1), finch_size(_G_H_16282, 1), finch_size(_active_16315, 0), finch_size(_active_16315, 1), finch_size(_D_reached_heavy_16304, 0), finch_size(_D_reached_heavy_16304, 1))
+                    (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_46925b60c1314b1ca546ac97e56ba50f(D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, _G_H_16282, _bucket_16296, _start_16272, _delta_16271, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_L_16279, _active_16313, _D_bucket_16273, _active_16315, _D_reached_heavy_16304, _remaining_16297, _condition_16308, finch_size(D, 0), finch_size(D, 1), finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1), finch_size(_G_H_16282, 1), finch_size(_active_16315, 0), finch_size(_active_16315, 1), finch_size(_D_reached_heavy_16304, 0), finch_size(_D_reached_heavy_16304, 1))
                     _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                     _D_reached_heavy_16304 = glam_release!(_D_reached_heavy_16304, glam_args)
                     _hi_16300 = glam_release!(_hi_16300, glam_args)
@@ -4237,7 +4237,7 @@ function multi_source_sssp(G, S)
                         _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                         _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_456cb40db4a44a59aaea4efce77e377c(_start_16272, _bucket_16296, _delta_16271, D, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _lo_16299, _hi_16300, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_35fc56cef0c84d178b955dd7b6570f7e(_start_16272, _bucket_16296, _delta_16271, D, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _lo_16299, _hi_16300, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                         _count_16298 = glam_release!(_count_16298, glam_args)
                         while _condition_16307[]
                             _condition_16307 = glam_release!(_condition_16307, glam_args)
@@ -4248,14 +4248,14 @@ function multi_source_sssp(G, S)
                             _init_arg_16347 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                             _init_arg_16348 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                             _D_bucket_prev_16274, _D_bucket_16273 = _D_bucket_16273, _D_bucket_prev_16274
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _init_arg_16347, _init_arg_16348, _lo_16299, _start_16272, D, ) = kernel_ba1c0b17d7d34b1ab0614259d8ad7989(_D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, _active_16313, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16315, _bucket_16296, _delta_16271, _start_16272, _D_bucket_prev_16274, _D_reached_16301, _count_16298, _condition_16307, _init_arg_16347, _init_arg_16348, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _init_arg_16347, _init_arg_16348, _lo_16299, _start_16272, D, ) = kernel_30e3ae76af1b49f78b9b28b763862f3c(_D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, _active_16313, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16315, _bucket_16296, _delta_16271, _start_16272, _D_bucket_prev_16274, _D_reached_16301, _count_16298, _condition_16307, _init_arg_16347, _init_arg_16348, finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
                             _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                             _count_16298 = glam_release!(_count_16298, glam_args)
                             __active_16313_alt_16346 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16347[]) * Int(_init_arg_16348[]))), Int(_init_arg_16348[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_16347[]) + 1)), zeros(Bool, Int(_init_arg_16347[]) * Int(_init_arg_16348[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_16347[])))
                             _init_arg_16347 = glam_release!(_init_arg_16347, glam_args)
                             _init_arg_16348 = glam_release!(_init_arg_16348, glam_args)
                             __active_16313_in_dense_16349 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_98e2d9a55b31455e8aa836c1e8d44525(__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
+                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_b9e7ae47958247519ca886b2c98acd2a(__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
                             while _condition_16307[]
                                 _condition_16307 = glam_release!(_condition_16307, glam_args)
                                 _active_16313 = glam_release!(_active_16313, glam_args)
@@ -4263,7 +4263,7 @@ function multi_source_sssp(G, S)
                                 _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
                                 _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                 _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_5bce5eae77cd460b930c0a49df4db554(_D_bucket_prev_16274, _D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16315, _bucket_16296, _delta_16271, _start_16272, _active_16313, _D_reached_16301, _count_16298, _condition_16307, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
+                                (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_dc3205b6d4a84972aa7aecf8a678dd9e(_D_bucket_prev_16274, _D_bucket_16273, _G_L_16279, D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16315, _bucket_16296, _delta_16271, _start_16272, _active_16313, _D_reached_16301, _count_16298, _condition_16307, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1), finch_size(_G_L_16279, 1), finch_size(D, 0), finch_size(D, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1))
                                 _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                                 _count_16298 = glam_release!(_count_16298, glam_args)
                                 while _condition_16307[]
@@ -4275,13 +4275,13 @@ function multi_source_sssp(G, S)
                                         __active_16313_nnz_16352 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                         __active_16313_use_dense_16350 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                                         __active_16313_to_sparse_16351 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_to_sparse_16351, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d36fc22566f448538d6da0ef2b737d89(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, __active_16313_nnz_16352, __active_16313_use_dense_16350, __active_16313_to_sparse_16351, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1))
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_to_sparse_16351, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_f43c0682e60049a481ce88b65b857c6b(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, __active_16313_nnz_16352, __active_16313_use_dense_16350, __active_16313_to_sparse_16351, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), finch_size(_active_16313, 0), finch_size(_active_16313, 1))
                                         __active_16313_nnz_16352 = glam_release!(__active_16313_nnz_16352, glam_args)
                                         if __active_16313_to_sparse_16351[]
                                             __active_16313_to_sparse_16351 = glam_release!(__active_16313_to_sparse_16351, glam_args)
                                             __active_16313_alt_16346 = glam_release!(__active_16313_alt_16346, glam_args)
                                             __active_16313_alt_16346 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16313, 0), finch_size(_active_16313, 1), ))
-                                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_c6da6bda6cf446ff890a9558a48cf6ac(_active_16313, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_active_16313, 0), finch_size(_active_16313, 1))
+                                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d28baeace9a74c6a94a497e17a9f0fd9(_active_16313, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_active_16313, 0), finch_size(_active_16313, 1))
                                         else
                                             __active_16313_to_sparse_16351 = glam_release!(__active_16313_to_sparse_16351, glam_args)
                                         end
@@ -4289,34 +4289,34 @@ function multi_source_sssp(G, S)
                                         __active_16313_in_dense_16349 = glam_release!(__active_16313_in_dense_16349, glam_args)
                                         __active_16313_alt_16346 = glam_release!(__active_16313_alt_16346, glam_args)
                                         __active_16313_alt_16346 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1), ))
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_b974125d68aa404f8eb41ce2d25b23cc(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_57f017cfb357454a984ab944f6ff5675(_D_bucket_prev_16274, _D_bucket_16273, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_alt_16346, finch_size(_D_bucket_prev_16274, 0), finch_size(_D_bucket_prev_16274, 1))
                                         __active_16313_stored_16353 = glam_dimension_size(__active_16313_alt_16346, 1)
                                         __active_16313_use_dense_16350 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_29135f5f7f204fd6a8046cb68297da53(__active_16313_stored_16353, __active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_use_dense_16350)
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_4538b0bf5fb24a2eb70ae63f1821ccc3(__active_16313_stored_16353, __active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_use_dense_16350)
                                         __active_16313_stored_16353 = glam_release!(__active_16313_stored_16353, glam_args)
                                         if __active_16313_use_dense_16350[]
                                             _active_16313 = glam_release!(_active_16313, glam_args)
                                             _active_16313 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), ))
-                                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_c65ea4b5a778461093d3406d399cd8fa(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
+                                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_8b3409fbf2044df48053c97d810e9a35(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
                                         end
                                     end
                                     __active_16313_in_dense_16349 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_c66dc768da15430f92f431a20d1a518f(__active_16313_use_dense_16350, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16313_use_dense_16350, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_289c013e0e9e414b8204d66b50222031(__active_16313_use_dense_16350, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_dense_16349)
                                     if __active_16313_use_dense_16350[]
                                         __active_16313_use_dense_16350 = glam_release!(__active_16313_use_dense_16350, glam_args)
                                         _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16313, 0), finch_size(_G_L_16279, 1), ))
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_c27de194899f430aa780236428cdbcb0(_active_16313, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_G_L_16279, 1))
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d9523b0b55f14ac18e6142c6caea3ae2(_active_16313, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(_active_16313, 0), finch_size(_active_16313, 1), finch_size(_G_L_16279, 1))
                                         _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                                     else
                                         __active_16313_use_dense_16350 = glam_release!(__active_16313_use_dense_16350, glam_args)
                                         _D_reached_16301 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__active_16313_alt_16346, 0), finch_size(_G_L_16279, 1), ))
-                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_8a573b7f4aed4c08879615c8abd6fd0d(__active_16313_alt_16346, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), finch_size(_G_L_16279, 1))
+                                        (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_prev_16274, _D_reached_16301, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_d6df145114d34d858b253d86c7098eee(__active_16313_alt_16346, _D_bucket_16273, _D_bucket_prev_16274, _G_L_16279, __D_bucket_16273_prev_16314, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _D_reached_16301, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), finch_size(_G_L_16279, 1))
                                         _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                                     end
                                     _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                                     _count_16298 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                                     _condition_16307 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_7a186f53109046629888a0b07df8b513(D, _D_reached_16301, _lo_16299, _hi_16300, _D_bucket_prev_16274, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
+                                    (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _D_bucket_prev_16274, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16307, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_996b996ee6184a56ae0594476f907f7f(D, _D_reached_16301, _lo_16299, _hi_16300, _D_bucket_prev_16274, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_dense_16349, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, _count_16298, _condition_16307, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_16301, 0), finch_size(_D_reached_16301, 1), finch_size(_D_bucket_16273, 0), finch_size(_D_bucket_16273, 1))
                                     _D_reached_16301 = glam_release!(_D_reached_16301, glam_args)
                                     _count_16298 = glam_release!(_count_16298, glam_args)
                                 end
@@ -4325,7 +4325,7 @@ function multi_source_sssp(G, S)
                             end
                             _condition_16307 = glam_release!(_condition_16307, glam_args)
                             __active_16313_in_alt_16354 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_alt_16354, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_5f18d176944b4f88911e6d45768fc908(__active_16313_in_dense_16349, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_alt_16354)
+                            (__D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16313_in_alt_16354, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_6c4e3b85669e468a84d8e824e9f58199(__active_16313_in_dense_16349, __D_bucket_16273_prev_16314, __active_16313_alt_16346, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, __active_16313_in_alt_16354)
                             __active_16313_in_dense_16349 = glam_release!(__active_16313_in_dense_16349, glam_args)
                             _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                             _D_bucket_prev_16274 = glam_release!(_D_bucket_prev_16274, glam_args)
@@ -4333,7 +4333,7 @@ function multi_source_sssp(G, S)
                                 __active_16313_in_alt_16354 = glam_release!(__active_16313_in_alt_16354, glam_args)
                                 _active_16313 = glam_release!(_active_16313, glam_args)
                                 _active_16313 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1), ))
-                                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_7d08620936b4415f87abe63e3a4843a9(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
+                                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, ) = kernel_f123564902634ce1830b6db609d94666(__active_16313_alt_16346, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16315, _bucket_16296, _delta_16271, _hi_16300, _lo_16299, _start_16272, D, _active_16313, finch_size(__active_16313_alt_16346, 0), finch_size(__active_16313_alt_16346, 1))
                                 __active_16313_alt_16346 = glam_release!(__active_16313_alt_16346, glam_args)
                             else
                                 __active_16313_in_alt_16354 = glam_release!(__active_16313_in_alt_16354, glam_args)
@@ -4344,7 +4344,7 @@ function multi_source_sssp(G, S)
                         _condition_16307 = glam_release!(_condition_16307, glam_args)
                         _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                         _D_bucket_16273 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
-                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_bd2d323a4ff041c8b0bcaaf120e7d151(D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, finch_size(D, 0), finch_size(D, 1))
+                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_c45a4725bf4c471d8a2881f6054aca13(D, _lo_16299, _hi_16300, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, _D_bucket_16273, finch_size(D, 0), finch_size(D, 1))
                         _hi_16300 = glam_release!(_hi_16300, glam_args)
                         _lo_16299 = glam_release!(_lo_16299, glam_args)
                         if __active_16315_in_dense_16358[]
@@ -4354,13 +4354,13 @@ function multi_source_sssp(G, S)
                             __active_16315_nnz_16361 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                             __active_16315_use_dense_16359 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                             __active_16315_to_sparse_16360 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_to_sparse_16360, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_48c80da3f7444b00a248d81f028310f8(__D_bucket_16273_prev_16314, _D_bucket_16273, __active_16315_alt_16355, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, _active_16315, __active_16315_nnz_16361, __active_16315_use_dense_16359, __active_16315_to_sparse_16360, finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1), finch_size(_active_16315, 0), finch_size(_active_16315, 1))
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_to_sparse_16360, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_cc42713885be4eef9cdb461a7ac425e8(__D_bucket_16273_prev_16314, _D_bucket_16273, __active_16315_alt_16355, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, _active_16315, __active_16315_nnz_16361, __active_16315_use_dense_16359, __active_16315_to_sparse_16360, finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1), finch_size(_active_16315, 0), finch_size(_active_16315, 1))
                             __active_16315_nnz_16361 = glam_release!(__active_16315_nnz_16361, glam_args)
                             if __active_16315_to_sparse_16360[]
                                 __active_16315_to_sparse_16360 = glam_release!(__active_16315_to_sparse_16360, glam_args)
                                 __active_16315_alt_16355 = glam_release!(__active_16315_alt_16355, glam_args)
                                 __active_16315_alt_16355 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16315, 0), finch_size(_active_16315, 1), ))
-                                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_c17b3925dbbc416cb9a66f12f73ce381(_active_16315, __D_bucket_16273_prev_16314, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_alt_16355, finch_size(_active_16315, 0), finch_size(_active_16315, 1))
+                                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_afb7d8ae23134460a8a0398174e27385(_active_16315, __D_bucket_16273_prev_16314, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_alt_16355, finch_size(_active_16315, 0), finch_size(_active_16315, 1))
                             else
                                 __active_16315_to_sparse_16360 = glam_release!(__active_16315_to_sparse_16360, glam_args)
                             end
@@ -4368,33 +4368,33 @@ function multi_source_sssp(G, S)
                             __active_16315_in_dense_16358 = glam_release!(__active_16315_in_dense_16358, glam_args)
                             __active_16315_alt_16355 = glam_release!(__active_16315_alt_16355, glam_args)
                             __active_16315_alt_16355 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1), ))
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_7a690318b3864d3d916f3ab80e0f6bbe(__D_bucket_16273_prev_16314, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_alt_16355, finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1))
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_e8cf309da8aa466d8078c594668d9875(__D_bucket_16273_prev_16314, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_alt_16355, finch_size(__D_bucket_16273_prev_16314, 0), finch_size(__D_bucket_16273_prev_16314, 1))
                             __active_16315_stored_16362 = glam_dimension_size(__active_16315_alt_16355, 1)
                             __active_16315_use_dense_16359 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_2ecadb65bb3f482285c1cc9edd3c31f5(__active_16315_stored_16362, __active_16315_alt_16355, __D_bucket_16273_prev_16314, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_use_dense_16359)
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_e54122e17c924e539f3aa388432094a9(__active_16315_stored_16362, __active_16315_alt_16355, __D_bucket_16273_prev_16314, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_use_dense_16359)
                             __active_16315_stored_16362 = glam_release!(__active_16315_stored_16362, glam_args)
                             if __active_16315_use_dense_16359[]
                                 _active_16315 = glam_release!(_active_16315, glam_args)
                                 _active_16315 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16315_alt_16355, 0), finch_size(__active_16315_alt_16355, 1), ))
-                                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_3afde997b7944f579bfc0d70b99ba0eb(__active_16315_alt_16355, __D_bucket_16273_prev_16314, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, _active_16315, finch_size(__active_16315_alt_16355, 0), finch_size(__active_16315_alt_16355, 1))
+                                (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_7dc75695529b4b01ac4c7b1d058f5efe(__active_16315_alt_16355, __D_bucket_16273_prev_16314, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, _active_16315, finch_size(__active_16315_alt_16355, 0), finch_size(__active_16315_alt_16355, 1))
                             end
                         end
                         __active_16315_in_dense_16358 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_0642325b934346e4a44f7e75af7d6ede(__active_16315_use_dense_16359, __D_bucket_16273_prev_16314, __active_16315_alt_16355, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_in_dense_16358)
+                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, __active_16315_use_dense_16359, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_845e32791bf14cb29290cb84851c66ad(__active_16315_use_dense_16359, __D_bucket_16273_prev_16314, __active_16315_alt_16355, _D_bucket_16273, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, __active_16315_in_dense_16358)
                         if __active_16315_use_dense_16359[]
                             __active_16315_use_dense_16359 = glam_release!(__active_16315_use_dense_16359, glam_args)
                             _D_reached_heavy_16304 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16315, 0), finch_size(_G_H_16282, 1), ))
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_reached_heavy_16304, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_e2f69a1893d442e7ae55733c64cd4416(_active_16315, _D_bucket_16273, __D_bucket_16273_prev_16314, _G_H_16282, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, _D_reached_heavy_16304, finch_size(_active_16315, 0), finch_size(_active_16315, 1), finch_size(_G_H_16282, 1))
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_reached_heavy_16304, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_6d06bdef3b344da3934cd068501a9dfe(_active_16315, _D_bucket_16273, __D_bucket_16273_prev_16314, _G_H_16282, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_L_16279, _active_16313, _bucket_16296, _delta_16271, _start_16272, D, _D_reached_heavy_16304, finch_size(_active_16315, 0), finch_size(_active_16315, 1), finch_size(_G_H_16282, 1))
                             _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                         else
                             __active_16315_use_dense_16359 = glam_release!(__active_16315_use_dense_16359, glam_args)
                             _D_reached_heavy_16304 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__active_16315_alt_16355, 0), finch_size(_G_H_16282, 1), ))
-                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_reached_heavy_16304, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_79c24b24663743c994a5bcb805e58a58(__active_16315_alt_16355, _D_bucket_16273, __D_bucket_16273_prev_16314, _G_H_16282, __active_16315_in_dense_16358, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, _D_reached_heavy_16304, finch_size(__active_16315_alt_16355, 0), finch_size(__active_16315_alt_16355, 1), finch_size(_G_H_16282, 1))
+                            (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _D_reached_heavy_16304, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, ) = kernel_b74743ced26b4dfb982e3ad363dfc849(__active_16315_alt_16355, _D_bucket_16273, __D_bucket_16273_prev_16314, _G_H_16282, __active_16315_in_dense_16358, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _delta_16271, _start_16272, D, _D_reached_heavy_16304, finch_size(__active_16315_alt_16355, 0), finch_size(__active_16315_alt_16355, 1), finch_size(_G_H_16282, 1))
                             _D_bucket_16273 = glam_release!(_D_bucket_16273, glam_args)
                         end
                         _remaining_16297 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         _condition_16308 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_354cdd05c5a543c58ba6b2f9451dfd58(D, _D_reached_heavy_16304, _bucket_16296, _start_16272, _delta_16271, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _remaining_16297, _condition_16308, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_heavy_16304, 0), finch_size(_D_reached_heavy_16304, 1))
+                        (__D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _bucket_16296, _condition_16308, _delta_16271, _start_16272, D, ) = kernel_9c7a9e253c6448549812d9bb9f8aba52(D, _D_reached_heavy_16304, _bucket_16296, _start_16272, _delta_16271, __D_bucket_16273_prev_16314, __active_16315_alt_16355, __active_16315_in_dense_16358, _G_H_16282, _G_L_16279, _active_16313, _active_16315, _remaining_16297, _condition_16308, finch_size(D, 0), finch_size(D, 1), finch_size(_D_reached_heavy_16304, 0), finch_size(_D_reached_heavy_16304, 1))
                         _D_reached_heavy_16304 = glam_release!(_D_reached_heavy_16304, glam_args)
                         _remaining_16297 = glam_release!(_remaining_16297, glam_args)
                     end
@@ -4403,7 +4403,7 @@ function multi_source_sssp(G, S)
                 end
                 _condition_16308 = glam_release!(_condition_16308, glam_args)
                 __active_16315_in_alt_16363 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__active_16315_in_alt_16363, D, ) = kernel_483f8c5620cc496899171618501e4216(__active_16315_in_dense_16358, D, __active_16315_in_alt_16363)
+                (__active_16315_in_alt_16363, D, ) = kernel_7b260b6f07904d9ab9f262c700b0c59f(__active_16315_in_dense_16358, D, __active_16315_in_alt_16363)
                 __D_bucket_16273_prev_16314 = glam_release!(__D_bucket_16273_prev_16314, glam_args)
                 __active_16315_alt_16355 = glam_release!(__active_16315_alt_16355, glam_args)
                 __active_16315_in_dense_16358 = glam_release!(__active_16315_in_dense_16358, glam_args)
@@ -4431,20 +4431,20 @@ function multi_source_sssp(G, S)
     else
         _condition_16311 = glam_release!(_condition_16311, glam_args)
         _changed_16391 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_changed_16391, D, G, ) = kernel_c01ac7c994ea40049d2938f227d4801b(D, G, _changed_16391)
+        (_changed_16391, D, G, ) = kernel_bbf8c1aed09945b39c418f3ed60b8fa8(D, G, _changed_16391)
         while _changed_16391[]
             _changed_16391 = glam_release!(_changed_16391, glam_args)
             _D_prev_16316 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
             _init_arg_16326 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _init_arg_16327 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-            (_D_prev_16316, _init_arg_16326, _init_arg_16327, D, G, ) = kernel_891a93675e504879891807b068c2ab60(D, G, _D_prev_16316, _init_arg_16326, _init_arg_16327, finch_size(D, 0), finch_size(D, 1))
+            (_D_prev_16316, _init_arg_16326, _init_arg_16327, D, G, ) = kernel_f7880d84319b490099a08088cfb38397(D, G, _D_prev_16316, _init_arg_16326, _init_arg_16327, finch_size(D, 0), finch_size(D, 1))
             _active_16317 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16326[]) * Int(_init_arg_16327[]))), Int(_init_arg_16327[])), Int(_init_arg_16326[])))
             _init_arg_16326 = glam_release!(_init_arg_16326, glam_args)
             _init_arg_16327 = glam_release!(_init_arg_16327, glam_args)
             D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
             _init_arg_16365 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _init_arg_16366 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-            (_D_prev_16316, _init_arg_16365, _init_arg_16366, D, G, ) = kernel_912ab337a1dd413ab512a7b035ba4f76(D, G, _active_16317, _D_prev_16316, D_new, _init_arg_16365, _init_arg_16366, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
+            (_D_prev_16316, _init_arg_16365, _init_arg_16366, D, G, ) = kernel_c1891b46c5c94054814c829392f27ff1(D, G, _active_16317, _D_prev_16316, D_new, _init_arg_16365, _init_arg_16366, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
             _active_16317 = glam_release!(_active_16317, glam_args)
             D_new = glam_release!(D_new, glam_args)
             __active_16317_alt_16364 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_16365[]) * Int(_init_arg_16366[]))), Int(_init_arg_16366[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_16365[]) + 1)), zeros(Bool, Int(_init_arg_16365[]) * Int(_init_arg_16366[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_16365[])))
@@ -4452,18 +4452,18 @@ function multi_source_sssp(G, S)
             _init_arg_16366 = glam_release!(_init_arg_16366, glam_args)
             __active_16317_in_dense_16367 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
             _changed_16382 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _changed_16382, D, G, ) = kernel_66a8f6ef1f1a45e090911dc9b97b2acd(__active_16317_alt_16364, _D_prev_16316, D, G, __active_16317_in_dense_16367, _changed_16382)
+            (__active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _changed_16382, D, G, ) = kernel_9e67e61fd8654b4aacc6bbe27c113389(__active_16317_alt_16364, _D_prev_16316, D, G, __active_16317_in_dense_16367, _changed_16382)
             while _changed_16382[]
                 _changed_16382 = glam_release!(_changed_16382, glam_args)
                 _active_16317 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), ))
                 D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), ))
                 _changed_16373 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, _changed_16373, D, G, ) = kernel_94664320ab944bd08b33e5da51b14deb(_D_prev_16316, D, G, __active_16317_alt_16364, __active_16317_in_dense_16367, _active_16317, D_new, _changed_16373, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), finch_size(G, 1), finch_size(_active_16317, 0), finch_size(_active_16317, 1), finch_size(D_new, 0), finch_size(D_new, 1))
+                (__active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, _changed_16373, D, G, ) = kernel_5825f9fddb2747aa9f7662a9273f235c(_D_prev_16316, D, G, __active_16317_alt_16364, __active_16317_in_dense_16367, _active_16317, D_new, _changed_16373, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), finch_size(G, 1), finch_size(_active_16317, 0), finch_size(_active_16317, 1), finch_size(D_new, 0), finch_size(D_new, 1))
                 D_new = glam_release!(D_new, glam_args)
                 while _changed_16373[]
                     _changed_16373 = glam_release!(_changed_16373, glam_args)
                     __D_prev_16316_prev_16374 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), ))
-                    (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, D, G, ) = kernel_01cf7f88aae14e2988664d9e84468b24(_D_prev_16316, __active_16317_alt_16364, __active_16317_in_dense_16367, _active_16317, D, G, __D_prev_16316_prev_16374, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1))
+                    (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, D, G, ) = kernel_cb8c78a9fca94508aa9ccd43ef3254a5(_D_prev_16316, __active_16317_alt_16364, __active_16317_in_dense_16367, _active_16317, D, G, __D_prev_16316_prev_16374, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1))
                     if __active_16317_in_dense_16367[]
                         __active_16317_in_dense_16367 = glam_release!(__active_16317_in_dense_16367, glam_args)
                         _active_16317 = glam_release!(_active_16317, glam_args)
@@ -4471,13 +4471,13 @@ function multi_source_sssp(G, S)
                         __active_16317_nnz_16370 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                         __active_16317_use_dense_16368 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                         __active_16317_to_sparse_16369 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_to_sparse_16369, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_fcdf981553094d9d89543220dacff3d5(_D_prev_16316, D, __D_prev_16316_prev_16374, __active_16317_alt_16364, G, _active_16317, __active_16317_nnz_16370, __active_16317_use_dense_16368, __active_16317_to_sparse_16369, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), finch_size(_active_16317, 0), finch_size(_active_16317, 1))
+                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_to_sparse_16369, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_3f34ba583b6745ed80cdffa0507143f4(_D_prev_16316, D, __D_prev_16316_prev_16374, __active_16317_alt_16364, G, _active_16317, __active_16317_nnz_16370, __active_16317_use_dense_16368, __active_16317_to_sparse_16369, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), finch_size(_active_16317, 0), finch_size(_active_16317, 1))
                         __active_16317_nnz_16370 = glam_release!(__active_16317_nnz_16370, glam_args)
                         if __active_16317_to_sparse_16369[]
                             __active_16317_to_sparse_16369 = glam_release!(__active_16317_to_sparse_16369, glam_args)
                             __active_16317_alt_16364 = glam_release!(__active_16317_alt_16364, glam_args)
                             __active_16317_alt_16364 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_active_16317, 0), finch_size(_active_16317, 1), ))
-                            (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_a62fc1838dd04641b429d158b56622ea(_active_16317, __D_prev_16316_prev_16374, __active_16317_use_dense_16368, _D_prev_16316, D, G, __active_16317_alt_16364, finch_size(_active_16317, 0), finch_size(_active_16317, 1))
+                            (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_ded437df38f04b9d86f734276a65645c(_active_16317, __D_prev_16316_prev_16374, __active_16317_use_dense_16368, _D_prev_16316, D, G, __active_16317_alt_16364, finch_size(_active_16317, 0), finch_size(_active_16317, 1))
                         else
                             __active_16317_to_sparse_16369 = glam_release!(__active_16317_to_sparse_16369, glam_args)
                         end
@@ -4485,32 +4485,32 @@ function multi_source_sssp(G, S)
                         __active_16317_in_dense_16367 = glam_release!(__active_16317_in_dense_16367, glam_args)
                         __active_16317_alt_16364 = glam_release!(__active_16317_alt_16364, glam_args)
                         __active_16317_alt_16364 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1), ))
-                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, _D_prev_16316, _active_16317, D, G, ) = kernel_5dc731be6aff4b349ec431396b643daa(_D_prev_16316, D, __D_prev_16316_prev_16374, _active_16317, G, __active_16317_alt_16364, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1))
+                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, _D_prev_16316, _active_16317, D, G, ) = kernel_2c5fa9c44dd04f8687683523a4b3a79e(_D_prev_16316, D, __D_prev_16316_prev_16374, _active_16317, G, __active_16317_alt_16364, finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1))
                         __active_16317_stored_16371 = glam_dimension_size(__active_16317_alt_16364, 1)
                         __active_16317_use_dense_16368 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_e46833bb40d14650a11d9f77e692bd9d(__active_16317_stored_16371, __active_16317_alt_16364, __D_prev_16316_prev_16374, _D_prev_16316, _active_16317, D, G, __active_16317_use_dense_16368)
+                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_7ffdeacc900a42c4bda90c82ae1b1512(__active_16317_stored_16371, __active_16317_alt_16364, __D_prev_16316_prev_16374, _D_prev_16316, _active_16317, D, G, __active_16317_use_dense_16368)
                         __active_16317_stored_16371 = glam_release!(__active_16317_stored_16371, glam_args)
                         if __active_16317_use_dense_16368[]
                             _active_16317 = glam_release!(_active_16317, glam_args)
                             _active_16317 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16317_alt_16364, 0), finch_size(__active_16317_alt_16364, 1), ))
-                            (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_f4e4f32e142143c0a08f2acaae4e2b1f(__active_16317_alt_16364, __D_prev_16316_prev_16374, __active_16317_use_dense_16368, _D_prev_16316, D, G, _active_16317, finch_size(__active_16317_alt_16364, 0), finch_size(__active_16317_alt_16364, 1))
+                            (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_9ae775b938c7404d9b5f107e90b1ae1f(__active_16317_alt_16364, __D_prev_16316_prev_16374, __active_16317_use_dense_16368, _D_prev_16316, D, G, _active_16317, finch_size(__active_16317_alt_16364, 0), finch_size(__active_16317_alt_16364, 1))
                         end
                     end
                     __active_16317_in_dense_16367 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_95985932f0534470bf38db862e5a28c4(__active_16317_use_dense_16368, __D_prev_16316_prev_16374, __active_16317_alt_16364, _D_prev_16316, _active_16317, D, G, __active_16317_in_dense_16367)
+                    (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, __active_16317_use_dense_16368, _D_prev_16316, _active_16317, D, G, ) = kernel_fcbe9cb772f5499abc88953af8649578(__active_16317_use_dense_16368, __D_prev_16316_prev_16374, __active_16317_alt_16364, _D_prev_16316, _active_16317, D, G, __active_16317_in_dense_16367)
                     if __active_16317_use_dense_16368[]
                         __active_16317_use_dense_16368 = glam_release!(__active_16317_use_dense_16368, glam_args)
                         D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_active_16317, 0), finch_size(G, 1), ))
-                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, D, D_new, G, ) = kernel_3bf0537412b144eabf237a208eeee5e2(_active_16317, D, _D_prev_16316, G, __D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, D_new, finch_size(_active_16317, 0), finch_size(_active_16317, 1), finch_size(G, 1))
+                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, D, D_new, G, ) = kernel_4422c21978314d568661f2e84af89535(_active_16317, D, _D_prev_16316, G, __D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, D_new, finch_size(_active_16317, 0), finch_size(_active_16317, 1), finch_size(G, 1))
                     else
                         __active_16317_use_dense_16368 = glam_release!(__active_16317_use_dense_16368, glam_args)
                         D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__active_16317_alt_16364, 0), finch_size(G, 1), ))
-                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, D, D_new, G, ) = kernel_5d89212f5ffc42ef9e5c093f15f0232f(__active_16317_alt_16364, D, _D_prev_16316, G, __D_prev_16316_prev_16374, __active_16317_in_dense_16367, _active_16317, D_new, finch_size(__active_16317_alt_16364, 0), finch_size(__active_16317_alt_16364, 1), finch_size(G, 1))
+                        (__D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, D, D_new, G, ) = kernel_29f55ccb072645cc8ff852bad83c9f66(__active_16317_alt_16364, D, _D_prev_16316, G, __D_prev_16316_prev_16374, __active_16317_in_dense_16367, _active_16317, D_new, finch_size(__active_16317_alt_16364, 0), finch_size(__active_16317_alt_16364, 1), finch_size(G, 1))
                     end
                     __D_prev_16316_changed_16377 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _D_changed_16381 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _changed_16373 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, _changed_16373, D, G, ) = kernel_65211e0ce0954bb6bb96f616fb88aa3a(D, D_new, _D_prev_16316, __D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _active_16317, G, __D_prev_16316_changed_16377, _D_changed_16381, _changed_16373, finch_size(D, 0), finch_size(D, 1), finch_size(D_new, 0), finch_size(D_new, 1), finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1))
+                    (__active_16317_alt_16364, __active_16317_in_dense_16367, _D_prev_16316, _active_16317, _changed_16373, D, G, ) = kernel_df3cedd316704806adfcd3bef1a8e230(D, D_new, _D_prev_16316, __D_prev_16316_prev_16374, __active_16317_alt_16364, __active_16317_in_dense_16367, _active_16317, G, __D_prev_16316_changed_16377, _D_changed_16381, _changed_16373, finch_size(D, 0), finch_size(D, 1), finch_size(D_new, 0), finch_size(D_new, 1), finch_size(_D_prev_16316, 0), finch_size(_D_prev_16316, 1))
                     __D_prev_16316_changed_16377 = glam_release!(__D_prev_16316_changed_16377, glam_args)
                     __D_prev_16316_prev_16374 = glam_release!(__D_prev_16316_prev_16374, glam_args)
                     _D_changed_16381 = glam_release!(_D_changed_16381, glam_args)
@@ -4521,7 +4521,7 @@ function multi_source_sssp(G, S)
             end
             _changed_16382 = glam_release!(_changed_16382, glam_args)
             __active_16317_in_alt_16372 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__active_16317_in_alt_16372, D, ) = kernel_483f8c5620cc496899171618501e4216(__active_16317_in_dense_16367, D, __active_16317_in_alt_16372)
+            (__active_16317_in_alt_16372, D, ) = kernel_7b260b6f07904d9ab9f262c700b0c59f(__active_16317_in_dense_16367, D, __active_16317_in_alt_16372)
             __active_16317_alt_16364 = glam_release!(__active_16317_alt_16364, glam_args)
             __active_16317_in_dense_16367 = glam_release!(__active_16317_in_dense_16367, glam_args)
             _D_prev_16316 = glam_release!(_D_prev_16316, glam_args)

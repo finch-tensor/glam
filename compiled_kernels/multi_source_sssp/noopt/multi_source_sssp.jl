@@ -157,7 +157,7 @@ eval(let
         v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v4 = 1
         v5 = 1
-    Finch.@finch_kernel function kernel_a3274b71575b4d4196de6f0e1add044c(v0,v1,v2,v3,v4,v5)
+    Finch.@finch_kernel function kernel_e3cc8f4f4e184f91a708a393b00fc870(v0,v1,v2,v3,v4,v5)
         v2 .= Inf
         for v10 = 1:v4
             for v11 = 1:v5
@@ -183,7 +183,7 @@ eval(let
         v8 = 1
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_77ab6efb3f964832a9d4420742f0e002(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
+    Finch.@finch_kernel function kernel_98d54c71c4134ea185cea738784077ab(v0,v1,v2,v3,v4,v5,v6,v8,v11,v12)
         v2 .= Inf
         for v13 = 1:v5
             for v14 = 1:v6
@@ -225,13 +225,13 @@ function multi_source_sssp(G, S)
     glam_args = (G, S, )
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
     _changed_15350 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_changed_15350, D, G, ) = kernel_a3274b71575b4d4196de6f0e1add044c(S, G, D, _changed_15350, finch_size(S, 0), finch_size(S, 1))
+    (_changed_15350, D, G, ) = kernel_e3cc8f4f4e184f91a708a393b00fc870(S, G, D, _changed_15350, finch_size(S, 0), finch_size(S, 1))
     while _changed_15350[]
         _changed_15350 = glam_release!(_changed_15350, glam_args)
         _D_prev_15351 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         _changed_15350 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_changed_15350, D, G, ) = kernel_77ab6efb3f964832a9d4420742f0e002(D, G, _D_prev_15351, D_new, _changed_15350, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
+        (_changed_15350, D, G, ) = kernel_98d54c71c4134ea185cea738784077ab(D, G, _D_prev_15351, D_new, _changed_15350, finch_size(D, 0), finch_size(D, 1), finch_size(G, 1), finch_size(D_new, 0), finch_size(D_new, 1))
         _D_prev_15351 = glam_release!(_D_prev_15351, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end

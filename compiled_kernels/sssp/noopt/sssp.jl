@@ -154,7 +154,7 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
-    Finch.@finch_kernel function kernel_13f534843d4a4b949493b66a20745462(v0,v1,v2)
+    Finch.@finch_kernel function kernel_2e079ff961e04fa4a79a3d6f4f78d97b(v0,v1,v2)
         v2[] := finch_size(v0,0)
         return v2,v0,v1
     end
@@ -168,7 +168,7 @@ eval(let
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_b0d2648eb564434181ba123998ce8203(v0,v1,v2,v3)
+    Finch.@finch_kernel function kernel_a92adc6cf10845a3b2601cb0fa4d5fc9(v0,v1,v2,v3)
         v0 .= Inf
         v0[identity(v1[] + 1)] := 0.0
         v3[] := true
@@ -188,7 +188,7 @@ eval(let
         v5 = 1
         v7 = 1
         v9 = 1
-    Finch.@finch_kernel function kernel_e535e071aab5444d996b23ae6e32c896(v0,v1,v2,v3,v4,v5,v7,v9)
+    Finch.@finch_kernel function kernel_25e49b4d331d46c79ea0073245db9cd6(v0,v1,v2,v3,v4,v5,v7,v9)
         v2 .= Inf
         for v10 = 1:v5
             v2[v10] <<Finch.initwrite(Inf)>>= v0[v10]
@@ -223,17 +223,17 @@ function sssp(G, source)
     local _init_arg_10954, D, _changed_10956, _D_prev_10957, D_new
     glam_args = (G, source, )
     _init_arg_10954 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_init_arg_10954, G, source, ) = kernel_13f534843d4a4b949493b66a20745462(G, source, _init_arg_10954)
+    (_init_arg_10954, G, source, ) = kernel_2e079ff961e04fa4a79a3d6f4f78d97b(G, source, _init_arg_10954)
     D = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_10954[]))), Int(_init_arg_10954[])))
     _init_arg_10954 = glam_release!(_init_arg_10954, glam_args)
     _changed_10956 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_changed_10956, D, G, ) = kernel_b0d2648eb564434181ba123998ce8203(D, source, G, _changed_10956)
+    (_changed_10956, D, G, ) = kernel_a92adc6cf10845a3b2601cb0fa4d5fc9(D, source, G, _changed_10956)
     while _changed_10956[]
         _changed_10956 = glam_release!(_changed_10956, glam_args)
         _D_prev_10957 = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         D_new = glam_acquire(glam_alloc_3, GLAM_POOL_3, (finch_size(D, 0), ))
         _changed_10956 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_changed_10956, D, G, ) = kernel_e535e071aab5444d996b23ae6e32c896(D, G, _D_prev_10957, D_new, _changed_10956, finch_size(D, 0), finch_size(G, 1), finch_size(D_new, 0))
+        (_changed_10956, D, G, ) = kernel_25e49b4d331d46c79ea0073245db9cd6(D, G, _D_prev_10957, D_new, _changed_10956, finch_size(D, 0), finch_size(G, 1), finch_size(D_new, 0))
         _D_prev_10957 = glam_release!(_D_prev_10957, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end
