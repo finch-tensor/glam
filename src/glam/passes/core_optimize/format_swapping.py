@@ -8,9 +8,8 @@ records whether the dense buffer holds X. In the loop,
     1. each write of X estimates the entries it leaves which are not fill,
        and writes the dense buffer when more than the format_swap_density of
        the metadata, 0.1 by default, of the entries of X are, and otherwise
-       the sparse one. A write to the sparse buffer then tests the density of
-       what it wrote from the positions it stores, and copies X to the dense
-       buffer if it belongs there. The flag is updated.
+       the sparse one. As the estimate over-approximates, a write to the
+       sparse buffer keeps X there. The flag is updated.
     2. the statements reading X run in one branch on the flag, from the
        first to the last of them between two writes, reading the buffer
        holding X.
@@ -36,11 +35,6 @@ becomes
             X[i] = Y[i] and Z[i]
         else
             X_alt[i] = Y[i] and Z[i]
-            X_stored = stored(X_alt, 0)
-            X_use_dense[] = X_stored[] > 0.1 * size(X_alt, 0)
-            if X_use_dense[]
-                X[i0] = X_alt[i0]
-            end
         end
     else
         ... the same, reading X_alt for any read of X
@@ -86,7 +80,7 @@ from ...ir.core_nodes import (
     Return,
     While,
 )
-from ...ir.formats import fiber_ftype, level_names
+from ...ir.formats import fiber_ftype
 from ..core_analyze.format_swapping_analysis import FormatSwappingAnalysisPass
 from ..core_analyze.push_pull_analysis import operand_groups
 from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
@@ -95,7 +89,6 @@ from ..core_analyze.liveness_analysis import (
     get_variables_in_expr,
     get_variables_in_stmt,
 )
-from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import GlamPassContext, Pass
 from ..utils import (
     define_extent,
@@ -374,8 +367,7 @@ class FormatSwapping(Pass[Function]):
         self, statement: Einsum, swap: Swap, holder: Alias, use_dense: Alias
     ) -> tuple[Node, ...]:
         """statement, with holder holding its tensor, writing the dense
-        buffer when its estimate is dense and otherwise the sparse one,
-        which moves to the dense buffer when its stored positions are dense.
+        buffer when its estimate is dense and otherwise the sparse one.
         An in-place update of the dense buffer whose op has the fill as its
         identity is estimated as the size of the tensor, so stays in it."""
         tns, dense, sparse, _ = swap
@@ -401,16 +393,11 @@ class FormatSwapping(Pass[Function]):
         statements.append(
             _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(estimate), threshold))
         )
-        to_sparse = (
-            self._write(statement, tns, holder, sparse),
-            *self._sparse_test(swap, use_dense),
-            IfElse(_scalar(use_dense), (self._copy(dense, sparse),), ()),
-        )
         statements.append(
             IfElse(
                 _scalar(use_dense),
                 (self._write(statement, tns, holder, dense),),
-                to_sparse,
+                (self._write(statement, tns, holder, sparse),),
             )
         )
         return tuple(statements)
@@ -502,29 +489,6 @@ class FormatSwapping(Pass[Function]):
         """dst[i0, ...] = src[i0, ...]."""
         idxs = tuple(Index(f"i{k}") for k in range(self.formats[src].ndim))
         return _overwrite(dst, idxs, Access(src, idxs))
-
-    def _sparse_test(self, swap: Swap, use_dense: Alias) -> tuple[Node, ...]:
-        """Whether the sparse buffer of swap is dense enough to move to the
-        dense buffer, from the entries its innermost level stores per
-        position of the level above it,
-        e.g.
-
-            X_stored = stored(X_alt, 1)
-            X_use_dense[] = X_stored[] > 0.1 * size(X_alt, 1)
-        """
-        tns, _, sparse, _ = swap
-        level = len(level_names(self.formats[sparse])) - 1
-        stored = Alias(gensym(f"{tns.name}_stored"))
-        self.formats[stored] = STORED_FORMAT
-        threshold = _call(
-            ffuncs.mul,
-            Literal(self.density),
-            _call(size, sparse, Literal(level)),
-        )
-        return (
-            CustomConstructor(stored, Literal("stored"), (sparse, Literal(level))),
-            _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(stored), threshold)),
-        )
 
     def _copy_back(self, swap: Swap) -> list[Node]:
         """The copy of the tensor of swap from its other buffer, when that

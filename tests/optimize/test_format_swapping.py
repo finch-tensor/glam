@@ -164,17 +164,11 @@ def test_writes_write_the_buffer_their_estimate_suits():
     (write,) = branch.if_bodies
     assert write.tns == X and write.is_inplace
 
-    # A sparse one writes the sparse buffer from X, and moves X to the dense
-    # buffer when the positions it stores are dense.
-    write, stored, sparse_use_dense, move = branch.else_bodies
+    # A sparse one writes the sparse buffer from X, which keeps X there.
+    (write,) = branch.else_bodies
     alt = write.tns
     assert alt != X and write.op == Literal(ffuncs.overwrite)
     assert Access(X, write.idxs) in write.arg.args
-    assert stored.name == Literal("stored") and stored.args[0] == alt
-    assert sparse_use_dense.tns == use_dense.tns
-    assert move.cond == Access(use_dense.tns, ())
-    (copy,) = move.if_bodies
-    assert copy.tns == X and copy.arg.tns == alt
 
     # Held sparsely, the estimate reads the positions the sparse buffer
     # stores.
