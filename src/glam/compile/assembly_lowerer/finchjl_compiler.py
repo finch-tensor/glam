@@ -32,6 +32,8 @@ from finch.tensor import (
     SparseListLevelFType,
 )
 
+from ...ir.notation_nodes import Let
+
 
 def _level_at(access: ntn.Access, idx: ntn.Variable):
     """The level of the tensor access reads that idx indexes, or None."""
@@ -131,6 +133,12 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
                 ]
                 tns_str = self.generate_julia(tns, nestingLvl)
                 return f"{tns_str}[{','.join(idx_strs)}]"
+            case Let(var, val, body):
+                tab_str = "    " * nestingLvl
+                var_str = self.generate_julia(var, nestingLvl)
+                val_str = self.generate_julia(val, nestingLvl)
+                body_str = self.generate_julia(body, nestingLvl + 1)
+                return f"{tab_str}let {var_str} = {val_str}\n{body_str}\n{tab_str}end"
         return super().generate_julia(prgm, nestingLvl)
 
 

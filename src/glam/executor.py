@@ -75,6 +75,7 @@ from .passes.core_optimize.inline_semiring_boolean_operands import (
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
+from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import is_permutation, nested_statements, transpose_perm
 from .passes.passes import (
     GlamPassContext,
@@ -287,7 +288,7 @@ CORE_STATIC_PIPELINE = core_pipeline(frozenset())
 CORE_STATIC_WITH_OPT_PIPELINE = core_pipeline(frozenset(OPTIMIZATIONS))
 
 # Run on the Finch Notation function of each kernel block independently.
-NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
+NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (Scalarization(),)
 
 
 def _check_transpose(alias: glm.Alias, arg: Tensor, pair: Any) -> None:
