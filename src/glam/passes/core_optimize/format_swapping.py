@@ -9,7 +9,9 @@ records whether the dense buffer holds X. In the loop,
        and writes the dense buffer when more than the format_swap_density of
        the metadata, 0.1 by default, of the entries of X are, and otherwise
        the sparse one. As the estimate over-approximates, a write to the
-       sparse buffer keeps X there. The flag is updated.
+       sparse buffer keeps X there, while a write to the dense buffer counts
+       the entries it left which are not fill, and copies X to the sparse
+       buffer unless more than that fraction are. The flag is updated.
     2. the statements reading X run in one branch on the flag, from the
        first to the last of them between two writes, reading the buffer
        holding X.
@@ -33,6 +35,12 @@ becomes
         X_use_dense[] = X_est[] > 0.1 * size(X, 0)
         if X_use_dense[]
             X[i] = Y[i] and Z[i]
+            X_nnz[] += X[i0] != false
+            X_use_dense[] = X_nnz[] > 0.1 * size(X, 0)
+            X_to_sparse[] = not X_use_dense[]
+            if X_to_sparse[]
+                X_alt[i0] = X[i0]
+            end
         else
             X_alt[i] = Y[i] and Z[i]
         end
@@ -107,6 +115,7 @@ FORMAT_SWAP_DENSITY = "format_swap_density"
 DEFAULT_FORMAT_SWAP_DENSITY = 0.1
 
 FLAG_FORMAT = fiber_ftype((), np.False_)
+COUNT_FORMAT = fiber_ftype((), np.int64(0))
 
 # A swapped tensor, its dense and sparse buffers, one of which is the tensor,
 # and the flag of whether the dense buffer holds it.
@@ -367,8 +376,9 @@ class FormatSwapping(Pass[Function]):
         self, statement: Einsum, swap: Swap, holder: Alias, use_dense: Alias
     ) -> tuple[Node, ...]:
         """statement, with holder holding its tensor, writing the dense
-        buffer when its estimate is dense and otherwise the sparse one.
-        An in-place update of the dense buffer whose op has the fill as its
+        buffer when its estimate is dense and otherwise the sparse one,
+        moving it to the sparse buffer when the dense one holds too few
+        entries which are not fill. An in-place update of the dense buffer whose op has the fill as its
         identity is estimated as the size of the tensor, so stays in it."""
         tns, dense, sparse, _ = swap
         if (
@@ -396,7 +406,10 @@ class FormatSwapping(Pass[Function]):
         statements.append(
             IfElse(
                 _scalar(use_dense),
-                (self._write(statement, tns, holder, dense),),
+                (
+                    self._write(statement, tns, holder, dense),
+                    *self._dense_test(swap, use_dense),
+                ),
                 (self._write(statement, tns, holder, sparse),),
             )
         )
@@ -489,6 +502,33 @@ class FormatSwapping(Pass[Function]):
         """dst[i0, ...] = src[i0, ...]."""
         idxs = tuple(Index(f"i{k}") for k in range(self.formats[src].ndim))
         return _overwrite(dst, idxs, Access(src, idxs))
+
+    def _dense_test(self, swap: Swap, use_dense: Alias) -> tuple[Node, ...]:
+        """Whether the dense buffer of swap holds enough entries which are
+        not fill to keep its tensor, which otherwise moves to the sparse
+        buffer, e.g.
+
+            X_nnz[] += X[i0, i1] != fill
+            X_use_dense[] = X_nnz[] > 0.1 * (size(X, 0) * size(X, 1))
+            X_to_sparse[] = not X_use_dense[]
+            if X_to_sparse[]
+                X_alt[i0, i1] = X[i0, i1]
+            end
+        """
+        tns, dense, sparse, _ = swap
+        fmt = self.formats[dense]
+        nnz = Alias(gensym(f"{tns.name}_nnz"))
+        self.formats[nnz] = COUNT_FORMAT
+        idxs = tuple(Index(f"i{k}") for k in range(fmt.ndim))
+        non_fill = _call(ffuncs.ne, Access(dense, idxs), Literal(fmt.fill_value.value))
+        threshold = _call(ffuncs.mul, Literal(self.density), self._size(dense))
+        to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
+        return (
+            Einsum(Literal(ffuncs.add), nnz, (), non_fill),
+            _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(nnz), threshold)),
+            negated,
+            IfElse(_scalar(to_sparse), (self._copy(sparse, dense),), ()),
+        )
 
     def _copy_back(self, swap: Swap) -> list[Node]:
         """The copy of the tensor of swap from its other buffer, when that
