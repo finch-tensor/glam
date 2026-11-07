@@ -22,9 +22,9 @@ from glam.passes.core_analyze.push_pull_analysis import (
     PushPullAnalysisPass,
     valid_orders,
 )
-from glam.passes.core_normalize.normalize_push_pull_operands import (
-    PUSH_PULL_OPERAND,
-    NormalizePushPullOperands,
+from glam.passes.core_normalize.normalize_semiring_einsums import (
+    SEMIRING_OPERAND,
+    NormalizeSemiringEinsums,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
 
@@ -42,7 +42,7 @@ def _analyzed(source: str):
         *NORMALIZATION_PIPELINE,
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        NormalizePushPullOperands(),
+        NormalizeSemiringEinsums(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
         PushPullAnalysisPass(),
@@ -120,7 +120,7 @@ def test_bfs_frontier_update_hoists_the_complement_of_visited():
     bodies = _loop(function).bodies
     (statement,) = [body for body in bodies if info.get_orders(body) is not None]
     (complement,) = [
-        body for body in bodies if body.get_metadata(PUSH_PULL_OPERAND)
+        body for body in bodies if body.get_metadata(SEMIRING_OPERAND)
     ]
     assert complement.arg == Call(
         Literal(ffuncs.logical_not), (Access(Alias("visited"), (j,)),)

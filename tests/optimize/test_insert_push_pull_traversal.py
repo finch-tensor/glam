@@ -31,12 +31,12 @@ from glam.passes.core_analyze.push_pull_analysis import (
     PUSH_PULL_TRANSPOSES,
     PushPullAnalysisPass,
 )
-from glam.passes.core_normalize.normalize_push_pull_operands import (
-    PUSH_PULL_OPERAND,
-    NormalizePushPullOperands,
+from glam.passes.core_normalize.normalize_semiring_einsums import (
+    SEMIRING_OPERAND,
+    NormalizeSemiringEinsums,
 )
-from glam.passes.core_optimize.inline_push_pull_boolean_operands import (
-    InlinePushPullBooleanOperands,
+from glam.passes.core_optimize.inline_semiring_boolean_operands import (
+    InlineSemiringBooleanOperands,
 )
 from glam.passes.core_optimize.insert_push_pull_traversal import (
     InsertPushPullTraversal,
@@ -84,7 +84,7 @@ MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
 
 def _rewritten(source: str, metadata=None):
-    """The function of source after InlinePushPullBooleanOperands, and its
+    """The function of source after InlineSemiringBooleanOperands, and its
     context."""
     function, formats = GlamParser().parse_glam(source)
     context = GlamPassContext(function, formats, metadata=metadata)
@@ -92,12 +92,12 @@ def _rewritten(source: str, metadata=None):
         *NORMALIZATION_PIPELINE,
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        NormalizePushPullOperands(),
+        NormalizeSemiringEinsums(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
         PushPullAnalysisPass(),
         InsertPushPullTraversal(),
-        InlinePushPullBooleanOperands(),
+        InlineSemiringBooleanOperands(),
     )
     return run_pipeline(passes, function, context), context
 
@@ -222,11 +222,11 @@ def test_bfs_complement_of_visited_is_inlined():
     function, context = _rewritten(bfs_prgm)
     statements = nested_statements(function.body.bodies)
     assert not any(
-        isinstance(body, Einsum) and body.get_metadata(PUSH_PULL_OPERAND)
+        isinstance(body, Einsum) and body.get_metadata(SEMIRING_OPERAND)
         for body in statements
     )
     assert not any(
-        alias.name.startswith("#push_pull_operand") for alias in context.formats
+        alias.name.startswith("#semiring_operand") for alias in context.formats
     )
     (variant, *_) = _leaves(_loop(function).bodies)
     unvisited = Call(Literal(ffuncs.logical_not), (Access(visited, (j,)),))
@@ -279,7 +279,7 @@ def test_other_hoisted_operands_stay_materialized():
     # a dense union operand, and stays computed.
     function, _ = _rewritten(_matrix_program("Y[i] += (1.0 + B[i]) * G[i, j]"))
     bodies = _loop(function).bodies
-    (hoisted,) = [body for body in bodies if body.get_metadata(PUSH_PULL_OPERAND)]
+    (hoisted,) = [body for body in bodies if body.get_metadata(SEMIRING_OPERAND)]
     assert hoisted.arg == Call(Literal(ffuncs.add), (Literal(1.0), Access(B, (i,))))
     assert all(
         Access(hoisted.tns, (i,)) in variant.arg.args

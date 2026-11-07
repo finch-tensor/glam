@@ -1,5 +1,6 @@
-"""Inline the operands of booleans NormalizePushPullOperands hoisted, once
-InsertPushPullTraversal has costed them, so none is computed.
+"""Inline the operands of booleans NormalizeSemiringEinsums hoisted, once
+InsertPushPullTraversal and FormatSwapping have costed them, so none is
+computed.
 
 A hoisted T[idxs] = e(X[idxs]) of a boolean X holds e(true) where X stores
 true and e(false) elsewhere. Where it holds the annihilator of the g of the
@@ -44,10 +45,10 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.formats import level_names
-from ..core_normalize.normalize_push_pull_operands import PUSH_PULL_OPERAND
+from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
 from ..passes import Pass, GlamPassContext
 from ..utils import expression_accesses, nested_statements, substitute
-from .insert_push_pull_traversal import stored_count
+from .semiring_cost import stored_count
 
 
 def boolean_operand(
@@ -56,7 +57,7 @@ def boolean_operand(
     """The access X[idxs] of a boolean X which statement, a hoisted
     T[idxs] = e(X[idxs]) of literals and X[idxs], reads."""
     if not isinstance(statement, Einsum) or not statement.get_metadata(
-        PUSH_PULL_OPERAND
+        SEMIRING_OPERAND
     ):
         return None
     accesses = set(expression_accesses(statement.arg))
@@ -85,22 +86,27 @@ def _evaluate(expression: Expression, access: Access, value: bool) -> Any:
             return None
 
 
-class InlinePushPullBooleanOperands(Pass[Function]):
-    """Pass that inlines the hoisted operands of booleans of push-pull
-    candidates and costs them by the positions their booleans store."""
+class InlineSemiringBooleanOperands(Pass[Function]):
+    """Pass that inlines the hoisted operands of booleans of semiring
+    einsums and costs them by the positions their booleans store."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.formats = context.formats
-        self.operands: dict[Alias, tuple[Einsum, Access]] = {}
-        for statement in nested_statements(program.body.bodies):
-            access = boolean_operand(statement, self.formats)
-            if access is not None:
-                self.operands[statement.tns] = (statement, access)
-        if not self.operands:
+        self.hoisted = {
+            statement.tns
+            for statement in nested_statements(program.body.bodies)
+            if boolean_operand(statement, self.formats) is not None
+        }
+        if not self.hoisted:
             return program
+        # The definition of each hoisted operand and the costs of its levels
+        # are those of the last definition visited, as FormatSwapping defines
+        # an operand in each branch on the buffer holding its boolean, before
+        # the statements of the branch reading it.
+        self.operands: dict[Alias, tuple[Einsum, Access]] = {}
         self.costs: dict[tuple[Alias, int], Expression] = {}
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
-        for tns in self.operands:
+        for tns in self.hoisted:
             del self.formats[tns]
         context.rebuild_cfg(program)
         return program
@@ -120,9 +126,11 @@ class InlinePushPullBooleanOperands(Pass[Function]):
                             else_bodies=self._rewrite(else_bodies),
                         )
                     )
-                case Allocation(tns, _) if tns in self.operands:
+                case Allocation(tns, _) if tns in self.hoisted:
                     pass
-                case Einsum(_, tns, _, _) if tns in self.operands:
+                case Einsum(_, tns, _, _) if tns in self.hoisted:
+                    access = boolean_operand(statement, self.formats)
+                    self.operands[tns] = (statement, access)
                     statements.extend(self._cost(tns))
                 case Einsum(_, _, _, arg):
                     statements.append(replace(statement, arg=self._inline(arg)))
@@ -135,7 +143,7 @@ class InlinePushPullBooleanOperands(Pass[Function]):
         boolean tns reads stores, in place of the definition of tns. The cost
         of each level of tns is recorded."""
         definition, access = self.operands[tns]
-        g = definition.get_metadata(PUSH_PULL_OPERAND)
+        g = definition.get_metadata(SEMIRING_OPERAND)
         live_true, live_false = (
             not is_annihilator(g.ftype, _evaluate(definition.arg, access, value))
             for value in (True, False)

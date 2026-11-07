@@ -7,15 +7,12 @@ from glam.ir.formats import level_names
 from glam.passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
-from glam.passes.core_optimize.format_swapping import FormatSwapping
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import nested_statements
 
-# Normalization up to the analysis, so the swaps it finds are of the loops
-# of the function it returns.
-BEFORE_SWAPPING = tuple(
-    p for p in NORMALIZATION_PIPELINE if not isinstance(p, FormatSwapping)
-)
+# Normalization then the analysis, so the swaps it finds are of the loops of
+# the function it returns.
+BEFORE_SWAPPING = (*NORMALIZATION_PIPELINE, FormatSwappingAnalysisPass())
 
 X = Alias("X")
 DENSE = "Tensor(Dense(Dense(Element(0.0))))"

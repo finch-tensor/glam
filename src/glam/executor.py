@@ -21,7 +21,6 @@ from .passes.core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
 from .passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
-from .passes.core_analyze.monotone_swap_analysis import MonotoneSwapAnalysisPass
 from .passes.core_analyze.identify_full_overwrites import IdentifyFullOverwritesPass
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
@@ -37,8 +36,8 @@ from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
 from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.lower_transposes import LowerTransposes
-from .passes.core_normalize.normalize_push_pull_operands import (
-    NormalizePushPullOperands,
+from .passes.core_normalize.normalize_semiring_einsums import (
+    NormalizeSemiringEinsums,
 )
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
@@ -69,8 +68,8 @@ from .passes.core_optimize.format_swapping import (
     FORMAT_SWAP_DENSITY,
     FormatSwapping,
 )
-from .passes.core_optimize.inline_push_pull_boolean_operands import (
-    InlinePushPullBooleanOperands,
+from .passes.core_optimize.inline_semiring_boolean_operands import (
+    InlineSemiringBooleanOperands,
 )
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
@@ -92,19 +91,28 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     ScalarExprHoisting(),
-    FormatSwappingAnalysisPass(),
-    MonotoneSwapAnalysisPass(),
-    FormatSwapping(),
+    LoopAnalysisPass(),
+    LoopDependenceAnalysisPass(),
+    NormalizeSemiringEinsums(),
 )
 
 
-# The passes after the optimizations, which every pipeline runs. Transposes
-# and fixpoint loops are lowered last, as the passes after only annotate or
-# analyze, but for the cleanup of the copies the lowering duplicates.
+# The passes after the optimizations, which every pipeline runs. Format
+# swapping estimates each write from its loop order, so the loops are ordered
+# first, and runs before the cleanup, which drops the creations of the
+# tensors it reads the extents of. The operands of booleans are inlined once
+# format swapping has costed them. Transposes and fixpoint loops are lowered
+# last, as the passes after only annotate or analyze, but for the cleanup of
+# the copies the lowering duplicates, and the loops of the statements the
+# passes since add are ordered.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
+    LoopOrderingPass(),
+    FormatSwappingAnalysisPass(),
+    FormatSwapping(),
+    InlineSemiringBooleanOperands(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LowerTransposes(),
@@ -251,15 +259,6 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             ReusableCopiesAnalysisPass(),
             IdentifyMonotonicSemiringEinsumExpr(),
             ActiveSetPass(),
-            # The active sets are swapped between their dense and sparse
-            # formats here, rather than in finalization, so that push-pull
-            # costs the traversals of the formats they are held in. Their
-            # creations are moved out of the loops first, as a tensor
-            # created in a loop is not swapped in it.
-            LoopInvariantCodeMotion(),
-            FormatSwappingAnalysisPass(),
-            MonotoneSwapAnalysisPass(),
-            FormatSwapping(),
             # The masks of the entries a boolean argument stores are the
             # argument itself; reading it lets push-pull pull their marks
             # through its transpose.
@@ -270,14 +269,13 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             # Each candidate reads its operands as tensors, so their costs are
-            # those of tensors; the operands of booleans are inlined back once
-            # costed.
-            NormalizePushPullOperands(),
+            # those of tensors, including those of the einsums ActiveSetPass
+            # adds.
+            NormalizeSemiringEinsums(),
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             PushPullAnalysisPass(),
             InsertPushPullTraversal(),
-            InlinePushPullBooleanOperands(),
         ]
     return (*passes, *FINALIZATION_PIPELINE)
 

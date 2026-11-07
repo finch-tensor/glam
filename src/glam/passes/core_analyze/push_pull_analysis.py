@@ -4,7 +4,7 @@ orders each may run in.
 A statement A[out] f= g(operands...) in a loop is a candidate when each
 operand which reads an index is an access of distinct indices whose fill is
 either 1_S, the identity of g, or 0_S, the annihilator of g which is the
-identity of f. NormalizePushPullOperands first hoists the other operands into
+identity of f. NormalizeSemiringEinsums first hoists the other operands into
 tensors of their own. The tensors with fill 1_S are merged by union and those
 with fill 0_S by intersection.
 
@@ -102,7 +102,8 @@ def operand_groups(
     """The operands of statement which read an index and have fill 1_S, or
     None unless each other operand which reads an index has fill 0_S. Each
     must be an access of distinct indices. 1_S is checked first, so an
-    operand whose fill is both, as 0.0 for += of +, is merged by union."""
+    operand whose fill is both, as 0.0 for += of +, is merged by union. An
+    overwrite has no f, so 0_S is only the annihilator of g."""
     f = statement.op.val
     g = statement.arg.op.val
     ones = []
@@ -116,7 +117,10 @@ def operand_groups(
             return None
         if is_identity(g.ftype, fill):
             ones.append(operand)
-        elif not (is_annihilator(g.ftype, fill) and is_identity(f.ftype, fill)):
+        elif not (
+            is_annihilator(g.ftype, fill)
+            and (f is ffuncs.overwrite or is_identity(f.ftype, fill))
+        ):
             return None
     return frozenset(ones)
 

@@ -1,34 +1,34 @@
 function pagerank(G, damping, tolerance, max_iter)
-    #init_arg#23062[] overwrite= size(G, 0)
-    rank = Tensor(#init_arg#23062[])
+    #init_arg#19567[] overwrite= size(G, 0)
+    rank = Tensor(#init_arg#19567[])
     degree = outdegree(G)
-    #degree#23059[i] overwrite= truediv(max(degree[i], 1), damping[])
-    degree[i] overwrite= #degree#23059[i]
+    #degree#19564[i] overwrite= truediv(max(degree[i], 1), damping[])
+    degree[i] overwrite= #degree#19564[i]
     teleport[] overwrite= truediv(sub(1.0, damping[]), size(G, 0))
     rank[i] overwrite= 1.0
-    #rank#23060[i] overwrite= truediv(rank[i], size(G, 0))
-    rank[i] overwrite= #rank#23060[i]
+    #rank#19565[i] overwrite= truediv(rank[i], size(G, 0))
+    rank[i] overwrite= #rank#19565[i]
     rank_diff[] overwrite= 1.0
     iter[] overwrite= 0
-    #condition#23068[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
-    while #condition#23068[]
+    #condition#19573[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+    while #condition#19573[]
         weight[i] overwrite= truediv(rank[i], degree[i])
         new_rank[j] add= mul(G[i, j], weight[i])
-        #new_rank#23061[i] overwrite= add(new_rank[i], teleport[])
-        rank_diff[] add= abs(sub(rank[i], #new_rank#23061[i]))
-        rank[i] overwrite= #new_rank#23061[i]
+        #new_rank#19566[i] overwrite= add(new_rank[i], teleport[])
+        rank_diff[] add= abs(sub(rank[i], #new_rank#19566[i]))
+        rank[i] overwrite= #new_rank#19566[i]
         iter[] add= 1
-        #condition#23068[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
+        #condition#19573[] overwrite= logical_and(lt(iter[], max_iter[]), gt(rank_diff[], tolerance[]))
     end
     return ('rank',)
 
 end
 
-#condition#23068: Scalar(false)
-#degree#23059: Tensor(Dense(Element(0.0)))
-#init_arg#23062: Scalar(0)
-#new_rank#23061: Tensor(Dense(Element(0.0)))
-#rank#23060: Tensor(Dense(Element(0.0)))
+#condition#19573: Scalar(false)
+#degree#19564: Tensor(Dense(Element(0.0)))
+#init_arg#19567: Scalar(0)
+#new_rank#19566: Tensor(Dense(Element(0.0)))
+#rank#19565: Tensor(Dense(Element(0.0)))
 G: Tensor(Dense(SparseList(Element(false))))
 damping: Scalar(0.0)
 degree: Tensor(Dense(Element(0.0)))
