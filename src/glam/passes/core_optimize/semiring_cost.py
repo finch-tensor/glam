@@ -16,6 +16,17 @@ the order reads it, its level of the index costs
 A tensor of two formats is counted as sparse, as stored gives the extent of
 a dense level, so the cost holds for whichever format FormatSwapping holds
 it in.
+
+A reduction over the innermost loops of a semiring einsum stops at the first
+entry which reaches the annihilator of its reduction. Its innermost level
+iterates its cheapest tensor and probes the others, each entry hitting about
+as often as the densest of them, c / extent for a level of cost c, so it
+costs at most extent / c, e.g. for the pull of the BFS frontier update
+
+    min(min(frontier_stored[], G_T_stored[]),
+        size(G_T, 1) / max(max(frontier_stored[], G_T_stored[]), 1))
+
+which is the scan of a row of G_T until a parent in the frontier.
 """
 
 from __future__ import annotations
@@ -39,8 +50,9 @@ from ...ir.core_nodes import (
     Node,
 )
 from ...ir.formats import level_names
+from ...ir.semirings import SEMIRINGS
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
-from ..utils import expression_accesses
+from ..utils import expression_accesses, reduced_idxs
 
 # The perm of the axes of a tensor and the tensor it reads, by its source.
 Transposes = Mapping[tuple[Alias, tuple[int, ...]], Alias]
@@ -140,6 +152,7 @@ class SemiringCost:
         accesses = [
             a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
         ]
+        stops_early = self._stops_early(order)
         cost_per_level: list[Expression] = []
         for idx in order:
             reads = [access for access in accesses if idx in access.idxs]
@@ -154,10 +167,29 @@ class SemiringCost:
                 if len(ones) > 1:
                     union = call(ffuncs.min, union, self._extent(ones, order, idx))
                 costs.insert(0, union)
-            cost_per_level.append(
-                call(ffuncs.max, fold(ffuncs.min, costs), Literal(1))
-            )
+            level_cost = fold(ffuncs.min, costs)
+            if idx in stops_early and not ones and len(costs) > 1:
+                densest = call(ffuncs.max, fold(ffuncs.max, costs), Literal(1))
+                until_hit = call(
+                    ffuncs.truediv, self._extent(zeros, order, idx), densest
+                )
+                level_cost = call(ffuncs.min, level_cost, until_hit)
+            cost_per_level.append(call(ffuncs.max, level_cost, Literal(1)))
         return fold(ffuncs.mul, cost_per_level)
+
+    def _stops_early(self, order: tuple[Index, ...]) -> set[Index]:
+        """The reduced indices of the statement, when order visits them
+        innermost and the statement is a semiring reduction, which stops at
+        the annihilator of its reduction; else none, as for
+        is_short_circuit_eligible."""
+        match self.statement:
+            case Einsum(op, _, _, Call(g, _)) if (
+                op.val is not ffuncs.overwrite and (op.val, g.val) in SEMIRINGS
+            ):
+                reduced = reduced_idxs(self.statement)
+                if reduced and set(order[-len(reduced) :]) == set(reduced):
+                    return set(reduced)
+        return set()
 
     def _read_cost(
         self,
