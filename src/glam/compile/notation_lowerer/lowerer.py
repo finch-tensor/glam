@@ -36,6 +36,7 @@ from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_full_overwrites import FULL_OVERWRITE, is_dense
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
+from ...passes.dense_nnz import DenseNnzRegistry
 from ...passes.utils import (
     Statements,
     block_arguments,
@@ -50,6 +51,7 @@ from ...passes.utils import (
     shape_vars,
     statement_reads,
 )
+from .count_dense_nnz import COUNT_INIT, count_dense_nnz
 from .fuse_loops import fuse_loops
 from .short_circuit import (
     is_short_circuit_eligible,
@@ -137,9 +139,14 @@ class NotationKernel:
 
 class NotationLowerer:
     """Lower each kernel block of a Glam IR function to a Finch Notation
-    function."""
+    function. Each kernel writing a tensor of registry returns its count of
+    the entries of the tensor which are not fill."""
 
-    def __init__(self):
+    def __init__(self, registry: DenseNnzRegistry | None = None):
+        self.registry = DenseNnzRegistry() if registry is None else registry
+        # The count each statement adds the entries it writes which are not
+        # fill to, by id.
+        self.counted: dict[int, Alias] = {}
         self.ftypes: dict[Alias, TensorFType] = {}
         self.slots: dict[Alias, ntn.Slot] = {}
         self.shapes: dict[Alias, tuple[ntn.Variable, ...]] = {}
@@ -302,9 +309,12 @@ class NotationLowerer:
             arg = ntn.Call(ntn.Literal(ffuncs.make_tuple), (arg, loops[index]))
         scalar = self.scalars.get(id(statement))
 
+        count = self.counted.get(id(statement))
         # Build the body based on if shortcircuiting is eligiblee
         if scalar is None:
             body = self._write(tns, op, out, arg)
+            if count is not None:
+                body = ntn.Block((body, self._count(count, tns, arg)))
         else:
             order, reduced = split_loop_order(statement, order)
             slot = self.slots[scalar]
@@ -316,9 +326,22 @@ class NotationLowerer:
                     self._loops(reduced, loops, dims, reduce, masks),
                     *self._freeze(scalar),
                     self._write(tns, op, out, result),
+                    *(() if count is None else (self._count(count, tns, result),)),
                 )
             )
         return self._loops(order, loops, dims, body, masks)
+
+    def _count(
+        self, count: Alias, tns: Alias, value: ntn.NotationExpression
+    ) -> ntn.NotationStatement:
+        """count[] += value != fill, for value written into tns. The value
+        is pointwise, so it is computed again rather than bound to a
+        variable inside the loop."""
+        fill = ntn.Literal(self.ftypes[tns].fill_value.value)
+        out = ntn.Access(self.slots[count], ntn.Update(ntn.Literal(ffuncs.add)), ())
+        return ntn.Increment(
+            out, ntn.Call(ntn.Literal(ffuncs.not_same), (value, fill))
+        )
 
     def _write(
         self,
@@ -454,6 +477,15 @@ class NotationLowerer:
                 alias if temp is None else temp, ntn.Literal(fill), op
             )
         freezes = tuple(stmt for read in reads for stmt in self._freeze(read))
+        count = self.counted.get(id(statement))
+        if count is not None:
+            # The count starts from 0, as the tensor is declared with its fill.
+            prepare = (
+                *prepare,
+                *self._declare(
+                    count, ntn.Literal(COUNT_INIT), ntn.Literal(ffuncs.add)
+                ),
+            )
         if _sets_fill(statement, self.ftypes[alias]):
             # Declaring the tensor already sets every entry to its fill.
             return (*freezes, *prepare)
@@ -496,8 +528,12 @@ class NotationLowerer:
         produces: tuple[Alias, ...],
         ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],
+        counted: dict[int, Alias] | None = None,
     ) -> ntn.Function:
+        """Lower block, given the count each statement of counted adds the
+        entries it writes which are not fill to, by id."""
         statements = tuple(zip(block, inits, strict=True))
+        self.counted = counted or {}
         self.ftypes = dict(ftypes)
         self.slots = {}
         self.shapes = {}
@@ -599,17 +635,40 @@ class NotationLowerer:
             aliases = dict.fromkeys(
                 (*block_arguments(statements, produces), *(s.tns for s in statements))
             )
+            written = frozenset(s.tns for s in statements)
             statements, inits, returns, block_ftypes, swaps = remove_redundant_copies(
                 statements,
                 tuple(reduction_init(s, ftypes) for s in statements),
                 produces,
                 {alias: ftypes[alias] for alias in aliases},
             )
-            live_args = block_arguments(statements, returns)
-            function = self.lower_block(statements, returns, block_ftypes, inits)
+            statements, inits, produced, returns, block_ftypes, counted, inline = (
+                count_dense_nnz(
+                    statements,
+                    inits,
+                    produces,
+                    returns,
+                    block_ftypes,
+                    swaps,
+                    written,
+                    self.registry,
+                )
+            )
+            # The counts set inline are defined by the statements counting
+            # them, which block_arguments does not see.
+            live_args = tuple(
+                alias
+                for alias in block_arguments(statements, returns)
+                if alias not in inline
+            )
+            function = self.lower_block(
+                statements, returns, block_ftypes, inits, counted
+            )
             dims = shape_vars(
                 statements, {alias: block_ftypes[alias] for alias in live_args}
             )
+            for alias in inline:
+                dims.setdefault(alias, ())
             # Short-circuit scalars and argmin and staged temps are kernel
             # arguments the block never reads. The temps are shaped like
             # their tensor.
@@ -620,7 +679,7 @@ class NotationLowerer:
                 function,
                 dict(self.ftypes),
                 swapped_live_args(live_args, swaps),
-                produces,
+                produced,
                 dims,
                 swaps,
             )

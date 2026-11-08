@@ -15,6 +15,10 @@ with its fill, so X never stores its fill when
     2. each statement writing X is an Allocation, an IndexAssign of a literal
        other than the fill, or an Einsum whose op, as it is lowered, has the
        fill as its identity, so that NotationLowerer skips writes of the fill.
+
+A boolean X filled with false in the DenseNnzRegistry holds an entry when its
+count is positive, so it is read alike, and UseDenseNnzCounts then reads the
+count as its nnz.
 """
 
 from __future__ import annotations
@@ -57,16 +61,19 @@ def _counted(statement: Node) -> Alias | None:
     return None
 
 
-def _is_boolean_byte_map(fmt: object) -> bool:
-    """Whether fmt is of SparseByteMap levels holding booleans filled with
-    false."""
+def _is_false_filled_boolean(fmt: object) -> bool:
+    """Whether fmt holds booleans filled with false."""
     if not isinstance(fmt, FiberTensorFType) or is_dynamic(fmt.fill_value):
         return False
     fill = fmt.fill_value.value
-    return (
-        all(name == "SparseByteMap" for name in level_names(fmt))
-        and isinstance(fill, (bool, np.bool_))
-        and not fill
+    return isinstance(fill, (bool, np.bool_)) and not fill
+
+
+def _is_boolean_byte_map(fmt: object) -> bool:
+    """Whether fmt is of SparseByteMap levels holding booleans filled with
+    false."""
+    return _is_false_filled_boolean(fmt) and all(
+        name == "SparseByteMap" for name in level_names(fmt)
     )
 
 
@@ -76,6 +83,7 @@ class SpecializeCountEinsums(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.formats = context.formats
+        self.dense_nnz = context.dense_nnz
         self.args = set(program.args)
         self.statements = nested_statements(program.body.bodies)
         self.sieved: dict[Alias, bool] = {}
@@ -125,7 +133,9 @@ class SpecializeCountEinsums(Pass[Function]):
 
     def _stores_entries(self, tns: Alias) -> bool:
         """Whether tns is a boolean byte map which stores only entries other
-        than its fill."""
+        than its fill, or a registered boolean whose count reads them."""
+        if tns in self.dense_nnz:
+            return _is_false_filled_boolean(self.formats.get(tns))
         if tns not in self.sieved:
             self.sieved[tns] = (
                 _is_boolean_byte_map(self.formats.get(tns))

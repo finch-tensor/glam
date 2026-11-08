@@ -9,7 +9,7 @@ records whether the dense buffer holds X. In the loop,
        and writes the dense buffer when more than the format_swap_density of
        the metadata, 0.1 by default, of the entries of X are, and otherwise
        the sparse one. As the estimate over-approximates, a write to the
-       sparse buffer keeps X there, while a write to the dense buffer counts
+       sparse buffer keeps X there, while a write to the dense buffer reads
        the entries it left which are not fill, and copies X to the sparse
        buffer unless more than that fraction are. The flag is updated.
     2. the statements reading X run in one branch on the flag, from the
@@ -19,8 +19,9 @@ records whether the dense buffer holds X. In the loop,
 The estimate of a write X[out] f= g(operands...) is the SemiringCost of its
 loop order, which bounds the iterations of its innermost loop, at most the
 size of X. An in-place update adds the entries X holds, the positions it
-stores when sparse and its size when dense, so an in-place update of X held
-dense keeps it dense. A write whose operands are not those of a semiring
+stores. The dense buffer is registered in the DenseNnzRegistry, so the
+positions it stores are read as its entries which are not fill, which the
+kernels writing it count. A write whose operands are not those of a semiring
 einsum is estimated as the size of X, and so writes the dense buffer.
 
 e.g. for X of Dense | SparseList, with X[i] = Y[i] and Z[i]
@@ -35,8 +36,8 @@ becomes
         X_use_dense[] = X_est[] > 0.1 * size(X, 0)
         if X_use_dense[]
             X[i] = Y[i] and Z[i]
-            X_nnz[] += X[i0] != false
-            X_use_dense[] = X_nnz[] > 0.1 * size(X, 0)
+            X_stored = stored(X, 0)
+            X_use_dense[] = X_stored[] > 0.1 * size(X, 0)
             X_to_sparse[] = not X_use_dense[]
             if X_to_sparse[]
                 X_alt[i0] = X[i0]
@@ -115,7 +116,6 @@ FORMAT_SWAP_DENSITY = "format_swap_density"
 DEFAULT_FORMAT_SWAP_DENSITY = 0.1
 
 FLAG_FORMAT = fiber_ftype((), np.False_)
-COUNT_FORMAT = fiber_ftype((), np.int64(0))
 
 # A swapped tensor, its dense and sparse buffers, one of which is the tensor,
 # and the flag of whether the dense buffer holds it.
@@ -225,6 +225,7 @@ class FormatSwapping(Pass[Function]):
         if not self.swaps:
             return program
         self.formats = context.formats
+        self.dense_nnz = context.dense_nnz
         self.alternates = set(context.alternate_formats)
         # The operands hoisted from each tensor, by the tensor they read.
         self.derived: dict[Alias, set[Alias]] = {}
@@ -312,6 +313,7 @@ class FormatSwapping(Pass[Function]):
         if tns in self.recomputed:
             self.recomputed.update((alt, flag))
         dense, sparse = (tns, alt) if primary_dense else (alt, tns)
+        self.dense_nnz.register(dense, self.formats)
         return (tns, dense, sparse, flag), statements
 
     def _swap_bodies(self, bodies: tuple[Node, ...], swap: Swap) -> tuple[Node, ...]:
@@ -453,7 +455,7 @@ class FormatSwapping(Pass[Function]):
         annihilates = is_annihilator(f.ftype, fill)
         if cost is None and not annihilates:
             return entries
-        held = entries if holder == dense else self._held(holder, statements)
+        held = self._held(holder, statements)
         # An update the fill annihilates only drops entries, so it keeps at
         # most those holder holds, even when e has no cost.
         if annihilates:
@@ -509,26 +511,25 @@ class FormatSwapping(Pass[Function]):
     def _dense_test(self, swap: Swap, use_dense: Alias) -> tuple[Node, ...]:
         """Whether the dense buffer of swap holds enough entries which are
         not fill to keep its tensor, which otherwise moves to the sparse
-        buffer, e.g.
+        buffer. The positions the dense buffer stores are read as its
+        registered nnz, e.g.
 
-            X_nnz[] += X[i0, i1] != fill
-            X_use_dense[] = X_nnz[] > 0.1 * (size(X, 0) * size(X, 1))
+            X_stored = stored(X, 0)
+            X_stored_1 = stored(X, 1)
+            X_use_dense[] = X_stored[] * X_stored_1[] > 0.1 * (size(X, 0) * size(X, 1))
             X_to_sparse[] = not X_use_dense[]
             if X_to_sparse[]
                 X_alt[i0, i1] = X[i0, i1]
             end
         """
         tns, dense, sparse, _ = swap
-        fmt = self.formats[dense]
-        nnz = Alias(gensym(f"{tns.name}_nnz"))
-        self.formats[nnz] = COUNT_FORMAT
-        idxs = tuple(Index(f"i{k}") for k in range(fmt.ndim))
-        non_fill = _call(ffuncs.ne, Access(dense, idxs), Literal(fmt.fill_value.value))
+        statements: list[Node] = []
+        held = self._held(dense, statements)
         threshold = _call(ffuncs.mul, Literal(self.density), self._size(dense))
         to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
         return (
-            Einsum(Literal(ffuncs.add), nnz, (), non_fill),
-            _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(nnz), threshold)),
+            *statements,
+            _overwrite(use_dense, (), _call(ffuncs.gt, held, threshold)),
             negated,
             IfElse(_scalar(to_sparse), (self._copy(sparse, dense),), ()),
         )

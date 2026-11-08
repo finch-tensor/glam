@@ -76,6 +76,7 @@ from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTrave
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
 from .passes.core_optimize.specialize_count_einsums import SpecializeCountEinsums
+from .passes.core_optimize.use_dense_nnz_counts import UseDenseNnzCounts
 from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import is_permutation, nested_statements, transpose_perm
 from .passes.passes import (
@@ -109,8 +110,10 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 # the copies the lowering duplicates, and the loops of the statements the
 # passes since add are ordered. Reductions which only ask whether a tensor
 # holds an entry read the positions it stores once its writes are final, so
-# before sinking. Statements sink into branches once the
-# branches are final, so the copies sinking makes are ordered too.
+# before sinking, and the counts of the dense tensors whose kernels count
+# their entries read those counts once every count is final. Statements sink
+# into branches once the branches are final, so the copies sinking makes are
+# ordered too.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
@@ -128,6 +131,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateCopyElimination(),
     DeadCodeEliminationPass(),
     SpecializeCountEinsums(),
+    UseDenseNnzCounts(),
     BranchSinking(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
@@ -476,12 +480,13 @@ class GlamExecutor:
         program = self.core_program
         ftypes = self.context.formats
         live_out = self.context.get_result(LivenessAnalysisPass)
-        kernels = NotationLowerer()(program, live_out, ftypes)
+        registry = self.context.dense_nnz
+        kernels = NotationLowerer(registry)(program, live_out, ftypes)
         kernels = {
             block_id: self._run_notation_pipeline(kernel)
             for block_id, kernel in kernels.items()
         }
-        return AssemblyLowerer()(program, kernels, ftypes, live_out)
+        return AssemblyLowerer(registry)(program, kernels, ftypes, live_out)
 
     def _run_notation_pipeline(self, kernel: NotationKernel) -> NotationKernel:
         # Each kernel gets its own context, so no pass sees the results of

@@ -48,7 +48,87 @@ JULIA_HELPERS = """\
 first_arg(x, y...) = x
 # Python modes count from the last Julia axis, starting at 0.
 finch_size(t, mode) = size(t)[length(size(t)) - mode]
+
+# The value of the 0-d tensor t, which a kernel takes as a Finch.Scalar.
+function glam_scalar_value(t)
+    val = t.lvl.val
+    return isempty(val) ? Finch.fill_value(t) : val[1]
+end
+
+# Store the value of the Finch.Scalar s, which a kernel ran on, in the 0-d
+# tensor t it stands for.
+function glam_scalar_store!(t, s)
+    val = t.lvl.val
+    isempty(val) ? push!(val, s.val) : (val[1] = s.val)
+    return t
+end
 """
+
+# The placeholder of a 0-d argument of a Finch kernel, an ElementLevel tensor,
+# with its fill and element type.
+_SCALAR_PLACEHOLDER = re.compile(
+    r"^(?P<indent>\s*)(?P<var>v\d+) = "
+    r"Finch\.Tensor\(Finch\.ElementLevel\((?P<fill>[^,]+), (?P<elem>\w+)\[\]\)\)$"
+)
+
+
+def scalarize_kernel(jl_code: str, func_name: str) -> str:
+    """jl_code, the source of the Finch kernel func_name, with its 0-d tensor
+    arguments taken as Finch.Scalar.
+
+    Finch keeps a Finch.Scalar in a local variable inside the loops of a
+    kernel, but reads and writes the value of a 0-d ElementLevel tensor in
+    memory on every iteration, which keeps a reduction into it, such as a
+    count, from running at the speed of the loop. The kernel is compiled as
+    func_name_scalars, on Finch.Scalar placeholders, and func_name wraps it:
+    it copies each 0-d argument into a Finch.Scalar, calls the kernel, stores
+    the values back, and returns the 0-d tensors in place of the scalars."""
+    lines = jl_code.split("\n")
+    scalars = []
+    for k, line in enumerate(lines):
+        match = _SCALAR_PLACEHOLDER.match(line)
+        if match is None:
+            continue
+        indent, var, fill, elem = match.group("indent", "var", "fill", "elem")
+        scalars.append((var, fill, elem))
+        lines[k] = f"{indent}{var} = Finch.Scalar{{{fill}, {elem}}}({fill})"
+    if not scalars:
+        return jl_code
+    header = re.compile(rf"function {re.escape(func_name)}\((?P<params>[^)]*)\)")
+    inner = f"{func_name}_scalars"
+    params = None
+    for k, line in enumerate(lines):
+        match = header.search(line)
+        if match is not None:
+            params = [param.strip() for param in match.group("params").split(",")]
+            lines[k] = (
+                f"{line[: match.start()]}function {inner}("
+                f"{line[match.start('params'):]}"
+            )
+            break
+    if params is None:
+        return jl_code
+    wrapped = {var: f"glam_s_{var}" for var, _, _ in scalars}
+    call = ", ".join(wrapped.get(param, param) for param in params)
+    unwrap = "x"
+    for var, scalar in wrapped.items():
+        unwrap = f"x === {scalar} ? {var} : {unwrap}"
+    wrapper = [
+        f"function {func_name}({', '.join(params)})",
+        *(
+            f"{TAB}{wrapped[var]} = "
+            f"Finch.Scalar{{{fill}, {elem}}}(glam_scalar_value({var}))"
+            for var, fill, elem in scalars
+        ),
+        f"{TAB}glam_results = {inner}({call})",
+        *(
+            f"{TAB}glam_scalar_store!({var}, {scalar})"
+            for var, scalar in wrapped.items()
+        ),
+        f"{TAB}return map(x -> {unwrap}, glam_results)",
+        "end",
+    ]
+    return "\n".join([*lines, "", *wrapper])
 
 # Names an alias must not shadow in the driver function.
 RESERVED_NAMES = frozenset(
@@ -60,9 +140,10 @@ RESERVED_NAMES = frozenset(
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
         "finch_size", "glam_transpose", "glam_has_transpose",
         "glam_dimension_size", "glam_child_positions",
-        "glam_diagonal", "glam_outdegree", "glam_row_lengths!", "glam_pool", "glam_acquire", "glam_args",
+        "glam_diagonal", "glam_outdegree", "glam_nnz", "glam_count_nnz", "glam_row_lengths!", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
         "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
+        "glam_scalar_value", "glam_scalar_store!",
     }
 )  # fmt: skip
 
@@ -241,9 +322,8 @@ class JuliaLowerer:
                 )
                 continue
             emitted.add(block.kernel.func_name)
-            sections.append(
-                f"{self.kernel_header_comment(k, block)}\n{block.kernel.jl_code}"
-            )
+            jl_code = scalarize_kernel(block.kernel.jl_code, block.kernel.func_name)
+            sections.append(f"{self.kernel_header_comment(k, block)}\n{jl_code}")
         return "\n\n".join(sections)
 
     @staticmethod
@@ -300,8 +380,8 @@ class JuliaLowerer:
 
     def custom_constructor(self, node: CustomConstructor) -> str:
         args = [self.get_or_create_julia_name(arg) for arg in node.args]
-        if node.name == "glam_dimension_size":
-            # A stored count takes the 0-based level it counts, if any.
+        if node.name in ("glam_dimension_size", "glam_nnz"):
+            # A stored count or nnz takes the 0-based level it counts, if any.
             args.extend(map(str, node.perm))
         elif node.perm:
             # A transpose takes its perm as a tuple of the 0-based axes.
