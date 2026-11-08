@@ -7,7 +7,7 @@ records whether the dense buffer holds X. In the loop,
 
     1. each write of X estimates the entries it leaves which are not fill,
        and writes the dense buffer when more than the format_swap_density of
-       the metadata, 0.1 by default, of the entries of X are, and otherwise
+       the metadata, 0.05 by default, of the entries of X are, and otherwise
        the sparse one. As the estimate over-approximates, a write to the
        sparse buffer keeps X there, while a write to the dense buffer reads
        the entries it left which are not fill, and copies X to the sparse
@@ -33,11 +33,11 @@ becomes
 
     if X_in_dense[]
         X_est[] = min(max(min(Y_stored[], Z_stored[]), 1), size(X, 0))
-        X_use_dense[] = X_est[] > 0.1 * size(X, 0)
+        X_use_dense[] = X_est[] > 0.05 * size(X, 0)
         if X_use_dense[]
             X[i] = Y[i] and Z[i]
             X_stored = stored(X, 0)
-            X_use_dense[] = X_stored[] > 0.1 * size(X, 0)
+            X_use_dense[] = X_stored[] > 0.05 * size(X, 0)
             X_to_sparse[] = not X_use_dense[]
             if X_to_sparse[]
                 X_alt[i0] = X[i0]
@@ -113,7 +113,7 @@ from .semiring_cost import SemiringCost, fold, stored_count
 # The metadata key of the fraction of the entries of a tensor which are not
 # fill above which it is kept in its dense format, and its default.
 FORMAT_SWAP_DENSITY = "format_swap_density"
-DEFAULT_FORMAT_SWAP_DENSITY = 0.1
+DEFAULT_FORMAT_SWAP_DENSITY = 0.04
 
 FLAG_FORMAT = fiber_ftype((), np.False_)
 
@@ -516,7 +516,7 @@ class FormatSwapping(Pass[Function]):
 
             X_stored = stored(X, 0)
             X_stored_1 = stored(X, 1)
-            X_use_dense[] = X_stored[] * X_stored_1[] > 0.1 * (size(X, 0) * size(X, 1))
+            X_use_dense[] = X_stored[] * X_stored_1[] > 0.05 * (size(X, 0) * size(X, 1))
             X_to_sparse[] = not X_use_dense[]
             if X_to_sparse[]
                 X_alt[i0, i1] = X[i0, i1]

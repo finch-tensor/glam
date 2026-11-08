@@ -17,6 +17,15 @@ A tensor of two formats is counted as sparse, as stored gives the extent of
 a dense level, so the cost holds for whichever format FormatSwapping holds
 it in.
 
+The innermost level of a dense tensor of one format which the program writes,
+such as the unvisited mask of BFS, is counted too: it is registered in the
+DenseNnzRegistry, whose kernels count its entries which are not fill, and
+costs its stored count, which UseDenseNnzCounts reads from that count, e.g.
+
+    nnz(unvisited, 0)
+
+rather than its extent, which would count every entry as unvisited.
+
 A reduction over the innermost loops of a semiring einsum stops at the first
 entry which reaches the annihilator of its reduction. Its innermost level
 iterates its cheapest tensor and probes the others, each entry hitting about
@@ -52,6 +61,7 @@ from ...ir.core_nodes import (
 from ...ir.formats import level_names
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
+from ..dense_nnz import DenseNnzRegistry
 from ..utils import expression_accesses, reduced_idxs
 
 # The perm of the axes of a tensor and the tensor it reads, by its source.
@@ -117,7 +127,9 @@ class SemiringCost:
     through the transpose of transposes its order visits in storage order.
     hoisted holds the tensors NormalizeSemiringEinsums hoisted, and
     alternates those of two formats. The counts the costs read are kept in
-    stored, so each is counted once."""
+    stored, so each is counted once. countable holds the dense tensors of one
+    format which kernels of the program write, whose innermost level is
+    costed from the count of the registry rather than its extent."""
 
     def __init__(
         self,
@@ -128,6 +140,8 @@ class SemiringCost:
         hoisted: Set[Alias],
         alternates: Set[Alias],
         stored: dict[tuple[Alias, int], Access],
+        countable: Set[Alias] = frozenset(),
+        registry: DenseNnzRegistry | None = None,
     ):
         self.statement = statement
         self.ones = ones
@@ -135,6 +149,8 @@ class SemiringCost:
         self.transposes = transposes
         self.hoisted = hoisted
         self.alternates = alternates
+        self.countable = countable
+        self.registry = registry
         self.stored = stored
 
     def order_cost(
@@ -223,14 +239,19 @@ class SemiringCost:
 
             size(G, 0)
             G_stored[]
-        """
+
+        The innermost level of a countable dense tensor costs its stored
+        count too, which the registry counts, e.g. unvisited_stored[]."""
+        tns = access.tns
         level = access.idxs.index(idx)
-        if (
-            access.tns not in self.alternates
-            and level_names(self.formats[access.tns])[level] == "Dense"
-        ):
-            return call(size, access.tns, Literal(level))
-        return self._stored(access.tns, level, statements)
+        names = level_names(self.formats[tns])
+        if tns not in self.alternates and names[level] == "Dense":
+            if self.registry is None or tns not in self.countable:
+                return call(size, tns, Literal(level))
+            if level < len(names) - 1:
+                return call(size, tns, Literal(level))
+            self.registry.register(tns, self.formats)
+        return self._stored(tns, level, statements)
 
     def _stored(self, tns: Alias, level: int, statements: list[Node]) -> Access:
         """The positions level of tns stores per position of the level above

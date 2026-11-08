@@ -19,8 +19,12 @@ order in that order. This pass then
 
 The cost of a loop order is that of SemiringCost, the product of the costs
 of its levels, each costed from the tensors which read its index. This is an
-approximation. Dense vectors cost their extent, which
-overestimates the entries they let through.
+approximation. Dense tensors the program does not write, such as its
+arguments, cost their extent, which overestimates the entries they let
+through. The dense tensors of one format which the program writes, such as
+the unvisited mask of BFS, are registered in the DenseNnzRegistry instead, so
+their kernels count their entries and the costs read those counts, as they
+do for the dense buffers FormatSwapping registers.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the transposes and counts
@@ -33,6 +37,7 @@ from dataclasses import replace
 
 from finch.algebra import TensorFType, ffuncs
 from finch.symbolic import gensym
+from finch.tensor.fiber_tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Alias,
@@ -48,6 +53,7 @@ from ...ir.core_nodes import (
     Node,
     While,
 )
+from ...ir.formats import level_names
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
 from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
 from ..passes import Pass, GlamPassContext
@@ -111,6 +117,28 @@ def einsum_variant_for_order(
     return _with_loop_order(replace(statement, arg=arg), order)
 
 
+def countable_dense_tensors(
+    program: Function, formats: dict[Alias, TensorFType], alternates: set[Alias]
+) -> frozenset[Alias]:
+    """The tensors whose kernels can count their entries which are not fill
+    for the costs: those of one format with only dense levels which an einsum
+    of program writes. The arguments of program are excluded, as no kernel
+    sets their counts, and so are the tensors of two formats, which
+    FormatSwapping registers."""
+    written = {
+        statement.tns
+        for statement in nested_statements(program.body.bodies)
+        if isinstance(statement, Einsum)
+    }
+    countable = set()
+    for tns in written - set(program.args) - alternates:
+        fmt = formats.get(tns)
+        if isinstance(fmt, FiberTensorFType) and fmt.ndim > 0:
+            if all(name == "Dense" for name in level_names(fmt)):
+                countable.add(tns)
+    return frozenset(countable)
+
+
 class InsertPushPullTraversal(Pass[Function]):
     """Pass that picks the loop order of reductions in loops at runtime."""
 
@@ -124,6 +152,8 @@ class InsertPushPullTraversal(Pass[Function]):
             if isinstance(statement, Einsum)
             and statement.get_metadata(SEMIRING_OPERAND)
         }
+        self.registry = context.dense_nnz
+        self.countable = countable_dense_tensors(program, self.formats, self.alternates)
         self.changed = False
         bodies = self._rewrite(program.body.bodies)
         if not self.changed:
@@ -195,6 +225,8 @@ class InsertPushPullTraversal(Pass[Function]):
             self.hoisted,
             self.alternates,
             {},
+            self.countable,
+            self.registry,
         )
         costs = [cost.order_cost(order, statements) for order in orders]
         flags = self._cheapest_flags(costs, statements)
