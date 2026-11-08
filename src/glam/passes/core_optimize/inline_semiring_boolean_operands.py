@@ -45,7 +45,7 @@ from ...ir.core_nodes import (
     While,
 )
 from ...ir.formats import level_names
-from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
+from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND, evaluate_at
 from ..passes import Pass, GlamPassContext
 from ..utils import expression_accesses, nested_statements, substitute
 from .semiring_cost import stored_count
@@ -64,26 +64,11 @@ def boolean_operand(
     if len(accesses) != 1:
         return None
     (access,) = accesses
-    if access.idxs != statement.idxs or _evaluate(statement.arg, access, False) is None:
+    if access.idxs != statement.idxs or evaluate_at(statement.arg, access, False) is None:
         return None
     if np_dtype(formats[access.tns].element_type) != np.bool_:
         return None
     return access
-
-
-def _evaluate(expression: Expression, access: Access, value: bool) -> Any:
-    """expression where access holds value, or None if it reads anything
-    but literals and access."""
-    match expression:
-        case Literal(val):
-            return val
-        case Access() if expression == access:
-            return value
-        case Call(Literal(op), args):
-            vals = [_evaluate(arg, access, value) for arg in args]
-            return None if any(val is None for val in vals) else op(*vals)
-        case _:
-            return None
 
 
 class InlineSemiringBooleanOperands(Pass[Function]):
@@ -145,7 +130,7 @@ class InlineSemiringBooleanOperands(Pass[Function]):
         definition, access = self.operands[tns]
         g = definition.get_metadata(SEMIRING_OPERAND)
         live_true, live_false = (
-            not is_annihilator(g.ftype, _evaluate(definition.arg, access, value))
+            not is_annihilator(g.ftype, evaluate_at(definition.arg, access, value))
             for value in (True, False)
         )
         source = access.tns

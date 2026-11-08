@@ -15,7 +15,9 @@ becomes
 where unvisited is Dense, holding not false, the identity of and. An operand
 whose fill is dynamic, or neither 0_S nor 1_S, is hoisted with fill 1_S, as a
 dense tensor is costed by its extent whatever its fill. An overwrite
-A[out] = g(B1, B2, ...) takes the fills of g alone. A statement is only
+A[out] = g(B1, B2, ...) takes the fills of g alone. An in-place update
+A[out] f= e(B[out]) of a boolean B, which reads one operand, has e hoisted
+with f as its g, so the entries it keeps are costed by those B stores. A statement is only
 rewritten when it is then a semiring einsum, which push-pull and format
 swapping cost. The definitions of the hoisted tensors hold the g of the
 statement reading them under SEMIRING_OPERAND, so
@@ -28,6 +30,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+import numpy as np
 from finch.algebra import ffuncs, init_value, is_annihilator, is_identity, np_dtype
 from finch.algebra.algebra import FinchOperatorFType
 from finch.symbolic import gensym
@@ -85,6 +88,21 @@ def _hoisted_operands(statement: Einsum) -> tuple[Expression, ...]:
     )
 
 
+def evaluate_at(expression: Expression, access: Access, value: bool) -> Any:
+    """expression where access holds value, or None if it reads anything
+    but literals and access."""
+    match expression:
+        case Literal(val):
+            return val
+        case Access() if expression == access:
+            return value
+        case Call(Literal(op), args):
+            vals = [evaluate_at(arg, access, value) for arg in args]
+            return None if any(val is None for val in vals) else op(*vals)
+        case _:
+            return None
+
+
 def is_monoid(op: Any) -> bool:
     """Whether op is associative and has an identity, as the g of a
     semiring."""
@@ -101,6 +119,19 @@ def is_einsum_in_loop(statement: Any, loop_dependence) -> bool:
         isinstance(statement, Einsum)
         and isinstance(statement.arg, Call)
         and is_monoid(statement.arg.op.val)
+        and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
+    )
+
+
+def is_update_in_loop(statement: Any, loop_dependence) -> bool:
+    """Whether statement is an in-place X[idxs] f= e in a loop, f a monoid
+    and e a call which is not of a monoid, so it has one operand."""
+    return (
+        isinstance(statement, Einsum)
+        and statement.is_inplace
+        and is_monoid(statement.op.val)
+        and isinstance(statement.arg, Call)
+        and not is_monoid(statement.arg.op.val)
         and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
     )
 
@@ -137,6 +168,8 @@ class NormalizeSemiringEinsums(Pass[Function]):
                     )
                 case Einsum() if is_einsum_in_loop(statement, self.loop_dependence):
                     statements.extend(self._normalize(statement))
+                case Einsum() if is_update_in_loop(statement, self.loop_dependence):
+                    statements.extend(self._normalize_update(statement))
                 case _:
                     statements.append(statement)
         return tuple(statements)
@@ -181,6 +214,41 @@ class NormalizeSemiringEinsums(Pass[Function]):
             statements.extend(self._define(tns, idxs, operand, g))
         statements.append(rewritten)
         return statements
+
+    def _normalize_update(self, statement: Einsum) -> list[Node]:
+        """An in-place X[idxs] f= e(Y[idxs]) of a boolean Y with e hoisted
+        into an operand f reads, after its definition, so the update is
+        costed as a semiring einsum of f. Only such an e is hoisted, which
+        InlineSemiringBooleanOperands inlines back, e.g.
+
+            unvisited[i] and= not frontier[i]
+
+        becomes
+
+            semiring_operand = Tensor(size(frontier, 0))
+            semiring_operand[i] = not frontier[i]
+            unvisited[i] and= semiring_operand[i]
+        """
+        operand = statement.arg
+        accesses = set(expression_accesses(operand))
+        if len(accesses) != 1:
+            return [statement]
+        (access,) = accesses
+        if (
+            access.idxs != statement.idxs
+            or np_dtype(self.formats[access.tns].element_type) != np.bool_
+            or evaluate_at(operand, access, False) is None
+        ):
+            return [statement]
+        f = statement.op.val
+        idxs = statement.idxs
+        tns = Alias(gensym("semiring_operand"))
+        self.formats[tns] = fiber_ftype(("Dense",) * len(idxs), self._fill(operand, f))
+        self.changed = True
+        return [
+            *self._define(tns, idxs, operand, f),
+            replace(statement, arg=Access(tns, idxs)),
+        ]
 
     def _define(
         self, tns: Alias, idxs: tuple[Index, ...], operand: Expression, g: Any

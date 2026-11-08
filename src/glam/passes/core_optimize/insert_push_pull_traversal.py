@@ -55,7 +55,6 @@ from ..utils import (
     expression_accesses,
     make_transpose,
     nested_statements,
-    reduced_idxs,
     scalar_format,
     substitute,
 )
@@ -112,24 +111,6 @@ def einsum_variant_for_order(
     return _with_loop_order(replace(statement, arg=arg), order)
 
 
-def reduces_innermost(order: tuple[Index, ...], reduced: tuple[Index, ...]) -> bool:
-    """Whether the innermost indices of order are the reduced indices."""
-    return set(order[len(order) - len(reduced) :]) == set(reduced)
-
-
-def reduced_innermost_first(
-    statement: Einsum, orders: tuple[tuple[Index, ...], ...]
-) -> tuple[tuple[Index, ...], ...]:
-    """orders, those whose innermost indices are the indices statement
-    reduces first. Ties of cost pick the first order, so of loop orders of
-    equal cost one which reduces innermost runs, e.g. for the BFS frontier
-    update, which reduces i, (j, i) before (i, j)."""
-    reduced = reduced_idxs(statement)
-    innermost = [order for order in orders if reduces_innermost(order, reduced)]
-    rest = [order for order in orders if not reduces_innermost(order, reduced)]
-    return (*innermost, *rest)
-
-
 class InsertPushPullTraversal(Pass[Function]):
     """Pass that picks the loop order of reductions in loops at runtime."""
 
@@ -181,22 +162,21 @@ class InsertPushPullTraversal(Pass[Function]):
             frontier_stored = stored(frontier, 0)
             G_T_stored = stored(G_T, 1)
             G_stored = stored(G, 1)
-            push_pull_cost_0[] = max(min(size(unvisited, 0), size(G_T, 0)), 1)
-                * max(min(frontier_stored[], G_T_stored[]), 1)
-            push_pull_cost_1[] = max(min(frontier_stored[], size(G, 0)), 1)
+            push_pull_cost_0[] = max(min(frontier_stored[], size(G, 0)), 1)
                 * max(min(size(unvisited, 0), G_stored[]), 1)
+            push_pull_cost_1[] = max(min(size(unvisited, 0), size(G_T, 0)), 1)
+                * max(min(frontier_stored[], G_T_stored[]), 1)
             push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
             if push_pull_condition[]
-                frontier[j] or= frontier[i] and G_T[j, i] and unvisited[j]
-            else
                 frontier[j] or= frontier[i] and G[i, j] and unvisited[j]
+            else
+                frontier[j] or= frontier[i] and G_T[j, i] and unvisited[j]
             end
 
         where unvisited[j] = not visited[j] is hoisted by
         NormalizeSemiringEinsums.
         """
         free, orders = self.push_pull.get_orders(statement)
-        orders = reduced_innermost_first(statement, orders)
         self.statement = statement
         self.transposes: dict[tuple[Alias, tuple[int, ...]], Alias] = {}
         for order in orders:
@@ -249,8 +229,7 @@ class InsertPushPullTraversal(Pass[Function]):
         self, costs: list[Expression], statements: list[Node]
     ) -> list[Alias]:
         """Flags of whether each cost but the last is the least, the first of
-        any ties, which reduces innermost. The last is taken when no other
-        is. Appends to statements,
+        any ties. The last is taken when no other is. Appends to statements,
         e.g. for three costs
 
             push_pull_cost_0[] = cost_0

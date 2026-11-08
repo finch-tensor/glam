@@ -450,13 +450,16 @@ class FormatSwapping(Pass[Function]):
         fill = self.formats[holder].fill_value
         update = Einsum(Literal(ffuncs.overwrite), holder, statement.idxs, statement.arg)
         cost = self._cost(update, statements)
-        if cost is None:
+        annihilates = is_annihilator(f.ftype, fill)
+        if cost is None and not annihilates:
             return entries
         held = entries if holder == dense else self._held(holder, statements)
+        # An update the fill annihilates only drops entries, so it keeps at
+        # most those holder holds, even when e has no cost.
+        if annihilates:
+            return held if cost is None else _call(ffuncs.min, held, cost)
         if is_identity(f.ftype, fill):
             return _call(ffuncs.add, held, cost)
-        if is_annihilator(f.ftype, fill):
-            return _call(ffuncs.min, held, cost)
         return entries
 
     def _held(self, tns: Alias, statements: list[Node]) -> Expression:

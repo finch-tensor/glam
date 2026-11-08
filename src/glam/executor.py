@@ -75,6 +75,7 @@ from .passes.core_optimize.inline_semiring_boolean_operands import (
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
+from .passes.core_optimize.specialize_count_einsums import SpecializeCountEinsums
 from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import is_permutation, nested_statements, transpose_perm
 from .passes.passes import (
@@ -106,7 +107,9 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 # format swapping has costed them. Transposes and fixpoint loops are lowered
 # last, as the passes after only annotate or analyze, but for the cleanup of
 # the copies the lowering duplicates, and the loops of the statements the
-# passes since add are ordered. Statements sink into branches once the
+# passes since add are ordered. Reductions which only ask whether a tensor
+# holds an entry read the positions it stores once its writes are final, so
+# before sinking. Statements sink into branches once the
 # branches are final, so the copies sinking makes are ordered too.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
@@ -124,6 +127,7 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateCopiesAnalysisPass(),
     DuplicateCopyElimination(),
     DeadCodeEliminationPass(),
+    SpecializeCountEinsums(),
     BranchSinking(),
     LoopOrderingPass(),
     IdentifyMasksPass(),

@@ -1,6 +1,4 @@
-import argparse
 import time
-from pathlib import Path
 import numpy as np
 import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
@@ -10,7 +8,6 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.algorithms import bfs_prgm
 from glam.executor import GlamExecutor
-from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
 
 
@@ -62,28 +59,8 @@ def to_julia_tensor(mat):
     )
 
 
-def dump_kernels(executor, out_dir):
-    """Write the Finch Julia kernel of every kernel block the executor compiled."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for k, block in enumerate(kernels(executor.compiled)):
-        arguments = ", ".join(
-            f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
-        )
-        produced = ", ".join(str(alias) for alias in block.produced)
-        header = (
-            f"# block kernel {k}\n"
-            f"# arguments: {arguments}\n"
-            f"# produces: {produced}\n\n"
-        )
-        path = out_dir / f"block{k:02d}.jl"
-        path.write_text(header + block.kernel.jl_code)
-    print(f"  Dumped Finch Julia kernels to {out_dir}")
-
-
 def benchmark_variant(
-    name, kernel, program, graphs, make_args, n, source, kernel_dump_dir=None,
-    optimize="",
+    name, kernel, program, graphs, make_args, n, source, optimize=""
 ):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
@@ -100,8 +77,6 @@ def benchmark_variant(
     # and lowering setup are not included in the execution measurements.
     executor = GlamExecutor(program, optimize=optimize)
     executor(make_args())
-    if kernel_dump_dir is not None:
-        dump_kernels(executor, kernel_dump_dir)
     times = []
     for _ in range(5):
         # Fresh arguments each run, since the program may update its inputs.
@@ -117,7 +92,7 @@ def benchmark_variant(
     return result, mean, min(times)
 
 
-def run_benchmark(kernel_dump_dir=None):
+def run_benchmark():
     print("=" * 70)
     print("Benchmarking GLAM BFS on SuiteSparse SNAP/soc-Epinions1")
     print("=" * 70)
@@ -142,7 +117,6 @@ def run_benchmark(kernel_dump_dir=None):
     variants = [
         (
             "Push-only",
-            "push_only",
             bfs_push_only,
             bfs_prgm,
             (G,),
@@ -151,7 +125,6 @@ def run_benchmark(kernel_dump_dir=None):
         ),
         (
             "Auto push-pull (optimize='all')",
-            "auto_push_pull",
             bfs_auto_push_pull,
             bfs_prgm,
             (G,),
@@ -160,7 +133,6 @@ def run_benchmark(kernel_dump_dir=None):
         ),
         (
             "Auto push-pull, G_T given (optimize='all')",
-            "auto_push_pull_given_transpose",
             bfs_auto_push_pull_given_transpose,
             bfs_prgm,
             (G, G_T),
@@ -169,10 +141,7 @@ def run_benchmark(kernel_dump_dir=None):
         ),
     ]
     results = []
-    for name, dir_name, kernel, program, graphs, make_args, optimize in variants:
-        dump_dir = None
-        if kernel_dump_dir is not None:
-            dump_dir = Path(kernel_dump_dir) / dir_name
+    for name, kernel, program, graphs, make_args, optimize in variants:
         arr_glam, mean_glam, min_glam = benchmark_variant(
             name,
             kernel,
@@ -181,7 +150,6 @@ def run_benchmark(kernel_dump_dir=None):
             make_args,
             n,
             source,
-            kernel_dump_dir=dump_dir,
             optimize=optimize,
         )
         matches = np.array_equal(arr_glam, scipy_levels)
@@ -202,13 +170,4 @@ def run_benchmark(kernel_dump_dir=None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--dump-kernels",
-        nargs="?",
-        const=str(Path(__file__).parent / "kernels"),
-        default=None,
-        metavar="DIR",
-        help="write the Finch Julia kernels of each BFS program under DIR",
-    )
-    run_benchmark(kernel_dump_dir=parser.parse_args().dump_kernels)
+    run_benchmark()

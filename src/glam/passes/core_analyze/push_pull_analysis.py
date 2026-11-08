@@ -174,14 +174,15 @@ def statement_orders(
 ) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], frozenset[Access]] | None:
     """The tensors statement, a reduction in a loop reading the loop
     dependent aliases, reads in any orientation, the loop orders it may run
-    in, written indices first, and its operands with fill 1_S, or None if it
+    in, the order its arg reads its indices in first, and its operands with
+    fill 1_S, or None if it
     is not a candidate. Only tensors named by candidates are read through a
     transpose, unless it is None."""
     ones = operand_groups(statement, formats)
     if ones is None:
         return None
     nodes = tuple(
-        dict.fromkeys((*statement.idxs, *expression_idxs(statement.arg)))
+        dict.fromkeys((*expression_idxs(statement.arg), *statement.idxs))
     )
     if (
         len(set(statement.idxs)) != len(statement.idxs)
