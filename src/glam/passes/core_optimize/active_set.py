@@ -84,6 +84,26 @@ when the statement started.
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the allocations in B2 out 
 of the loop.
+
+A statement is left unmasked when a loop nested before it in its loop body
+gives one of its loop-dependent arguments an active set, as in the buckets
+of delta-stepping:
+
+    while remaining[] > 0
+        fixpoint(A)
+            F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
+            R[out] ⊕= T(F[idxs])                 (active set of F)
+            A[out] ⊕= R[out]
+        end
+        R_H[out] ⊕= T_H(F[idxs])                 (left unmasked)
+        ...
+    end
+
+The nested loop already runs X to a fixpoint of its own each iteration of
+the outer loop, so X moves a lot between two iterations of the outer loop
+(each bucket of F is disjoint from the last), and an active set of X there
+costs comparisons of all of X with its previous value while leaving out
+next to nothing.
 """
 
 from __future__ import annotations
@@ -249,6 +269,8 @@ class ActiveSetPass(Pass[Function]):
     def _mark_active_set_eligible_stmt(
         self, bodies: tuple[Node, ...], in_loop: bool
     ) -> None:
+        # The tensors given an active set in a loop nested earlier in bodies.
+        nested_active: set[Alias] = set()
         for statement in bodies:
             match statement:
                 # We only mark statements immediately within a loop
@@ -264,13 +286,28 @@ class ActiveSetPass(Pass[Function]):
                         self.formats,
                         _writes_elsewhere(statement, bodies),
                     )
-                    if marked is not None:
+                    if marked is not None and not any(
+                        arg.access.tns in nested_active
+                        for arg in marked.dependent_args
+                    ):
                         self.marked[id(statement)] = marked
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
+                    if in_loop:
+                        nested_active |= self._active_tensors(loop_bodies)
                 case IfElse(_, if_bodies, else_bodies):
                     self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
                     self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
+
+    def _active_tensors(self, bodies: tuple[Node, ...]) -> set[Alias]:
+        """The loop-dependent arguments given an active set by the statements
+        marked in bodies, nested ones included."""
+        return {
+            arg.access.tns
+            for statement in nested_statements(bodies)
+            if id(statement) in self.marked
+            for arg in self.marked[id(statement)].dependent_args
+        }
 
     @staticmethod
     def _mark(
