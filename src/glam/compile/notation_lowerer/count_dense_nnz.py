@@ -164,19 +164,34 @@ class _Counter:
         # the block takes as arguments.
         self.defined: set[Alias] = set()
         self.inputs: set[Alias] = set()
+        # The statement counting each count inline whose count nothing has
+        # read since, by id.
+        self.unread: dict[Alias, int] = {}
 
     def emit(self, statement: Einsum, init: Any) -> None:
         self.statements.append(statement)
         self.inits.append(init)
 
+    def set_count(self, count: Alias) -> None:
+        """Note that the block sets count from scratch. A statement which
+        counted it inline with nothing reading it since no longer counts:
+        its count is dead, and Finch cannot lower a second declare of the
+        count while the first is still being written."""
+        dead = self.unread.pop(count, None)
+        if dead is not None:
+            del self.counted[dead]
+        self.defined.add(count)
+
     def count_inline(self, statement: Einsum, init: Any, count: Alias) -> None:
+        self.set_count(count)
         self.emit(statement, init)
         self.counted[id(statement)] = count
-        self.defined.add(count)
+        self.unread[count] = id(statement)
 
     def read_count(self, count: Alias) -> None:
         """Note that the block reads count, which it takes as an argument
         unless it set it before."""
+        self.unread.pop(count, None)
         if count not in self.defined:
             self.inputs.add(count)
             self.ftypes[count] = NNZ_COUNT_FORMAT
@@ -215,8 +230,8 @@ class _Counter:
         self.defined.add(count)
 
     def recount(self, count: Alias, tns: Alias) -> None:
+        self.set_count(count)
         self.emit(recount(count, tns, self.ftypes), COUNT_INIT)
-        self.defined.add(count)
 
     def copy_count(self, dst: Alias, src: Alias, holder: Alias) -> None:
         """Set the count of dst from that of src, or else by counting the
@@ -227,8 +242,8 @@ class _Counter:
             self.recount(count, holder)
             return
         self.read_count(source)
+        self.set_count(count)
         self.emit(_copy_count(count, source), None)
-        self.defined.add(count)
 
 
 def count_dense_nnz(

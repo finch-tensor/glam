@@ -197,7 +197,11 @@ def _level_alloc_str(
         case SparseByteMapLevelFType():
             pos_t = _leaf_type_str(level_ftype.position_type)
             child_pos = _mul(pos, dims[0])
-            child = _level_alloc_str(level_ftype.lvl_t, dims[1:], child_pos, undef)
+            # Never undef: Finch takes the values at positions the byte map
+            # does not hold to be its fill already. A declare only resets the
+            # positions it held, and an assemble only fills storage it grows,
+            # so values allocated undef would be folded into as they are.
+            child = _level_alloc_str(level_ftype.lvl_t, dims[1:], child_pos)
             return (
                 f"Finch.SparseByteMapLevel({child}, {dims[0]}, "
                 f"{_plus_one(pos_t, _succ(pos))}, zeros(Bool, {child_pos}), "
