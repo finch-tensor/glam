@@ -55,7 +55,11 @@ becomes
         s[] += X_alt[i]
     end
 
-After the loop, X is copied back from X_alt if X_alt holds it. The pass runs
+After the loop, X is copied back from X_alt if X_alt holds it. X_alt is
+only read once a write has moved X into it, as the flag starts on X before
+each run of the loop, so X_alt is recorded in the swap_buffers of the
+context, whose creations LoopInvariantCodeMotion then moves out of the loops
+around the loop, rather than creating X_alt afresh before each run. The pass runs
 in finalization, after the loops of each Einsum are ordered, on the tensors
 the user declares and the active sets ActiveSetPass declares.
 """
@@ -226,6 +230,7 @@ class FormatSwapping(Pass[Function]):
             return program
         self.formats = context.formats
         self.dense_nnz = context.dense_nnz
+        self.swap_buffers = context.swap_buffers
         self.alternates = set(context.alternate_formats)
         # The operands hoisted from each tensor, by the tensor they read.
         self.derived: dict[Alias, set[Alias]] = {}
@@ -298,6 +303,7 @@ class FormatSwapping(Pass[Function]):
         primary_dense = self.formats[tns] == dense_format
         alt = Alias(gensym(f"{tns.name}_alt"))
         self.formats[alt] = sparse_format if primary_dense else dense_format
+        self.swap_buffers.add(alt)
         statements: list[Node] = []
         extents: list[Expression] = []
         for k in range(self.formats[tns].ndim):

@@ -121,6 +121,9 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopOrderingPass(),
     FormatSwappingAnalysisPass(),
     FormatSwapping(),
+    # The buffers format swapping creates before each loop it swaps in move
+    # out of the loops around it.
+    LoopInvariantCodeMotion(),
     InlineSemiringBooleanOperands(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
