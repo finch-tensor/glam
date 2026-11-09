@@ -447,7 +447,11 @@ class FormatSwapping(Pass[Function]):
         statements."""
         entries = self._size(holder)
         if not statement.is_inplace:
-            return self._cost(statement, statements) or entries
+            return (
+                self._cost(statement, statements)
+                or self._selected(statement, holder, statements)
+                or entries
+            )
         f = statement.op.val
         fill = self.formats[holder].fill_value
         update = Einsum(Literal(ffuncs.overwrite), holder, statement.idxs, statement.arg)
@@ -463,6 +467,62 @@ class FormatSwapping(Pass[Function]):
         if is_identity(f.ftype, fill):
             return _call(ffuncs.add, held, cost)
         return entries
+
+    def _selected(
+        self, statement: Einsum, holder: Alias, statements: list[Node]
+    ) -> Expression | None:
+        """For statement X[idxs] = where(c, v, fill), with fill the fill of X,
+        the fewest entries any tensor A holds which bounds where it leaves
+        entries which are not fill: A[idxs] when v is A[idxs] and A has fill
+        fill, or A[idxs] != a when c is a conjunction with that term and a is
+        the fill of A. None for any other statement, or when no tensor bounds
+        it. Appends the counts the estimate reads to statements."""
+        match statement.arg:
+            case Call(Literal(op), (cond, value, Literal(other))) if (
+                op is ffuncs.where
+            ):
+                pass
+            case _:
+                return None
+        fill = self.formats[holder].fill_value.value
+        if not np.array_equal(other, fill):
+            return None
+        bounds: list[Alias] = []
+        if self._holds_fill(value, statement.idxs, fill):
+            bounds.append(value.tns)
+        for term in self._conjuncts(cond):
+            match term:
+                case Call(Literal(ne), (Access() as access, Literal(a))) | Call(
+                    Literal(ne), (Literal(a), Access() as access)
+                ) if ne is ffuncs.ne and self._holds_fill(
+                    access, statement.idxs, a
+                ):
+                    bounds.append(access.tns)
+        if not bounds:
+            return None
+        return fold(
+            ffuncs.min,
+            [self._held(tns, statements) for tns in dict.fromkeys(bounds)],
+        )
+
+    def _holds_fill(self, expression: Expression, idxs: tuple[Index, ...], fill: Any) -> bool:
+        """Whether expression is A[idxs] for a tensor A of fill fill."""
+        if not isinstance(expression, Access) or expression.idxs != idxs:
+            return False
+        fmt = self.formats.get(expression.tns)
+        return (
+            fmt is not None
+            and fmt.ndim == len(idxs)
+            and np.array_equal(fmt.fill_value.value, fill)
+        )
+
+    @staticmethod
+    def _conjuncts(expression: Expression) -> list[Expression]:
+        """The terms of expression, when it is a conjunction, or expression."""
+        match expression:
+            case Call(Literal(op), args) if op is ffuncs.logical_and:
+                return [term for arg in args for term in FormatSwapping._conjuncts(arg)]
+        return [expression]
 
     def _held(self, tns: Alias, statements: list[Node]) -> Expression:
         """The positions tns stores, the product of those each of its levels

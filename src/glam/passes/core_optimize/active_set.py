@@ -119,6 +119,9 @@ from ..core_analyze.format_swapping_analysis import SWAPPED_NDIMS
 from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
     IdentifyMonotonicSemiringEinsumExpr,
 )
+from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
+    _is_fold_of as _is_fold_of_into,
+)
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
@@ -319,6 +322,8 @@ class ActiveSetPass(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
+                case FixpointLoop() if (rewritten := self._frontier_loop(statement)):
+                    statements.extend(rewritten)
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     loop = replace(statement, bodies=self._rewrite(loop_bodies))
                     if any(id(body) in self.marked for body in loop_bodies):
@@ -377,6 +382,105 @@ class ActiveSetPass(Pass[Function]):
                 case _:
                     statements.append(statement)
         return tuple(statements)
+
+    def _frontier_loop(self, loop: FixpointLoop) -> list[Node] | None:
+        """The rewrite of a fixpoint loop whose body is only a reduction S,
+        T[out] f= g(X[idxs], L...), and its fold X[k] f= T[k] (or
+        X[k] = f(T[k], X[k])) into the loop-dependent argument X itself,
+        into a loop which carries the active set of X, the entries of X that
+        changed, and stops once it is empty:
+
+            active[k] = X[k]
+            X_prev[k] = X[k]
+            changed[] = true
+            while changed[]
+                T'[out] f= g(active[idxs], L...)
+                X[k] f= T'[k]
+                active[k] = where(T'[k] != val1 and X_prev[k] != X[k], X[k], val1)
+                X_prev[k] = where(active[k] != val1, X[k], X_prev[k])
+                changed[] or= active[k] != val1
+            end
+
+        X_prev[k] != X[k] is the change under the equality mode. val1 is the
+        identity of f, so X only changes where T' holds an entry, and the
+        active set is only compared there. The active set and T' are dense
+        with byte map levels as their alternate formats, so FormatSwapping
+        keeps them sparse while the active set is small, and every statement
+        of an iteration then visits only the entries they hold, rather than
+        comparing all of X with its previous value. None when loop is not of
+        this form."""
+        if len(loop.bodies) != 2:
+            return None
+        statement, fold = loop.bodies
+        marked = self.marked.get(id(statement))
+        if marked is None or not marked.fixpoint_fold:
+            return None
+        (arg,) = marked.dependent_args
+        x = arg.access.tns
+        if (
+            arg.reused is not None
+            or not isinstance(fold, Einsum)
+            or fold.tns != x
+            or not _is_fold_of_into(fold, statement.tns, statement.op)
+            or not set(loop.tnss) <= {x}
+        ):
+            return None
+        x_fmt, t_fmt = self.formats[x], self.formats[statement.tns]
+        if (
+            x_fmt.ndim not in SWAPPED_NDIMS
+            or t_fmt.ndim != x_fmt.ndim
+            or x_fmt.fill_value.value != marked.val1
+            or t_fmt.fill_value.value != marked.val1
+        ):
+            return None
+
+        k = fold.idxs
+        val1 = Literal(marked.val1)
+        overwrite = Literal(ffuncs.overwrite)
+        active, prev = arg.active, arg.prev
+        result = Alias(gensym(f"{statement.tns.name}_new"))
+        changed = Alias(gensym("changed"))
+        self.formats[changed] = fiber_ftype((), np.False_)
+        statements: list[Node] = [
+            *self._create(active, x, marked.val1, active=True),
+            Einsum(overwrite, active, k, Access(x, k)),
+            *self._create(prev, x),
+            Einsum(overwrite, prev, k, Access(x, k)),
+            *self._create(result, statement.tns, marked.val1, active=True),
+            Einsum(overwrite, changed, (), Literal(True)),
+        ]
+        # Both carry their values from one iteration to the next, so a
+        # fixpoint loop around this one compares them.
+        self.recomputed.discard(active)
+        self.recomputed.discard(result)
+        update = replace(self._masked_input_update(statement, marked), tns=result)
+        reached = _call(ffuncs.ne, Access(result, k), val1)
+        moved = self._changed(Access(prev, k), Access(x, k))
+        is_active = _call(ffuncs.ne, Access(active, k), val1)
+        body = (
+            update,
+            Einsum(statement.op, x, k, Access(result, k)),
+            Einsum(
+                overwrite,
+                active,
+                k,
+                _call(
+                    ffuncs.where,
+                    _call(ffuncs.logical_and, reached, moved),
+                    Access(x, k),
+                    val1,
+                ),
+            ),
+            Einsum(
+                overwrite,
+                prev,
+                k,
+                _call(ffuncs.where, is_active, Access(x, k), Access(prev, k)),
+            ),
+            Einsum(Literal(ffuncs.logical_or), changed, (), is_active),
+        )
+        statements.append(While(Access(changed, ()), body))
+        return statements
 
     def _create(
         self,
