@@ -1,3 +1,10 @@
+# seed[e] is e + the seed, so splitmix64(seed[e] + k) is the state
+# LAGraph_Random_Seed(Seed, seed + k) gives edge e: the states start at k = 0,
+# a round in which two new members share a node reseeds them with k = the
+# number of failed rounds, and every other round advances them with
+# xorshift64, as LAGraph_MaximalMatching does. Scores divide the states as
+# unsigned integers (udiv). Unlike LAGraph, it does not give up after 50
+# failed rounds.
 maximal_matching_prgm = """
 function maximal_matching(E, seed)
     Eb = Tensor(size(E, 0), size(E, 1))
@@ -22,10 +29,11 @@ function maximal_matching(E, seed)
     node_degree[v] += Eb[v, e]
     degree[e] += Eb_t[e, v] * node_degree[v]
     candidates[e] = true
-    s[e] = seed[e]
+    s[e] = splitmix64(seed[e])
+    nfailures[] = 0
     ncandidates[] = size(E, 1)
     while ncandidates[] > 0
-        score[e] = where(candidates[e], s[e] / degree[e], -Inf)
+        score[e] = where(candidates[e], udiv(s[e], degree[e]), -Inf)
         max_node_neighbor[v] max= E0[v, e] + score[e]
         max_neighbor[e] max= E0_t[e, v] + max_node_neighbor[v]
         new_members[e] = candidates[e] and (score[e] >= max_neighbor[e])
@@ -37,8 +45,11 @@ function maximal_matching(E, seed)
             new_neighbors[e] or= Eb_t[e, v] and new_members_nodes[v]
             candidates[e] = candidates[e] and (not new_neighbors[e])
             ncandidates[] += candidates[e]
+            s[e] = xorshift64(s[e])
+        else
+            nfailures[] = nfailures[] + 1
+            s[e] = splitmix64(seed[e] + nfailures[])
         end
-        s[e] = (s[e] * 1103515245 + 12345) % 2147483648
     end
     return matching
 end
@@ -63,4 +74,5 @@ new_members_nodes: Tensor(SparseByteMap(Element(false))) | Tensor(Dense(Element(
 new_neighbors: Tensor(SparseByteMap(Element(false))) | Tensor(Dense(Element(false)))
 ncandidates: Scalar(0)
 nconflicts: Scalar(0)
+nfailures: Scalar(0)
 """

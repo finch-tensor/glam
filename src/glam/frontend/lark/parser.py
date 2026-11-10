@@ -12,7 +12,7 @@ import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
 from ...ir.formats import LEVEL_FTYPES, fiber_ftype
-from ...ir.operators import argmin, first, second, secondi
+from ...ir.operators import argmin, first, second, secondi, splitmix64, udiv, xorshift64
 from ...passes.core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_expr,
@@ -44,6 +44,12 @@ call_operators = {
     "first": first,
     "second": second,
     "secondi": secondi,
+    # Random states as LAGraph makes them: splitmix64 seeds them as
+    # LAGraph_Random_Seed, xorshift64 advances them as LAGraph_Random_Next,
+    # and udiv divides them as unsigned integers.
+    "splitmix64": splitmix64,
+    "xorshift64": xorshift64,
+    "udiv": udiv,
 }
 
 # Reductions an op= update may use. argmin= writes the reduced index at

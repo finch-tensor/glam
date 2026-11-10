@@ -807,3 +807,80 @@ def test_executor_runs_bellman_ford_on_a_batch_of_graphs(use_interpreter, optimi
     for _ in range(6):
         expected = (expected[:, :, None] + weights).min(axis=1)
     np.testing.assert_array_equal(_from_julia(result), expected)
+
+
+XORSHIFT64 = """
+    function f(x, n)
+        y = Tensor(size(x, 0))
+        y[i] = x[i]
+        t[] = 0
+        while t[] < n[]
+            y[i] = xorshift64(y[i])
+            t[] = t[] + 1
+        end
+        return y
+    end
+
+    x: Tensor(Dense(Element(0)))
+    n: Scalar(0)
+    y: Tensor(Dense(Element(0)))
+    t: Scalar(0)
+    """
+
+
+def _xorshift64(states, n):
+    """The states n steps on, as LAGraph_Random_Next advances them."""
+    u = states.view(np.uint64).copy()
+    for _ in range(n):
+        u ^= u << np.uint64(13)
+        u ^= u >> np.uint64(7)
+        u ^= u << np.uint64(17)
+    return u.view(np.int64)
+
+
+@pytest.mark.parametrize("n", (0, 1, 5))
+def test_executor_runs_xorshift64(n, use_interpreter):
+    # Negative states have their top bit set, which >> shifts out unsigned.
+    x = np.array([1, 42, -5, 2**62 + 12345, -(2**63), 0], dtype=np.int64)
+    executor = GlamExecutor(XORSHIFT64, use_interpreter=use_interpreter)
+
+    result = executor({"x": [finch.asarray(x)], "n": [scalar(n)]})
+    got = finch.to_numpy(result) if use_interpreter else _from_julia(result)
+    assert np.array_equal(np.asarray(got, dtype=np.int64), _xorshift64(x, n))
+
+
+SEED_AND_SCORE = """
+    function f(x, d)
+        s = Tensor(size(x, 0))
+        score = Tensor(size(x, 0))
+        s[i] = splitmix64(x[i] + 1)
+        score[i] = udiv(s[i], d[i])
+        return s, score
+    end
+
+    x: Tensor(Dense(Element(0)))
+    d: Tensor(Dense(Element(0.0)))
+    s: Tensor(Dense(Element(0)))
+    score: Tensor(Dense(Element(0.0)))
+    """
+
+
+def _splitmix64(states):
+    """splitmix64 of each state, as LAGraph_Random_Seed seeds its states."""
+    z = states.view(np.uint64) + np.uint64(0x9E3779B97F4A7C15)
+    z = (z ^ (z >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+    return z ^ (z >> np.uint64(31))
+
+
+def test_executor_seeds_and_scores_unsigned_states(use_interpreter):
+    x = np.arange(-3, 5, dtype=np.int64)
+    d = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
+    executor = GlamExecutor(SEED_AND_SCORE, use_interpreter=use_interpreter)
+
+    s, score = executor({"x": [finch.asarray(x)], "d": [finch.asarray(d)]})
+    read = finch.to_numpy if use_interpreter else _from_julia
+    expected = _splitmix64(x + 1)
+    assert np.array_equal(np.asarray(read(s), dtype=np.int64).view(np.uint64), expected)
+    # Half the states have their top bit set, so they would score negative as Int64.
+    assert np.array_equal(np.asarray(read(score)), expected.astype(np.float64) / d)

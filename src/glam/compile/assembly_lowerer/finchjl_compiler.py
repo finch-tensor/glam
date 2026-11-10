@@ -15,6 +15,10 @@ additional features are:
 
     Indices as Values: A loop index read as a value, such as the index
     argmin= writes, is shifted back to 0-based as (i - 1).
+
+    GLAM Operators: Operators GLAM adds, such as xorshift64, are Julia
+    functions of backend/kernels, loaded into Main before the kernels that
+    call them are compiled there.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from finch.tensor import (
     SparseListLevelFType,
 )
 
+from ...backend.runtime import load_julia_kernels
 from ...ir.notation_nodes import Let
 
 
@@ -146,6 +151,7 @@ class ExtendedFinchJLCompiler(FinchJLCompiler):
     """FinchJLCompiler that generates Julia with ExtendedFinchJLGenerator."""
 
     def __call__(self, prgm: ntn.Module):
+        load_julia_kernels()
         original = jl_compiler.FinchJLGenerator
         jl_compiler.FinchJLGenerator = ExtendedFinchJLGenerator
         try:
