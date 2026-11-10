@@ -1,15 +1,13 @@
-# unvisited starts full and only loses the frontier's entries, so each level
-# updates it in place instead of recomputing it from level over every node,
-# which on high diameter graphs (roadNet-CA has hundreds of levels) dominates.
-# It is held dense until few vertices are left unvisited, and then sparse.
 bfs_prgm = """
 function bfs(G, source)
     frontier = Tensor(size(G, 0))
-    frontier[source[]] = true
     level = Tensor(size(G, 0))
     unvisited = Tensor(size(G, 0))
+
+    frontier[source[]] = true
     unvisited[i] = true
     level_idx[] = 1
+    
     nonempty[] = true
     while nonempty[]
         level[i] = level[i] | (frontier[i] * level_idx[])

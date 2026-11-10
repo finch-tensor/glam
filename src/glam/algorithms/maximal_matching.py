@@ -1,24 +1,3 @@
-# Maximal matching, as LAGraph_MaximalMatching computes it with
-# LAGraph_Matching_unweighted (a random matching) from the incidence matrix E of an
-# undirected graph (E[v, e] is nonzero at the two nodes v of edge e, nodes by rows
-# and edges by columns; its values are not read). Every edge's degree is the sum
-# of the degrees of its nodes. Each round, every candidate edge scores its random
-# seed divided by its degree. An edge whose score is at least
-# that of every candidate edge sharing a node with it (max_neighbor, the max
-# over its nodes of the max over their edges, itself included) is a new
-# member. The maxes are max-plus products with E0 (and its transpose), 0.0 on
-# every entry of E and -Inf elsewhere, and scores are -Inf off the candidates.
-# If no node has two new members, the new members join the matching,
-# and they and the edges sharing a node with them stop being candidates.
-#
-# glam has no random number generator, so the caller passes the initial seeds
-# (seed, positive Int64 below 2^31, one per edge), and each round advances them
-# with the LCG seed = (seed * 1103515245 + 12345) % 2^31 rather than LAGraph's
-# xorshift. A round in which two new members share a node (tied scores) is
-# discarded and only advances the seeds, where LAGraph reseeds from seed + the
-# number of failures. LAGraph's heavy and light matchings, which scale the scores
-# by edge weight, are not taken. Returns matching, true on the edges of the
-# matching.
 maximal_matching_prgm = """
 function maximal_matching(E, seed)
     Eb = Tensor(size(E, 0), size(E, 1))

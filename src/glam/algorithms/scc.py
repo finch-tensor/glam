@@ -1,23 +1,3 @@
-# Strongly connected components, as LAGraph_scc computes them: min-label forward
-# and backward propagation with edge pruning. Each round, f is the least node
-# reaching each node and b the least root (f[u] == u) each node reaches. Nodes
-# with f == b form a component labelled f, and edges between nodes that cannot
-# share a component are removed, until no edges remain. Each component is
-# labelled by its least node.
-#
-# G holds 0.0 on every edge and Inf elsewhere (the caller passes the graph as
-# Float64 with fill Inf), so propagation is a min-plus product whose fixpoints
-# active-set rewrites into frontier loops that only push the labels which
-# changed, as LAGraph_scc's propagate does by hand. The edges are not reached
-# through where(G[i, j], 0.0, Inf) of a boolean G: that operand is hoisted
-# inside the fixpoint, where active-set takes it for a second loop-dependent
-# argument. The first round is peeled and reads G and its transpose directly,
-# so FW and BW are first built by its pruning, after the largest components
-# are found and their edges dropped, rather than copied from G up front; no
-# trim of trivial components is needed, as the first round finds them. The
-# peeled round has temporaries t0 and u0 of its own, since a temporary folded
-# by two loops is not taken by active-set's frontier rewrite. Labels are node
-# indices, exact in Float64.
 scc_prgm = """
 function scc(G)
     alive = Tensor(size(G, 0))
