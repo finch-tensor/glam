@@ -118,20 +118,25 @@ def einsum_variant_for_order(
 
 
 def countable_dense_tensors(
-    program: Function, formats: dict[Alias, TensorFType], alternates: set[Alias]
+    program: Function,
+    formats: dict[Alias, TensorFType],
+    alternates: set[Alias],
+    hoisted: set[Alias],
 ) -> frozenset[Alias]:
     """The tensors whose kernels can count their entries which are not fill
     for the costs: those of one format with only dense levels which an einsum
     of program writes. The arguments of program are excluded, as no kernel
     sets their counts, and so are the tensors of two formats, which
-    FormatSwapping registers."""
+    FormatSwapping registers, and the operands NormalizeSemiringEinsums
+    hoisted, whose sizes InlineSemiringBooleanOperands costs from the
+    tensors they read."""
     written = {
         statement.tns
         for statement in nested_statements(program.body.bodies)
         if isinstance(statement, Einsum)
     }
     countable = set()
-    for tns in written - set(program.args) - alternates:
+    for tns in written - set(program.args) - alternates - hoisted:
         fmt = formats.get(tns)
         if isinstance(fmt, FiberTensorFType) and fmt.ndim > 0:
             if all(name == "Dense" for name in level_names(fmt)):
@@ -153,7 +158,9 @@ class InsertPushPullTraversal(Pass[Function]):
             and statement.get_metadata(SEMIRING_OPERAND)
         }
         self.registry = context.dense_nnz
-        self.countable = countable_dense_tensors(program, self.formats, self.alternates)
+        self.countable = countable_dense_tensors(
+            program, self.formats, self.alternates, self.hoisted
+        )
         self.changed = False
         bodies = self._rewrite(program.body.bodies)
         if not self.changed:
