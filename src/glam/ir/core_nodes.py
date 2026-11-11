@@ -288,11 +288,11 @@ class Einsum(Tree):
 
     @property
     def is_tensor_value_init(self) -> bool:
-        """Whether this sets each entry of tns to the literal arg, so it reads
-        the extents of tns."""
+        """Whether this sets each entry of tns to arg, a literal or scalar
+        expression with no indices, so it reads the extents of tns."""
         return (
             self.op.val is ffuncs.overwrite
-            and isinstance(self.arg, Literal)
+            and not self.arg.get_idxs()
             and len(self.idxs) > 0
         )
 
@@ -339,10 +339,14 @@ class CustomConstructor(Tree):
 
 @dataclass(eq=True, frozen=True)
 class IndexAssign(Tree):
-    """Store the scalar val at the 0-based position idxs of tns."""
+    """Store val into tns at idxs. Each of idxs is a loop index or a 0-based
+    position, a scalar expression. With loop indices, val is stored into the
+    slice of tns at the positions, looping over the indices val reads, and
+    val may read slices of other tensors at positions. Without them, the
+    scalar val is stored at a single entry."""
 
     tns: Alias
-    idxs: tuple[Expression, ...]
+    idxs: tuple[Index | Expression, ...]
     val: Expression
 
     @classmethod

@@ -1,5 +1,6 @@
 from dataclasses import replace
 from numbers import Real
+from pathlib import Path
 from typing import Any
 
 from finch import finch_notation as ntn
@@ -8,6 +9,7 @@ from finch.algebra import Tensor
 from .backend.interpreter import GlamInterpreter
 from .backend.julia_module import GlamJuliaModule
 from .compile.assembly_lowerer import AssemblyLowerer
+from .compile.julia_lowerer import JuliaLowerer
 from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
@@ -21,7 +23,6 @@ from .passes.core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
 from .passes.core_analyze.format_swapping_analysis import (
     FormatSwappingAnalysisPass,
 )
-from .passes.core_analyze.monotone_swap_analysis import MonotoneSwapAnalysisPass
 from .passes.core_analyze.identify_full_overwrites import IdentifyFullOverwritesPass
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
@@ -37,6 +38,9 @@ from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
 from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.lower_transposes import LowerTransposes
+from .passes.core_normalize.normalize_semiring_einsums import (
+    NormalizeSemiringEinsums,
+)
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -51,6 +55,7 @@ from .passes.core_optimize.active_set import (
     STRICT,
     ActiveSetPass,
 )
+from .passes.core_optimize.branch_sinking import BranchSinking
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.delta_stepping import (
     DELTA_STEPPING_DELTA,
@@ -66,14 +71,22 @@ from .passes.core_optimize.format_swapping import (
     FORMAT_SWAP_DENSITY,
     FormatSwapping,
 )
+from .passes.core_optimize.inline_semiring_boolean_operands import (
+    InlineSemiringBooleanOperands,
+)
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
+from .passes.core_optimize.specialize_count_einsums import SpecializeCountEinsums
+from .passes.core_optimize.use_dense_nnz_counts import UseDenseNnzCounts
+from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import is_permutation, nested_statements, transpose_perm
+from .passes.assembly_optimize.insert_releases import InsertReleases
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
     Pass,
+    PassContext,
     run_pipeline,
 )
 
@@ -86,19 +99,36 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     ScalarExprHoisting(),
-    FormatSwappingAnalysisPass(),
-    MonotoneSwapAnalysisPass(),
-    FormatSwapping(),
+    LoopAnalysisPass(),
+    LoopDependenceAnalysisPass(),
+    NormalizeSemiringEinsums(),
 )
 
 
-# The passes after the optimizations, which every pipeline runs. Transposes
-# and fixpoint loops are lowered last, as the passes after only annotate or
-# analyze, but for the cleanup of the copies the lowering duplicates.
+# The passes after the optimizations, which every pipeline runs. Format
+# swapping estimates each write from its loop order, so the loops are ordered
+# first, and runs before the cleanup, which drops the creations of the
+# tensors it reads the extents of. The operands of booleans are inlined once
+# format swapping has costed them. Transposes and fixpoint loops are lowered
+# last, as the passes after only annotate or analyze, but for the cleanup of
+# the copies the lowering duplicates, and the loops of the statements the
+# passes since add are ordered. Reductions which only ask whether a tensor
+# holds an entry read the positions it stores once its writes are final, so
+# before sinking, and the counts of the dense tensors whose kernels count
+# their entries read those counts once every count is final. Statements sink
+# into branches once the branches are final, so the copies sinking makes are
+# ordered too.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
+    LoopOrderingPass(),
+    FormatSwappingAnalysisPass(),
+    FormatSwapping(),
+    # The buffers format swapping creates before each loop it swaps in move
+    # out of the loops around it.
+    LoopInvariantCodeMotion(),
+    InlineSemiringBooleanOperands(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LowerTransposes(),
@@ -107,6 +137,9 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DuplicateCopiesAnalysisPass(),
     DuplicateCopyElimination(),
     DeadCodeEliminationPass(),
+    SpecializeCountEinsums(),
+    UseDenseNnzCounts(),
+    BranchSinking(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
     IdentifyFullOverwritesPass(),
@@ -245,15 +278,6 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             ReusableCopiesAnalysisPass(),
             IdentifyMonotonicSemiringEinsumExpr(),
             ActiveSetPass(),
-            # The active sets are swapped between their dense and sparse
-            # formats here, rather than in finalization, so that push-pull
-            # costs the traversals of the formats they are held in. Their
-            # creations are moved out of the loops first, as a tensor
-            # created in a loop is not swapped in it.
-            LoopInvariantCodeMotion(),
-            FormatSwappingAnalysisPass(),
-            MonotoneSwapAnalysisPass(),
-            FormatSwapping(),
             # The masks of the entries a boolean argument stores are the
             # argument itself; reading it lets push-pull pull their marks
             # through its transpose.
@@ -261,6 +285,12 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
         ]
     if PUSH_PULL in optimizations:
         passes += [
+            LoopAnalysisPass(),
+            LoopDependenceAnalysisPass(),
+            # Each candidate reads its operands as tensors, so their costs are
+            # those of tensors, including those of the einsums ActiveSetPass
+            # adds.
+            NormalizeSemiringEinsums(),
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             PushPullAnalysisPass(),
@@ -273,17 +303,17 @@ CORE_STATIC_PIPELINE = core_pipeline(frozenset())
 CORE_STATIC_WITH_OPT_PIPELINE = core_pipeline(frozenset(OPTIMIZATIONS))
 
 # Run on the Finch Notation function of each kernel block independently.
-NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = ()
+NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (Scalarization(),)
 
 
-def _check_transpose(alias: glm.Alias, arg: Tensor, pair: Any) -> None:
+def _check_transpose(name: str, arg: Tensor, pair: Any) -> None:
     """Raise a TypeError unless pair is (tensor, perm), the tensor being arg
     with its axes permuted by perm."""
     if not (
         isinstance(pair, tuple) and len(pair) == 2 and isinstance(pair[0], Tensor)
     ):
         raise TypeError(
-            f"{alias.name} takes its tensor followed by (tensor, perm) pairs,"
+            f"{name} takes its tensor followed by (tensor, perm) pairs,"
             f" got {pair!r}"
         )
     tensor, perm = pair
@@ -291,19 +321,37 @@ def _check_transpose(alias: glm.Alias, arg: Tensor, pair: Any) -> None:
     if not is_permutation(perm, len(arg.shape)):
         raise TypeError(
             f"{perm} is not a permutation of the {len(arg.shape)} axes of"
-            f" {alias.name} other than the identity"
+            f" {name} other than the identity"
         )
     shape = tuple(arg.shape[axis] for axis in perm)
     if tuple(tensor.shape) != shape:
         raise TypeError(
-            f"The transpose {perm} of {alias.name} must have shape {shape},"
+            f"The transpose {perm} of {name} must have shape {shape},"
             f" got {tuple(tensor.shape)}"
         )
     if tensor.ftype != arg.ftype:
         raise TypeError(
-            f"The transpose {perm} of {alias.name} must have format {arg.ftype},"
+            f"The transpose {perm} of {name} must have format {arg.ftype},"
             f" got {tensor.ftype}"
         )
+
+
+def check_provided(name: str, tensors: Any) -> None:
+    """Raise a TypeError unless tensors is a list of the tensor of the
+    argument name followed by (tensor, perm) pairs, each the tensor with its
+    axes permuted by perm, no perm given twice."""
+    if not isinstance(tensors, list) or not tensors:
+        raise TypeError(f"{name} must be a non-empty list of tensors")
+    arg, *provided = tensors
+    if not isinstance(arg, Tensor):
+        raise TypeError(f"{name} must be given a Finch tensor")
+    perms = set()
+    for pair in provided:
+        _check_transpose(name, arg, pair)
+        perm = tuple(pair[1])
+        if perm in perms:
+            raise TypeError(f"{name} is given the transpose {perm} twice")
+        perms.add(perm)
 
 
 def transpose_table(
@@ -388,7 +436,7 @@ class GlamExecutor:
         self.julia_module = (
             None
             if use_interpreter
-            else GlamJuliaModule(self.compiled, self.context.formats)
+            else GlamJuliaModule.from_function(self.compiled, self.context.formats)
         )
 
     def _split_args(
@@ -434,35 +482,26 @@ class GlamExecutor:
         """Raise a TypeError unless tensors is the tensor of the argument
         alias of format fmt, followed by (tensor, perm) pairs, each the tensor
         with its axes permuted by perm."""
-        if not isinstance(tensors, list) or not tensors:
-            raise TypeError(f"{alias.name} must be a non-empty list of tensors")
-        arg, *provided = tensors
-        if not isinstance(arg, Tensor):
-            raise TypeError(f"{alias.name} must be given a Finch tensor")
+        check_provided(alias.name, tensors)
+        arg = tensors[0]
         if len(arg.shape) != fmt.ndim:
             raise TypeError(
                 f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
             )
         if fmt.ndim == 0 and arg.ftype != fmt:
             raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
-        perms = set()
-        for pair in provided:
-            _check_transpose(alias, arg, pair)
-            perm = tuple(pair[1])
-            if perm in perms:
-                raise TypeError(f"{alias.name} is given the transpose {perm} twice")
-            perms.add(perm)
 
     def _compile(self) -> asm.Function:
         program = self.core_program
         ftypes = self.context.formats
         live_out = self.context.get_result(LivenessAnalysisPass)
-        kernels = NotationLowerer()(program, live_out, ftypes)
+        registry = self.context.dense_nnz
+        kernels = NotationLowerer(registry)(program, live_out, ftypes)
         kernels = {
             block_id: self._run_notation_pipeline(kernel)
             for block_id, kernel in kernels.items()
         }
-        return AssemblyLowerer()(program, kernels, ftypes, live_out)
+        return AssemblyLowerer(registry)(program, kernels, ftypes, live_out)
 
     def _run_notation_pipeline(self, kernel: NotationKernel) -> NotationKernel:
         # Each kernel gets its own context, so no pass sees the results of
@@ -470,6 +509,17 @@ class GlamExecutor:
         context = NotationPassContext()
         function = run_pipeline(NOTATION_PIPELINE, kernel.function, context)
         return replace(kernel, function=function)
+
+    def dump_kernels(self, path: str | Path) -> Path:
+        """Write the Julia module of the program, its kernels and the driver
+        which runs them, to path, which GlamJuliaExecutor can run without
+        compiling the program again. Returns path."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        released = InsertReleases().run(self.compiled, PassContext())
+        module_name = f"Glam_{self.compiled.name.val}"
+        path.write_text(JuliaLowerer()(released, module_name))
+        return path
 
     def __call__(self, args: dict[str, list]):
         """Run the program on args, which maps each argument to a list of its
@@ -480,3 +530,35 @@ class GlamExecutor:
         if self.julia_module is not None:
             return self.julia_module(*values, transposes=transposes)
         return self.interpreter(self.compiled, *values, transposes=transposes)
+
+
+class GlamJuliaExecutor:
+    """Runs a Julia module glam.utils.dump_kernels wrote, so its program is
+    not compiled again, as when benchmarking it or an edited copy of it.
+
+    It takes its arguments as GlamExecutor does. Their formats are not
+    checked, as no program is compiled to check them against, and neither
+    are the transposes push_pull_transposes declares provided: each call
+    must give those the module was dumped with.
+    """
+
+    def __init__(self, julia_file: str | Path):
+        self.julia_module = GlamJuliaModule.from_file(julia_file)
+
+    def __call__(self, args: dict[str, list]):
+        """Run the module on args, which maps each argument to a list of its
+        tensor followed by any (tensor, perm) pairs, as GlamExecutor takes."""
+        expected = self.julia_module.arg_names
+        if not isinstance(args, dict) or sorted(args) != sorted(expected):
+            raise TypeError(
+                f"The module expects a dict of the arguments {list(expected)},"
+                f" got {args!r}"
+            )
+        values = []
+        transposes = []
+        for name in expected:
+            check_provided(name, args[name])
+            arg, *provided = args[name]
+            values.append(arg)
+            transposes.extend(transpose_table(arg, provided))
+        return self.julia_module(*values, transposes=transposes)

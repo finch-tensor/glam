@@ -11,8 +11,8 @@ from typing import Any
 import numpy as np
 from lark import Lark, Tree, Token
 from ...ir import core_nodes as glm
-from ...ir.formats import LEVEL_FTYPES, fiber_ftype
-from ...ir.operators import argmin, first, second, secondi
+from ...ir.formats import LEVEL_FTYPES, fiber_ftype, level_names
+from ...ir.operators import argmin, first, second, secondi, splitmix64, udiv, xorshift64
 from ...passes.core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_expr,
@@ -21,6 +21,7 @@ from ...passes.core_analyze.liveness_analysis import (
 from ...passes.utils import is_permutation, make_transpose, nested_statements
 from finch.algebra import ffuncs
 from finch.compile import size
+from finch.symbolic import gensym
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 from finch.tensor import FiberTensorFType
 
@@ -44,6 +45,12 @@ call_operators = {
     "first": first,
     "second": second,
     "secondi": secondi,
+    # Random states as LAGraph makes them: splitmix64 seeds them as
+    # LAGraph_Random_Seed, xorshift64 advances them as LAGraph_Random_Next,
+    # and udiv divides them as unsigned integers.
+    "splitmix64": splitmix64,
+    "xorshift64": xorshift64,
+    "udiv": udiv,
 }
 
 # Reductions an op= update may use. argmin= writes the reduced index at
@@ -59,7 +66,9 @@ attribute_getters = {
 # Custom constructors bind a whole tensor built from the tensor or scalar
 # expression passed to them, which a custom kernel computes outside of Finch
 # kernels. VerifyCustomConstructors checks the argument each one takes.
-custom_constructors = frozenset({"transpose", "stored", "diagonal", "outdegree"})
+custom_constructors = frozenset(
+    {"transpose", "stored", "diagonal", "outdegree", "arange"}
+)
 
 lark_parser = Lark(
     """
@@ -78,7 +87,7 @@ lark_parser = Lark(
     func_args: (TNS ",")* TNS?
     program: statement*
     block: statement*
-    statement: while | fixpoint | if_else | break | return | create | custom_constructor | index_assign | einsum
+    statement: while | fixpoint | if_else | break | return | create | custom_constructor | einsum
     while: WHILE expr block END
     fixpoint: FIXPOINT "(" (TNS ("," TNS)*)? ")" block END
     if_else: IF expr block (ELSE block)? END
@@ -86,7 +95,6 @@ lark_parser = Lark(
     return: RETURN TNS ("," TNS)*
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
     custom_constructor: TNS "=" FUNC_NAME "(" call_arg ("," call_arg)* ")"
-    index_assign: TNS "[" expr ("," expr)* "]" "=" expr
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
@@ -144,7 +152,10 @@ lark_parser = Lark(
     OP: "+" | "-" | "*" | "or" | "and" | "|" | "&" | "^" | "<<" | ">>"
           | "//" | "/" | "%" | "**" | ">" | "<" | ">=" | "<=" | "==" | "!="
 
-    access: TNS "[" (IDX ",")* IDX? "]"
+    // An access is indexed by loop indices and by scalar expressions, the
+    // positions of a slice.
+    access: TNS "[" (access_idx ("," access_idx)*)? "]"
+    ?access_idx: IDX | expr
     literal: bool_literal | complex_literal | float_literal | int_literal | infinity_literal
     bool_literal: BOOL
     int_literal: SIGNED_INT
@@ -191,6 +202,12 @@ def _is_pipe(child: Tree | Token) -> bool:
     return isinstance(child, Token) and child.type == "PIPE"
 
 
+def _is_slice(idxs: list[Token | Tree]) -> bool:
+    """Whether an access indexed by idxs has a position, a scalar expression
+    rather than a loop index."""
+    return any(not isinstance(idx, Token) for idx in idxs)
+
+
 def loop_carried(bodies: tuple[glm.Node, ...], defined_before: set[str]) -> list[str]:
     """The names of the tensors defined before a loop over bodies which the
     loop both reads and writes, sorted."""
@@ -215,11 +232,178 @@ class GlamParser:
         # The arguments and the variables created so far.
         self.defined: set[str] = set()
         self.loop_depth = 0
+        # The statements copying the slices read by the statement being
+        # parsed, which run before it.
+        self.slice_copies: list[glm.Node] = []
+        # Whether slices may be read, as only in the value a statement writes.
+        self.slice_reads = False
+        # The slices copied so far in the block being parsed, which a later
+        # read of the same slice reuses: (tensor, positions) -> (temp, the
+        # variables the copy reads).
+        self.slice_cache: dict[tuple, tuple[str, frozenset[str]]] = {}
 
     def _parse_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
-        return tuple(
-            self._parse_glam_body(statement.children[0]) for statement in statements
+        """The statements of a block. A slice copied for one statement is
+        reused by the later statements of the block reading it, until a
+        statement writes the tensor or a variable its positions read. Each
+        block starts with no copies, and a statement holding a block, such
+        as a loop, drops them all."""
+        outer = self.slice_cache
+        self.slice_cache = {}
+        try:
+            nodes: list[glm.Node] = []
+            for statement in statements:
+                node = self._parse_glam_body(statement.children[0])
+                nodes.extend(self.slice_copies)
+                self.slice_copies = []
+                nodes.append(node)
+                self._drop_stale_slices(node)
+            return tuple(nodes)
+        finally:
+            self.slice_cache = outer
+
+    def _drop_stale_slices(self, node: glm.Node) -> None:
+        """Forget the slice copies node may have made stale: those of the
+        tensor it writes or reading a variable it writes, or all of them when
+        it is not a single write."""
+        match node:
+            case glm.Einsum() | glm.Allocation() | glm.CustomConstructor() | glm.IndexAssign():
+                written = node.tns.name
+                self.slice_cache = {
+                    key: entry
+                    for key, entry in self.slice_cache.items()
+                    if written not in entry[1]
+                }
+            case _:
+                self.slice_cache = {}
+
+    def _parse_value(self, tree: Tree) -> glm.Expression:
+        """The value a statement writes, which may read slices."""
+        self.slice_reads = True
+        try:
+            return self._parse_einsum_expr(tree)
+        finally:
+            self.slice_reads = False
+
+    def _parse_slice_idxs(
+        self,
+        tns: Token,
+        idxs: list[Token | Tree],
+        where: str,
+        position_levels: tuple[str, ...],
+    ) -> tuple[glm.Index | glm.Expression, ...]:
+        """The loop indices and positions of a slice of tns. Positions may
+        only index position_levels, and each loop index appears once."""
+        self._check_arity(tns, idxs, where)
+        parsed = tuple(
+            glm.Index(idx.value) if isinstance(idx, Token) else self._parse_scalar_expr(idx)
+            for idx in idxs
         )
+        loop = [idx for idx in parsed if isinstance(idx, glm.Index)]
+        if not loop:
+            raise SemanticError(
+                f"A slice of {tns.value} needs at least one loop index"
+            )
+        if len(set(loop)) != len(loop):
+            raise SemanticError(f"A slice of {tns.value} repeats a loop index")
+        for fmt in self.alternate_formats.get(tns.value, (self.formats[tns.value],)):
+            for name, idx in zip(level_names(fmt), parsed, strict=True):
+                if not isinstance(idx, glm.Index) and name not in position_levels:
+                    raise SemanticError(
+                        f"{tns.value} has a position on a {name} level, but"
+                        f" positions may only index {' or '.join(position_levels)}"
+                        " levels"
+                    )
+        return parsed
+
+    def _parse_slice_read(self, tns: Token, idxs: list[Token | Tree]) -> glm.Access:
+        """A read of a slice of tns, which is copied into a temp before the
+        statement reading it, so the passes only see loop indices. Positions
+        may index Dense or SparseHash levels, which Finch reads at random. A
+        slice already copied in the block, and unchanged since, is reused."""
+        if not self.slice_reads:
+            raise SemanticError(
+                f"A slice of {tns.value} may only be read in the value a"
+                " statement writes"
+            )
+        parsed = self._parse_slice_idxs(
+            tns, idxs, "expression", ("Dense", "SparseHash")
+        )
+        loop = tuple(idx for idx in parsed if isinstance(idx, glm.Index))
+        # The temp holds the slice's loop axes in order, whatever their names.
+        key = (
+            tns.value,
+            tuple(None if isinstance(idx, glm.Index) else idx for idx in parsed),
+        )
+        if key in self.slice_cache:
+            return glm.Access(glm.Alias(self.slice_cache[key][0]), loop)
+        fmt = self.formats[tns.value]
+        levels = tuple(
+            name
+            for name, idx in zip(level_names(fmt), parsed, strict=True)
+            if isinstance(idx, glm.Index)
+        )
+        temp = gensym(f"{tns.value}_slice")
+        self.formats[temp] = fiber_ftype(levels, fmt.fill_value.value)
+        self.defined.add(temp)
+        shape = tuple(
+            glm.Call(glm.Literal(size), (glm.Alias(tns.value), glm.Literal(axis)))
+            for axis, idx in enumerate(parsed)
+            if isinstance(idx, glm.Index)
+        )
+        self.slice_copies.append(glm.Allocation(glm.Alias(temp), shape))
+        copy = glm.IndexAssign(
+            glm.Alias(temp), loop, glm.Access(glm.Alias(tns.value), parsed)
+        )
+        self.slice_copies.append(copy)
+        reads = frozenset(
+            alias.name
+            for idx in parsed
+            if not isinstance(idx, glm.Index)
+            for alias in get_variables_in_expr(idx)
+        )
+        self.slice_cache[key] = (temp, reads | {tns.value})
+        return glm.Access(glm.Alias(temp), loop)
+
+    def _parse_slice_store(
+        self, tns: Token, idxs: list[Token | Tree], expr_node: Tree
+    ) -> glm.IndexAssign:
+        """tns[idxs] = expr_node, which stores into the slice of tns at the
+        positions of idxs, or at a single entry when idxs are all positions.
+        Positions may index Dense, SparseByteMap or SparseHash levels, and
+        the levels under them may be any level."""
+        if tns.value not in self.defined:
+            raise SemanticError(f"Undefined variable {tns.value} in index assignment")
+        if not any(isinstance(idx, Token) for idx in idxs):
+            self._check_arity(tns, idxs, "index assignment")
+            return glm.IndexAssign(
+                glm.Alias(tns.value),
+                tuple(self._parse_scalar_expr(idx) for idx in idxs),
+                self._parse_scalar_expr(expr_node),
+            )
+        parsed = self._parse_slice_idxs(
+            tns, idxs, "index assignment", ("Dense", "SparseByteMap", "SparseHash")
+        )
+        val = self._parse_value(expr_node)
+        loop = {idx for idx in parsed if isinstance(idx, glm.Index)}
+        missing = loop - val.get_idxs()
+        if missing:
+            names = ", ".join(sorted(idx.name for idx in missing))
+            raise SemanticError(
+                f"Indices {names} of {tns.value} do not appear on the right-hand side"
+            )
+        extra = val.get_idxs() - loop
+        if extra:
+            names = ", ".join(sorted(idx.name for idx in extra))
+            raise SemanticError(
+                f"Indices {names} are reduced in a slice store to {tns.value},"
+                " which may not reduce"
+            )
+        if glm.Alias(tns.value) in get_variables_in_expr(val):
+            raise SemanticError(
+                f"A slice store to {tns.value} may not read {tns.value}"
+            )
+        return glm.IndexAssign(glm.Alias(tns.value), parsed, val)
 
     def _parse_loop_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
         self.loop_depth += 1
@@ -249,8 +433,8 @@ class GlamParser:
                 f"argmin= to {tensor.value} must reduce over exactly one index"
             )
         missing = set(einsum.idxs) - arg.get_idxs()
-        # Assigning a literal to a created tensor is a tensor value init, which
-        # sets each of its entries to the literal.
+        # Assigning a literal or scalar expression to a created tensor is a
+        # tensor value init, which sets each of its entries to its value.
         tensor_value_init = einsum.is_tensor_value_init and tensor.value in self.defined
         if missing and not tensor_value_init:
             names = ", ".join(sorted(idx.name for idx in missing))
@@ -293,7 +477,7 @@ class GlamParser:
             raise SemanticError(
                 f"{tns.value} has 0 dimensions but is indexed with {len(idxs)}"
             )
-        einsum = self._make_einsum(op, tns, idxs, self._parse_einsum_expr(expr_node))
+        einsum = self._make_einsum(op, tns, idxs, self._parse_value(expr_node))
         if einsum.is_inplace and tns.value not in self.defined:
             raise SemanticError(f"Undefined variable {tns.value} in {where}")
         self.defined.add(tns.value)
@@ -508,6 +692,8 @@ class GlamParser:
                     return glm.Literal(-arg.val)
                 op = self._make_operator(unary_ops, op)
                 return glm.Call(op, (arg,))
+            case Tree("access", [tns, *idxs]) if _is_slice(idxs):
+                return self._parse_slice_read(tns, idxs)
             case Tree("access", [tns, *idxs]):
                 self._check_arity(tns, idxs, "expression")
 
@@ -705,19 +891,24 @@ class GlamParser:
                     glm.Alias(tns.value), glm.Literal(function.value), (parsed,)
                 )
 
-            case Tree("index_assign", [tns, *idxs, val]):
-                self._check_arity(tns, idxs, "index assignment")
-                return glm.IndexAssign(
-                    glm.Alias(tns.value),
-                    tuple(self._parse_scalar_expr(idx) for idx in idxs),
-                    self._parse_scalar_expr(val),
-                )
+            case Tree(
+                "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
+            ) if _is_slice(idxs):
+                return self._parse_slice_store(tns, idxs, expr_node)
 
             case Tree(
                 "einsum", [Tree("assign", [Tree("access", [tns, *idxs]), expr_node])]
             ):
                 overwrite = glm.Literal(ffuncs.overwrite)
                 return self._write(overwrite, tns, idxs, expr_node, "assignment")
+
+            case Tree(
+                "einsum",
+                [Tree("increment", [Tree("access", [tns, *idxs]), _, _])],
+            ) if _is_slice(idxs):
+                raise SemanticError(
+                    f"A slice of {tns.value} may only be stored into with ="
+                )
 
             case Tree(
                 "einsum",
@@ -742,6 +933,9 @@ class GlamParser:
         self.arguments = set()
         self.defined = set()
         self.loop_depth = 0
+        self.slice_copies = []
+        self.slice_reads = False
+        self.slice_cache = {}
         tree = lark_parser.parse(program)
         function = self._parse_glam_body(tree)
         formats = {glm.Alias(name): fmt for name, fmt in self.formats.items()}

@@ -8,8 +8,11 @@ its kernel takes and returns.
     c = stored(X)            X is any tensor, and c is Scalar(0.0) of Float64
     c = stored(X, 1)         as stored, and the level is one of the levels
                              of X
+    c = nnz(X, 1)            as stored, and X is in the DenseNnzRegistry
     I = diagonal(n)          n is a scalar, and I is
                              Dense(SparseList(Element(false))) of Bool
+    r = arange(n)            n is a scalar, and r is Dense(Element(0)) of
+                             Int64, holding 0, 1, ..., n - 1
     d = outdegree(G)         G is a matrix, Dense over its rows, whose rows
                              are Dense, SparseList or SparseByteMap, and d is
                              Dense(Element(0.0)) of Float64
@@ -38,6 +41,9 @@ HAS_TRANSPOSE_FORMAT = fiber_ftype((), np.False_)
 # The format of the diagonal glam_diagonal returns.
 DIAGONAL_FORMAT = fiber_ftype(("Dense", "SparseList"), np.False_)
 
+# The format of the range glam_arange returns.
+ARANGE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
+
 # The format of the row lengths glam_outdegree returns.
 OUTDEGREE_FORMAT = fiber_ftype(("Dense",), np.float64(0.0))
 
@@ -54,7 +60,7 @@ def verify_custom_constructor(
     if name in ("transpose", "has_transpose"):
         _verify_transpose(call, formats)
         return
-    if name == "stored":
+    if name in ("stored", "nnz"):
         _verify_stored(call, formats)
         return
     if name == "outdegree":
@@ -64,12 +70,14 @@ def verify_custom_constructor(
     out = formats[call.tns]
     if formats[source].ndim != 0:
         raise ValueError(
-            f"diagonal takes a scalar, but {source.name} is {formats[source]}"
+            f"{name} takes a scalar, but {source.name} is {formats[source]}"
         )
-    if out != DIAGONAL_FORMAT:
+    expected, held = (
+        (ARANGE_FORMAT, "a range") if name == "arange" else (DIAGONAL_FORMAT, "a diagonal")
+    )
+    if out != expected:
         raise ValueError(
-            f"{call.tns.name} must be {DIAGONAL_FORMAT} to hold a diagonal,"
-            f" but is {out}"
+            f"{call.tns.name} must be {expected} to hold {held}, but is {out}"
         )
 
 
@@ -105,7 +113,7 @@ def _verify_stored(
     ndim = formats[source].ndim
     if any(not 0 <= level.val < ndim for level in levels):
         raise ValueError(
-            f"stored takes a level of {source.name}, {formats[source]}, but got"
+            f"{call.name.val} takes a level of {source.name}, {formats[source]}, but got"
             f" {levels[0].val}"
         )
 
@@ -142,4 +150,15 @@ class VerifyCustomConstructors(Pass[Function]):
             for statement in block.statements:
                 if isinstance(statement, CustomConstructor):
                     verify_custom_constructor(statement, context.formats)
+                    _verify_registered(statement, context)
         return program
+
+
+def _verify_registered(call: CustomConstructor, context: GlamPassContext) -> None:
+    """Raise a ValueError if call reads the nnz of a tensor no kernel
+    counts."""
+    if call.name.val == "nnz" and call.args[0] not in context.dense_nnz:
+        raise ValueError(
+            f"nnz reads the count of {call.args[0].name}, which is not in the"
+            " DenseNnzRegistry"
+        )

@@ -37,6 +37,11 @@ An allocation of T in a loop is moved right before the loop when
     3. no later iteration reads the created value: either nothing reads it,
        or the allocation is the only statement of the loop which writes T.
 
+The buffer FormatSwapping creates for the other format of a tensor, which
+the context records in swap_buffers, needs only 1: it is read only once a
+write in its loop moves the tensor into it, so the value of the creation is
+never read, and storage from an earlier iteration serves as well.
+
 An elementwise map T[idxs] = e(S[...]...), such as a transpose
 T[idxs] = S[permuted idxs] or a mask T[idxs] = S[idxs] != fill, or a custom
 constructor T = f(S...) in a loop is moved right before the loop when
@@ -229,6 +234,7 @@ class LoopInvariantCodeMotion(Pass[Function]):
         liveness = LivenessAnalysis(cfg)
         liveness.analyze()
         hoisted: dict[str, list[Node]] = {}
+        swap_buffers = context.swap_buffers
         # An extent may size several allocations, but moves once.
         moved_ids: set[int] = set()
         for block in cfg.reverse_postorder():
@@ -241,9 +247,12 @@ class LoopInvariantCodeMotion(Pass[Function]):
                 live_in = liveness.output_states.get(loop.header.id, {})
                 definitions = _definitions(loop)
                 match statement:
-                    case Allocation(tns, args) if tns not in live_in:
+                    case Allocation(tns, args) if (
+                        tns not in live_in or tns in swap_buffers
+                    ):
                         if (
-                            tns in liveness.input_states[block.id]
+                            tns not in swap_buffers
+                            and tns in liveness.input_states[block.id]
                             and definitions.count(tns) > 1
                         ):
                             continue

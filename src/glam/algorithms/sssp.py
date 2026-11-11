@@ -1,5 +1,3 @@
-# This is a basic bellman ford program without negative cycle check
-# and parent calculation
 sssp_prgm = """
 function sssp(G, source)
     D = Tensor(size(G, 0))

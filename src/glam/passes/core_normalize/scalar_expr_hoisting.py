@@ -10,12 +10,14 @@ from ...ir.core_nodes import (
     Alias,
     Body,
     Break,
+    Call,
     CustomConstructor,
     Einsum,
     Expression,
     FixpointLoop,
     Function,
     IfElse,
+    Index,
     IndexAssign,
     Allocation,
     Literal,
@@ -32,9 +34,10 @@ class ScalarExprHoisting(Pass[Function]):
     There exist two kinds of such expressions
 
        1. Conditions for control flow nodes, which the interpreter reads
-       2. Arguments of Allocation and IndexAssign which are not literals
-          or scalars, as the interpreter reads the former and Finch.jl
-          kernels only index with literals or scalars
+       2. Arguments of Allocation and the positions of IndexAssign, and of
+          the slices it reads, which are not literals or scalars, as the
+          interpreter reads the former and Finch.jl kernels only index with
+          literals or scalars
        3. Arguments of CustomConstructor which are not tensors, as custom
           kernels are called on tensors, so even a literal becomes a scalar.
           The axes of a transpose stay literals, as they are fixed when
@@ -63,6 +66,30 @@ class ScalarExprHoisting(Pass[Function]):
         statements.append(self._define(alias, argument))
         return Access(alias, ())
 
+    def _hoist_position(
+        self, idx: Index | Expression, statements: list[Node]
+    ) -> Index | Expression:
+        """idx, a loop index or a position, which is hoisted."""
+        if isinstance(idx, Index):
+            return idx
+        return self._hoist(idx, statements)
+
+    def _hoist_positions(
+        self, expression: Expression, statements: list[Node]
+    ) -> Expression:
+        """expression with the positions of the slices it reads hoisted."""
+        match expression:
+            case Access(tns, idxs):
+                return Access(
+                    tns, tuple(self._hoist_position(idx, statements) for idx in idxs)
+                )
+            case Call(op, args):
+                return Call(
+                    op, tuple(self._hoist_positions(arg, statements) for arg in args)
+                )
+            case _:
+                return expression
+
     def _hoist_custom_kernel_arg(
         self, argument: Alias | Expression, statements: list[Node]
     ) -> Alias:
@@ -84,8 +111,11 @@ class ScalarExprHoisting(Pass[Function]):
                 args = tuple(self._hoist(arg, statements) for arg in args)
                 statements.append(Allocation(tns, args))
             case IndexAssign(tns, idxs, val):
-                idxs = tuple(self._hoist(idx, statements) for idx in idxs)
-                val = self._hoist(val, statements)
+                idxs = tuple(self._hoist_position(idx, statements) for idx in idxs)
+                if val.get_idxs():
+                    val = self._hoist_positions(val, statements)
+                else:
+                    val = self._hoist(val, statements)
                 statements.append(IndexAssign(tns, idxs, val))
             case CustomConstructor(tns, Literal(name), (source, *axes)) if name in (
                 "transpose",

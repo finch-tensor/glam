@@ -1,6 +1,3 @@
-# Bellman-Ford from several sources at once, without negative cycle check
-# and parent calculation. Row k of S marks the k-th source, and row k of D
-# holds the distances from it.
 multi_source_sssp_prgm = """
 function multi_source_sssp(G, S)
     D = Tensor(size(S, 0), size(G, 0))

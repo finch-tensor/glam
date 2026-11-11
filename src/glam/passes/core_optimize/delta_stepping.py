@@ -11,8 +11,8 @@ where ⊕ is intensive and T_B extensive, so an entry of A only moves down by
 contributions of entries below it (or the reverse). The rewrite processes
 the entries of A in buckets of width delta, walking from the start of A in
 the direction of ⊕. A dense F, holding identity elsewhere, holds the
-entries of the bucket, which are relaxed into a sparse R until F stops
-changing:
+entries of the bucket, which are relaxed into a sparse R until an iteration
+leaves A unchanged:
 
     delta[] = mean(|B[bidxs]| where B[bidxs] != fill)
     start[] ⊕= A[out]
@@ -21,45 +21,43 @@ changing:
     while remaining[] > 0
         lo[] = start[] + bucket[] * delta[]
         hi[] = start[] + (bucket[] + 1) * delta[]
-        F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
-        count[] += F[out] != identity
-        while count[] > 0
-            F_prev[out] = F[out]
+        fixpoint(A)
+            F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
             R[out] ⊕= T_B(F[idxs])
             A[out] ⊕= R[out]
-            F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
-            count[] = 0
-            count[] += F[out] != F_prev[out]
         end
         bucket[] += 1
         remaining[] = 0
         remaining[] += (A[out] >= start[] + bucket[] * delta[]) and (A[out] != fill)
     end
 
-As T_B moves entries the other way, no entry leaves the bucket towards lo,
-so F only changes where an entry enters the bucket or improves in it. The
-rewrite relaxes all of F each time, and ActiveSetPass, which takes F_prev
-as the previous value of F, narrows the relaxation to the entries of F
-which changed. F and F_prev are dense, as F is rebuilt from all of A each
-time. As identity is the fill of R, a fold only does work for the entries R
-stores. R is a SparseByteMap, which takes writes in any order.
+F is written before it is read, so A is the only input of the fixpoint
+loop, and F holds the bucket of the final A once the loop stops. An empty
+bucket stops after one iteration, which leaves A unchanged. As T_B moves
+entries the other way, no entry leaves the bucket towards lo, so F only
+changes where an entry enters the bucket or improves in it. The rewrite
+relaxes all of F each time, and ActiveSetPass, as F is a filter of A,
+narrows the relaxation to the entries of F which changed. F is dense, as it
+is rebuilt from all of A each time. As identity is the fill of R, a fold
+only does work for the entries R stores. R is a SparseByteMap, which takes
+writes in any order.
 
 When T_B(x) = x ⊗ B for a semiring (⊕, ⊗) whose zero is the fill of B, the
 rewrite splits B ahead of the loop into its heavy edges B_H, those meeting
 the condition heavy which DeltaSteppingAnalysisPass derives with z3, and its
 light edges B_L, the rest, with the fill of B elsewhere. The inner loop
 relaxes only B_L, as a heavy edge moves an entry out of its bucket, and B_H
-is relaxed once from the settled bucket after it, into a sparse R_H of its
-own. For x + B, heavy is delta <= B:
+is relaxed once from the settled bucket F after it, into a sparse R_H of
+its own. For x + B, heavy is delta <= B:
 
     B_L[bidxs] = where(not heavy(B[bidxs], delta[]), B[bidxs], fill)
     B_H[bidxs] = where(heavy(B[bidxs], delta[]), B[bidxs], fill)
     ...
-        while count[] > 0
+        fixpoint(A)
+            ...
             R[out] ⊕= T_B_L(F[idxs])
             ...
         end
-        F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
         R_H[out] ⊕= T_B_H(F[idxs])
         A[out] ⊕= R_H[out]
     ...
@@ -231,19 +229,15 @@ class DeltaSteppingPass(Pass[Function]):
         start = self._scalar("start", fiber_ftype((), dtype(candidate.identity)))
         identity = Literal(dtype(candidate.identity))
         bucket = self._tensor(f"{tns.name}_bucket", tns, "Dense", identity)
-        # A copy of the bucket mask, which ActiveSetPass takes as its previous
-        # value, so it is created ahead of the loop.
-        prev = self._tensor(f"{tns.name}_bucket_prev", tns, "Dense", identity)
 
         statements = [
             *self._define_delta(delta, candidate.weights, dtype),
             Einsum(f, start.tns, (), Access(tns, out)),
             *self._allocate(bucket, tns),
-            *self._allocate(prev, tns),
         ]
         if candidate.weight is None:
             statements.extend(
-                self._buckets(candidate, delta, start, bucket, prev, None, None)
+                self._buckets(candidate, delta, start, bucket, None, None)
             )
         else:
             weights = call.args[candidate.weight]
@@ -261,12 +255,10 @@ class DeltaSteppingPass(Pass[Function]):
             statements.extend(
                 self._if(
                     all_light,
-                    self._buckets(candidate, delta, start, bucket, prev, None, None),
+                    self._buckets(candidate, delta, start, bucket, None, None),
                     [
                         *split,
-                        *self._buckets(
-                            candidate, delta, start, bucket, prev, light, heavy
-                        ),
+                        *self._buckets(candidate, delta, start, bucket, light, heavy),
                     ],
                 )
             )
@@ -281,7 +273,6 @@ class DeltaSteppingPass(Pass[Function]):
         delta: Access,
         start: Access,
         bucket_mask: Alias,
-        prev: Alias,
         light: Access | None,
         heavy: Access | None,
     ) -> list[Node]:
@@ -298,7 +289,6 @@ class DeltaSteppingPass(Pass[Function]):
         int_format = fiber_ftype((), np.int64(0))
         bucket = self._scalar("bucket", int_format)
         remaining = self._scalar("remaining", int_format)
-        count = self._scalar("count", int_format)
         bound = _call(step, start, _call(ffuncs.mul, bucket, delta))
         next_bound = _call(
             step, start, _call(ffuncs.mul, _call(ffuncs.add, bucket, Literal(1)), delta)
@@ -307,9 +297,6 @@ class DeltaSteppingPass(Pass[Function]):
         define_hi, hi = self._define("hi", next_bound)
 
         current = Access(tns, out)
-        # Each write of the mask is a statement of its own, as the analyses
-        # key statements by id.
-        mask_args = (bucket_mask, out, current, lo, hi, near, far, identity)
         args = list(call.args)
         args[candidate.position] = Access(
             bucket_mask, call.args[candidate.position].idxs
@@ -325,27 +312,24 @@ class DeltaSteppingPass(Pass[Function]):
             )
             allocations.extend(self._allocate(reached_heavy, tns))
             args[candidate.weight] = heavy
-            heavy_relax = [
-                self._bucket_mask(*mask_args),
-                *self._relaxation(reduction, fold, reached_heavy, args),
-            ]
+            # The fixpoint loop leaves the settled bucket in the mask.
+            heavy_relax = self._relaxation(reduction, fold, reached_heavy, args)
         if light is not None:
             args[candidate.weight] = light
-        # The bucket is relaxed again until it stops changing.
-        relax = [
-            _overwrite(prev, out, Access(bucket_mask, out)),
-            *self._relaxation(reduction, fold, reached, args),
-            self._bucket_mask(*mask_args),
-            *self._count(count, Access(bucket_mask, out), Access(prev, out)),
-        ]
+        # The bucket is relaxed again until an iteration leaves A unchanged.
+        relax = FixpointLoop(
+            (tns,),
+            (
+                self._bucket_mask(bucket_mask, out, current, lo, hi, near, far, identity),
+                *self._relaxation(reduction, fold, reached, args),
+            ),
+        )
         fill = Literal(fmt.fill_value.value)
         not_past = _call(near, current, bound)
         bucket_body = [
             define_lo,
             define_hi,
-            self._bucket_mask(*mask_args),
-            *self._count(count, Access(bucket_mask, out), identity),
-            *self._while(_call(ffuncs.gt, count, Literal(0)), relax),
+            relax,
             *heavy_relax,
             Einsum(Literal(ffuncs.add), bucket.tns, (), Literal(1)),
             _overwrite(remaining.tns, (), Literal(0)),
@@ -386,14 +370,6 @@ class DeltaSteppingPass(Pass[Function]):
         elsewhere."""
         kept = self._in_bucket(value, lo, hi, near, far)
         return _overwrite(mask, out, _call(ffuncs.where, kept, value, identity))
-
-    @staticmethod
-    def _count(count: Access, value: Access, other: Expression) -> list[Einsum]:
-        """count[] = the number of entries where value differs from other."""
-        return [
-            _overwrite(count.tns, (), Literal(np.int64(0))),
-            Einsum(Literal(ffuncs.add), count.tns, (), _call(ffuncs.ne, value, other)),
-        ]
 
     def _define_delta(
         self, delta: Access, weights: Access | None, dtype: Any

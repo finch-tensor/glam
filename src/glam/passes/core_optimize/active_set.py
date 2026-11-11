@@ -84,6 +84,26 @@ when the statement started.
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the allocations in B2 out 
 of the loop.
+
+A statement is left unmasked when a loop nested before it in its loop body
+gives one of its loop-dependent arguments an active set, as in the buckets
+of delta-stepping:
+
+    while remaining[] > 0
+        fixpoint(A)
+            F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
+            R[out] ⊕= T(F[idxs])                 (active set of F)
+            A[out] ⊕= R[out]
+        end
+        R_H[out] ⊕= T_H(F[idxs])                 (left unmasked)
+        ...
+    end
+
+The nested loop already runs X to a fixpoint of its own each iteration of
+the outer loop, so X moves a lot between two iterations of the outer loop
+(each bucket of F is disjoint from the last), and an active set of X there
+costs comparisons of all of X with its previous value while leaving out
+next to nothing.
 """
 
 from __future__ import annotations
@@ -119,13 +139,23 @@ from ..core_analyze.format_swapping_analysis import SWAPPED_NDIMS
 from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
     IdentifyMonotonicSemiringEinsumExpr,
 )
+from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
+    _is_fold_of as _is_fold_of_into,
+)
+from ..core_analyze.liveness_analysis import get_definitions_in_stmt
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
 from ..passes import Pass, GlamPassContext
 from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysisPass
-from ..utils import clone, create_like, define_extent, nested_statements
+from ..utils import (
+    clone,
+    create_like,
+    define_extent,
+    expression_accesses,
+    nested_statements,
+)
 
 # The metadata key of how an entry of a loop-dependent argument is compared
 # with its previous value, strict by default.
@@ -239,6 +269,8 @@ class ActiveSetPass(Pass[Function]):
     def _mark_active_set_eligible_stmt(
         self, bodies: tuple[Node, ...], in_loop: bool
     ) -> None:
+        # The tensors given an active set in a loop nested earlier in bodies.
+        nested_active: set[Alias] = set()
         for statement in bodies:
             match statement:
                 # We only mark statements immediately within a loop
@@ -254,13 +286,28 @@ class ActiveSetPass(Pass[Function]):
                         self.formats,
                         _writes_elsewhere(statement, bodies),
                     )
-                    if marked is not None:
+                    if marked is not None and not any(
+                        arg.access.tns in nested_active
+                        for arg in marked.dependent_args
+                    ):
                         self.marked[id(statement)] = marked
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
+                    if in_loop:
+                        nested_active |= self._active_tensors(loop_bodies)
                 case IfElse(_, if_bodies, else_bodies):
                     self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
                     self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
+
+    def _active_tensors(self, bodies: tuple[Node, ...]) -> set[Alias]:
+        """The loop-dependent arguments given an active set by the statements
+        marked in bodies, nested ones included."""
+        return {
+            arg.access.tns
+            for statement in nested_statements(bodies)
+            if id(statement) in self.marked
+            for arg in self.marked[id(statement)].dependent_args
+        }
 
     @staticmethod
     def _mark(
@@ -319,6 +366,8 @@ class ActiveSetPass(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
+                case FixpointLoop() if (rewritten := self._frontier_loop(statement)):
+                    statements.extend(rewritten)
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     loop = replace(statement, bodies=self._rewrite(loop_bodies))
                     if any(id(body) in self.marked for body in loop_bodies):
@@ -377,6 +426,169 @@ class ActiveSetPass(Pass[Function]):
                 case _:
                     statements.append(statement)
         return tuple(statements)
+
+    def _frontier_loop(self, loop: FixpointLoop) -> list[Node] | None:
+        """The rewrite of a fixpoint loop whose body is a reduction S,
+        T[out] f= g(X[idxs], L...), and its fold A[k] f= T[k] (or
+        A[k] = f(T[k], A[k])) into an accumulator A, where the
+        loop-dependent argument X of S is either A itself or a filter of A
+        which the body writes first,
+
+            X[k] = where(P(A[k]), A[k], val1)
+
+        with P reading A only at k and scalars the loop does not write, into
+        a loop which carries the active set of X, the entries of X that
+        changed, and stops once it is empty. With value(k) the value X takes
+        from A, A[k] or the filter:
+
+            active[k] = value(k)
+            X_prev[k] = value(k)
+            changed[] = true
+            while changed[]
+                T'[out] f= g(active[idxs], L...)
+                A[k] f= T'[k]
+                active[k] = where(T'[k] != val1 and X_prev[k] != value(k), value(k), val1)
+                X_prev[k] = where(active[k] != val1, value(k), X_prev[k])
+                changed[] or= active[k] != val1
+            end
+            X[k] = value(k)
+
+        X_prev[k] != value(k) is the change under the equality mode. val1 is
+        the identity of f, so A only changes where T' holds an entry, and as
+        X is A or a pointwise filter of it, so does X, and the active set is
+        only compared there. The last statement leaves X with the filter of
+        the final A, as the fixpoint loop does, and is left out when X is A.
+        An entry which leaves the filter contributes val1, which g
+        annihilates, so the update needs no contribution of it. The active
+        set and T' are dense with byte map levels as their alternate formats,
+        so FormatSwapping keeps them sparse while the active set is small,
+        and every statement of an iteration then visits only the entries
+        they hold, rather than comparing all of X with its previous value.
+        None when loop is not of this form."""
+        match loop.bodies:
+            case (statement, fold):
+                filtered = None
+            case (filtered, statement, fold):
+                pass
+            case _:
+                return None
+        marked = self.marked.get(id(statement))
+        if marked is None or not marked.fixpoint_fold:
+            return None
+        (arg,) = marked.dependent_args
+        x = arg.access.tns
+        if (
+            arg.reused is not None
+            or not isinstance(fold, Einsum)
+            or not _is_fold_of_into(fold, statement.tns, statement.op)
+        ):
+            return None
+        a, k = fold.tns, fold.idxs
+        if filtered is None:
+            if a != x:
+                return None
+            value: Expression = Access(x, k)
+        else:
+            value = self._filter_value(filtered, x, a, k, marked.val1, loop.bodies)
+            if value is None:
+                return None
+        if not set(loop.tnss) <= {a, x}:
+            return None
+        x_fmt, t_fmt = self.formats[x], self.formats[statement.tns]
+        if (
+            x_fmt.ndim not in SWAPPED_NDIMS
+            or t_fmt.ndim != x_fmt.ndim
+            or self.formats[a].ndim != x_fmt.ndim
+            or x_fmt.fill_value.value != marked.val1
+            or t_fmt.fill_value.value != marked.val1
+        ):
+            return None
+
+        val1 = Literal(marked.val1)
+        overwrite = Literal(ffuncs.overwrite)
+        active, prev = arg.active, arg.prev
+        result = Alias(gensym(f"{statement.tns.name}_new"))
+        changed = Alias(gensym("changed"))
+        self.formats[changed] = fiber_ftype((), np.False_)
+        statements: list[Node] = [
+            *self._create(active, x, marked.val1, active=True),
+            Einsum(overwrite, active, k, value),
+            *self._create(prev, x),
+            Einsum(overwrite, prev, k, value),
+            *self._create(result, statement.tns, marked.val1, active=True),
+            Einsum(overwrite, changed, (), Literal(True)),
+        ]
+        # Both carry their values from one iteration to the next, so a
+        # fixpoint loop around this one compares them.
+        self.recomputed.discard(active)
+        self.recomputed.discard(result)
+        update = replace(self._masked_input_update(statement, marked), tns=result)
+        reached = _call(ffuncs.ne, Access(result, k), val1)
+        moved = self._changed(Access(prev, k), value)
+        is_active = _call(ffuncs.ne, Access(active, k), val1)
+        body = (
+            update,
+            Einsum(statement.op, a, k, Access(result, k)),
+            Einsum(
+                overwrite,
+                active,
+                k,
+                _call(
+                    ffuncs.where,
+                    _call(ffuncs.logical_and, reached, moved),
+                    value,
+                    val1,
+                ),
+            ),
+            Einsum(
+                overwrite,
+                prev,
+                k,
+                _call(ffuncs.where, is_active, value, Access(prev, k)),
+            ),
+            Einsum(Literal(ffuncs.logical_or), changed, (), is_active),
+        )
+        statements.append(While(Access(changed, ()), body))
+        if filtered is not None:
+            statements.append(Einsum(overwrite, x, k, value))
+        return statements
+
+    @staticmethod
+    def _filter_value(
+        statement: Node,
+        x: Alias,
+        a: Alias,
+        k: tuple,
+        val1: Any,
+        bodies: tuple[Node, ...],
+    ) -> Expression | None:
+        """The value of statement when it filters A into X,
+        X[k] = where(P(A[k]), A[k], val1), with P reading A only at k and
+        otherwise scalars which bodies do not write, and None otherwise."""
+        match statement:
+            case Einsum(Literal(op), tns, idxs, Call(Literal(where), (cond, kept, Literal(other)))) if (
+                op is ffuncs.overwrite
+                and where is ffuncs.where
+                and tns == x
+                and tns != a
+                and idxs == k
+                and kept == Access(a, k)
+                and np.array_equal(other, val1)
+            ):
+                pass
+            case _:
+                return None
+        written = {
+            alias
+            for body in nested_statements(bodies)
+            for alias in get_definitions_in_stmt(body)
+        } - {a}
+        for access in expression_accesses(cond):
+            if access == Access(a, k):
+                continue
+            if access.idxs or access.tns in written:
+                return None
+        return statement.arg
 
     def _create(
         self,

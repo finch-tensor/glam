@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 from typing import Any
 
 from finch.algebra import TensorFType
-from finch.compile_jl.interop import tensor_to_jl
+from finch.compile_jl.interop import jl_tensor_to_python, tensor_to_jl
 from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 
@@ -40,14 +42,46 @@ class GlamJuliaModule:
     Julia GC.
     """
 
-    def __init__(self, function: Function, ftypes: dict[Alias, TensorFType]):
+    def __init__(
+        self, source: str, return_ftypes: tuple[TensorFType, ...] | None
+    ):
+        """source is the text of a Julia module from JuliaLowerer, loaded
+        under a fresh name so each load has its own pools. Without
+        return_ftypes, the formats of the results are read off the Julia
+        tensors returned."""
         self.module_name = f"GlamModule_{uuid.uuid4().hex}"
-        released = InsertReleases().run(function, PassContext())
-        self.source = JuliaLowerer()(released, self.module_name)
+        self.source, renamed = re.subn(
+            r"^module \w+", f"module {self.module_name}", source, count=1,
+            flags=re.MULTILINE,
+        )
+        if not renamed:
+            raise ValueError("The Julia source does not define a module")
         jl.seval(self.source)
         self.module = jl.seval(self.module_name)
-        self.args = function.args
-        self.return_ftypes = self._return_ftypes(function, ftypes)
+        if not jl.isdefined(self.module, jl.Symbol("GLAM_ARG_NAMES")):
+            raise ValueError(
+                "The Julia module does not define GLAM_ARG_NAMES, regenerate it"
+                " with glam.utils.dump_kernels"
+            )
+        self.arg_names = tuple(str(name) for name in self.module.GLAM_ARG_NAMES)
+        self.return_ftypes = return_ftypes
+        self.inferred_ftypes: dict[Any, TensorFType] = {}
+
+    @classmethod
+    def from_function(
+        cls, function: Function, ftypes: dict[Alias, TensorFType]
+    ) -> GlamJuliaModule:
+        """The module of the Glam Assembly function, whose aliases have the
+        formats ftypes."""
+        released = InsertReleases().run(function, PassContext())
+        source = JuliaLowerer()(released, "GlamModule")
+        return cls(source, cls._return_ftypes(function, ftypes))
+
+    @classmethod
+    def from_file(cls, path: str | Path) -> GlamJuliaModule:
+        """The module in the Julia file path, as glam.utils.dump_kernels
+        writes it."""
+        return cls(Path(path).read_text(), None)
 
     @staticmethod
     def _return_ftypes(
@@ -65,6 +99,15 @@ class GlamJuliaModule:
     @staticmethod
     def keep(tensor: JuliaOwnedTensor) -> None:
         """Leave the storage of a returned tensor to the Julia GC."""
+
+    def _infer_ftype(self, raw: Any) -> TensorFType:
+        """The format of the Julia tensor raw, cached by its Julia type."""
+        key = jl.typeof(raw)
+        ftype = self.inferred_ftypes.get(key)
+        if ftype is None:
+            ftype = jl_tensor_to_python(raw).ftype
+            self.inferred_ftypes[key] = ftype
+        return ftype
 
     def _wrap_result(self, ftype: TensorFType, raw: Any) -> JuliaOwnedTensor:
         shape = tuple(int(dim) for dim in reversed(jl.size(raw)))
@@ -94,8 +137,11 @@ class GlamJuliaModule:
             jl.Vector[jl.Any](targets),
             *jl_args,
         )
+        ftypes = self.return_ftypes
+        if ftypes is None:
+            ftypes = tuple(self._infer_ftype(raw) for raw in raws)
         values = tuple(
             self._wrap_result(ftype, raw)
-            for ftype, raw in zip(self.return_ftypes, raws, strict=True)
+            for ftype, raw in zip(ftypes, raws, strict=True)
         )
         return values[0] if len(values) == 1 else values

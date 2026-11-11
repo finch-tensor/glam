@@ -4,7 +4,16 @@ from finch.algebra import ffuncs
 from glam.algorithms.bfs import bfs_prgm
 from glam.executor import NORMALIZATION_PIPELINE
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.core_nodes import Access, Alias, Einsum, FixpointLoop, Index, While
+from glam.ir.core_nodes import (
+    Access,
+    Alias,
+    Call,
+    Einsum,
+    FixpointLoop,
+    Index,
+    Literal,
+    While,
+)
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
@@ -13,10 +22,14 @@ from glam.passes.core_analyze.push_pull_analysis import (
     PushPullAnalysisPass,
     valid_orders,
 )
+from glam.passes.core_normalize.normalize_semiring_einsums import (
+    SEMIRING_OPERAND,
+    NormalizeSemiringEinsums,
+)
 from glam.passes.passes import GlamPassContext, run_pipeline
 
 i, j, k, l = Index("i"), Index("j"), Index("k"), Index("l")
-G, H, L, T = Alias("G"), Alias("H"), Alias("L"), Alias("T")
+B, G, H, L, T = Alias("B"), Alias("G"), Alias("H"), Alias("L"), Alias("T")
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
@@ -27,6 +40,9 @@ def _analyzed(source: str):
     context = GlamPassContext(function, formats)
     passes = (
         *NORMALIZATION_PIPELINE,
+        LoopAnalysisPass(),
+        LoopDependenceAnalysisPass(),
+        NormalizeSemiringEinsums(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
         PushPullAnalysisPass(),
@@ -99,14 +115,19 @@ def test_bfs_frontier_update_runs_in_either_order():
     assert orders == ((Access(G, (i, j)),), ((j, i), (i, j)))
 
 
-def test_bfs_frontier_update_is_an_intersection():
+def test_bfs_frontier_update_hoists_the_complement_of_visited():
     function, info = _analyzed(bfs_prgm)
-    (merge,) = [
-        info.get_merge(body)
-        for body in _loop(function).bodies
-        if info.get_orders(body) is not None
+    bodies = _loop(function).bodies
+    (statement,) = [body for body in bodies if info.get_orders(body) is not None]
+    (complement,) = [
+        body for body in bodies if body.get_metadata(SEMIRING_OPERAND)
     ]
-    assert merge is ffuncs.min
+    assert complement.arg == Call(
+        Literal(ffuncs.logical_not), (Access(Alias("visited"), (j,)),)
+    )
+    # not false is true, the identity of and, so the complement is a union,
+    # and the frontier and G, whose fill false annihilates and, intersect.
+    assert info.get_ones(statement) == {Access(complement.tns, (j,))}
 
 
 def test_identity_fills_are_a_union():
@@ -118,7 +139,18 @@ def test_identity_fills_are_a_union():
         if isinstance(body, Einsum) and body.tns.name in ("Y", "#Y#0")
     ]
     assert info.get_orders(statement) == ((Access(G, (i, j)),), ((j, i), (i, j)))
-    assert info.get_merge(statement) is ffuncs.add
+    assert info.get_ones(statement) == {Access(B, (i,)), Access(G, (i, j))}
+
+
+def test_annihilating_fills_intersect():
+    function, info = _analyzed(_in_loop("Y[i] += B[i] * G[i, j] * X[j]"))
+    (statement,) = [
+        body
+        for body in _statements(function)
+        if isinstance(body, Einsum) and body.tns.name in ("Y", "#Y#0")
+    ]
+    assert info.get_orders(statement) is not None
+    assert info.get_ones(statement) == set()
 
 
 def test_invariant_matrices_run_in_every_order():
@@ -154,9 +186,11 @@ def test_invariant_matrices_beside_a_loop_dependent_one_stay_free():
         ("Y[i] += B[i] * L[i, j]", {}),
         # Only vectors are loop invariant.
         ("Y[i] += B[i] * X[i]", {}),
-        # G's fill, Inf, annihilates + and B's, 0.0, is its identity, so +
-        # is neither an intersection nor a union.
+        # G's fill, Inf, is neither 1_S of +, 0.0, nor 0_S, as it is not
+        # the identity of +=.
         ("Y[j] += B[i] + G[i, j]", {"G": "Tensor(Dense(SparseList(Element(Inf))))"}),
+        # The hoisted 2.0 + B[i] holds 2.0, neither 1.0 nor 0.0.
+        ("Y[i] += (2.0 + B[i]) * G[i, j]", {}),
         # The loop dependent L fixes i before j, the only order G may take.
         ("Y[i] += G[i, j] * L[i, j] * B[j]", {}),
     ],

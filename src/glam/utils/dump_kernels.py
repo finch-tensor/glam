@@ -21,11 +21,8 @@ import numpy as np
 from finch.tensor import FiberTensorFType
 
 from glam import algorithms
-from glam.compile.julia_lowerer import JuliaLowerer
 from glam.executor import OPTIMIZATIONS, GlamExecutor, parse_optimizations
 from glam.ir.formats import level_names
-from glam.passes.assembly_optimize.insert_releases import InsertReleases
-from glam.passes.passes import PassContext
 
 DEFAULT_OUT_DIR = Path("compiled_kernels")
 
@@ -82,10 +79,7 @@ def core_source(executor: GlamExecutor) -> str:
 def write_module(executor: GlamExecutor, path: Path) -> None:
     """Write the Julia module of executor to path, and its core program next
     to it with the suffix .glam."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    module_name = f"Glam_{executor.compiled.name.val}"
-    released = InsertReleases().run(executor.compiled, PassContext())
-    path.write_text(JuliaLowerer()(released, module_name))
+    executor.dump_kernels(path)
     path.with_suffix(".glam").write_text(core_source(executor))
 
 

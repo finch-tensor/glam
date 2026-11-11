@@ -1,7 +1,7 @@
 """Choose the loop order of a reduction in a loop at runtime.
 
-A statement A[out] f= g(operands...) in a loop, where g merges its operands
-by intersection or by union, may read
+A statement A[out] f= g(operands...) in a loop, whose operands have fill 1_S
+or 0_S of the semiring of f and g, may read
 
     1. a loop invariant tensor and loop dependent vectors, as BFS does,
     2. several loop invariant tensors and vectors, or
@@ -17,18 +17,14 @@ order in that order. This pass then
        reads each free tensor through the transpose whose storage order is
        the order it visits the indices of the tensor in.
 
-The cost of a loop order is the product of the costs of its levels. A level
-costs the least of the costs of the levels of the tensors which read its
-index when g intersects, the sum of them, at most the extent of the index,
-when g unions, and at least 1. With each tensor in the orientation the order
-reads it, its level of the index costs
-
-    1. the extent of the level when it is dense, or
-    2. the positions the level stores, over the positions the level above it
-       stores, when it is sparse: the entries it stores per position above.
-
-This is an approximation. Dense vectors cost their extent, which
-overestimates the entries they let through.
+The cost of a loop order is that of SemiringCost, the product of the costs
+of its levels, each costed from the tensors which read its index. This is an
+approximation. Dense tensors the program does not write, such as its
+arguments, cost their extent, which overestimates the entries they let
+through. The dense tensors of one format which the program writes, such as
+the unvisited mask of BFS, are registered in the DenseNnzRegistry instead, so
+their kernels count their entries and the costs read those counts, as they
+do for the dense buffers FormatSwapping registers.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the transposes and counts
@@ -37,19 +33,15 @@ out of loops.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
 
 from finch.algebra import TensorFType, ffuncs
-from finch.compile import size
 from finch.symbolic import gensym
+from finch.tensor.fiber_tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
-    Access,
     Alias,
     Body,
-    Call,
     CustomConstructor,
     Einsum,
     Expression,
@@ -63,19 +55,25 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import level_names
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
-from ..core_analyze.verify_custom_constructors import STORED_FORMAT
+from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
 from ..passes import Pass, GlamPassContext
 from ..utils import (
     expression_accesses,
     make_transpose,
-    reduced_idxs,
+    nested_statements,
     scalar_format,
     substitute,
 )
 from .loop_ordering import LOOP_ORDER
-
-# The perm of the axes of a tensor and the tensor it reads, by its source.
-Transposes = Mapping[tuple[Alias, tuple[int, ...]], Alias]
+from .semiring_cost import (
+    SemiringCost,
+    Transposes,
+    call,
+    fold,
+    oriented,
+    oriented_perm,
+    scalar,
+)
 
 
 def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
@@ -84,14 +82,6 @@ def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
         (LOOP_ORDER, order),
     )
     return replace(statement, metadata=metadata)
-
-
-def oriented_perm(access: Access, order: tuple[Index, ...]) -> tuple[int, ...]:
-    """The perm of the axes of the tensor access reads whose storage order is
-    the order order visits its indices in: axis d of the transpose is axis
-    perm[d] of the tensor."""
-    positions = [order.index(idx) for idx in access.idxs]
-    return tuple(sorted(range(len(positions)), key=positions.__getitem__))
 
 
 def _is_identity(perm: tuple[int, ...]) -> bool:
@@ -111,21 +101,6 @@ def transpose(
     return make_transpose(fresh, source, perm), fresh
 
 
-def oriented(
-    access: Access, order: tuple[Index, ...], transposes: Transposes
-) -> Access:
-    """access read through the transpose of transposes which order visits in
-    storage order, or access if there is none, e.g. G[i, j] in the order
-    (j, i) is
-
-        G_T[j, i]
-    """
-    perm = oriented_perm(access, order)
-    if (access.tns, perm) not in transposes:
-        return access
-    return Access(transposes[access.tns, perm], tuple(access.idxs[a] for a in perm))
-
-
 def einsum_variant_for_order(
     statement: Einsum, order: tuple[Index, ...], transposes: Transposes
 ) -> Einsum:
@@ -142,38 +117,31 @@ def einsum_variant_for_order(
     return _with_loop_order(replace(statement, arg=arg), order)
 
 
-def reduces_innermost(order: tuple[Index, ...], reduced: tuple[Index, ...]) -> bool:
-    """Whether the innermost indices of order are the reduced indices."""
-    return set(order[len(order) - len(reduced) :]) == set(reduced)
-
-
-def reduced_innermost_first(
-    statement: Einsum, orders: tuple[tuple[Index, ...], ...]
-) -> tuple[tuple[Index, ...], ...]:
-    """orders, those whose innermost indices are the indices statement
-    reduces first. Ties of cost pick the first order, so of loop orders of
-    equal cost one which reduces innermost runs, e.g. for the BFS frontier
-    update, which reduces i, (j, i) before (i, j)."""
-    reduced = reduced_idxs(statement)
-    innermost = [order for order in orders if reduces_innermost(order, reduced)]
-    rest = [order for order in orders if not reduces_innermost(order, reduced)]
-    return (*innermost, *rest)
-
-
-def _scalar(alias: Alias) -> Access:
-    return Access(alias, ())
-
-
-def _call(op: Any, *args: Expression) -> Call:
-    return Call(Literal(op), args)
-
-
-def _fold(op: Any, args: list[Expression]) -> Expression:
-    """args combined left to right by op."""
-    folded = args[0]
-    for arg in args[1:]:
-        folded = _call(op, folded, arg)
-    return folded
+def countable_dense_tensors(
+    program: Function,
+    formats: dict[Alias, TensorFType],
+    alternates: set[Alias],
+    hoisted: set[Alias],
+) -> frozenset[Alias]:
+    """The tensors whose kernels can count their entries which are not fill
+    for the costs: those of one format with only dense levels which an einsum
+    of program writes. The arguments of program are excluded, as no kernel
+    sets their counts, and so are the tensors of two formats, which
+    FormatSwapping registers, and the operands NormalizeSemiringEinsums
+    hoisted, whose sizes InlineSemiringBooleanOperands costs from the
+    tensors they read."""
+    written = {
+        statement.tns
+        for statement in nested_statements(program.body.bodies)
+        if isinstance(statement, Einsum)
+    }
+    countable = set()
+    for tns in written - set(program.args) - alternates - hoisted:
+        fmt = formats.get(tns)
+        if isinstance(fmt, FiberTensorFType) and fmt.ndim > 0:
+            if all(name == "Dense" for name in level_names(fmt)):
+                countable.add(tns)
+    return frozenset(countable)
 
 
 class InsertPushPullTraversal(Pass[Function]):
@@ -182,6 +150,17 @@ class InsertPushPullTraversal(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.push_pull = context.get_result(PushPullAnalysisPass)
         self.formats = context.formats
+        self.alternates = set(context.alternate_formats)
+        self.hoisted = {
+            statement.tns
+            for statement in nested_statements(program.body.bodies)
+            if isinstance(statement, Einsum)
+            and statement.get_metadata(SEMIRING_OPERAND)
+        }
+        self.registry = context.dense_nnz
+        self.countable = countable_dense_tensors(
+            program, self.formats, self.alternates, self.hoisted
+        )
         self.changed = False
         bodies = self._rewrite(program.body.bodies)
         if not self.changed:
@@ -220,23 +199,23 @@ class InsertPushPullTraversal(Pass[Function]):
             frontier_stored = stored(frontier, 0)
             G_T_stored = stored(G_T, 1)
             G_stored = stored(G, 1)
-            push_pull_cost_0[] = max(min(size(G_T, 0), size(visited, 0)), 1)
+            push_pull_cost_0[] = max(min(frontier_stored[], size(G, 0)), 1)
+                * max(min(size(unvisited, 0), G_stored[]), 1)
+            push_pull_cost_1[] = max(min(size(unvisited, 0), size(G_T, 0)), 1)
                 * max(min(frontier_stored[], G_T_stored[]), 1)
-            push_pull_cost_1[] = max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(G_stored[], size(visited, 0)), 1)
             push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
             if push_pull_condition[]
-                frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
+                frontier[j] or= frontier[i] and G[i, j] and unvisited[j]
             else
-                frontier[j] or= frontier[i] and G[i, j] and not visited[j]
+                frontier[j] or= frontier[i] and G_T[j, i] and unvisited[j]
             end
+
+        where unvisited[j] = not visited[j] is hoisted by
+        NormalizeSemiringEinsums.
         """
         free, orders = self.push_pull.get_orders(statement)
-        orders = reduced_innermost_first(statement, orders)
         self.statement = statement
-        self.merge = self.push_pull.get_merge(statement)
         self.transposes: dict[tuple[Alias, tuple[int, ...]], Alias] = {}
-        self.stored: dict[tuple[Alias, int], Access] = {}
         for order in orders:
             for access in free:
                 perm = oriented_perm(access, order)
@@ -245,7 +224,18 @@ class InsertPushPullTraversal(Pass[Function]):
                 created, fresh = transpose(access.tns, perm, self.formats)
                 statements.append(created)
                 self.transposes[access.tns, perm] = fresh
-        costs = [self._order_cost(order, statements) for order in orders]
+        cost = SemiringCost(
+            statement,
+            self.push_pull.get_ones(statement),
+            self.formats,
+            self.transposes,
+            self.hoisted,
+            self.alternates,
+            {},
+            self.countable,
+            self.registry,
+        )
+        costs = [cost.order_cost(order, statements) for order in orders]
         flags = self._cheapest_flags(costs, statements)
         statements.extend(self._dispatch(orders, flags))
 
@@ -271,15 +261,14 @@ class InsertPushPullTraversal(Pass[Function]):
         ]
         dispatch: tuple[Node, ...] = (variants[-1],)
         for variant, flag in reversed(list(zip(variants, flags))):
-            dispatch = (IfElse(_scalar(flag), (variant,), dispatch),)
+            dispatch = (IfElse(scalar(flag), (variant,), dispatch),)
         return dispatch
 
     def _cheapest_flags(
         self, costs: list[Expression], statements: list[Node]
     ) -> list[Alias]:
         """Flags of whether each cost but the last is the least, the first of
-        any ties, which reduces innermost. The last is taken when no other
-        is. Appends to statements,
+        any ties. The last is taken when no other is. Appends to statements,
         e.g. for three costs
 
             push_pull_cost_0[] = cost_0
@@ -299,72 +288,13 @@ class InsertPushPullTraversal(Pass[Function]):
         cheapest = []
         for p, alias in enumerate(aliases[:-1]):
             wins = [
-                _call(ffuncs.le if q > p else ffuncs.lt, _scalar(alias), _scalar(other))
+                call(ffuncs.le if q > p else ffuncs.lt, scalar(alias), scalar(other))
                 for q, other in enumerate(aliases)
                 if q != p
             ]
-            condition = _fold(ffuncs.logical_and, wins)
+            condition = fold(ffuncs.logical_and, wins)
             flag = Alias(gensym("push_pull_condition"))
             self.formats[flag] = scalar_format(condition, self.formats)
             statements.append(Einsum(Literal(ffuncs.overwrite), flag, (), condition))
             cheapest.append(flag)
         return cheapest
-
-    def _order_cost(
-        self, order: tuple[Index, ...], statements: list[Node]
-    ) -> Expression:
-        """The product of the costs of the levels of order, each the least of
-        the costs of its tensors when the statement intersects and their sum,
-        at most the extent of the index, when it unions, e.g. for the BFS
-        frontier update in the order (i, j)
-
-            max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(G_stored[], size(visited, 0)), 1)
-        """
-        accesses = [
-            a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
-        ]
-        cost_per_level: list[Expression] = []
-        for idx in order:
-            reads = [
-                oriented(access, order, self.transposes)
-                for access in accesses
-                if idx in access.idxs
-            ]
-            costs = [self._level_cost(read, idx, statements) for read in reads]
-            merged = _fold(self.merge, costs)
-            if self.merge is ffuncs.add and len(reads) > 1:
-                extent = _call(size, reads[0].tns, Literal(reads[0].idxs.index(idx)))
-                merged = _call(ffuncs.min, merged, extent)
-            cost_per_level.append(_call(ffuncs.max, merged, Literal(1)))
-        return _fold(ffuncs.mul, cost_per_level)
-
-    def _level_cost(
-        self, access: Access, idx: Index, statements: list[Node]
-    ) -> Expression:
-        """The cost of the level of the tensor access reads which idx reads:
-        its extent when dense, and otherwise the positions it stores per
-        position the level above it stores, e.g. for G[i, j] of
-        Dense(SparseList) at i and j
-
-            size(G, 0)
-            G_stored[]
-        """
-        level = access.idxs.index(idx)
-        if level_names(self.formats[access.tns])[level] == "Dense":
-            return _call(size, access.tns, Literal(level))
-        return self._stored(access.tns, level, statements)
-
-    def _stored(self, tns: Alias, level: int, statements: list[Node]) -> Access:
-        """The positions level of tns stores per position of the level above
-        it, counted into a fresh scalar once. Appends to statements, e.g.
-
-            G_stored = stored(G, 1)
-        """
-        if (tns, level) not in self.stored:
-            count = Alias(gensym(f"{tns.name}_stored"))
-            self.formats[count] = STORED_FORMAT
-            call = CustomConstructor(count, Literal("stored"), (tns, Literal(level)))
-            statements.append(call)
-            self.stored[tns, level] = _scalar(count)
-        return self.stored[tns, level]

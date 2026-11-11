@@ -1,7 +1,5 @@
-import argparse
 import math
 import time
-from pathlib import Path
 import numpy as np
 import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
@@ -11,7 +9,6 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.algorithms.bellman_ford import bellman_ford_prgm
 from glam.executor import GlamExecutor
-from glam.ir.assembly_nodes import kernels
 from glam.ir.formats import scalar
 
 
@@ -105,32 +102,12 @@ def load_bcsstk15():
     return G, mat, n
 
 
-def dump_kernels(executor, out_dir):
-    """Write the Finch Julia kernel of every kernel block the executor compiled."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for k, block in enumerate(kernels(executor.compiled)):
-        arguments = ", ".join(
-            f"{alias} :: {ftype}" for alias, ftype in block.arguments.items()
-        )
-        produced = ", ".join(str(alias) for alias in block.produced)
-        header = (
-            f"# block kernel {k}\n"
-            f"# arguments: {arguments}\n"
-            f"# produces: {produced}\n\n"
-        )
-        path = out_dir / f"block{k:02d}.jl"
-        path.write_text(header + block.kernel.jl_code)
-    print(f"  Dumped Finch Julia kernels to {out_dir}")
-
-
 def benchmark_variant(
     name,
     kernel,
     program,
     G,
     args,
-    kernel_dump_dir=None,
     optimize="",
 ):
     """Time the first run and the steady-state runs of a GLAM program, called
@@ -152,8 +129,6 @@ def benchmark_variant(
     names = [alias.name for alias in executor.core_program.args]
     args = dict(zip(names, ([G], *([scalar(arg)] for arg in args)), strict=True))
     executor(args)
-    if kernel_dump_dir is not None:
-        dump_kernels(executor, kernel_dump_dir)
     times = []
     for _ in range(5):
         t0 = time.perf_counter()
@@ -167,7 +142,7 @@ def benchmark_variant(
     return result, mean
 
 
-def run_benchmark(kernel_dump_dir=None):
+def run_benchmark():
     print("=" * 70)
     print("Benchmarking GLAM Bellman-Ford on SuiteSparse HB/bcsstk15")
     print("=" * 70)
@@ -187,18 +162,12 @@ def run_benchmark(kernel_dump_dir=None):
     converge_iters = 39
     print(f"  Graph converges in {converge_iters} iterations (source node {source})\n")
 
-    def dump_dir(name):
-        if kernel_dump_dir is None:
-            return None
-        return Path(kernel_dump_dir) / name
-
     arr_glam_std, mean_std = benchmark_variant(
         "Standard",
         bellman_ford_standard,
         bellman_ford_prgm,
         G,
         (source,),
-        kernel_dump_dir=dump_dir("standard"),
     )
     arr_glam_opt, mean_opt = benchmark_variant(
         "Standard + active set pass",
@@ -207,7 +176,6 @@ def run_benchmark(kernel_dump_dir=None):
         G,
         (source,),
         optimize="all",
-        kernel_dump_dir=dump_dir("standard_opt"),
     )
     arr_glam_active, mean_active = benchmark_variant(
         "Active-set",
@@ -215,7 +183,6 @@ def run_benchmark(kernel_dump_dir=None):
         BELLMAN_FORD_MANUAL_ACTIVESET,
         G,
         (source, converge_iters),
-        kernel_dump_dir=dump_dir("activeset"),
     )
 
     print("=" * 70)
@@ -242,13 +209,4 @@ def run_benchmark(kernel_dump_dir=None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--dump-kernels",
-        nargs="?",
-        const=str(Path(__file__).parent / "kernels"),
-        default=None,
-        metavar="DIR",
-        help="write the Finch Julia kernels of each Bellman-Ford program under DIR",
-    )
-    run_benchmark(kernel_dump_dir=parser.parse_args().dump_kernels)
+    run_benchmark()

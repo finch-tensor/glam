@@ -75,8 +75,10 @@ def reduced_idxs(statement: Einsum) -> tuple[Index, ...]:
 def expression_reads(expression: Expression) -> tuple[Alias, ...]:
     """The aliases expression reads, in order of first appearance."""
     match expression:
-        case Access(tns, _):
-            return (tns,)
+        case Access(tns, idxs):
+            # The positions of a slice read scalars.
+            reads = (alias for idx in idxs for alias in expression_reads(idx))
+            return tuple(dict.fromkeys((tns, *reads)))
         case Alias():
             return (expression,)
         case Call(_, args):

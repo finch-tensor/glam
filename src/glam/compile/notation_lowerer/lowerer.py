@@ -36,6 +36,7 @@ from ...passes.cfg_builder import CoreCFGBuilder
 from ...passes.core_analyze.identify_full_overwrites import FULL_OVERWRITE, is_dense
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
+from ...passes.dense_nnz import DenseNnzRegistry
 from ...passes.utils import (
     Statements,
     block_arguments,
@@ -50,6 +51,8 @@ from ...passes.utils import (
     shape_vars,
     statement_reads,
 )
+from .count_dense_nnz import COUNT_INIT, count_dense_nnz
+from .fuse_loops import fuse_loops
 from .short_circuit import (
     is_short_circuit_eligible,
     short_circuit_ftype,
@@ -104,6 +107,7 @@ def _sets_fill(statement: Einsum, tns_type: TensorFType) -> bool:
     fill = tns_type.fill_value
     return (
         statement.is_tensor_value_init
+        and isinstance(statement.arg, Literal)
         and not is_dynamic(fill)
         and statement.arg.val == fill.value
     )
@@ -136,9 +140,14 @@ class NotationKernel:
 
 class NotationLowerer:
     """Lower each kernel block of a Glam IR function to a Finch Notation
-    function."""
+    function. Each kernel writing a tensor of registry returns its count of
+    the entries of the tensor which are not fill."""
 
-    def __init__(self):
+    def __init__(self, registry: DenseNnzRegistry | None = None):
+        self.registry = DenseNnzRegistry() if registry is None else registry
+        # The count each statement adds the entries it writes which are not
+        # fill to, by id.
+        self.counted: dict[int, Alias] = {}
         self.ftypes: dict[Alias, TensorFType] = {}
         self.slots: dict[Alias, ntn.Slot] = {}
         self.shapes: dict[Alias, tuple[ntn.Variable, ...]] = {}
@@ -154,6 +163,9 @@ class NotationLowerer:
         self.staged_temps: dict[int, Alias] = {}
         # The tensor each argmin or staged temp is copied into.
         self.temp_outputs: dict[Alias, Alias] = {}
+        # The dimension each dimension is measured by, shared by the
+        # dimensions which must be equal, so their loops can fuse.
+        self.extents: dict[ntn.Variable, ntn.Variable] = {}
 
     def _freeze(self, alias: Alias) -> tuple[ntn.NotationStatement, ...]:
         match self.modes[alias]:
@@ -191,9 +203,14 @@ class NotationLowerer:
             case Access(alias, idxs):
                 return ntn.Unwrap(
                     ntn.Access(
-                        self.slots[alias], ntn.Read(), tuple(loops[idx] for idx in idxs)
+                        self.slots[alias],
+                        ntn.Read(),
+                        tuple(self._pointwise(idx, loops) for idx in idxs),
                     )
                 )
+            case Index():
+                # A loop index, or a position of a slice.
+                return loops[ex]
             case Literal(val):
                 return ntn.Literal(val)
             case Alias():
@@ -270,13 +287,7 @@ class NotationLowerer:
         loops write tns instead, and given index, they write (arg, index)
         tuples."""
         tns = statement.tns if tns is None else tns
-        # The extent of each index is measured from the first tensor accessed
-        # with it, preferring the tensors read.
-        dims: dict[Index, ntn.Variable] = {}
-        lhs = Access(tns, statement.idxs)
-        for access in (*expression_accesses(statement.arg), lhs):
-            for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
-                dims.setdefault(idx, dim)
+        dims = self._index_dims(statement.arg, Access(tns, statement.idxs))
         order = statement.get_metadata(LOOP_ORDER)
         if order is None:
             raise ValueError(
@@ -298,9 +309,12 @@ class NotationLowerer:
             arg = ntn.Call(ntn.Literal(ffuncs.make_tuple), (arg, loops[index]))
         scalar = self.scalars.get(id(statement))
 
+        count = self.counted.get(id(statement))
         # Build the body based on if shortcircuiting is eligiblee
         if scalar is None:
             body = self._write(tns, op, out, arg)
+            if count is not None:
+                body = ntn.Block((body, self._count(count, tns, arg)))
         else:
             order, reduced = split_loop_order(statement, order)
             slot = self.slots[scalar]
@@ -312,9 +326,34 @@ class NotationLowerer:
                     self._loops(reduced, loops, dims, reduce, masks),
                     *self._freeze(scalar),
                     self._write(tns, op, out, result),
+                    *(() if count is None else (self._count(count, tns, result),)),
                 )
             )
         return self._loops(order, loops, dims, body, masks)
+
+    def _index_dims(
+        self, arg: Expression, lhs: Access
+    ) -> dict[Index, ntn.Variable]:
+        """The extent of each loop index of a write of arg to lhs, measured
+        from the first tensor accessed with it, preferring the tensors read."""
+        dims: dict[Index, ntn.Variable] = {}
+        for access in (*expression_accesses(arg), lhs):
+            for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
+                if isinstance(idx, Index):
+                    dims.setdefault(idx, self.extents.get(dim, dim))
+        return dims
+
+    def _count(
+        self, count: Alias, tns: Alias, value: ntn.NotationExpression
+    ) -> ntn.NotationStatement:
+        """count[] += value != fill, for value written into tns. The value
+        is pointwise, so it is computed again rather than bound to a
+        variable inside the loop."""
+        fill = ntn.Literal(self.ftypes[tns].fill_value.value)
+        out = ntn.Access(self.slots[count], ntn.Update(ntn.Literal(ffuncs.add)), ())
+        return ntn.Increment(
+            out, ntn.Call(ntn.Literal(ffuncs.not_same), (value, fill))
+        )
 
     def _write(
         self,
@@ -345,23 +384,45 @@ class NotationLowerer:
     def _lower_index_assign(
         self, statement: IndexAssign
     ) -> tuple[ntn.NotationStatement, ...]:
-        """Overwrite the tensor at the position of statement, outside of any
-        loop."""
+        """Store into the tensor at the positions of statement, looping over
+        its loop indices. The other entries are kept, so the tensor is thawed,
+        unless statement has no positions and so writes every entry.
+
+        A slice store assumes the slice holds only the fill before it is
+        written, so it writes with init_write(fill): Finch then skips the
+        regions where the value is the fill, and _write skips the entries
+        whose value is the fill, so a sparse tensor stores only the slice's
+        other entries. Storing into a slice which already holds other values
+        keeps those of them where the new value is the fill."""
         alias = statement.tns
-        op = ntn.Literal(ffuncs.overwrite)
         freezes = tuple(
             stmt
             for read in statement_reads(statement)
             if read != alias
             for stmt in self._freeze(read)
         )
+        order = tuple(idx for idx in statement.idxs if isinstance(idx, Index))
+        fill = self.ftypes[alias].fill_value
+        if len(order) == len(statement.idxs) and not is_dynamic(fill):
+            op = ntn.Literal(ffuncs.init_write(fill.value))
+            prepare = self._declare(alias, ntn.Literal(fill.value), op)
+        elif not is_dynamic(fill):
+            op = ntn.Literal(ffuncs.init_write(fill.value))
+            prepare = self._thaw(alias, op)
+        else:
+            op = ntn.Literal(ffuncs.overwrite)
+            prepare = self._thaw(alias, op)
+        dims = self._index_dims(statement.val, Access(alias, statement.idxs))
+        loops = {
+            idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
+        }
         out = ntn.Access(
             self.slots[alias],
             ntn.Update(op),
-            tuple(self._pointwise(idx, {}) for idx in statement.idxs),
+            tuple(self._pointwise(idx, loops) for idx in statement.idxs),
         )
-        val = self._pointwise(statement.val, {})
-        return (*freezes, *self._thaw(alias, op), ntn.Increment(out, val))
+        write = self._write(alias, op, out, self._pointwise(statement.val, loops))
+        return (*freezes, *prepare, self._loops(order, loops, dims, write, {}))
 
     def _argmin_ftype(self, statement: Einsum) -> FiberTensorFType:
         """The format of the temp an argmin statement reduces into: the levels
@@ -450,6 +511,15 @@ class NotationLowerer:
                 alias if temp is None else temp, ntn.Literal(fill), op
             )
         freezes = tuple(stmt for read in reads for stmt in self._freeze(read))
+        count = self.counted.get(id(statement))
+        if count is not None:
+            # The count starts from 0, as the tensor is declared with its fill.
+            prepare = (
+                *prepare,
+                *self._declare(
+                    count, ntn.Literal(COUNT_INIT), ntn.Literal(ffuncs.add)
+                ),
+            )
         if _sets_fill(statement, self.ftypes[alias]):
             # Declaring the tensor already sets every entry to its fill.
             return (*freezes, *prepare)
@@ -469,17 +539,39 @@ class NotationLowerer:
             *self._lower_statement(copy, None),
         )
 
+    def _share_extents(
+        self,
+        block: Statements,
+        produces: tuple[Alias, ...],
+        ftypes: dict[Alias, TensorFType],
+    ) -> None:
+        """Measure the dimensions of block which must be equal by the first
+        of them."""
+        arguments = {
+            alias: ftypes[alias] for alias in block_arguments(block, produces)
+        }
+        representatives: dict[Index, ntn.Variable] = {}
+        for alias, names in shape_vars(block, arguments).items():
+            for name, dim in zip(names, self.shapes[alias], strict=True):
+                if name is not None:
+                    self.extents[dim] = representatives.setdefault(name, dim)
+
     def lower_block(
         self,
         block: Statements,
         produces: tuple[Alias, ...],
         ftypes: dict[Alias, TensorFType],
         inits: tuple[Any, ...],
+        counted: dict[int, Alias] | None = None,
     ) -> ntn.Function:
+        """Lower block, given the count each statement of counted adds the
+        entries it writes which are not fill to, by id."""
         statements = tuple(zip(block, inits, strict=True))
+        self.counted = counted or {}
         self.ftypes = dict(ftypes)
         self.slots = {}
         self.shapes = {}
+        self.extents = {}
         self.modes = {}
         self.scalars = {}
         self.argmin_temps = {}
@@ -526,12 +618,17 @@ class NotationLowerer:
                 )
                 shape.append(dim)
             self.shapes[alias] = tuple(shape)
+        self._share_extents(block, produces, ftypes)
 
-        stmts = [
-            stmt
-            for statement, init in statements
-            for stmt in self._lower_statement(statement, init)
-        ]
+        stmts = list(
+            fuse_loops(
+                tuple(
+                    stmt
+                    for statement, init in statements
+                    for stmt in self._lower_statement(statement, init)
+                )
+            )
+        )
         stmts.extend(stmt for alias in self.ftypes for stmt in self._freeze(alias))
         stmts.extend(
             ntn.Repack(self.slots[alias], args[alias]) for alias in self.ftypes
@@ -572,17 +669,40 @@ class NotationLowerer:
             aliases = dict.fromkeys(
                 (*block_arguments(statements, produces), *(s.tns for s in statements))
             )
+            written = frozenset(s.tns for s in statements)
             statements, inits, returns, block_ftypes, swaps = remove_redundant_copies(
                 statements,
                 tuple(reduction_init(s, ftypes) for s in statements),
                 produces,
                 {alias: ftypes[alias] for alias in aliases},
             )
-            live_args = block_arguments(statements, returns)
-            function = self.lower_block(statements, returns, block_ftypes, inits)
+            statements, inits, produced, returns, block_ftypes, counted, inline = (
+                count_dense_nnz(
+                    statements,
+                    inits,
+                    produces,
+                    returns,
+                    block_ftypes,
+                    swaps,
+                    written,
+                    self.registry,
+                )
+            )
+            # The counts set inline are defined by the statements counting
+            # them, which block_arguments does not see.
+            live_args = tuple(
+                alias
+                for alias in block_arguments(statements, returns)
+                if alias not in inline
+            )
+            function = self.lower_block(
+                statements, returns, block_ftypes, inits, counted
+            )
             dims = shape_vars(
                 statements, {alias: block_ftypes[alias] for alias in live_args}
             )
+            for alias in inline:
+                dims.setdefault(alias, ())
             # Short-circuit scalars and argmin and staged temps are kernel
             # arguments the block never reads. The temps are shaped like
             # their tensor.
@@ -593,7 +713,7 @@ class NotationLowerer:
                 function,
                 dict(self.ftypes),
                 swapped_live_args(live_args, swaps),
-                produces,
+                produced,
                 dims,
                 swaps,
             )

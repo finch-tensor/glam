@@ -3,54 +3,65 @@
 A tensor X declared with the formats fmt1 | fmt2, one dense and one sparse,
 is held in X, of fmt1, until FormatSwappingAnalysisPass finds a loop in which
 it is swapped. Before the loop, a buffer X_alt of fmt2 is created, and a flag
-records whether the dense buffer holds X. The loop is peeled as ActiveSetPass
-peels it, so its first iteration B1 runs unchanged on X. In the rest B2,
+records whether the dense buffer holds X. In the loop,
 
-    1. each write of X writes the buffer holding X, then tests the density
-       of what it wrote. When more than the format_swap_density of the
-       metadata, 0.1 by default, of the entries of X are not fill, X
-       belongs in the dense buffer, and otherwise in the sparse one. If it
-       belongs in the other buffer, it is copied there, and the flag is
-       updated.
+    1. each write of X estimates the entries it leaves which are not fill,
+       and writes the dense buffer when more than the format_swap_density of
+       the metadata, 0.05 by default, of the entries of X are, and otherwise
+       the sparse one. As the estimate over-approximates, a write to the
+       sparse buffer keeps X there, while a write to the dense buffer reads
+       the entries it left which are not fill, and copies X to the sparse
+       buffer unless more than that fraction are. The flag is updated.
     2. the statements reading X run in one branch on the flag, from the
        first to the last of them between two writes, reading the buffer
        holding X.
 
-e.g. for X of Dense(Dense) | Dense(SparseList)
+The estimate of a write X[out] f= g(operands...) is the SemiringCost of its
+loop order, which bounds the iterations of its innermost loop, at most the
+size of X. An in-place update adds the entries X holds, the positions it
+stores. The dense buffer is registered in the DenseNnzRegistry, so the
+positions it stores are read as its entries which are not fill, which the
+kernels writing it count. A write whose operands are not those of a semiring
+einsum is estimated as the size of X, and so writes the dense buffer.
 
-    X[i, j] min= Y[i, j]
-    s[] += X[i, j]
+e.g. for X of Dense | SparseList, with X[i] = Y[i] and Z[i]
+
+    X[i] = Y[i] and Z[i]
+    s[] += X[i]
 
 becomes
 
     if X_in_dense[]
-        X[i, j] min= Y[i, j]
-        X_nnz[] += X[i0, i1] != fill
-        X_use_dense[] = X_nnz[] > 0.1 * (size(X, 0) * size(X, 1))
-        X_to_sparse[] = not X_use_dense[]
-        if X_to_sparse[]
-            X_alt[i0, i1] = X[i0, i1]
+        X_est[] = min(max(min(Y_stored[], Z_stored[]), 1), size(X, 0))
+        X_use_dense[] = X_est[] > 0.05 * size(X, 0)
+        if X_use_dense[]
+            X[i] = Y[i] and Z[i]
+            X_stored = stored(X, 0)
+            X_use_dense[] = X_stored[] > 0.05 * size(X, 0)
+            X_to_sparse[] = not X_use_dense[]
+            if X_to_sparse[]
+                X_alt[i0] = X[i0]
+            end
+        else
+            X_alt[i] = Y[i] and Z[i]
         end
     else
-        X_alt[i, j] min= Y[i, j]
-        X_stored = stored(X_alt, 1)
-        X_use_dense[] = X_stored[] > 0.1 * size(X_alt, 1)
-        if X_use_dense[]
-            X[i0, i1] = X_alt[i0, i1]
-        end
+        ... the same, reading X_alt for any read of X
     end
     X_in_dense[] = X_use_dense[]
     if X_in_dense[]
-        s[] += X[i, j]
+        s[] += X[i]
     else
-        s[] += X_alt[i, j]
+        s[] += X_alt[i]
     end
 
-After the loop, X is copied back from X_alt if X_alt holds it.
-
-The pass runs in normalization, on the tensors the user declares, and
-after ActiveSetPass, on the active sets it declares. Each tensor is swapped
-by the first run which sees its formats.
+After the loop, X is copied back from X_alt if X_alt holds it. X_alt is
+only read once a write has moved X into it, as the flag starts on X before
+each run of the loop, so X_alt is recorded in the swap_buffers of the
+context, whose creations LoopInvariantCodeMotion then moves out of the loops
+around the loop, rather than creating X_alt afresh before each run. The pass runs
+in finalization, after the loops of each Einsum are ordered, on the tensors
+the user declares and the active sets ActiveSetPass declares.
 """
 
 from __future__ import annotations
@@ -59,7 +70,7 @@ from dataclasses import replace
 from typing import Any
 
 import numpy as np
-from finch.algebra import ffuncs
+from finch.algebra import ffuncs, is_annihilator, is_identity
 from finch.compile import size
 from finch.symbolic import gensym
 from finch.tensor import FiberTensorFType
@@ -69,7 +80,6 @@ from ...ir.core_nodes import (
     Alias,
     Allocation,
     Body,
-    Break,
     Call,
     CustomConstructor,
     Einsum,
@@ -83,25 +93,33 @@ from ...ir.core_nodes import (
     Return,
     While,
 )
-from ...ir.formats import fiber_ftype, level_names
+from ...ir.formats import fiber_ftype
 from ..core_analyze.format_swapping_analysis import FormatSwappingAnalysisPass
-from ..core_analyze.monotone_swap_analysis import MonotoneSwapAnalysisPass
+from ..core_analyze.push_pull_analysis import operand_groups
+from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
 from ..core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_expr,
     get_variables_in_stmt,
 )
-from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..passes import GlamPassContext, Pass
-from ..utils import clone, define_extent, nested_statements, rename, rename_reads
+from ..utils import (
+    define_extent,
+    expression_accesses,
+    nested_statements,
+    rename,
+    rename_reads,
+    scalar_format,
+)
+from .loop_ordering import loop_order
+from .semiring_cost import SemiringCost, fold, stored_count
 
 # The metadata key of the fraction of the entries of a tensor which are not
 # fill above which it is kept in its dense format, and its default.
 FORMAT_SWAP_DENSITY = "format_swap_density"
-DEFAULT_FORMAT_SWAP_DENSITY = 0.1
+DEFAULT_FORMAT_SWAP_DENSITY = 0.04
 
 FLAG_FORMAT = fiber_ftype((), np.False_)
-COUNT_FORMAT = fiber_ftype((), np.int64(0))
 
 # A swapped tensor, its dense and sparse buffers, one of which is the tensor,
 # and the flag of whether the dense buffer holds it.
@@ -170,9 +188,9 @@ def rename_statement(statement: Node, renames: dict[Alias, Alias]) -> Node:
             return rename_reads(statement, renames)
 
 
-def _on_buffer(statement: Einsum, tns: Alias, buffer: Alias) -> Einsum:
-    """statement writing and reading buffer in place of tns."""
-    return replace(rename_statement(statement, {tns: buffer}), tns=buffer)
+def _on_buffer(statement: Einsum, tns: Alias, holder: Alias, target: Alias) -> Einsum:
+    """statement reading holder and writing target in place of tns."""
+    return replace(rename_statement(statement, {tns: holder}), tns=target)
 
 
 def _split_at_writes(
@@ -191,11 +209,11 @@ def _split_at_writes(
 
 
 def _reader_span(
-    statements: list[Node], tns: Alias
+    statements: list[Node], aliases: set[Alias]
 ) -> tuple[list[Node], list[Node], list[Node]]:
-    """statements split into those before the first reading tns, those from
-    it to the last reading tns, and those after."""
-    positions = [k for k, s in enumerate(statements) if tns in _reads(s)]
+    """statements split into those before the first reading any of aliases,
+    those from it to the last reading any of them, and those after."""
+    positions = [k for k, s in enumerate(statements) if aliases & _reads(s)]
     if not positions:
         return statements, [], []
     first, last = positions[0], positions[-1] + 1
@@ -208,19 +226,21 @@ class FormatSwapping(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.swaps = context.get_result(FormatSwappingAnalysisPass)
-        # The tensors of each loop which, once dense, stay dense in it, when
-        # MonotoneSwapAnalysisPass has run.
-        try:
-            self.monotone = context.get_result(MonotoneSwapAnalysisPass)
-        except LookupError:
-            self.monotone = {}
-        self.stays_dense: set[Alias] = set()
-        # Each tensor is swapped by the first FormatSwapping which sees its
-        # formats, so a later one leaves the loops this one swaps.
-        context.alternate_formats.clear()
         if not self.swaps:
             return program
         self.formats = context.formats
+        self.dense_nnz = context.dense_nnz
+        self.swap_buffers = context.swap_buffers
+        self.alternates = set(context.alternate_formats)
+        # The operands hoisted from each tensor, by the tensor they read.
+        self.derived: dict[Alias, set[Alias]] = {}
+        for statement in nested_statements(program.body.bodies):
+            if isinstance(statement, Einsum) and statement.get_metadata(
+                SEMIRING_OPERAND
+            ):
+                for alias in get_variables_in_stmt(statement) - {statement.tns}:
+                    self.derived.setdefault(alias, set()).add(statement.tns)
+        self.hoisted = set().union(*self.derived.values())
         self.recomputed = context.recomputed
         self.density = context.metadata.get(
             FORMAT_SWAP_DENSITY, DEFAULT_FORMAT_SWAP_DENSITY
@@ -236,7 +256,6 @@ class FormatSwapping(Pass[Function]):
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     loop = replace(statement, bodies=self._rewrite(loop_bodies))
                     if id(statement) in self.swaps:
-                        self.stays_dense = self.monotone.get(id(statement), set())
                         statements.extend(self._swap(loop, self.swaps[id(statement)]))
                     else:
                         statements.append(loop)
@@ -257,9 +276,9 @@ class FormatSwapping(Pass[Function]):
         loop: While | FixpointLoop,
         tensors: list[tuple[Alias, FiberTensorFType, FiberTensorFType]],
     ) -> list[Node]:
-        """The buffers and flags of tensors, loop peeled with its later
-        iterations writing tensors into the buffers suiting them, and the
-        copies of tensors back from their other buffers."""
+        """The buffers and flags of tensors, loop writing tensors into the
+        buffers suiting them, and the copies of tensors back from their other
+        buffers."""
         statements: list[Node] = []
         copies: list[Node] = []
         bodies = loop.bodies
@@ -268,10 +287,7 @@ class FormatSwapping(Pass[Function]):
             statements.extend(created)
             bodies = self._swap_bodies(bodies, swap)
             copies.extend(self._copy_back(swap))
-        # The peeled iteration runs in a copy of the loop which breaks after
-        # it, so a break in it leaves the loop, as ActiveSetPass peels.
-        peeled = (*clone(loop.bodies), replace(loop, bodies=bodies), Break())
-        statements.append(replace(loop, bodies=peeled))
+        statements.append(replace(loop, bodies=bodies))
         statements.extend(copies)
         return statements
 
@@ -287,6 +303,7 @@ class FormatSwapping(Pass[Function]):
         primary_dense = self.formats[tns] == dense_format
         alt = Alias(gensym(f"{tns.name}_alt"))
         self.formats[alt] = sparse_format if primary_dense else dense_format
+        self.swap_buffers.add(alt)
         statements: list[Node] = []
         extents: list[Expression] = []
         for k in range(self.formats[tns].ndim):
@@ -302,6 +319,7 @@ class FormatSwapping(Pass[Function]):
         if tns in self.recomputed:
             self.recomputed.update((alt, flag))
         dense, sparse = (tns, alt) if primary_dense else (alt, tns)
+        self.dense_nnz.register(dense, self.formats)
         return (tns, dense, sparse, flag), statements
 
     def _swap_bodies(self, bodies: tuple[Node, ...], swap: Swap) -> tuple[Node, ...]:
@@ -325,12 +343,14 @@ class FormatSwapping(Pass[Function]):
             statements.extend(self._read_holder(following, swap))
         return tuple(statements)
 
-    @staticmethod
-    def _read_holder(statements: list[Node], swap: Swap) -> list[Node]:
+    def _read_holder(self, statements: list[Node], swap: Swap) -> list[Node]:
         """statements, those from the first to the last reading the tensor
-        of swap in one branch on the flag reading the buffer holding it."""
+        of swap in one branch on the flag reading the buffer holding it. A
+        statement reading an operand hoisted from the tensor reads it too,
+        as InlineSemiringBooleanOperands inlines the operand into it."""
         tns, dense, sparse, flag = swap
-        before, readers, after = _reader_span(statements, tns)
+        aliases = {tns, *self.derived.get(tns, ())}
+        before, readers, after = _reader_span(statements, aliases)
         if not readers:
             return before
         branch = IfElse(
@@ -341,36 +361,211 @@ class FormatSwapping(Pass[Function]):
         return [*before, branch, *after]
 
     def _swap_write(self, statement: Einsum, swap: Swap) -> list[Node]:
-        """statement writing the buffer holding its tensor, the density test
-        of that buffer, the copy of the tensor into the other buffer when it
-        belongs there, and the flag of the buffer holding it."""
+        """statement writing the buffer its estimate suits, from the buffer
+        holding its tensor, and the flag of the buffer holding it."""
         tns, dense, sparse, flag = swap
         use_dense = Alias(gensym(f"{tns.name}_use_dense"))
         self.formats[use_dense] = FLAG_FORMAT
-        if tns in self.stays_dense:
-            # Its entries which are not fill only grow, so once dense it
-            # stays dense, without reading all of it to test its density.
-            in_dense = (
-                _on_buffer(statement, tns, dense),
+        set_flag = _overwrite(flag, (), _scalar(use_dense))
+        # A statement which does not read its tensor writes it alike from
+        # either buffer.
+        if tns not in get_variables_in_stmt(statement):
+            return [*self._estimated_write(statement, swap, sparse, use_dense), set_flag]
+        return [
+            IfElse(
+                _scalar(flag),
+                self._estimated_write(statement, swap, dense, use_dense),
+                self._estimated_write(statement, swap, sparse, use_dense),
+            ),
+            set_flag,
+        ]
+
+    def _estimated_write(
+        self, statement: Einsum, swap: Swap, holder: Alias, use_dense: Alias
+    ) -> tuple[Node, ...]:
+        """statement, with holder holding its tensor, writing the dense
+        buffer when its estimate is dense and otherwise the sparse one,
+        moving it to the sparse buffer when the dense one holds too few
+        entries which are not fill. An in-place update of the dense buffer whose op has the fill as its
+        identity is estimated as the size of the tensor, so stays in it."""
+        tns, dense, sparse, _ = swap
+        if (
+            statement.is_inplace
+            and holder == dense
+            and is_identity(statement.op.val.ftype, self.formats[dense].fill_value)
+        ):
+            return (
+                self._write(statement, tns, dense, dense),
                 _overwrite(use_dense, (), Literal(True)),
             )
-        else:
-            to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
-            in_dense = (
-                _on_buffer(statement, tns, dense),
-                *self._dense_test(swap, use_dense),
-                negated,
-                IfElse(_scalar(to_sparse), (self._copy(sparse, dense),), ()),
-            )
-        in_sparse = (
-            _on_buffer(statement, tns, sparse),
-            *self._sparse_test(swap, use_dense),
-            IfElse(_scalar(use_dense), (self._copy(dense, sparse),), ()),
+        statements: list[Node] = []
+        entries = self._size(dense)
+        written = self._estimate(
+            rename_statement(statement, {tns: holder}), holder, dense, statements
         )
-        return [
-            IfElse(_scalar(flag), in_dense, in_sparse),
-            _overwrite(flag, (), _scalar(use_dense)),
-        ]
+        bounded = _call(ffuncs.min, written, entries)
+        estimate = Alias(gensym(f"{tns.name}_est"))
+        self.formats[estimate] = scalar_format(bounded, self.formats)
+        statements.append(_overwrite(estimate, (), bounded))
+        threshold = _call(ffuncs.mul, Literal(self.density), entries)
+        statements.append(
+            _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(estimate), threshold))
+        )
+        statements.append(
+            IfElse(
+                _scalar(use_dense),
+                (
+                    self._write(statement, tns, holder, dense),
+                    *self._dense_test(swap, use_dense),
+                ),
+                (self._write(statement, tns, holder, sparse),),
+            )
+        )
+        return tuple(statements)
+
+    def _write(
+        self, statement: Einsum, tns: Alias, holder: Alias, target: Alias
+    ) -> Einsum:
+        """statement reading holder and writing target in place of tns. An
+        in-place update X[idxs] f= e of another buffer than holder is
+        target[idxs] = f(holder[idxs], e)."""
+        if not statement.is_inplace or holder == target:
+            return _on_buffer(statement, tns, holder, target)
+        renamed = rename_statement(statement, {tns: holder})
+        arg = Call(statement.op, (Access(holder, statement.idxs), renamed.arg))
+        return replace(renamed, op=Literal(ffuncs.overwrite), tns=target, arg=arg)
+
+    def _size(self, tns: Alias) -> Expression:
+        """The entries of tns, the product of its extents."""
+        return fold(
+            ffuncs.mul,
+            [_call(size, tns, Literal(k)) for k in range(self.formats[tns].ndim)],
+        )
+
+    def _estimate(
+        self, statement: Einsum, holder: Alias, dense: Alias, statements: list[Node]
+    ) -> Expression:
+        """The entries statement, reading holder for the tensor it writes,
+        leaves which are not fill. An in-place update X[idxs] f= e unions the
+        entries holder holds, its size when it is the dense buffer, with
+        those of e when the fill is the identity of f, and intersects them
+        when it is the annihilator. Appends the counts the estimate reads to
+        statements."""
+        entries = self._size(holder)
+        if not statement.is_inplace:
+            return (
+                self._cost(statement, statements)
+                or self._selected(statement, holder, statements)
+                or entries
+            )
+        f = statement.op.val
+        fill = self.formats[holder].fill_value
+        update = Einsum(Literal(ffuncs.overwrite), holder, statement.idxs, statement.arg)
+        cost = self._cost(update, statements)
+        annihilates = is_annihilator(f.ftype, fill)
+        if cost is None and not annihilates:
+            return entries
+        held = self._held(holder, statements)
+        # An update the fill annihilates only drops entries, so it keeps at
+        # most those holder holds, even when e has no cost.
+        if annihilates:
+            return held if cost is None else _call(ffuncs.min, held, cost)
+        if is_identity(f.ftype, fill):
+            return _call(ffuncs.add, held, cost)
+        return entries
+
+    def _selected(
+        self, statement: Einsum, holder: Alias, statements: list[Node]
+    ) -> Expression | None:
+        """For statement X[idxs] = where(c, v, fill), with fill the fill of X,
+        the fewest entries any tensor A holds which bounds where it leaves
+        entries which are not fill: A[idxs] when v is A[idxs] and A has fill
+        fill, or A[idxs] != a when c is a conjunction with that term and a is
+        the fill of A, or A[idxs] itself when c is a conjunction with that
+        term and A has fill false, which is A[idxs] != false. None for any
+        other statement, or when no tensor bounds it. Appends the counts the
+        estimate reads to statements."""
+        match statement.arg:
+            case Call(Literal(op), (cond, value, Literal(other))) if (
+                op is ffuncs.where
+            ):
+                pass
+            case _:
+                return None
+        fill = self.formats[holder].fill_value.value
+        if not np.array_equal(other, fill):
+            return None
+        bounds: list[Alias] = []
+        if self._holds_fill(value, statement.idxs, fill):
+            bounds.append(value.tns)
+        for term in self._conjuncts(cond):
+            match term:
+                case Access() as access if self._holds_fill(
+                    access, statement.idxs, False
+                ):
+                    # A mask A[idxs] of fill false holds wherever it is true.
+                    bounds.append(access.tns)
+                case Call(Literal(ne), (Access() as access, Literal(a))) | Call(
+                    Literal(ne), (Literal(a), Access() as access)
+                ) if ne is ffuncs.ne and self._holds_fill(
+                    access, statement.idxs, a
+                ):
+                    bounds.append(access.tns)
+        if not bounds:
+            return None
+        return fold(
+            ffuncs.min,
+            [self._held(tns, statements) for tns in dict.fromkeys(bounds)],
+        )
+
+    def _holds_fill(self, expression: Expression, idxs: tuple[Index, ...], fill: Any) -> bool:
+        """Whether expression is A[idxs] for a tensor A of fill fill."""
+        if not isinstance(expression, Access) or expression.idxs != idxs:
+            return False
+        fmt = self.formats.get(expression.tns)
+        return (
+            fmt is not None
+            and fmt.ndim == len(idxs)
+            and np.array_equal(fmt.fill_value.value, fill)
+        )
+
+    @staticmethod
+    def _conjuncts(expression: Expression) -> list[Expression]:
+        """The terms of expression, when it is a conjunction, or expression."""
+        match expression:
+            case Call(Literal(op), args) if op is ffuncs.logical_and:
+                return [term for arg in args for term in FormatSwapping._conjuncts(arg)]
+        return [expression]
+
+    def _held(self, tns: Alias, statements: list[Node]) -> Expression:
+        """The positions tns stores, the product of those each of its levels
+        stores per position above. Appends the counts to statements."""
+        counts = []
+        for level in range(self.formats[tns].ndim):
+            constructor, count = stored_count(tns, level, self.formats)
+            statements.append(constructor)
+            counts.append(count)
+        return fold(ffuncs.mul, counts)
+
+    def _cost(self, statement: Einsum, statements: list[Node]) -> Expression | None:
+        """The SemiringCost of the loop order of statement, which is not in
+        place, or None unless it is a semiring einsum reading a tensor.
+        Appends the counts the cost reads to statements."""
+        if not any(access.idxs for access in expression_accesses(statement.arg)):
+            return None
+        match statement.arg:
+            case Access():
+                ones = frozenset()
+            case Call():
+                ones = operand_groups(statement, self.formats)
+            case _:
+                ones = None
+        if ones is None:
+            return None
+        cost = SemiringCost(
+            statement, ones, self.formats, {}, self.hoisted, self.alternates, {}
+        )
+        return cost.order_cost(loop_order(statement), statements)
 
     def _negated(self, flag: Alias, name: str) -> tuple[Alias, Einsum]:
         """A fresh flag and the statement setting it to not flag, as a
@@ -387,48 +582,29 @@ class FormatSwapping(Pass[Function]):
         return _overwrite(dst, idxs, Access(src, idxs))
 
     def _dense_test(self, swap: Swap, use_dense: Alias) -> tuple[Node, ...]:
-        """Whether the dense buffer of swap is dense enough to keep, from
-        the entries it holds which are not fill, e.g.
+        """Whether the dense buffer of swap holds enough entries which are
+        not fill to keep its tensor, which otherwise moves to the sparse
+        buffer. The positions the dense buffer stores are read as its
+        registered nnz, e.g.
 
-            X_nnz[] += X[i0, i1] != fill
-            X_use_dense[] = X_nnz[] > 0.1 * (size(X, 0) * size(X, 1))
+            X_stored = stored(X, 0)
+            X_stored_1 = stored(X, 1)
+            X_use_dense[] = X_stored[] * X_stored_1[] > 0.05 * (size(X, 0) * size(X, 1))
+            X_to_sparse[] = not X_use_dense[]
+            if X_to_sparse[]
+                X_alt[i0, i1] = X[i0, i1]
+            end
         """
-        tns, dense, _, _ = swap
-        fmt = self.formats[dense]
-        nnz = Alias(gensym(f"{tns.name}_nnz"))
-        self.formats[nnz] = COUNT_FORMAT
-        idxs = tuple(Index(f"i{k}") for k in range(fmt.ndim))
-        non_fill = _call(ffuncs.ne, Access(dense, idxs), Literal(fmt.fill_value.value))
-        extent = _call(size, dense, Literal(0))
-        for k in range(1, fmt.ndim):
-            extent = _call(ffuncs.mul, extent, _call(size, dense, Literal(k)))
-        threshold = _call(ffuncs.mul, Literal(self.density), extent)
+        tns, dense, sparse, _ = swap
+        statements: list[Node] = []
+        held = self._held(dense, statements)
+        threshold = _call(ffuncs.mul, Literal(self.density), self._size(dense))
+        to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
         return (
-            Einsum(Literal(ffuncs.add), nnz, (), non_fill),
-            _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(nnz), threshold)),
-        )
-
-    def _sparse_test(self, swap: Swap, use_dense: Alias) -> tuple[Node, ...]:
-        """Whether the sparse buffer of swap is dense enough to move to the
-        dense buffer, from the entries its innermost level stores per
-        position of the level above it,
-        e.g.
-
-            X_stored = stored(X_alt, 1)
-            X_use_dense[] = X_stored[] > 0.1 * size(X_alt, 1)
-        """
-        tns, _, sparse, _ = swap
-        level = len(level_names(self.formats[sparse])) - 1
-        stored = Alias(gensym(f"{tns.name}_stored"))
-        self.formats[stored] = STORED_FORMAT
-        threshold = _call(
-            ffuncs.mul,
-            Literal(self.density),
-            _call(size, sparse, Literal(level)),
-        )
-        return (
-            CustomConstructor(stored, Literal("stored"), (sparse, Literal(level))),
-            _overwrite(use_dense, (), _call(ffuncs.gt, _scalar(stored), threshold)),
+            *statements,
+            _overwrite(use_dense, (), _call(ffuncs.gt, held, threshold)),
+            negated,
+            IfElse(_scalar(to_sparse), (self._copy(sparse, dense),), ()),
         )
 
     def _copy_back(self, swap: Swap) -> list[Node]:

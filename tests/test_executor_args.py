@@ -6,7 +6,7 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.julia import jl
 
 from glam.algorithms import bfs_prgm
-from glam.executor import GlamExecutor
+from glam.executor import GlamExecutor, GlamJuliaExecutor
 from glam.ir import core_nodes as glm
 from glam.ir.formats import scalar
 from glam.passes.utils import nested_statements
@@ -317,3 +317,18 @@ def test_given_transpose_by_some_axes_leaves_others_computed(use_interpreter):
     P, Q, _ = executor({"X": [finch.asarray(CUBE), (given_Q, (1, 0, 2))]})
     np.testing.assert_array_equal(_dense(P), np.transpose(CUBE, (2, 0, 1)))
     np.testing.assert_array_equal(_dense(Q), np.full((3, 2, 4), 8.0))
+
+
+def test_julia_executor_runs_bfs_with_a_provided_transpose(tmp_path):
+    mat = _symmetric_graph()
+    executor = GlamExecutor(
+        bfs_prgm,
+        optimize="push-pull",
+        use_interpreter=False,
+        metadata={"push_pull_transposes": ["G"]},
+    )
+    julia_executor = GlamJuliaExecutor(executor.dump_kernels(tmp_path / "bfs.jl"))
+    args = {"G": [_csr(mat), (_csr(mat.T), (1, 0))], "source": [scalar(0)]}
+    np.testing.assert_array_equal(
+        _dense(executor(args)), _dense(julia_executor(args))
+    )
