@@ -169,6 +169,15 @@ function glam_diagonal(n)
     return Finch.Tensor(Finch.DenseLevel(lvl, n))
 end
 
+# Ranges the GLAM backend builds outside of Finch kernels.
+
+# The Dense Int64 vector 0, 1, ..., n - 1 with fill 0, where n is a scalar:
+# entry i holds its own 0-based index.
+function glam_arange(n)
+    n = Int(n[])
+    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, collect(0:(n - 1))), n))
+end
+
 # Out-degrees the GLAM backend computes outside of Finch kernels.
 
 # The number of entries row i of the matrix A stores, for each row i, as a
@@ -228,7 +237,7 @@ eval(let
         v3 = Finch.Scalar{false, Bool}(false)
         v4 = 1
         v5 = 1
-    Finch.@finch_kernel function kernel_e945464b7f8b49e2a1d54717954918b0_scalars(v0,v1,v2,v3,v4,v5)
+    Finch.@finch_kernel function kernel_eef38878954944d39f9403e6b7d0bcb9_scalars(v0,v1,v2,v3,v4,v5)
         v2 .= Inf
         for v10 = 1:v4
             for v11 = 1:v5
@@ -240,9 +249,9 @@ eval(let
     end
 end)
 
-function kernel_e945464b7f8b49e2a1d54717954918b0(v0, v1, v2, v3, v4, v5)
+function kernel_eef38878954944d39f9403e6b7d0bcb9(v0, v1, v2, v3, v4, v5)
     glam_s_v3 = Finch.Scalar{false, Bool}(glam_scalar_value(v3))
-    glam_results = kernel_e945464b7f8b49e2a1d54717954918b0_scalars(v0, v1, v2, glam_s_v3, v4, v5)
+    glam_results = kernel_eef38878954944d39f9403e6b7d0bcb9_scalars(v0, v1, v2, glam_s_v3, v4, v5)
     glam_scalar_store!(v3, glam_s_v3)
     return map(x -> x === glam_s_v3 ? v3 : x, glam_results)
 end
@@ -258,7 +267,7 @@ eval(let
         v4 = Finch.Scalar{false, Bool}(false)
         v5 = 1
         v6 = 1
-    Finch.@finch_kernel function kernel_485d47d1d33b44bdb85518fee45b9bc8_scalars(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_05fdfa15cade448da760490c8fd87fb9_scalars(v0,v1,v2,v3,v4,v5,v6)
         v2 .= Inf
         v3 .= Inf
         for v13 = 1:v5
@@ -288,9 +297,9 @@ eval(let
     end
 end)
 
-function kernel_485d47d1d33b44bdb85518fee45b9bc8(v0, v1, v2, v3, v4, v5, v6)
+function kernel_05fdfa15cade448da760490c8fd87fb9(v0, v1, v2, v3, v4, v5, v6)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
-    glam_results = kernel_485d47d1d33b44bdb85518fee45b9bc8_scalars(v0, v1, v2, v3, glam_s_v4, v5, v6)
+    glam_results = kernel_05fdfa15cade448da760490c8fd87fb9_scalars(v0, v1, v2, v3, glam_s_v4, v5, v6)
     glam_scalar_store!(v4, glam_s_v4)
     return map(x -> x === glam_s_v4 ? v4 : x, glam_results)
 end
@@ -305,13 +314,13 @@ function multi_source_sssp(G, S)
     glam_args = (G, S, )
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
     _changed_17591 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (_changed_17591, D, G, ) = kernel_e945464b7f8b49e2a1d54717954918b0(S, G, D, _changed_17591, finch_size(S, 0), finch_size(S, 1))
+    (_changed_17591, D, G, ) = kernel_eef38878954944d39f9403e6b7d0bcb9(S, G, D, _changed_17591, finch_size(S, 0), finch_size(S, 1))
     while _changed_17591[]
         _changed_17591 = glam_release!(_changed_17591, glam_args)
         _D_prev_17592 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
         _changed_17591 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_changed_17591, D, G, ) = kernel_485d47d1d33b44bdb85518fee45b9bc8(D, G, _D_prev_17592, D_new, _changed_17591, finch_size(D, 0), finch_size(D, 1))
+        (_changed_17591, D, G, ) = kernel_05fdfa15cade448da760490c8fd87fb9(D, G, _D_prev_17592, D_new, _changed_17591, finch_size(D, 0), finch_size(D, 1))
         _D_prev_17592 = glam_release!(_D_prev_17592, glam_args)
         D_new = glam_release!(D_new, glam_args)
     end

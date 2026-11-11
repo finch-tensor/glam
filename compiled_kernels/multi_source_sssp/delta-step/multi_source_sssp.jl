@@ -169,6 +169,15 @@ function glam_diagonal(n)
     return Finch.Tensor(Finch.DenseLevel(lvl, n))
 end
 
+# Ranges the GLAM backend builds outside of Finch kernels.
+
+# The Dense Int64 vector 0, 1, ..., n - 1 with fill 0, where n is a scalar:
+# entry i holds its own 0-based index.
+function glam_arange(n)
+    n = Int(n[])
+    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, collect(0:(n - 1))), n))
+end
+
 # Out-degrees the GLAM backend computes outside of Finch kernels.
 
 # The number of entries row i of the matrix A stores, for each row i, as a
@@ -231,7 +240,7 @@ eval(let
         v6 = 1
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_452191da0d7445f5bd5d8a9ced9c2aa1_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_0ce0ace7860a4ab5b45046196b9fff44_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v2 .= Inf
         for v11 = 1:v5
             for v12 = 1:v6
@@ -250,10 +259,10 @@ eval(let
     end
 end)
 
-function kernel_452191da0d7445f5bd5d8a9ced9c2aa1(v0, v1, v2, v3, v4, v5, v6, v7, v8)
+function kernel_0ce0ace7860a4ab5b45046196b9fff44(v0, v1, v2, v3, v4, v5, v6, v7, v8)
     glam_s_v3 = Finch.Scalar{true, Bool}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
-    glam_results = kernel_452191da0d7445f5bd5d8a9ced9c2aa1_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, v5, v6, v7, v8)
+    glam_results = kernel_0ce0ace7860a4ab5b45046196b9fff44_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, v5, v6, v7, v8)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     return map(x -> x === glam_s_v4 ? v4 : x === glam_s_v3 ? v3 : x, glam_results)
@@ -271,7 +280,7 @@ eval(let
         v5 = Finch.Scalar{0, Int64}(0)
         v6 = 1
         v7 = 1
-    Finch.@finch_kernel function kernel_c266608452ae47a3a9749f9102d6f158_scalars(v0,v1,v2,v3,v4,v5,v6,v7)
+    Finch.@finch_kernel function kernel_c095e773a997422aad45d4f0acbaba95_scalars(v0,v1,v2,v3,v4,v5,v6,v7)
         v2[] := 2.0
         v3 .= Inf
         for v10 = 1:v6
@@ -285,12 +294,12 @@ eval(let
     end
 end)
 
-function kernel_c266608452ae47a3a9749f9102d6f158(v0, v1, v2, v3, v4, v5, v6, v7)
+function kernel_c095e773a997422aad45d4f0acbaba95(v0, v1, v2, v3, v4, v5, v6, v7)
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0, Int64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0, Int64}(glam_scalar_value(v5))
-    glam_results = kernel_c266608452ae47a3a9749f9102d6f158_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7)
+    glam_results = kernel_c095e773a997422aad45d4f0acbaba95_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -311,7 +320,7 @@ eval(let
         v6 = Finch.Scalar{false, Bool}(false)
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_19244d8fc709422c895ad41c127b578c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_94b8416588fe464daa6ff51da9808c87_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v5 .= true
         for v13 = 1:v7
             for v14 = 1:v8
@@ -326,12 +335,12 @@ eval(let
     end
 end)
 
-function kernel_19244d8fc709422c895ad41c127b578c(v0, v1, v2, v3, v4, v5, v6, v7, v8)
+function kernel_94b8416588fe464daa6ff51da9808c87(v0, v1, v2, v3, v4, v5, v6, v7, v8)
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v3 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v3))
     glam_s_v5 = Finch.Scalar{true, Bool}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{false, Bool}(glam_scalar_value(v6))
-    glam_results = kernel_19244d8fc709422c895ad41c127b578c_scalars(v0, glam_s_v1, v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, v7, v8)
+    glam_results = kernel_94b8416588fe464daa6ff51da9808c87_scalars(v0, glam_s_v1, v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, v7, v8)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v5, glam_s_v5)
@@ -350,7 +359,7 @@ eval(let
         v4 = Finch.Scalar{0, Int64}(0)
         v5 = Finch.Scalar{0, Int64}(0)
         v6 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_b8ba7cfe1ff5489fa57aec50dbcd24fa_scalars(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_9a23b2859ca246b3b43ca62127fcbded_scalars(v0,v1,v2,v3,v4,v5,v6)
         v4[] := 0
         v5[] := 1
         v6 .= false
@@ -359,13 +368,13 @@ eval(let
     end
 end)
 
-function kernel_b8ba7cfe1ff5489fa57aec50dbcd24fa(v0, v1, v2, v3, v4, v5, v6)
+function kernel_9a23b2859ca246b3b43ca62127fcbded(v0, v1, v2, v3, v4, v5, v6)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v1))
     glam_s_v4 = Finch.Scalar{0, Int64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0, Int64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{false, Bool}(glam_scalar_value(v6))
-    glam_results = kernel_b8ba7cfe1ff5489fa57aec50dbcd24fa_scalars(glam_s_v0, glam_s_v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6)
+    glam_results = kernel_9a23b2859ca246b3b43ca62127fcbded_scalars(glam_s_v0, glam_s_v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v4, glam_s_v4)
@@ -386,7 +395,7 @@ eval(let
         v5 = Finch.Scalar{0.0, Float64}(0.0)
         v6 = Finch.Scalar{0.0, Float64}(0.0)
         v7 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_178f84fc51274093aebe572aea62ce69_scalars(v0,v1,v2,v3,v4,v5,v6,v7)
+    Finch.@finch_kernel function kernel_ed59ef1d8af447028986c02fdb5be8ed_scalars(v0,v1,v2,v3,v4,v5,v6,v7)
         v5[] := (v0[] + (v1[] * v2[]))
         v6[] := (v0[] + ((v1[] + 1) * v2[]))
         v7[] := true
@@ -394,14 +403,14 @@ eval(let
     end
 end)
 
-function kernel_178f84fc51274093aebe572aea62ce69(v0, v1, v2, v3, v4, v5, v6, v7)
+function kernel_ed59ef1d8af447028986c02fdb5be8ed(v0, v1, v2, v3, v4, v5, v6, v7)
     glam_s_v0 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
     glam_s_v7 = Finch.Scalar{false, Bool}(glam_scalar_value(v7))
-    glam_results = kernel_178f84fc51274093aebe572aea62ce69_scalars(glam_s_v0, glam_s_v1, glam_s_v2, v3, v4, glam_s_v5, glam_s_v6, glam_s_v7)
+    glam_results = kernel_ed59ef1d8af447028986c02fdb5be8ed_scalars(glam_s_v0, glam_s_v1, glam_s_v2, v3, v4, glam_s_v5, glam_s_v6, glam_s_v7)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -428,7 +437,7 @@ eval(let
         v10 = Finch.Scalar{false, Bool}(false)
         v11 = 1
         v12 = 1
-    Finch.@finch_kernel function kernel_36f28bc7382c4351a90a09b33082dcd8_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_465d5618b5fc46f4810f13f15ecf3caa_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v7 .= Inf
         v8 .= Inf
         for v21 = 1:v11
@@ -470,14 +479,14 @@ eval(let
     end
 end)
 
-function kernel_36f28bc7382c4351a90a09b33082dcd8(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
+function kernel_465d5618b5fc46f4810f13f15ecf3caa(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v4 = Finch.Scalar{0, Int64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v6))
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
-    glam_results = kernel_36f28bc7382c4351a90a09b33082dcd8_scalars(v0, glam_s_v1, glam_s_v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, v9, glam_s_v10, v11, v12)
+    glam_results = kernel_465d5618b5fc46f4810f13f15ecf3caa_scalars(v0, glam_s_v1, glam_s_v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, v9, glam_s_v10, v11, v12)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v4, glam_s_v4)
@@ -500,7 +509,7 @@ eval(let
         v6 = Finch.Scalar{false, Bool}(false)
         v7 = 1
         v8 = 1
-    Finch.@finch_kernel function kernel_d5960ed3a9fa4c8080c2e1291a19e51e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8)
+    Finch.@finch_kernel function kernel_3bb8a35f86354d3ca5c037a3ee471a1c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8)
         v0[] += 1
         v5 .= 0
         for v11 = 1:v7
@@ -516,13 +525,13 @@ eval(let
     end
 end)
 
-function kernel_d5960ed3a9fa4c8080c2e1291a19e51e(v0, v1, v2, v3, v4, v5, v6, v7, v8)
+function kernel_3bb8a35f86354d3ca5c037a3ee471a1c(v0, v1, v2, v3, v4, v5, v6, v7, v8)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v5 = Finch.Scalar{0, Int64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{false, Bool}(glam_scalar_value(v6))
-    glam_results = kernel_d5960ed3a9fa4c8080c2e1291a19e51e_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, v7, v8)
+    glam_results = kernel_3bb8a35f86354d3ca5c037a3ee471a1c_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, v7, v8)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -547,7 +556,7 @@ eval(let
         v9 = Finch.Scalar{false, Bool}(false)
         v10 = 1
         v11 = 1
-    Finch.@finch_kernel function kernel_41f0987fe0504c9984a0cf4150f8c6d7_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11)
+    Finch.@finch_kernel function kernel_a82f7e8f821a401d8cca69347471ac95_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11)
         v5 .= Inf
         v6 .= Inf
         for v20 = 1:v10
@@ -570,13 +579,13 @@ eval(let
     end
 end)
 
-function kernel_41f0987fe0504c9984a0cf4150f8c6d7(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11)
+function kernel_a82f7e8f821a401d8cca69347471ac95(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v3 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v3))
     glam_s_v7 = Finch.Scalar{0, Int64}(glam_scalar_value(v7))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
-    glam_results = kernel_41f0987fe0504c9984a0cf4150f8c6d7_scalars(glam_s_v0, v1, v2, glam_s_v3, v4, v5, v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11)
+    glam_results = kernel_a82f7e8f821a401d8cca69347471ac95_scalars(glam_s_v0, v1, v2, glam_s_v3, v4, v5, v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v7, glam_s_v7)
@@ -599,7 +608,7 @@ eval(let
         v7 = Finch.Scalar{0.0, Float64}(0.0)
         v8 = Finch.Scalar{0.0, Float64}(0.0)
         v9 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_9ca228588e0d4473b1225c74934e6f16_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
+    Finch.@finch_kernel function kernel_51a010e0b18a4e26833ca9eb83a5a25e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9)
         v7[] := (v0[] + (v1[] * v2[]))
         v8[] := (v0[] + ((v1[] + 1) * v2[]))
         v9[] := true
@@ -607,14 +616,14 @@ eval(let
     end
 end)
 
-function kernel_9ca228588e0d4473b1225c74934e6f16(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9)
+function kernel_51a010e0b18a4e26833ca9eb83a5a25e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9)
     glam_s_v0 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v7 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v7))
     glam_s_v8 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
-    glam_results = kernel_9ca228588e0d4473b1225c74934e6f16_scalars(glam_s_v0, glam_s_v1, glam_s_v2, v3, v4, v5, v6, glam_s_v7, glam_s_v8, glam_s_v9)
+    glam_results = kernel_51a010e0b18a4e26833ca9eb83a5a25e_scalars(glam_s_v0, glam_s_v1, glam_s_v2, v3, v4, v5, v6, glam_s_v7, glam_s_v8, glam_s_v9)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -642,7 +651,7 @@ eval(let
         v11 = Finch.Scalar{false, Bool}(false)
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_eba936fdaa8e476cb187fa95197e3bba_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_2426734a5ae24ad4b9e5e47aa1c9733f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v8 .= Inf
         v9 .= Inf
         for v24 = 1:v12
@@ -684,14 +693,14 @@ eval(let
     end
 end)
 
-function kernel_eba936fdaa8e476cb187fa95197e3bba(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_2426734a5ae24ad4b9e5e47aa1c9733f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v5 = Finch.Scalar{0, Int64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
     glam_s_v7 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v7))
     glam_s_v11 = Finch.Scalar{false, Bool}(glam_scalar_value(v11))
-    glam_results = kernel_eba936fdaa8e476cb187fa95197e3bba_scalars(v0, glam_s_v1, glam_s_v2, v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, glam_s_v11, v12, v13)
+    glam_results = kernel_2426734a5ae24ad4b9e5e47aa1c9733f_scalars(v0, glam_s_v1, glam_s_v2, v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, glam_s_v11, v12, v13)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v5, glam_s_v5)
@@ -718,7 +727,7 @@ eval(let
         v10 = 1
         v11 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_19467ceef4a4482e896a0b528018ce5c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v13)
+    Finch.@finch_kernel function kernel_5c2df60e39a64b119324161104eb58e5_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v13)
         v7 .= Inf
         for v20 = 1:v10
             for v21 = 1:v11
@@ -755,13 +764,13 @@ eval(let
     end
 end)
 
-function kernel_19467ceef4a4482e896a0b528018ce5c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v13)
+function kernel_5c2df60e39a64b119324161104eb58e5(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v13)
     glam_s_v3 = Finch.Scalar{0, Int64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{Inf, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
-    glam_results = kernel_19467ceef4a4482e896a0b528018ce5c_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, v13)
+    glam_results = kernel_5c2df60e39a64b119324161104eb58e5_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, v13)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -777,15 +786,15 @@ eval(let
         v0 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, Float64[]), 1), 1))
         v1 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v2 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_c6228eb7e7534d3c9fec5da72a4d603c_scalars(v0,v1,v2)
+    Finch.@finch_kernel function kernel_66a01b1ad9b34d25a60eaeef53e77aa3_scalars(v0,v1,v2)
         v2[] := true
         return v2,v0,v1
     end
 end)
 
-function kernel_c6228eb7e7534d3c9fec5da72a4d603c(v0, v1, v2)
+function kernel_66a01b1ad9b34d25a60eaeef53e77aa3(v0, v1, v2)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
-    glam_results = kernel_c6228eb7e7534d3c9fec5da72a4d603c_scalars(v0, v1, glam_s_v2)
+    glam_results = kernel_66a01b1ad9b34d25a60eaeef53e77aa3_scalars(v0, v1, glam_s_v2)
     glam_scalar_store!(v2, glam_s_v2)
     return map(x -> x === glam_s_v2 ? v2 : x, glam_results)
 end
@@ -801,7 +810,7 @@ eval(let
         v4 = Finch.Scalar{false, Bool}(false)
         v5 = 1
         v6 = 1
-    Finch.@finch_kernel function kernel_485d47d1d33b44bdb85518fee45b9bc8_scalars(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_05fdfa15cade448da760490c8fd87fb9_scalars(v0,v1,v2,v3,v4,v5,v6)
         v2 .= Inf
         v3 .= Inf
         for v13 = 1:v5
@@ -831,9 +840,9 @@ eval(let
     end
 end)
 
-function kernel_485d47d1d33b44bdb85518fee45b9bc8(v0, v1, v2, v3, v4, v5, v6)
+function kernel_05fdfa15cade448da760490c8fd87fb9(v0, v1, v2, v3, v4, v5, v6)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
-    glam_results = kernel_485d47d1d33b44bdb85518fee45b9bc8_scalars(v0, v1, v2, v3, glam_s_v4, v5, v6)
+    glam_results = kernel_05fdfa15cade448da760490c8fd87fb9_scalars(v0, v1, v2, v3, glam_s_v4, v5, v6)
     glam_scalar_store!(v4, glam_s_v4)
     return map(x -> x === glam_s_v4 ? v4 : x, glam_results)
 end
@@ -861,7 +870,7 @@ function multi_source_sssp(G, S)
     D = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(S, 0), finch_size(S, 1), ))
     _ok_18958 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
     _condition_18959 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_condition_18959, D, G, ) = kernel_452191da0d7445f5bd5d8a9ced9c2aa1(S, G, D, _ok_18958, _condition_18959, finch_size(S, 0), finch_size(S, 1), finch_size(G, 0), finch_size(G, 1))
+    (_condition_18959, D, G, ) = kernel_0ce0ace7860a4ab5b45046196b9fff44(S, G, D, _ok_18958, _condition_18959, finch_size(S, 0), finch_size(S, 1), finch_size(G, 0), finch_size(G, 1))
     _ok_18958 = glam_release!(_ok_18958, glam_args)
     if _condition_18959[]
         _condition_18959 = glam_release!(_condition_18959, glam_args)
@@ -869,20 +878,20 @@ function multi_source_sssp(G, S)
         _start_18927 = glam_acquire(glam_alloc_5, GLAM_POOL_5, ())
         _init_arg_18929 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
         _init_arg_18930 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
-        (_delta_18926, _init_arg_18929, _init_arg_18930, _start_18927, D, G, ) = kernel_c266608452ae47a3a9749f9102d6f158(D, G, _delta_18926, _start_18927, _init_arg_18929, _init_arg_18930, finch_size(D, 0), finch_size(D, 1))
+        (_delta_18926, _init_arg_18929, _init_arg_18930, _start_18927, D, G, ) = kernel_c095e773a997422aad45d4f0acbaba95(D, G, _delta_18926, _start_18927, _init_arg_18929, _init_arg_18930, finch_size(D, 0), finch_size(D, 1))
         _D_bucket_18928 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(_init_arg_18929[]) * Int(_init_arg_18930[]))), Int(_init_arg_18930[])), Int(_init_arg_18929[])))
         _init_arg_18929 = glam_release!(_init_arg_18929, glam_args)
         _init_arg_18930 = glam_release!(_init_arg_18930, glam_args)
         _ok_18937 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
         _condition_18957 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_D_bucket_18928, _condition_18957, _delta_18926, _start_18927, D, G, ) = kernel_19244d8fc709422c895ad41c127b578c(G, _delta_18926, _D_bucket_18928, _start_18927, D, _ok_18937, _condition_18957, finch_size(G, 0), finch_size(G, 1))
+        (_D_bucket_18928, _condition_18957, _delta_18926, _start_18927, D, G, ) = kernel_94b8416588fe464daa6ff51da9808c87(G, _delta_18926, _D_bucket_18928, _start_18927, D, _ok_18937, _condition_18957, finch_size(G, 0), finch_size(G, 1))
         _ok_18937 = glam_release!(_ok_18937, glam_args)
         if _condition_18957[]
             _condition_18957 = glam_release!(_condition_18957, glam_args)
             _bucket_18938 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _remaining_18939 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _condition_18945 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_bucket_18938, _condition_18945, _delta_18926, _start_18927, D, G, ) = kernel_b8ba7cfe1ff5489fa57aec50dbcd24fa(_delta_18926, _start_18927, D, G, _bucket_18938, _remaining_18939, _condition_18945)
+            (_bucket_18938, _condition_18945, _delta_18926, _start_18927, D, G, ) = kernel_9a23b2859ca246b3b43ca62127fcbded(_delta_18926, _start_18927, D, G, _bucket_18938, _remaining_18939, _condition_18945)
             _D_bucket_18928 = glam_release!(_D_bucket_18928, glam_args)
             _remaining_18939 = glam_release!(_remaining_18939, glam_args)
             while _condition_18945[]
@@ -890,14 +899,14 @@ function multi_source_sssp(G, S)
                 _lo_18940 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _hi_18941 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _changed_18960 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_bucket_18938, _changed_18960, _delta_18926, _hi_18941, _lo_18940, _start_18927, D, G, ) = kernel_178f84fc51274093aebe572aea62ce69(_start_18927, _bucket_18938, _delta_18926, D, G, _lo_18940, _hi_18941, _changed_18960)
+                (_bucket_18938, _changed_18960, _delta_18926, _hi_18941, _lo_18940, _start_18927, D, G, ) = kernel_ed59ef1d8af447028986c02fdb5be8ed(_start_18927, _bucket_18938, _delta_18926, D, G, _lo_18940, _hi_18941, _changed_18960)
                 while _changed_18960[]
                     _changed_18960 = glam_release!(_changed_18960, glam_args)
                     _D_prev_18961 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                     _D_bucket_18928 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                     _D_reached_18942 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(D, 0), finch_size(D, 1), ))
                     _changed_18960 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (_bucket_18938, _changed_18960, _delta_18926, _hi_18941, _lo_18940, _start_18927, D, G, ) = kernel_36f28bc7382c4351a90a09b33082dcd8(D, _lo_18940, _hi_18941, G, _bucket_18938, _delta_18926, _start_18927, _D_prev_18961, _D_bucket_18928, _D_reached_18942, _changed_18960, finch_size(D, 0), finch_size(D, 1))
+                    (_bucket_18938, _changed_18960, _delta_18926, _hi_18941, _lo_18940, _start_18927, D, G, ) = kernel_465d5618b5fc46f4810f13f15ecf3caa(D, _lo_18940, _hi_18941, G, _bucket_18938, _delta_18926, _start_18927, _D_prev_18961, _D_bucket_18928, _D_reached_18942, _changed_18960, finch_size(D, 0), finch_size(D, 1))
                     _D_bucket_18928 = glam_release!(_D_bucket_18928, glam_args)
                     _D_prev_18961 = glam_release!(_D_prev_18961, glam_args)
                     _D_reached_18942 = glam_release!(_D_reached_18942, glam_args)
@@ -905,7 +914,7 @@ function multi_source_sssp(G, S)
                 _changed_18960 = glam_release!(_changed_18960, glam_args)
                 _remaining_18939 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_18945 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_bucket_18938, _condition_18945, _delta_18926, _start_18927, D, G, ) = kernel_d5960ed3a9fa4c8080c2e1291a19e51e(_bucket_18938, D, _start_18927, _delta_18926, G, _remaining_18939, _condition_18945, finch_size(D, 0), finch_size(D, 1))
+                (_bucket_18938, _condition_18945, _delta_18926, _start_18927, D, G, ) = kernel_3bb8a35f86354d3ca5c037a3ee471a1c(_bucket_18938, D, _start_18927, _delta_18926, G, _remaining_18939, _condition_18945, finch_size(D, 0), finch_size(D, 1))
                 _hi_18941 = glam_release!(_hi_18941, glam_args)
                 _lo_18940 = glam_release!(_lo_18940, glam_args)
                 _remaining_18939 = glam_release!(_remaining_18939, glam_args)
@@ -921,14 +930,14 @@ function multi_source_sssp(G, S)
             _bucket_18946 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _remaining_18947 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
             _condition_18956 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _condition_18956, _delta_18926, _start_18927, D, ) = kernel_41f0987fe0504c9984a0cf4150f8c6d7(_delta_18926, G, _D_bucket_18928, _start_18927, D, _G_L_18931, _G_H_18934, _bucket_18946, _remaining_18947, _condition_18956, finch_size(G, 0), finch_size(G, 1))
+            (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _condition_18956, _delta_18926, _start_18927, D, ) = kernel_a82f7e8f821a401d8cca69347471ac95(_delta_18926, G, _D_bucket_18928, _start_18927, D, _G_L_18931, _G_H_18934, _bucket_18946, _remaining_18947, _condition_18956, finch_size(G, 0), finch_size(G, 1))
             _remaining_18947 = glam_release!(_remaining_18947, glam_args)
             while _condition_18956[]
                 _condition_18956 = glam_release!(_condition_18956, glam_args)
                 _lo_18948 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _hi_18949 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _changed_18964 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _changed_18964, _delta_18926, _hi_18949, _lo_18948, _start_18927, D, ) = kernel_9ca228588e0d4473b1225c74934e6f16(_start_18927, _bucket_18946, _delta_18926, _D_bucket_18928, _G_H_18934, _G_L_18931, D, _lo_18948, _hi_18949, _changed_18964)
+                (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _changed_18964, _delta_18926, _hi_18949, _lo_18948, _start_18927, D, ) = kernel_51a010e0b18a4e26833ca9eb83a5a25e(_start_18927, _bucket_18946, _delta_18926, _D_bucket_18928, _G_H_18934, _G_L_18931, D, _lo_18948, _hi_18949, _changed_18964)
                 while _changed_18964[]
                     _changed_18964 = glam_release!(_changed_18964, glam_args)
                     _D_bucket_18928 = glam_release!(_D_bucket_18928, glam_args)
@@ -936,7 +945,7 @@ function multi_source_sssp(G, S)
                     _D_bucket_18928 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
                     _D_reached_18950 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(D, 0), finch_size(D, 1), ))
                     _changed_18964 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _changed_18964, _delta_18926, _hi_18949, _lo_18948, _start_18927, D, ) = kernel_eba936fdaa8e476cb187fa95197e3bba(D, _lo_18948, _hi_18949, _G_L_18931, _G_H_18934, _bucket_18946, _delta_18926, _start_18927, _D_prev_18965, _D_bucket_18928, _D_reached_18950, _changed_18964, finch_size(D, 0), finch_size(D, 1))
+                    (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _changed_18964, _delta_18926, _hi_18949, _lo_18948, _start_18927, D, ) = kernel_2426734a5ae24ad4b9e5e47aa1c9733f(D, _lo_18948, _hi_18949, _G_L_18931, _G_H_18934, _bucket_18946, _delta_18926, _start_18927, _D_prev_18965, _D_bucket_18928, _D_reached_18950, _changed_18964, finch_size(D, 0), finch_size(D, 1))
                     _D_prev_18965 = glam_release!(_D_prev_18965, glam_args)
                     _D_reached_18950 = glam_release!(_D_reached_18950, glam_args)
                 end
@@ -944,7 +953,7 @@ function multi_source_sssp(G, S)
                 _D_reached_heavy_18953 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_D_bucket_18928, 0), finch_size(_G_H_18934, 1), ))
                 _remaining_18947 = glam_acquire(glam_alloc_6, GLAM_POOL_6, ())
                 _condition_18956 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _condition_18956, _delta_18926, _start_18927, D, ) = kernel_19467ceef4a4482e896a0b528018ce5c(_D_bucket_18928, _G_H_18934, D, _bucket_18946, _start_18927, _delta_18926, _G_L_18931, _D_reached_heavy_18953, _remaining_18947, _condition_18956, finch_size(_D_bucket_18928, 0), finch_size(_D_bucket_18928, 1), finch_size(_G_H_18934, 1))
+                (_D_bucket_18928, _G_H_18934, _G_L_18931, _bucket_18946, _condition_18956, _delta_18926, _start_18927, D, ) = kernel_5c2df60e39a64b119324161104eb58e5(_D_bucket_18928, _G_H_18934, D, _bucket_18946, _start_18927, _delta_18926, _G_L_18931, _D_reached_heavy_18953, _remaining_18947, _condition_18956, finch_size(_D_bucket_18928, 0), finch_size(_D_bucket_18928, 1), finch_size(_G_H_18934, 1))
                 _D_reached_heavy_18953 = glam_release!(_D_reached_heavy_18953, glam_args)
                 _hi_18949 = glam_release!(_hi_18949, glam_args)
                 _lo_18948 = glam_release!(_lo_18948, glam_args)
@@ -961,13 +970,13 @@ function multi_source_sssp(G, S)
     else
         _condition_18959 = glam_release!(_condition_18959, glam_args)
         _changed_18968 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_changed_18968, D, G, ) = kernel_c6228eb7e7534d3c9fec5da72a4d603c(D, G, _changed_18968)
+        (_changed_18968, D, G, ) = kernel_66a01b1ad9b34d25a60eaeef53e77aa3(D, G, _changed_18968)
         while _changed_18968[]
             _changed_18968 = glam_release!(_changed_18968, glam_args)
             _D_prev_18969 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
             D_new = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(D, 0), finch_size(D, 1), ))
             _changed_18968 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_changed_18968, D, G, ) = kernel_485d47d1d33b44bdb85518fee45b9bc8(D, G, _D_prev_18969, D_new, _changed_18968, finch_size(D, 0), finch_size(D, 1))
+            (_changed_18968, D, G, ) = kernel_05fdfa15cade448da760490c8fd87fb9(D, G, _D_prev_18969, D_new, _changed_18968, finch_size(D, 0), finch_size(D, 1))
             _D_prev_18969 = glam_release!(_D_prev_18969, glam_args)
             D_new = glam_release!(D_new, glam_args)
         end
