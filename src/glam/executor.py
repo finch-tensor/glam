@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from dataclasses import replace
+from functools import cached_property
 from numbers import Real
 from pathlib import Path
 from typing import Any
@@ -6,10 +9,8 @@ from typing import Any
 from finch import finch_notation as ntn
 from finch.algebra import Tensor
 
-from .backend.interpreter import GlamInterpreter
-from .backend.julia_module import GlamJuliaModule
+from .backend.julia_module import GlamJuliaModule, julia_source
 from .compile.assembly_lowerer import AssemblyLowerer
-from .compile.julia_lowerer import JuliaLowerer
 from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
@@ -81,12 +82,10 @@ from .passes.core_optimize.specialize_count_einsums import SpecializeCountEinsum
 from .passes.core_optimize.use_dense_nnz_counts import UseDenseNnzCounts
 from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import is_permutation, nested_statements, transpose_perm
-from .passes.assembly_optimize.insert_releases import InsertReleases
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
     Pass,
-    PassContext,
     run_pipeline,
 )
 
@@ -354,6 +353,15 @@ def check_provided(name: str, tensors: Any) -> None:
         perms.add(perm)
 
 
+def check_format(name: str, arg: Tensor, fmt: Any) -> None:
+    """Raise a TypeError unless arg, the tensor of the argument name, has the
+    dimensions of fmt, and fmt itself if it is a scalar."""
+    if len(arg.shape) != fmt.ndim:
+        raise TypeError(f"{name} must have {fmt.ndim} dimensions, got {arg.ftype}")
+    if fmt.ndim == 0 and arg.ftype != fmt:
+        raise TypeError(f"{name} must have format {fmt}, got {arg.ftype}")
+
+
 def transpose_table(
     arg: Tensor, provided: list[tuple[Tensor, tuple[int, ...]]]
 ) -> list[tuple[Tensor, tuple[int, ...], Tensor]]:
@@ -375,13 +383,17 @@ def transpose_table(
 
 class GlamExecutor:
     """Entry point for a GLAM program, which is compiled ahead of its calls
-    since every format is declared."""
+    since every format is declared, and runs as a generated Julia module,
+    which never returns to Python until the program does.
+
+    from_julia_file instead runs a module dump_kernels wrote, so its program
+    is not compiled again, as when benchmarking it or an edited copy of it.
+    """
 
     def __init__(
         self,
         program: str,
         optimize: str = "",
-        use_interpreter: bool = True,
         metadata: dict[str, Any] | None = None,
     ):
         """optimize is a comma separated string of the optimizations to apply,
@@ -390,9 +402,8 @@ class GlamExecutor:
         whichever suits its density in the loops writing it, and otherwise
         has its first format.
 
-        use_interpreter runs the compiled program with GlamInterpreter, and
-        otherwise as a generated Julia module, which never returns to Python
-        until the program does.
+        The compiled program runs as a generated Julia module, which never
+        returns to Python until the program does.
 
         metadata tunes the passes, with the keys
             delta_stepping_delta: the width of the buckets of delta-step,
@@ -432,30 +443,52 @@ class GlamExecutor:
         )
         self.required_transposes = required_transposes(self.core_program, names)
         self.compiled = self._compile()
-        self.interpreter = GlamInterpreter() if use_interpreter else None
-        self.julia_module = (
-            None
-            if use_interpreter
-            else GlamJuliaModule.from_function(self.compiled, self.context.formats)
-        )
+        self.arg_names = tuple(alias.name for alias in self.core_program.args)
+        self.arg_formats = {
+            alias.name: self.formats[alias] for alias in self.core_program.args
+        }
+
+    @classmethod
+    def from_julia_file(cls, julia_file: str | Path) -> GlamExecutor:
+        """The executor of the Julia module in julia_file, as dump_kernels
+        writes it. It takes its arguments as any executor does, but their
+        formats are not checked, as no program is compiled to check them
+        against, and neither are the transposes push_pull_transposes declares
+        provided: each call must give those the module was dumped with."""
+        executor = cls.__new__(cls)
+        executor.source_program = executor.core_program = executor.compiled = None
+        executor.formats = executor.context = None
+        executor.required_transposes = []
+        executor.julia_module = GlamJuliaModule.from_file(julia_file)
+        executor.arg_names = executor.julia_module.arg_names
+        executor.arg_formats = {}
+        return executor
+
+    @cached_property
+    def julia_module(self) -> GlamJuliaModule:
+        """The Julia module of the program, loaded on its first call, so
+        dumping the program never loads it."""
+        return GlamJuliaModule.from_function(self.compiled, self.context.formats)
 
     def _split_args(
         self, args: dict[str, list]
     ) -> tuple[tuple[Tensor, ...], list[tuple[Tensor, tuple[int, ...], Tensor]]]:
         """The tensor of each argument, and the transposes the caller provided,
         as (source, perm, target) triples."""
-        program = self.core_program
-        name = program.name.val
-        expected = [alias.name for alias in program.args]
+        expected = list(self.arg_names)
         if not isinstance(args, dict) or sorted(args) != sorted(expected):
             raise TypeError(
-                f"{name} expects a dict of the arguments {expected}, got {args!r}"
+                f"The program expects a dict of the arguments {expected},"
+                f" got {args!r}"
             )
         values = []
         transposes = []
-        for alias in program.args:
-            self._check_arg(alias, args[alias.name], self.formats[alias])
-            arg, *provided = args[alias.name]
+        for name in expected:
+            check_provided(name, args[name])
+            arg, *provided = args[name]
+            fmt = self.arg_formats.get(name)
+            if fmt is not None:
+                check_format(name, arg, fmt)
             values.append(arg)
             transposes.extend(transpose_table(arg, provided))
         self._check_required(values, transposes)
@@ -469,27 +502,12 @@ class GlamExecutor:
         """Raise a TypeError unless transposes holds each transpose the
         program requires."""
         given = {(id(source), perm) for source, perm, _ in transposes}
-        positions = {alias: k for k, alias in enumerate(self.core_program.args)}
         for alias, perm in self.required_transposes:
-            if (id(values[positions[alias]]), perm) not in given:
+            if (id(values[self.arg_names.index(alias.name)]), perm) not in given:
                 raise TypeError(
                     f"{alias.name} must be given its transpose {perm}, which"
                     f" {PUSH_PULL_TRANSPOSES} declares provided"
                 )
-
-    @staticmethod
-    def _check_arg(alias: glm.Alias, tensors: list, fmt) -> None:
-        """Raise a TypeError unless tensors is the tensor of the argument
-        alias of format fmt, followed by (tensor, perm) pairs, each the tensor
-        with its axes permuted by perm."""
-        check_provided(alias.name, tensors)
-        arg = tensors[0]
-        if len(arg.shape) != fmt.ndim:
-            raise TypeError(
-                f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
-            )
-        if fmt.ndim == 0 and arg.ftype != fmt:
-            raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
 
     def _compile(self) -> asm.Function:
         program = self.core_program
@@ -512,13 +530,14 @@ class GlamExecutor:
 
     def dump_kernels(self, path: str | Path) -> Path:
         """Write the Julia module of the program, its kernels and the driver
-        which runs them, to path, which GlamJuliaExecutor can run without
+        which runs them, to path, which from_julia_file can run without
         compiling the program again. Returns path."""
+        if self.compiled is None:
+            raise ValueError("An executor of a Julia file has no program to dump")
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        released = InsertReleases().run(self.compiled, PassContext())
         module_name = f"Glam_{self.compiled.name.val}"
-        path.write_text(JuliaLowerer()(released, module_name))
+        path.write_text(julia_source(self.compiled, module_name))
         return path
 
     def __call__(self, args: dict[str, list]):
@@ -527,38 +546,4 @@ class GlamExecutor:
         axes permuted by perm as transpose(arg, perm...) would. A transpose in
         the program returns a provided one instead of computing it."""
         values, transposes = self._split_args(args)
-        if self.julia_module is not None:
-            return self.julia_module(*values, transposes=transposes)
-        return self.interpreter(self.compiled, *values, transposes=transposes)
-
-
-class GlamJuliaExecutor:
-    """Runs a Julia module glam.utils.dump_kernels wrote, so its program is
-    not compiled again, as when benchmarking it or an edited copy of it.
-
-    It takes its arguments as GlamExecutor does. Their formats are not
-    checked, as no program is compiled to check them against, and neither
-    are the transposes push_pull_transposes declares provided: each call
-    must give those the module was dumped with.
-    """
-
-    def __init__(self, julia_file: str | Path):
-        self.julia_module = GlamJuliaModule.from_file(julia_file)
-
-    def __call__(self, args: dict[str, list]):
-        """Run the module on args, which maps each argument to a list of its
-        tensor followed by any (tensor, perm) pairs, as GlamExecutor takes."""
-        expected = self.julia_module.arg_names
-        if not isinstance(args, dict) or sorted(args) != sorted(expected):
-            raise TypeError(
-                f"The module expects a dict of the arguments {list(expected)},"
-                f" got {args!r}"
-            )
-        values = []
-        transposes = []
-        for name in expected:
-            check_provided(name, args[name])
-            arg, *provided = args[name]
-            values.append(arg)
-            transposes.extend(transpose_table(arg, provided))
         return self.julia_module(*values, transposes=transposes)

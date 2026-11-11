@@ -6,15 +6,10 @@ from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.julia import jl
 
 from glam.algorithms import bfs_prgm
-from glam.executor import GlamExecutor, GlamJuliaExecutor
+from glam.executor import GlamExecutor
 from glam.ir import core_nodes as glm
 from glam.ir.formats import scalar
 from glam.passes.utils import nested_statements
-
-
-@pytest.fixture(params=[True, False], ids=["interpreter", "julia_module"])
-def use_interpreter(request):
-    return request.param
 
 
 NON_SQUARE = np.array(
@@ -74,22 +69,22 @@ def _dense(tns):
     return np.asarray(jl.Array(raw)).T
 
 
-def test_transpose_of_a_matrix_with_a_given_transpose_returns_it(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE, use_interpreter=use_interpreter)
+def test_transpose_of_a_matrix_with_a_given_transpose_returns_it():
+    executor = GlamExecutor(TRANSPOSE)
     # A stand-in for the transpose, so a computed one would differ from it.
     given = _csr(np.ones((4, 3)))
     result = executor({"G": [_csr(NON_SQUARE), (given, (1, 0))]})
     np.testing.assert_array_equal(_dense(result), np.ones((4, 3)))
 
 
-def test_transpose_without_a_given_transpose_is_computed(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE, use_interpreter=use_interpreter)
+def test_transpose_without_a_given_transpose_is_computed():
+    executor = GlamExecutor(TRANSPOSE)
     result = executor({"G": [_csr(NON_SQUARE)]})
     np.testing.assert_array_equal(_dense(result), NON_SQUARE.T)
 
 
-def test_given_transpose_is_not_released_for_reuse(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE_THEN_ALLOCATE, use_interpreter=use_interpreter)
+def test_given_transpose_is_not_released_for_reuse():
+    executor = GlamExecutor(TRANSPOSE_THEN_ALLOCATE)
     given = _csr(NON_SQUARE.T)
     expected = 2 * NON_SQUARE.sum() + NON_SQUARE.sum()
     for _ in range(3):
@@ -99,11 +94,11 @@ def test_given_transpose_is_not_released_for_reuse(use_interpreter):
 
 
 @pytest.mark.parametrize("optimize", ("", "all"))
-def test_bfs_with_a_given_transpose_matches_without(use_interpreter, optimize):
+def test_bfs_with_a_given_transpose_matches_without(optimize):
     rng = np.random.default_rng(0)
     mat = sp.random(40, 40, density=0.08, random_state=rng, format="csr")
     mat = (mat + mat.T).astype(bool).tocsr()
-    executor = GlamExecutor(bfs_prgm, optimize=optimize, use_interpreter=use_interpreter)
+    executor = GlamExecutor(bfs_prgm, optimize=optimize)
     without = executor({"G": [_csr(mat)], "source": [scalar(0)]})
     given = executor({"G": [_csr(mat), (_csr(mat.T), (1, 0))], "source": [scalar(0)]})
     np.testing.assert_array_equal(_dense(without), _dense(given))
@@ -126,30 +121,28 @@ def _transposes(executor):
     ]
 
 
-def test_bfs_with_a_declared_transpose_matches_without(use_interpreter):
+def test_bfs_with_a_declared_transpose_matches_without():
     mat = _symmetric_graph()
-    without = GlamExecutor(bfs_prgm, use_interpreter=use_interpreter)(
+    without = GlamExecutor(bfs_prgm)(
         {"G": [_csr(mat)], "source": [scalar(0)]}
     )
     executor = GlamExecutor(
         bfs_prgm,
         optimize="push-pull",
-        use_interpreter=use_interpreter,
         metadata={"push_pull_transposes": ["G"]},
     )
     given = executor({"G": [_csr(mat), (_csr(mat.T), (1, 0))], "source": [scalar(0)]})
     np.testing.assert_array_equal(_dense(without), _dense(given))
 
 
-def test_bfs_with_a_graph_given_as_its_own_transpose_matches_without(use_interpreter):
+def test_bfs_with_a_graph_given_as_its_own_transpose_matches_without():
     mat = _symmetric_graph()
-    without = GlamExecutor(bfs_prgm, use_interpreter=use_interpreter)(
+    without = GlamExecutor(bfs_prgm)(
         {"G": [_csr(mat)], "source": [scalar(0)]}
     )
     executor = GlamExecutor(
         bfs_prgm,
         optimize="push-pull",
-        use_interpreter=use_interpreter,
         metadata={"push_pull_transposes": ["G"]},
     )
     # A symmetric graph is its own transpose, so the same tensor is given.
@@ -283,22 +276,22 @@ B: Tensor(Dense(Dense(Dense(Element(0.0)))))
 """
 
 
-def test_sparse_transpose_by_axes_is_computed(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE_SPARSE_CUBE, use_interpreter=use_interpreter)
+def test_sparse_transpose_by_axes_is_computed():
+    executor = GlamExecutor(TRANSPOSE_SPARSE_CUBE)
     result = executor({"X": [finch.asarray(CUBE)]})
     np.testing.assert_array_equal(_dense(result), np.transpose(CUBE, (2, 0, 1)))
 
 
-def test_transposes_by_axes_without_given_ones_are_computed(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE_CUBE, use_interpreter=use_interpreter)
+def test_transposes_by_axes_without_given_ones_are_computed():
+    executor = GlamExecutor(TRANSPOSE_CUBE)
     P, Q, B = executor({"X": [finch.asarray(CUBE)]})
     np.testing.assert_array_equal(_dense(P), np.transpose(CUBE, (2, 0, 1)))
     np.testing.assert_array_equal(_dense(Q), np.transpose(CUBE, (1, 0, 2)))
     np.testing.assert_array_equal(_dense(B), CUBE)
 
 
-def test_given_transposes_by_axes_are_returned(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE_CUBE, use_interpreter=use_interpreter)
+def test_given_transposes_by_axes_are_returned():
+    executor = GlamExecutor(TRANSPOSE_CUBE)
     # Stand-ins for the transposes, so computed ones would differ from them.
     given_P = finch.asarray(np.full((4, 2, 3), 7.0))
     given_Q = finch.asarray(np.full((3, 2, 4), 8.0))
@@ -311,8 +304,8 @@ def test_given_transposes_by_axes_are_returned(use_interpreter):
     np.testing.assert_array_equal(_dense(B), CUBE)
 
 
-def test_given_transpose_by_some_axes_leaves_others_computed(use_interpreter):
-    executor = GlamExecutor(TRANSPOSE_CUBE, use_interpreter=use_interpreter)
+def test_given_transpose_by_some_axes_leaves_others_computed():
+    executor = GlamExecutor(TRANSPOSE_CUBE)
     given_Q = finch.asarray(np.full((3, 2, 4), 8.0))
     P, Q, _ = executor({"X": [finch.asarray(CUBE), (given_Q, (1, 0, 2))]})
     np.testing.assert_array_equal(_dense(P), np.transpose(CUBE, (2, 0, 1)))
@@ -324,10 +317,10 @@ def test_julia_executor_runs_bfs_with_a_provided_transpose(tmp_path):
     executor = GlamExecutor(
         bfs_prgm,
         optimize="push-pull",
-        use_interpreter=False,
         metadata={"push_pull_transposes": ["G"]},
     )
-    julia_executor = GlamJuliaExecutor(executor.dump_kernels(tmp_path / "bfs.jl"))
+    path = executor.dump_kernels(tmp_path / "bfs.jl")
+    julia_executor = GlamExecutor.from_julia_file(path)
     args = {"G": [_csr(mat), (_csr(mat.T), (1, 0))], "source": [scalar(0)]}
     np.testing.assert_array_equal(
         _dense(executor(args)), _dense(julia_executor(args))

@@ -1,5 +1,5 @@
 """Glam Assembly: control flow around compiled Finch kernels and tensor
-initializations, which the interpreter evaluates.
+initializations, which is lowered to a Julia module.
 """
 
 from __future__ import annotations

@@ -696,8 +696,7 @@ def _dense_inf(weights):
     return fiber_ftype(("Dense", "Dense"), np.float64(math.inf)).from_numpy(weights)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_fixpoint(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_fixpoint():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
@@ -705,7 +704,7 @@ def test_executor_runs_active_set_bellman_ford_fixpoint(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD_FIXPOINT, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD_FIXPOINT, optimize="all"
     )
     result = executor({"G": [_dense_inf(weights)]})
     assert "active_result" in str(executor.core_program)
@@ -731,15 +730,14 @@ D_new: Tensor(Dense(Element(Inf)))
 """
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_fold(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_fold():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
     weights[rng.random((n, n)) < 0.7] = np.inf
 
     executor = GlamExecutor(
-        BELLMAN_FORD_FOLD, optimize="active-set", use_interpreter=use_interpreter
+        BELLMAN_FORD_FOLD, optimize="active-set"
     )
     result = executor({"G": [_dense_inf(weights)]})
     assert "active_result" not in str(executor.core_program)
@@ -747,9 +745,8 @@ def test_executor_runs_active_set_bellman_ford_fold(use_interpreter):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
 @pytest.mark.parametrize("delta", (2.0, 100.0), ids=("split", "unsplit"))
-def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
+def test_executor_runs_active_set_on_delta_step_buckets(delta):
     rng = np.random.default_rng(0)
     n = 30
     weights = rng.uniform(0.1, 5.0, (n, n))
@@ -759,7 +756,6 @@ def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
         BELLMAN_FORD_FOLD,
         optimize="delta-step,active-set",
         metadata={"delta_stepping_delta": delta},
-        use_interpreter=use_interpreter,
     )
     result = executor({"G": [_dense_inf(weights)]})
     # Every relaxation of a bucket takes the changed entries of the bucket,
@@ -771,8 +767,7 @@ def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_with_break():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
@@ -780,7 +775,7 @@ def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD_EARLY_EXIT, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD_EARLY_EXIT, optimize="all"
     )
     result = executor({"G": [_dense_inf(weights)], "n": [scalar(n)]})
     assert "active_result" in str(executor.core_program)
@@ -788,8 +783,7 @@ def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford(use_interpreter):
+def test_executor_runs_active_set_bellman_ford():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
@@ -797,7 +791,7 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD, optimize="all"
     )
     G = _dense_inf(weights)
     result = executor({"G": [G], "max_iter": [scalar(n)]})
@@ -807,8 +801,7 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_on_a_chain(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_on_a_chain():
     # One distance changes per iteration, so the active sets after the first
     # iteration store a single entry.
     n = 300
@@ -817,7 +810,7 @@ def test_executor_runs_active_set_bellman_ford_on_a_chain(use_interpreter):
     weights[np.arange(n - 1), np.arange(1, n)] = 1.0
 
     executor = GlamExecutor(
-        BELLMAN_FORD, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD, optimize="all"
     )
     result = executor({"G": [_dense_inf(weights)], "max_iter": [scalar(n)]})
     np.testing.assert_allclose(finch.to_numpy(result), np.arange(n, dtype=float))
@@ -892,8 +885,7 @@ t: Scalar(0)
 """
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_when_one_of_two_operands_changes(use_interpreter):
+def test_executor_runs_active_set_when_one_of_two_operands_changes():
     # Y is written in the loop but never changes, so every change comes from
     # X and must reach the output on its own.
     args = {
@@ -902,9 +894,9 @@ def test_executor_runs_active_set_when_one_of_two_operands_changes(use_interpret
         "E": [finch.asarray(np.array([1.0, 0.0, 0.0]))],
         "iters": [scalar(4)],
     }
-    expected = GlamExecutor(ONE_OF_TWO_CHANGES, use_interpreter=use_interpreter)(args)
+    expected = GlamExecutor(ONE_OF_TWO_CHANGES)(args)
     executor = GlamExecutor(
-        ONE_OF_TWO_CHANGES, optimize="active-set", use_interpreter=use_interpreter
+        ONE_OF_TWO_CHANGES, optimize="active-set"
     )
     result = executor(args)
     assert "active_result" in str(executor.core_program)
@@ -1008,7 +1000,6 @@ def _pagerank_args():
     }
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
 @pytest.mark.parametrize(
     "mode, threshold, atol",
     (
@@ -1018,15 +1009,14 @@ def _pagerank_args():
     ),
 )
 def test_executor_runs_active_set_pagerank_by_threshold(
-    use_interpreter, mode, threshold, atol
+    mode, threshold, atol
 ):
-    expected = GlamExecutor(pagerank_prgm, use_interpreter=use_interpreter)(
+    expected = GlamExecutor(pagerank_prgm)(
         _pagerank_args()
     )
     executor = GlamExecutor(
         pagerank_prgm,
         optimize="active-set",
-        use_interpreter=use_interpreter,
         metadata={
             ACTIVE_SET_EQUALITY_MODE: mode,
             ACTIVE_SET_EQUALITY_THRESHOLD: threshold,

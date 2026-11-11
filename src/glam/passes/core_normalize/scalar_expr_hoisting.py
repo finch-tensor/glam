@@ -33,10 +33,10 @@ class ScalarExprHoisting(Pass[Function]):
     """The pass assigns expressions that must be scalars to new aliases.
     There exist two kinds of such expressions
 
-       1. Conditions for control flow nodes, which the interpreter reads
+       1. Conditions for control flow nodes, which the Julia driver reads
        2. Arguments of Allocation and the positions of IndexAssign, and of
           the slices it reads, which are not literals or scalars, as the
-          interpreter reads the former and Finch.jl kernels only index with
+          Julia driver reads the former and Finch.jl kernels only index with
           literals or scalars
        3. Arguments of CustomConstructor which are not tensors, as custom
           kernels are called on tensors, so even a literal becomes a scalar.

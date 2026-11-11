@@ -178,5 +178,3 @@ cython_debug/
 # airspeed velocity
 .asv
 
-# Dumped Finch Julia kernels
-benchmarking/**/kernels/

@@ -123,10 +123,9 @@ def _weights(n: int, p: float, seed: int, negative: bool = False) -> np.ndarray:
     return weights
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False), ids=("interpreter", "julia_module"))
-def test_sssp_basic_is_rewritten_and_matches(use_interpreter):
-    base = GlamExecutor(SSSP_BASIC, optimize="", use_interpreter=use_interpreter)
-    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", use_interpreter=use_interpreter)
+def test_sssp_basic_is_rewritten_and_matches():
+    base = GlamExecutor(SSSP_BASIC, optimize="")
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step")
     # The rewrite runs behind a guard that the weights are non-negative.
     assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
     # (min, +) is a semiring whose zero is the fill of G, so G is split.
@@ -155,11 +154,10 @@ def _sources(sources, n):
     return finch.FiberTensor.from_scipy_csr(mat)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False), ids=("interpreter", "julia_module"))
-def test_multi_source_sssp_is_rewritten_and_matches(use_interpreter):
-    base = GlamExecutor(multi_source_sssp_prgm, optimize="", use_interpreter=use_interpreter)
+def test_multi_source_sssp_is_rewritten_and_matches():
+    base = GlamExecutor(multi_source_sssp_prgm, optimize="")
     delta = GlamExecutor(
-        multi_source_sssp_prgm, optimize="delta-step", use_interpreter=use_interpreter
+        multi_source_sssp_prgm, optimize="delta-step"
     )
     # The batch index of D leaves the loop a candidate, so it is rewritten
     # and G is split as in single source SSSP.

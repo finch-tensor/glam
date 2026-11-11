@@ -277,7 +277,6 @@ def test_executor_dumps_the_module_it_runs():
         A: Tensor(Dense(Element(0)))
         s: Scalar(0)
         """,
-        use_interpreter=False,
     )
 
     source = executor.julia_module.source

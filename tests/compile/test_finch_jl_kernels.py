@@ -4,7 +4,7 @@ from finch.algebra import DynamicFill, ffuncs
 
 from glam.compile.assembly_lowerer import AssemblyLowerer
 from glam.compile.notation_lowerer import NotationLowerer
-from glam.backend.interpreter import GlamInterpreter
+from glam.backend.julia_module import GlamJuliaModule
 from glam.ir.core_nodes import (
     Access,
     Alias,
@@ -45,12 +45,11 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
     )
     live_out = {block_id: frozenset({B})}
     kernels = NotationLowerer()(program, live_out, ftypes)
-    compiled, _ = AssemblyLowerer()(program, kernels, ftypes, live_out).bodies
+    function = AssemblyLowerer()(program, kernels, ftypes, live_out)
+    compiled, _ = function.bodies
 
     # The argument's fill is bound when the kernel is called.
     assert tuple(compiled.arguments) == (A, B)
     assert 0 in compiled.kernel.dynamic_args
-    bound = {A: argument}
-    bound |= GlamInterpreter._materialize_unallocated_tensors(compiled, bound)
-    (result,) = compiled.kernel(argument, bound[B])
+    result = GlamJuliaModule.from_function(function, ftypes)(argument)
     assert finch.to_numpy(result).tolist() == [2.0, 3.0]

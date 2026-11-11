@@ -174,7 +174,7 @@ a dict from the name of each argument to a list of its tensors:
 from glam.executor import GlamExecutor
 from glam.ir.formats import scalar
 
-executor = GlamExecutor(bfs_prgm, optimize="all", use_interpreter=False)
+executor = GlamExecutor(bfs_prgm, optimize="all")
 levels = executor({"G": [G, (G_T, (1, 0))], "source": [scalar(0)]})
 ```
 
@@ -192,11 +192,9 @@ levels = executor({"G": [G, (G_T, (1, 0))], "source": [scalar(0)]})
 
 `optimize` is a comma separated string of the optimizations to apply:
 `active-set`, `push-pull`, or `all` for both, such as `optimize="active-set"`.
-It defaults to `""`, which applies none. `use_interpreter=False` runs the
-program as a generated Julia module, whose `glam_call` function registers the
-provided transposes and calls the driver, so it never returns to Python until
-the program does. By default the program is run by the Python interpreter of
-Glam Assembly.
+It defaults to `""`, which applies none. The program runs as a generated Julia
+module, whose `glam_call` function registers the provided transposes and calls
+the driver, so it never returns to Python until the program does.
 
 ## Optimizations
 
@@ -221,45 +219,3 @@ each tensor read in the orientation the order visits it, its level costs:
 Tensors read against their storage order are read through a transpose for
 each orientation, which is computed once before the loop, or taken from the
 caller (see above).
-
-
-## Benchmarks
-
-### Bellman-Ford
-
-`benchmarking/bellman_ford/glam_kernel.py` runs single-source Bellman-Ford on
-SuiteSparse HB/bcsstk15 (3948 nodes, 117816 non-zeros) from source 0 for the
-39 iterations it takes to converge. Times are the minimum over 5 runs after
-warmup (SciPy is a single run), and every variant matches SciPy's result.
-
-| Variant | Time |
-|---|---|
-| SciPy sparse BF | 367.55 ms |
-| Standard GLAM | 2.79 ms |
-| Standard GLAM + active set pass | 5.70 ms |
-| Active set pass output, written by hand | 5.06 ms |
-| Manual active-set GLAM | 1.96 ms |
-| Handwritten standard Bellman-Ford (Finch) | 1.99 ms |
-| Handwritten active-set Bellman-Ford (Finch) | 1.34 ms |
-
-Run with `poetry run python benchmarking/bellman_ford/glam_kernel.py` and
-`julia benchmarking/bellman_ford/handwritten_kernel.jl`.
-
-### BFS
-
-`benchmarking/bfs/glam_kernel.py` runs a level-synchronous BFS on SuiteSparse
-SNAP/soc-Epinions1, made undirected (75888 nodes, 811480 non-zeros), from
-source 0. The search takes 9 iterations. Times are the minimum over 5 runs
-after warmup (SciPy is a single run), and every version matches SciPy's result.
-
-| Variant | Time |
-|---|---|
-| SciPy BFS | 11.26 ms |
-| GLAM push-only BFS | 2.11 ms |
-| GLAM auto push-pull BFS (`optimize="all"`) | 5.26 ms |
-| GLAM auto push-pull BFS (`optimize="all"`), `[G, G_T]` given | 2.39 ms |
-| GLAM manual push-pull BFS, G_T as input | 2.10 ms |
-| Handwritten push-pull BFS (Finch) | 0.97 ms |
-
-Run with `poetry run python benchmarking/bfs/glam_kernel.py` and
-`julia benchmarking/bfs/handwritten_kernel.jl`.

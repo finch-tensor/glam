@@ -218,9 +218,8 @@ t: Scalar(0)
 
 
 # X mul= B updates X in place, which a SparseList cannot be.
-@pytest.mark.parametrize("use_interpreter", (True, False), ids=("interpreter", "julia"))
 @pytest.mark.parametrize("dense_first", (True, False), ids=("dense_first", "sparse_first"))
-def test_masked_tensors_hold_the_values_of_one_format(use_interpreter, dense_first):
+def test_masked_tensors_hold_the_values_of_one_format(dense_first):
     level = "SparseByteMap"
     rng = np.random.default_rng(0)
     a = rng.uniform(1, 2, size=(40, 300))
@@ -228,18 +227,17 @@ def test_masked_tensors_hold_the_values_of_one_format(use_interpreter, dense_fir
     formats = (
         f"{DENSE} | {_sparse(level)}" if dense_first else f"{_sparse(level)} | {DENSE}"
     )
-    executor = GlamExecutor(MASK % formats, use_interpreter=use_interpreter)
+    executor = GlamExecutor(MASK % formats)
     result = executor(
         {"A": [finch.asarray(a)], "B": [_csr(b)]}
     )
     np.testing.assert_allclose(_from_julia(result), a * b**3)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False), ids=("interpreter", "julia"))
 @pytest.mark.parametrize("level", ("SparseList", "SparseByteMap"))
 @pytest.mark.parametrize("dense_first", (True, False), ids=("dense_first", "sparse_first"))
 def test_swapped_tensors_hold_the_values_of_one_format(
-    use_interpreter, level, dense_first
+    level, dense_first
 ):
     rng = np.random.default_rng(0)
     values = 2.0 ** rng.uniform(0, 12, size=(40, 300))
@@ -251,10 +249,10 @@ def test_swapped_tensors_hold_the_values_of_one_format(
         f"{DENSE} | {_sparse(level)}" if dense_first else f"{_sparse(level)} | {DENSE}"
     )
 
-    expected = GlamExecutor(DECAY % DENSE, use_interpreter=use_interpreter)(
+    expected = GlamExecutor(DECAY % DENSE)(
         {"A": [A]}
     )
-    executor = GlamExecutor(DECAY % formats, use_interpreter=use_interpreter)
+    executor = GlamExecutor(DECAY % formats)
     result = executor({"A": [A]})
 
     assert np.array_equal(_from_julia(result), finch.to_numpy(expected))

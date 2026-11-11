@@ -323,15 +323,13 @@ def test_union_costs_every_level_by_the_sum_of_its_tensors():
     )
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_matches_numpy_for_unions(use_interpreter):
+def test_executor_matches_numpy_for_unions():
     rng = np.random.default_rng(2)
     n = 12
     g = sp.random(n, n, density=0.3, random_state=rng).toarray()
     executor = GlamExecutor(
         _matrix_program("Y[j] += B[i] + G[i, j]"),
         optimize="all",
-        use_interpreter=use_interpreter,
     )
     result = executor(
         {
@@ -491,11 +489,10 @@ def _csr(mat):
     return finch.FiberTensor.from_scipy_csr(mat)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
 @pytest.mark.parametrize("source", (DENSE_BFS, bfs_prgm))
-def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
+def test_executor_transposes_once_and_matches_scipy(source):
     mat = _bfs_graph()
-    executor = GlamExecutor(source, optimize="all", use_interpreter=use_interpreter)
+    executor = GlamExecutor(source, optimize="all")
     # The transpose is moved out of the loop, where it is looked up or copied.
     lookups = [
         body
@@ -513,7 +510,6 @@ def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
     np.testing.assert_array_equal(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
 @pytest.mark.parametrize(
     "statement, loop_dependent",
     [
@@ -522,7 +518,7 @@ def test_executor_transposes_once_and_matches_scipy(use_interpreter, source):
     ],
 )
 def test_executor_matches_numpy_for_matrix_chains(
-    use_interpreter, statement, loop_dependent
+    statement, loop_dependent
 ):
     rng = np.random.default_rng(1)
     n = 12
@@ -533,7 +529,6 @@ def test_executor_matches_numpy_for_matrix_chains(
     executor = GlamExecutor(
         _matrix_program(statement, loop_dependent),
         optimize="all",
-        use_interpreter=use_interpreter,
     )
     result = executor(
         {
@@ -564,14 +559,13 @@ def _dense_dense_sparse_list(arr):
     return finch.FiberTensor(replace(rows, lvl=middle, dimension=dimension(n0)))
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_matches_numpy_for_3d_tensors(use_interpreter):
+def test_executor_matches_numpy_for_3d_tensors():
     rng = np.random.default_rng(2)
     n = 6
     t = rng.random((n, n, n)) * (rng.random((n, n, n)) < 0.3)
     x = rng.random(n)
     executor = GlamExecutor(
-        _tensor_program(), optimize="all", use_interpreter=use_interpreter
+        _tensor_program(), optimize="all"
     )
     result = executor(
         {"T": [_dense_dense_sparse_list(t)], "X": [finch.asarray(x)], "n": [scalar(3)]}
