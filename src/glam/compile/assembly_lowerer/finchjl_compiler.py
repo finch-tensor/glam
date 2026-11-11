@@ -8,10 +8,11 @@ additional features are:
     sparse list drives the loop and the bytemap is looked up at random 
     instead of being merged with it.
 
-    Positions as Indices: A tensor may be written at a position, such as by
-    an index assignment, and not only at loop indices. Positions are 0-based,
-    so each is shifted to Julia's 1-based indices as identity(position + 1),
-    since Finch.jl reads a bare position + 1 as an offset of the tensor.
+    Positions as Indices: A tensor may be written or read at a position,
+    such as by an index assignment or a slice, and not only at loop indices.
+    Positions are 0-based, so each is shifted to Julia's 1-based indices as
+    identity(position + 1), since Finch.jl reads a bare position + 1 as an
+    offset of the tensor.
 
     Indices as Values: A loop index read as a value, such as the index
     argmin= writes, is shifted back to 0-based as (i - 1).
@@ -111,30 +112,30 @@ class ExtendedFinchJLGenerator(FinchJLGenerator):
         self.loop_idxs.clear()
         return super().__call__(_shift_index_values(prgm))
 
+    def _index_str(
+        self, idx: ntn.NotationExpression, followed: ntn.Variable | None, nestingLvl: int
+    ) -> str:
+        """Julia source for idx in an access, followed if it is the index
+        followed, and shifted to 1-based if it is a position."""
+        idx_str = self.generate_julia(idx, nestingLvl)
+        if idx == followed:
+            return f"Finch.follow({idx_str})"
+        if idx in self.loop_idxs:
+            return idx_str
+        return f"identity({idx_str} + 1)"
+
     def generate_julia(self, prgm, nestingLvl=0):
         match prgm:
             case ntn.Loop(idx, _, body):
                 self.loop_idxs.add(idx)
                 for read in _followed_reads(idx, body):
                     self.followed[id(read)] = idx
-            case ntn.Access(tns, _, idxs) if id(prgm) in self.followed:
-                followed = self.followed[id(prgm)]
-                idx_strs = [
-                    f"Finch.follow({self.generate_julia(idx, nestingLvl)})"
-                    if idx == followed
-                    else self.generate_julia(idx, nestingLvl)
-                    for idx in reversed(idxs)
-                ]
-                tns_str = self.generate_julia(tns, nestingLvl)
-                return f"{tns_str}[{','.join(idx_strs)}]"
-            case ntn.Access(tns, ntn.Update(), idxs) if any(
+            case ntn.Access(tns, _, idxs) if id(prgm) in self.followed or any(
                 idx not in self.loop_idxs for idx in idxs
             ):
+                followed = self.followed.get(id(prgm))
                 idx_strs = [
-                    self.generate_julia(idx, nestingLvl)
-                    if idx in self.loop_idxs
-                    else f"identity({self.generate_julia(idx, nestingLvl)} + 1)"
-                    for idx in reversed(idxs)
+                    self._index_str(idx, followed, nestingLvl) for idx in reversed(idxs)
                 ]
                 tns_str = self.generate_julia(tns, nestingLvl)
                 return f"{tns_str}[{','.join(idx_strs)}]"

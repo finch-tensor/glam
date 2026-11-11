@@ -339,10 +339,14 @@ class CustomConstructor(Tree):
 
 @dataclass(eq=True, frozen=True)
 class IndexAssign(Tree):
-    """Store the scalar val at the 0-based position idxs of tns."""
+    """Store val into tns at idxs. Each of idxs is a loop index or a 0-based
+    position, a scalar expression. With loop indices, val is stored into the
+    slice of tns at the positions, looping over the indices val reads, and
+    val may read slices of other tensors at positions. Without them, the
+    scalar val is stored at a single entry."""
 
     tns: Alias
-    idxs: tuple[Expression, ...]
+    idxs: tuple[Index | Expression, ...]
     val: Expression
 
     @classmethod

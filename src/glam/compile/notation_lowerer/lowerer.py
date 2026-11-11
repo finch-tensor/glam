@@ -202,9 +202,14 @@ class NotationLowerer:
             case Access(alias, idxs):
                 return ntn.Unwrap(
                     ntn.Access(
-                        self.slots[alias], ntn.Read(), tuple(loops[idx] for idx in idxs)
+                        self.slots[alias],
+                        ntn.Read(),
+                        tuple(self._pointwise(idx, loops) for idx in idxs),
                     )
                 )
+            case Index():
+                # A loop index, or a position of a slice.
+                return loops[ex]
             case Literal(val):
                 return ntn.Literal(val)
             case Alias():
@@ -281,13 +286,7 @@ class NotationLowerer:
         loops write tns instead, and given index, they write (arg, index)
         tuples."""
         tns = statement.tns if tns is None else tns
-        # The extent of each index is measured from the first tensor accessed
-        # with it, preferring the tensors read.
-        dims: dict[Index, ntn.Variable] = {}
-        lhs = Access(tns, statement.idxs)
-        for access in (*expression_accesses(statement.arg), lhs):
-            for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
-                dims.setdefault(idx, self.extents.get(dim, dim))
+        dims = self._index_dims(statement.arg, Access(tns, statement.idxs))
         order = statement.get_metadata(LOOP_ORDER)
         if order is None:
             raise ValueError(
@@ -331,6 +330,18 @@ class NotationLowerer:
             )
         return self._loops(order, loops, dims, body, masks)
 
+    def _index_dims(
+        self, arg: Expression, lhs: Access
+    ) -> dict[Index, ntn.Variable]:
+        """The extent of each loop index of a write of arg to lhs, measured
+        from the first tensor accessed with it, preferring the tensors read."""
+        dims: dict[Index, ntn.Variable] = {}
+        for access in (*expression_accesses(arg), lhs):
+            for idx, dim in zip(access.idxs, self.shapes[access.tns], strict=True):
+                if isinstance(idx, Index):
+                    dims.setdefault(idx, self.extents.get(dim, dim))
+        return dims
+
     def _count(
         self, count: Alias, tns: Alias, value: ntn.NotationExpression
     ) -> ntn.NotationStatement:
@@ -372,23 +383,45 @@ class NotationLowerer:
     def _lower_index_assign(
         self, statement: IndexAssign
     ) -> tuple[ntn.NotationStatement, ...]:
-        """Overwrite the tensor at the position of statement, outside of any
-        loop."""
+        """Store into the tensor at the positions of statement, looping over
+        its loop indices. The other entries are kept, so the tensor is thawed,
+        unless statement has no positions and so writes every entry.
+
+        A slice store assumes the slice holds only the fill before it is
+        written, so it writes with init_write(fill): Finch then skips the
+        regions where the value is the fill, and _write skips the entries
+        whose value is the fill, so a sparse tensor stores only the slice's
+        other entries. Storing into a slice which already holds other values
+        keeps those of them where the new value is the fill."""
         alias = statement.tns
-        op = ntn.Literal(ffuncs.overwrite)
         freezes = tuple(
             stmt
             for read in statement_reads(statement)
             if read != alias
             for stmt in self._freeze(read)
         )
+        order = tuple(idx for idx in statement.idxs if isinstance(idx, Index))
+        fill = self.ftypes[alias].fill_value
+        if len(order) == len(statement.idxs) and not is_dynamic(fill):
+            op = ntn.Literal(ffuncs.init_write(fill.value))
+            prepare = self._declare(alias, ntn.Literal(fill.value), op)
+        elif not is_dynamic(fill):
+            op = ntn.Literal(ffuncs.init_write(fill.value))
+            prepare = self._thaw(alias, op)
+        else:
+            op = ntn.Literal(ffuncs.overwrite)
+            prepare = self._thaw(alias, op)
+        dims = self._index_dims(statement.val, Access(alias, statement.idxs))
+        loops = {
+            idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
+        }
         out = ntn.Access(
             self.slots[alias],
             ntn.Update(op),
-            tuple(self._pointwise(idx, {}) for idx in statement.idxs),
+            tuple(self._pointwise(idx, loops) for idx in statement.idxs),
         )
-        val = self._pointwise(statement.val, {})
-        return (*freezes, *self._thaw(alias, op), ntn.Increment(out, val))
+        write = self._write(alias, op, out, self._pointwise(statement.val, loops))
+        return (*freezes, *prepare, self._loops(order, loops, dims, write, {}))
 
     def _argmin_ftype(self, statement: Einsum) -> FiberTensorFType:
         """The format of the temp an argmin statement reduces into: the levels

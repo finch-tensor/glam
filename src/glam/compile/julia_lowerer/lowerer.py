@@ -208,15 +208,20 @@ def _level_alloc_str(
                 f"{_plus_one(pos_t, '0')})"
             )
         case SparseHashLevelFType():
+            # Finch 1.8's SparseHashLevel{Ti}(lvl, shape, subtables,
+            # pos_multiplier, ptr, tbl_ctrl, tbl, key, perm, tbl_count): one
+            # subtable, Finch's shared multiplier, and an empty table. ptr
+            # holds an empty range per parent, as a frozen level holds it, and
+            # key records are (parent, index, state byte). Finch 1.8 has no
+            # single-writer parameter, so level_ftype.single_writer is unused.
             pos_t = _leaf_type_str(level_ftype.position_type)
             dim_t = _leaf_type_str(level_ftype.dimension_type)
-            single_writer = "true" if level_ftype.single_writer else "false"
             child = _level_alloc_str(level_ftype.lvl_t, dims[1:], "0")
             return (
-                f"Finch.SparseHashLevel{{Int,{single_writer}}}({child}, {dims[0]}, "
-                f"1, {_plus_one(pos_t, _succ(pos))}, UInt8[], "
-                f"Tuple{{{pos_t},{dim_t},{pos_t}}}[], {pos_t}[], "
-                f"{_plus_one(pos_t, '0')})"
+                f"Finch.SparseHashLevel{{{dim_t}}}({child}, {dims[0]}, 1, "
+                f"Finch.SPARSE_HASH_POS_MULTIPLIER, "
+                f"{_plus_one(pos_t, _succ(pos))}, UInt8[], {pos_t}[], "
+                f"Tuple{{{pos_t},{dim_t},UInt8}}[], {pos_t}[], zeros(Int, 1))"
             )
     raise NotImplementedError(
         f"Cannot allocate a {type(level_ftype).__name__} in a Julia module"
