@@ -66,7 +66,9 @@ attribute_getters = {
 # Custom constructors bind a whole tensor built from the tensor or scalar
 # expression passed to them, which a custom kernel computes outside of Finch
 # kernels. VerifyCustomConstructors checks the argument each one takes.
-custom_constructors = frozenset({"transpose", "stored", "diagonal", "outdegree"})
+custom_constructors = frozenset(
+    {"transpose", "stored", "diagonal", "outdegree", "arange"}
+)
 
 lark_parser = Lark(
     """
@@ -431,8 +433,8 @@ class GlamParser:
                 f"argmin= to {tensor.value} must reduce over exactly one index"
             )
         missing = set(einsum.idxs) - arg.get_idxs()
-        # Assigning a literal to a created tensor is a tensor value init, which
-        # sets each of its entries to the literal.
+        # Assigning a literal or scalar expression to a created tensor is a
+        # tensor value init, which sets each of its entries to its value.
         tensor_value_init = einsum.is_tensor_value_init and tensor.value in self.defined
         if missing and not tensor_value_init:
             names = ", ".join(sorted(idx.name for idx in missing))

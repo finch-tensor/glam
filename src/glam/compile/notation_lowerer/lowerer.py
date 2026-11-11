@@ -107,6 +107,7 @@ def _sets_fill(statement: Einsum, tns_type: TensorFType) -> bool:
     fill = tns_type.fill_value
     return (
         statement.is_tensor_value_init
+        and isinstance(statement.arg, Literal)
         and not is_dynamic(fill)
         and statement.arg.val == fill.value
     )

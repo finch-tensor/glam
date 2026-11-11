@@ -94,6 +94,7 @@ CUSTOM_KERNELS = frozenset(
         "glam_has_transpose",
         "glam_dimension_size",
         "glam_diagonal",
+        "glam_arange",
         "glam_outdegree",
         "glam_nnz",
         "glam_count_nnz",

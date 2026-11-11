@@ -288,11 +288,11 @@ class Einsum(Tree):
 
     @property
     def is_tensor_value_init(self) -> bool:
-        """Whether this sets each entry of tns to the literal arg, so it reads
-        the extents of tns."""
+        """Whether this sets each entry of tns to arg, a literal or scalar
+        expression with no indices, so it reads the extents of tns."""
         return (
             self.op.val is ffuncs.overwrite
-            and isinstance(self.arg, Literal)
+            and not self.arg.get_idxs()
             and len(self.idxs) > 0
         )
 

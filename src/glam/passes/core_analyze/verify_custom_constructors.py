@@ -11,6 +11,8 @@ its kernel takes and returns.
     c = nnz(X, 1)            as stored, and X is in the DenseNnzRegistry
     I = diagonal(n)          n is a scalar, and I is
                              Dense(SparseList(Element(false))) of Bool
+    r = arange(n)            n is a scalar, and r is Dense(Element(0)) of
+                             Int64, holding 0, 1, ..., n - 1
     d = outdegree(G)         G is a matrix, Dense over its rows, whose rows
                              are Dense, SparseList or SparseByteMap, and d is
                              Dense(Element(0.0)) of Float64
@@ -39,6 +41,9 @@ HAS_TRANSPOSE_FORMAT = fiber_ftype((), np.False_)
 # The format of the diagonal glam_diagonal returns.
 DIAGONAL_FORMAT = fiber_ftype(("Dense", "SparseList"), np.False_)
 
+# The format of the range glam_arange returns.
+ARANGE_FORMAT = fiber_ftype(("Dense",), np.int64(0))
+
 # The format of the row lengths glam_outdegree returns.
 OUTDEGREE_FORMAT = fiber_ftype(("Dense",), np.float64(0.0))
 
@@ -65,12 +70,14 @@ def verify_custom_constructor(
     out = formats[call.tns]
     if formats[source].ndim != 0:
         raise ValueError(
-            f"diagonal takes a scalar, but {source.name} is {formats[source]}"
+            f"{name} takes a scalar, but {source.name} is {formats[source]}"
         )
-    if out != DIAGONAL_FORMAT:
+    expected, held = (
+        (ARANGE_FORMAT, "a range") if name == "arange" else (DIAGONAL_FORMAT, "a diagonal")
+    )
+    if out != expected:
         raise ValueError(
-            f"{call.tns.name} must be {DIAGONAL_FORMAT} to hold a diagonal,"
-            f" but is {out}"
+            f"{call.tns.name} must be {expected} to hold {held}, but is {out}"
         )
 
 
