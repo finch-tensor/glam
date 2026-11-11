@@ -1,4 +1,6 @@
 import time
+from pathlib import Path
+
 import numpy as np
 import scipy.io as sio
 from scipy.sparse.csgraph import shortest_path
@@ -7,7 +9,7 @@ import finch as ft
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
 from glam.algorithms import bfs_prgm
-from glam.executor import GlamExecutor
+from glam.executor import GlamExecutor, GlamJuliaExecutor
 from glam.ir.formats import scalar
 
 
@@ -27,6 +29,25 @@ def bfs_auto_push_pull_given_transpose(G, G_T, n, source=0):
     """Run the push-only program with InsertPushPullTraversal, given G_T, so
     the transpose it takes of G returns G_T."""
     executor = GlamExecutor(bfs_prgm, optimize="all")
+    return executor({"G": [G, (G_T, (1, 0))], "source": [scalar(source)]})
+
+
+# The push-pull module glam.utils.dump_benchmark_kernels writes, compiled with
+# G's transpose provided.
+BFS_PUSH_PULL_MODULE = (
+    Path(__file__).parents[2] / "compiled_kernels/bfs/push-pull/bfs.jl"
+)
+
+
+def make_julia_executor(program, optimize):
+    """A GlamJuliaExecutor of the dumped push-pull module; program and
+    optimize are ignored, as the module is already compiled."""
+    return GlamJuliaExecutor(BFS_PUSH_PULL_MODULE)
+
+
+def bfs_from_julia_module(G, G_T, n, source=0):
+    """Run the dumped push-pull module, given G_T, without compiling."""
+    executor = GlamJuliaExecutor(BFS_PUSH_PULL_MODULE)
     return executor({"G": [G, (G_T, (1, 0))], "source": [scalar(source)]})
 
 
@@ -60,7 +81,8 @@ def to_julia_tensor(mat):
 
 
 def benchmark_variant(
-    name, kernel, program, graphs, make_args, n, source, optimize=""
+    name, kernel, program, graphs, make_args, n, source, optimize="",
+    make_executor=GlamExecutor,
 ):
     """Time the first run and the steady-state runs of a GLAM program."""
     print("-" * 70)
@@ -75,7 +97,7 @@ def benchmark_variant(
 
     # Steady-state timed runs. The executor is deliberately reused so parsing
     # and lowering setup are not included in the execution measurements.
-    executor = GlamExecutor(program, optimize=optimize)
+    executor = make_executor(program, optimize=optimize)
     executor(make_args())
     times = []
     for _ in range(5):
@@ -122,6 +144,7 @@ def run_benchmark():
             (G,),
             lambda: {"G": [G], "source": [scalar(source)]},
             "",
+            GlamExecutor,
         ),
         (
             "Auto push-pull (optimize='all')",
@@ -130,6 +153,7 @@ def run_benchmark():
             (G,),
             lambda: {"G": [G], "source": [scalar(source)]},
             "all",
+            GlamExecutor,
         ),
         (
             "Auto push-pull, G_T given (optimize='all')",
@@ -138,10 +162,20 @@ def run_benchmark():
             (G, G_T),
             lambda: {"G": [G, (G_T, (1, 0))], "source": [scalar(source)]},
             "all",
+            GlamExecutor,
+        ),
+        (
+            "Dumped push-pull module, G_T given",
+            bfs_from_julia_module,
+            bfs_prgm,
+            (G, G_T),
+            lambda: {"G": [G, (G_T, (1, 0))], "source": [scalar(source)]},
+            "",
+            make_julia_executor,
         ),
     ]
     results = []
-    for name, kernel, program, graphs, make_args, optimize in variants:
+    for name, kernel, program, graphs, make_args, optimize, make_executor in variants:
         arr_glam, mean_glam, min_glam = benchmark_variant(
             name,
             kernel,
@@ -151,6 +185,7 @@ def run_benchmark():
             n,
             source,
             optimize=optimize,
+            make_executor=make_executor,
         )
         matches = np.array_equal(arr_glam, scipy_levels)
         results.append((name, mean_glam, min_glam, matches))

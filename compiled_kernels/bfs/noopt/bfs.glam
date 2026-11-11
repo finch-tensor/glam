@@ -1,11 +1,11 @@
 function bfs(G, source)
     #init_arg#1[] overwrite= size(G, 0)
     frontier = Tensor(#init_arg#1[])
-    frontier[source[]] = True
     #init_arg#2[] overwrite= size(G, 0)
     level = Tensor(#init_arg#2[])
     #init_arg#3[] overwrite= size(G, 0)
     unvisited = Tensor(#init_arg#3[])
+    frontier[source[]] = True
     unvisited[i] overwrite= True
     level_idx[] overwrite= 1
     nonempty[] overwrite= True

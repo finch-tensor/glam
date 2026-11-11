@@ -20,6 +20,7 @@ from glam.executor import (
     DELTA_STEP,
     PUSH_PULL,
     GlamExecutor,
+    GlamJuliaExecutor,
     parse_optimizations,
 )
 from glam.backend.interpreter import GlamInterpreter
@@ -884,3 +885,44 @@ def test_executor_seeds_and_scores_unsigned_states(use_interpreter):
     assert np.array_equal(np.asarray(read(s), dtype=np.int64).view(np.uint64), expected)
     # Half the states have their top bit set, so they would score negative as Int64.
     assert np.array_equal(np.asarray(read(score)), expected.astype(np.float64) / d)
+
+
+def _julia_executor(program, path, **kwargs):
+    """A GlamJuliaExecutor of the module program is dumped to at path."""
+    return GlamJuliaExecutor(GlamExecutor(program, **kwargs).dump_kernels(path))
+
+
+@pytest.mark.parametrize("optimize", ("", "all"))
+def test_julia_executor_runs_a_dumped_module(optimize, tmp_path):
+    compiled = GlamExecutor(BELLMAN_FORD, optimize=optimize, use_interpreter=False)
+    path = tmp_path / "bellman_ford.jl"
+    executor = GlamJuliaExecutor(compiled.dump_kernels(path))
+    for source, expected in ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0])):
+        args = {"G": [_graph()], "source": [scalar(source)], "max_iter": [scalar(3)]}
+        result = executor(args)
+        assert result.ftype == compiled(args).ftype
+        assert finch.to_numpy(result).tolist() == expected
+
+
+def test_julia_executor_returns_scalars(tmp_path):
+    executor = _julia_executor(
+        """
+        function f(A, B)
+            C[] = A[] + B[]
+            return C
+        end
+
+        A: Scalar(0)
+        B: Scalar(0)
+        C: Scalar(0)
+        """,
+        tmp_path / "f.jl",
+    )
+    assert executor({"A": [scalar(1)], "B": [scalar(2)]}).item() == 3
+    assert executor({"A": [scalar(3)], "B": [scalar(4)]}).item() == 7
+
+
+def test_julia_executor_rejects_other_arguments(tmp_path):
+    executor = _julia_executor(BELLMAN_FORD, tmp_path / "bellman_ford.jl")
+    with pytest.raises(TypeError, match="expects a dict of the arguments"):
+        executor({"G": [_graph()], "source": [scalar(0)]})

@@ -1,5 +1,6 @@
 from dataclasses import replace
 from numbers import Real
+from pathlib import Path
 from typing import Any
 
 from finch import finch_notation as ntn
@@ -8,6 +9,7 @@ from finch.algebra import Tensor
 from .backend.interpreter import GlamInterpreter
 from .backend.julia_module import GlamJuliaModule
 from .compile.assembly_lowerer import AssemblyLowerer
+from .compile.julia_lowerer import JuliaLowerer
 from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
@@ -79,10 +81,12 @@ from .passes.core_optimize.specialize_count_einsums import SpecializeCountEinsum
 from .passes.core_optimize.use_dense_nnz_counts import UseDenseNnzCounts
 from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import is_permutation, nested_statements, transpose_perm
+from .passes.assembly_optimize.insert_releases import InsertReleases
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
     Pass,
+    PassContext,
     run_pipeline,
 )
 
@@ -302,14 +306,14 @@ CORE_STATIC_WITH_OPT_PIPELINE = core_pipeline(frozenset(OPTIMIZATIONS))
 NOTATION_PIPELINE: tuple[Pass[ntn.Function], ...] = (Scalarization(),)
 
 
-def _check_transpose(alias: glm.Alias, arg: Tensor, pair: Any) -> None:
+def _check_transpose(name: str, arg: Tensor, pair: Any) -> None:
     """Raise a TypeError unless pair is (tensor, perm), the tensor being arg
     with its axes permuted by perm."""
     if not (
         isinstance(pair, tuple) and len(pair) == 2 and isinstance(pair[0], Tensor)
     ):
         raise TypeError(
-            f"{alias.name} takes its tensor followed by (tensor, perm) pairs,"
+            f"{name} takes its tensor followed by (tensor, perm) pairs,"
             f" got {pair!r}"
         )
     tensor, perm = pair
@@ -317,19 +321,37 @@ def _check_transpose(alias: glm.Alias, arg: Tensor, pair: Any) -> None:
     if not is_permutation(perm, len(arg.shape)):
         raise TypeError(
             f"{perm} is not a permutation of the {len(arg.shape)} axes of"
-            f" {alias.name} other than the identity"
+            f" {name} other than the identity"
         )
     shape = tuple(arg.shape[axis] for axis in perm)
     if tuple(tensor.shape) != shape:
         raise TypeError(
-            f"The transpose {perm} of {alias.name} must have shape {shape},"
+            f"The transpose {perm} of {name} must have shape {shape},"
             f" got {tuple(tensor.shape)}"
         )
     if tensor.ftype != arg.ftype:
         raise TypeError(
-            f"The transpose {perm} of {alias.name} must have format {arg.ftype},"
+            f"The transpose {perm} of {name} must have format {arg.ftype},"
             f" got {tensor.ftype}"
         )
+
+
+def check_provided(name: str, tensors: Any) -> None:
+    """Raise a TypeError unless tensors is a list of the tensor of the
+    argument name followed by (tensor, perm) pairs, each the tensor with its
+    axes permuted by perm, no perm given twice."""
+    if not isinstance(tensors, list) or not tensors:
+        raise TypeError(f"{name} must be a non-empty list of tensors")
+    arg, *provided = tensors
+    if not isinstance(arg, Tensor):
+        raise TypeError(f"{name} must be given a Finch tensor")
+    perms = set()
+    for pair in provided:
+        _check_transpose(name, arg, pair)
+        perm = tuple(pair[1])
+        if perm in perms:
+            raise TypeError(f"{name} is given the transpose {perm} twice")
+        perms.add(perm)
 
 
 def transpose_table(
@@ -414,7 +436,7 @@ class GlamExecutor:
         self.julia_module = (
             None
             if use_interpreter
-            else GlamJuliaModule(self.compiled, self.context.formats)
+            else GlamJuliaModule.from_function(self.compiled, self.context.formats)
         )
 
     def _split_args(
@@ -460,24 +482,14 @@ class GlamExecutor:
         """Raise a TypeError unless tensors is the tensor of the argument
         alias of format fmt, followed by (tensor, perm) pairs, each the tensor
         with its axes permuted by perm."""
-        if not isinstance(tensors, list) or not tensors:
-            raise TypeError(f"{alias.name} must be a non-empty list of tensors")
-        arg, *provided = tensors
-        if not isinstance(arg, Tensor):
-            raise TypeError(f"{alias.name} must be given a Finch tensor")
+        check_provided(alias.name, tensors)
+        arg = tensors[0]
         if len(arg.shape) != fmt.ndim:
             raise TypeError(
                 f"{alias.name} must have {fmt.ndim} dimensions, got {arg.ftype}"
             )
         if fmt.ndim == 0 and arg.ftype != fmt:
             raise TypeError(f"{alias.name} must have format {fmt}, got {arg.ftype}")
-        perms = set()
-        for pair in provided:
-            _check_transpose(alias, arg, pair)
-            perm = tuple(pair[1])
-            if perm in perms:
-                raise TypeError(f"{alias.name} is given the transpose {perm} twice")
-            perms.add(perm)
 
     def _compile(self) -> asm.Function:
         program = self.core_program
@@ -498,6 +510,17 @@ class GlamExecutor:
         function = run_pipeline(NOTATION_PIPELINE, kernel.function, context)
         return replace(kernel, function=function)
 
+    def dump_kernels(self, path: str | Path) -> Path:
+        """Write the Julia module of the program, its kernels and the driver
+        which runs them, to path, which GlamJuliaExecutor can run without
+        compiling the program again. Returns path."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        released = InsertReleases().run(self.compiled, PassContext())
+        module_name = f"Glam_{self.compiled.name.val}"
+        path.write_text(JuliaLowerer()(released, module_name))
+        return path
+
     def __call__(self, args: dict[str, list]):
         """Run the program on args, which maps each argument to a list of its
         tensor followed by any (tensor, perm) pairs, each the tensor with its
@@ -507,3 +530,35 @@ class GlamExecutor:
         if self.julia_module is not None:
             return self.julia_module(*values, transposes=transposes)
         return self.interpreter(self.compiled, *values, transposes=transposes)
+
+
+class GlamJuliaExecutor:
+    """Runs a Julia module glam.utils.dump_kernels wrote, so its program is
+    not compiled again, as when benchmarking it or an edited copy of it.
+
+    It takes its arguments as GlamExecutor does. Their formats are not
+    checked, as no program is compiled to check them against, and neither
+    are the transposes push_pull_transposes declares provided: each call
+    must give those the module was dumped with.
+    """
+
+    def __init__(self, julia_file: str | Path):
+        self.julia_module = GlamJuliaModule.from_file(julia_file)
+
+    def __call__(self, args: dict[str, list]):
+        """Run the module on args, which maps each argument to a list of its
+        tensor followed by any (tensor, perm) pairs, as GlamExecutor takes."""
+        expected = self.julia_module.arg_names
+        if not isinstance(args, dict) or sorted(args) != sorted(expected):
+            raise TypeError(
+                f"The module expects a dict of the arguments {list(expected)},"
+                f" got {args!r}"
+            )
+        values = []
+        transposes = []
+        for name in expected:
+            check_provided(name, args[name])
+            arg, *provided = args[name]
+            values.append(arg)
+            transposes.extend(transpose_table(arg, provided))
+        return self.julia_module(*values, transposes=transposes)

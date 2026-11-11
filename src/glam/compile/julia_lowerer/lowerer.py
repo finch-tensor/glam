@@ -525,6 +525,12 @@ class JuliaLowerer:
         )
 
     @staticmethod
+    def arg_names(function: Function) -> str:
+        """The names Python passes the arguments of the driver by, in order."""
+        names = "".join(f'"{alias.name}", ' for alias in function.args)
+        return f"const GLAM_ARG_NAMES = ({names})"
+
+    @staticmethod
     def wrapper(name: str) -> str:
         """The function Python calls, which registers the transposes the
         caller provided, targets[k] being sources[k] with its axes permuted by
@@ -556,6 +562,7 @@ class JuliaLowerer:
         sections = [
             f"module {module_name}",
             "using Finch",
+            self.arg_names(function),
             JULIA_HELPERS,
             *(kernels_file.read_text() for kernels_file in JULIA_KERNELS),
             self.kernel_section(function),
