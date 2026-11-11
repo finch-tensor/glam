@@ -24,11 +24,10 @@ function betweenness(G, S)
     end
 
     bc_update[k, i] = 1.0
-    W[k, j] = where(H[d[] - 1, k, j], bc_update[k, j] / paths[k, j], 0.0)
     while d[] > 2
-        upd[k, i] += G[i, j] * W[k, j]
-        bc_update[k, i] = bc_update[k, i] + where(H[d[] - 2, k, i], upd[k, i] * paths[k, i], 0.0)
-        W[k, j] = where(H[d[] - 2, k, j], bc_update[k, j] / paths[k, j], 0.0)
+        W[k, j] = where(H[d[] - 1, k, j], bc_update[k, j] / paths[k, j], 0.0)
+        upd[k, i] += where(H[d[] - 2, k, i], G[i, j] * W[k, j], 0.0)
+        bc_update[k, i] = bc_update[k, i] + upd[k, i] * paths[k, i]
         d[] = d[] - 1
     end
     ns[] = size(S, 0)
