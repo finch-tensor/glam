@@ -235,15 +235,45 @@ class GlamParser:
         self.slice_copies: list[glm.Node] = []
         # Whether slices may be read, as only in the value a statement writes.
         self.slice_reads = False
+        # The slices copied so far in the block being parsed, which a later
+        # read of the same slice reuses: (tensor, positions) -> (temp, the
+        # variables the copy reads).
+        self.slice_cache: dict[tuple, tuple[str, frozenset[str]]] = {}
 
     def _parse_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
-        nodes: list[glm.Node] = []
-        for statement in statements:
-            node = self._parse_glam_body(statement.children[0])
-            nodes.extend(self.slice_copies)
-            self.slice_copies = []
-            nodes.append(node)
-        return tuple(nodes)
+        """The statements of a block. A slice copied for one statement is
+        reused by the later statements of the block reading it, until a
+        statement writes the tensor or a variable its positions read. Each
+        block starts with no copies, and a statement holding a block, such
+        as a loop, drops them all."""
+        outer = self.slice_cache
+        self.slice_cache = {}
+        try:
+            nodes: list[glm.Node] = []
+            for statement in statements:
+                node = self._parse_glam_body(statement.children[0])
+                nodes.extend(self.slice_copies)
+                self.slice_copies = []
+                nodes.append(node)
+                self._drop_stale_slices(node)
+            return tuple(nodes)
+        finally:
+            self.slice_cache = outer
+
+    def _drop_stale_slices(self, node: glm.Node) -> None:
+        """Forget the slice copies node may have made stale: those of the
+        tensor it writes or reading a variable it writes, or all of them when
+        it is not a single write."""
+        match node:
+            case glm.Einsum() | glm.Allocation() | glm.CustomConstructor() | glm.IndexAssign():
+                written = node.tns.name
+                self.slice_cache = {
+                    key: entry
+                    for key, entry in self.slice_cache.items()
+                    if written not in entry[1]
+                }
+            case _:
+                self.slice_cache = {}
 
     def _parse_value(self, tree: Tree) -> glm.Expression:
         """The value a statement writes, which may read slices."""
@@ -287,7 +317,8 @@ class GlamParser:
     def _parse_slice_read(self, tns: Token, idxs: list[Token | Tree]) -> glm.Access:
         """A read of a slice of tns, which is copied into a temp before the
         statement reading it, so the passes only see loop indices. Positions
-        may index Dense or SparseHash levels, which Finch reads at random."""
+        may index Dense or SparseHash levels, which Finch reads at random. A
+        slice already copied in the block, and unchanged since, is reused."""
         if not self.slice_reads:
             raise SemanticError(
                 f"A slice of {tns.value} may only be read in the value a"
@@ -297,6 +328,13 @@ class GlamParser:
             tns, idxs, "expression", ("Dense", "SparseHash")
         )
         loop = tuple(idx for idx in parsed if isinstance(idx, glm.Index))
+        # The temp holds the slice's loop axes in order, whatever their names.
+        key = (
+            tns.value,
+            tuple(None if isinstance(idx, glm.Index) else idx for idx in parsed),
+        )
+        if key in self.slice_cache:
+            return glm.Access(glm.Alias(self.slice_cache[key][0]), loop)
         fmt = self.formats[tns.value]
         levels = tuple(
             name
@@ -312,11 +350,17 @@ class GlamParser:
             if isinstance(idx, glm.Index)
         )
         self.slice_copies.append(glm.Allocation(glm.Alias(temp), shape))
-        self.slice_copies.append(
-            glm.IndexAssign(
-                glm.Alias(temp), loop, glm.Access(glm.Alias(tns.value), parsed)
-            )
+        copy = glm.IndexAssign(
+            glm.Alias(temp), loop, glm.Access(glm.Alias(tns.value), parsed)
         )
+        self.slice_copies.append(copy)
+        reads = frozenset(
+            alias.name
+            for idx in parsed
+            if not isinstance(idx, glm.Index)
+            for alias in get_variables_in_expr(idx)
+        )
+        self.slice_cache[key] = (temp, reads | {tns.value})
         return glm.Access(glm.Alias(temp), loop)
 
     def _parse_slice_store(
@@ -889,6 +933,7 @@ class GlamParser:
         self.loop_depth = 0
         self.slice_copies = []
         self.slice_reads = False
+        self.slice_cache = {}
         tree = lark_parser.parse(program)
         function = self._parse_glam_body(tree)
         formats = {glm.Alias(name): fmt for name, fmt in self.formats.items()}

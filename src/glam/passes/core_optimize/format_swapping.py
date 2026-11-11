@@ -481,8 +481,10 @@ class FormatSwapping(Pass[Function]):
         the fewest entries any tensor A holds which bounds where it leaves
         entries which are not fill: A[idxs] when v is A[idxs] and A has fill
         fill, or A[idxs] != a when c is a conjunction with that term and a is
-        the fill of A. None for any other statement, or when no tensor bounds
-        it. Appends the counts the estimate reads to statements."""
+        the fill of A, or A[idxs] itself when c is a conjunction with that
+        term and A has fill false, which is A[idxs] != false. None for any
+        other statement, or when no tensor bounds it. Appends the counts the
+        estimate reads to statements."""
         match statement.arg:
             case Call(Literal(op), (cond, value, Literal(other))) if (
                 op is ffuncs.where
@@ -498,6 +500,11 @@ class FormatSwapping(Pass[Function]):
             bounds.append(value.tns)
         for term in self._conjuncts(cond):
             match term:
+                case Access() as access if self._holds_fill(
+                    access, statement.idxs, False
+                ):
+                    # A mask A[idxs] of fill false holds wherever it is true.
+                    bounds.append(access.tns)
                 case Call(Literal(ne), (Access() as access, Literal(a))) | Call(
                     Literal(ne), (Literal(a), Access() as access)
                 ) if ne is ffuncs.ne and self._holds_fill(

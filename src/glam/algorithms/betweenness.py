@@ -8,7 +8,6 @@ function betweenness(G, S)
     W = Tensor(size(S, 0), size(G, 0))
     upd = Tensor(size(S, 0), size(G, 0))
     centrality = Tensor(size(G, 0))
-    G_T = transpose(G)
 
     frontier[k, j] = where(S[k, j], 1.0, 0.0)
     paths[k, i] = 0.0
@@ -25,10 +24,11 @@ function betweenness(G, S)
     end
 
     bc_update[k, i] = 1.0
+    W[k, j] = where(H[d[] - 1, k, j], bc_update[k, j] / paths[k, j], 0.0)
     while d[] > 2
-        W[k, j] = where(H[d[] - 1, k, j], bc_update[k, j] / paths[k, j], 0.0)
-        upd[k, i] += W[k, j] * G_T[j, i]
+        upd[k, i] += G[i, j] * W[k, j]
         bc_update[k, i] = bc_update[k, i] + where(H[d[] - 2, k, i], upd[k, i] * paths[k, i], 0.0)
+        W[k, j] = where(H[d[] - 2, k, j], bc_update[k, j] / paths[k, j], 0.0)
         d[] = d[] - 1
     end
     ns[] = size(S, 0)
@@ -39,13 +39,12 @@ end
 
 G: Tensor(Dense(SparseList(Element(false))))
 S: Tensor(Dense(SparseList(Element(false))))
-G_T: Tensor(Dense(SparseList(Element(false))))
 frontier: Tensor(Dense(SparseByteMap(Element(0.0)))) | Tensor(Dense(Dense(Element(0.0))))
 paths: Tensor(Dense(Dense(Element(0.0))))
 H: Tensor(SparseHash(Dense(SparseList(Element(false)))))
 unvisited: Tensor(Dense(Dense(Element(false)))) | Tensor(Dense(SparseByteMap(Element(false))))
 bc_update: Tensor(Dense(Dense(Element(0.0))))
-W: Tensor(Dense(SparseByteMap(Element(0.0))))
+W: Tensor(Dense(SparseByteMap(Element(0.0)))) | Tensor(Dense(Dense(Element(0.0))))
 upd: Tensor(Dense(SparseByteMap(Element(0.0)))) | Tensor(Dense(Dense(Element(0.0))))
 centrality: Tensor(Dense(Element(0.0)))
 d: Scalar(0)
