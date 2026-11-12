@@ -12,12 +12,12 @@ function kcore_all(G)
     remaining_count[] += remaining[i]
     k[] = 0
 
-    while remaining_count[] > 0
+    while (remaining_count[] > 0)
         k[] = k[] + 1
         frontier[i] = degree[i] == k[]
         frontier_count[] += frontier[i]
         decomp[i] = where(remaining[i], k[], decomp[i])
-        while frontier_count[] > 0
+        while (frontier_count[] > 0)
             remaining_count[] = remaining_count[] - frontier_count[]
             remaining[i] = remaining[i] and (not frontier[i])
             delta[j] += frontier[i] and G[i, j] and remaining[j]

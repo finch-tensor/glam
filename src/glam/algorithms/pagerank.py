@@ -16,7 +16,7 @@ function pagerank(G, damping, tolerance, max_iter)
 
     rank_diff[] = 1.0
     iter[] = 0
-    while iter[] < max_iter[] and rank_diff[] > tolerance[]
+    while (iter[] < max_iter[] and rank_diff[] > tolerance[])
         weight[i] = rank[i] / degree[i]
         new_rank[j] += G[i, j] * weight[i]
         new_rank[i] = new_rank[i] + teleport[]

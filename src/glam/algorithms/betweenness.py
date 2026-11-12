@@ -16,7 +16,7 @@ function betweenness(G, S)
     unvisited[k, i] = true
     d[] = 0
     nonempty[] = true
-    while nonempty[]
+    while (nonempty[])
         d[] = d[] + 1
         paths[k, i] = paths[k, i] + frontier[k, i]
         H[d[] - 1, k, i] = frontier[k, i] > 0.0
@@ -26,7 +26,7 @@ function betweenness(G, S)
     end
 
     bc_update[k, i] = 1.0
-    while d[] > 2
+    while (d[] > 2)
         W[k, j] = where(H[d[] - 1, k, j], bc_update[k, j] / paths[k, j], 0.0)
         upd[k, i] += where(H[d[] - 2, k, i], G[i, j] * W[k, j], 0.0)
         bc_update[k, i] = bc_update[k, i] + upd[k, i] * paths[k, i]

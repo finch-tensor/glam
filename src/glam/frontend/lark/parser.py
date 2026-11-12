@@ -83,9 +83,9 @@ lark_parser = Lark(
     program: statement*
     block: statement*
     statement: while | fixpoint | if_else | break | return | create | custom_constructor | einsum
-    while: WHILE expr block END
+    while: WHILE "(" expr ")" block END
     fixpoint: FIXPOINT "(" (TNS ("," TNS)*)? ")" block END
-    if_else: IF expr block (ELSE block)? END
+    if_else: IF "(" expr ")" block (ELSE block)? END
     break: BREAK
     return: RETURN TNS ("," TNS)*
     create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"

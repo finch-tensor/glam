@@ -34,14 +34,14 @@ function maximal_matching(E, seed)
     s[e] = splitmix64(seed[e])
     nfailures[] = 0
     ncandidates = size(E, 1)
-    while ncandidates[] > 0
+    while (ncandidates[] > 0)
         score[e] = where(candidates[e], udiv(s[e], degree[e]), -Inf)
         max_node_neighbor[v] max= E0[v, e] + score[e]
         max_neighbor[e] max= E0_t[e, v] + max_node_neighbor[v]
         new_members[e] = candidates[e] and (score[e] >= max_neighbor[e])
         new_members_node_degree[v] += Eb[v, e] and new_members[e]
         nconflicts[] += new_members_node_degree[v] > 1
-        if nconflicts[] == 0
+        if (nconflicts[] == 0)
             matching[e] = matching[e] or new_members[e]
             new_members_nodes[v] or= Eb[v, e] and new_members[e]
             new_neighbors[e] or= Eb_t[e, v] and new_members_nodes[v]

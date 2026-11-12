@@ -10,7 +10,7 @@ function bfs(G, source)
     level_idx[] = 1
     
     nonempty[] = true
-    while nonempty[]
+    while (nonempty[])
         level[i] = level[i] | (frontier[i] * level_idx[])
         unvisited[i] = unvisited[i] and not frontier[i]
         frontier[j] or= frontier[i] and G[i, j] and unvisited[j]

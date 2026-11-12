@@ -15,7 +15,7 @@ function bellman_ford(G, source, max_iter)
     D = Tensor(size(G, 0))
     D[source[]] = 0.0
     t[] = 0
-    while t[] < max_iter[]
+    while (t[] < max_iter[])
         D[j] min= D[i] + G[i, j]
         t[] = t[] + 1
     end

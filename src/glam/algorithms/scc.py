@@ -19,7 +19,7 @@ function scc(G)
     FW[i, j] = where(labels[i] == labels[j], G[i, j], false)
     BW[i, j] = where(labels[i] == labels[j], G_T[i, j], false)
     nvals[] += FW[i, j]
-    while nvals[] > 0
+    while (nvals[] > 0)
         f[i] = ind[i]
         fixpoint(f)
             t[j] min= first(f[i], FW[i, j])

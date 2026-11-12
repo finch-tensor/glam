@@ -11,7 +11,7 @@ function multi_source_bfs(G, S)
     level_idx[] = 1
     
     nonempty[] = true
-    while nonempty[]
+    while (nonempty[])
         level[k, i] = level[k, i] | (frontier[k, i] * level_idx[])
         unvisited[k, i] = unvisited[k, i] and not frontier[k, i]
         frontier[k, j] or= frontier[k, i] and G[i, j] and unvisited[k, j]
