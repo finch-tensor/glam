@@ -46,6 +46,7 @@ from .passes.core_optimize.format_swapping import (
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
+from .passes.core_optimize.mask_copies import MaskCopies
 from .passes.core_optimize.use_dense_nnz_counts import UseDenseNnzCounts
 from .passes.notation_optimize.scalarization import Scalarization
 from .passes.utils import (
@@ -202,6 +203,7 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             LoopDependenceAnalysisPass(),
             ActiveSetPass(),
             CopyPropagation(),
+            MaskCopies(),
         ]
     if PUSH_PULL in optimizations:
         passes += [

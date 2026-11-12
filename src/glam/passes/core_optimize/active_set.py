@@ -9,17 +9,14 @@ iteration, as A already holds them.
 
 The loop is peeled: its first iteration creates X_prev = X and the active
 set of each loop-dependent argument X, and the remaining iterations mask the
-reduction. With several loop-dependent arguments each active set is a
-boolean mask, and their union selects the entries g reads:
+reduction. Each active set is a boolean mask of the entries of X which
+changed, and their union selects the entries g reads:
     active_X[idxs] = X_prev[idxs] != X[idxs]
     X_prev[idxs] = X[idxs]
     T[out] f= g(where(active_X[idxs] or active_Y[idxs] ..., val2, val1), args...)
 
-With a single loop-dependent argument its active set holds the changed
-entries themselves and val1 elsewhere, and replaces X in g:
-    active[idxs] = where(X_prev[idxs] != X[idxs], X[idxs], val1)
-    X_prev[idxs] = X[idxs]
-    T[out] f= g(active[idxs], other args...)
+The copy to X_prev is plain, so CopyPropagation sees that X_prev holds X,
+and MaskCopies then narrows it to the entries active_X marks.
 
 Active sets are dense with byte map levels as their alternate format, so
 FormatSwapping keeps them sparse while few entries change.
@@ -211,7 +208,6 @@ def find_folded_reductions(program: Function) -> InplaceSemiringReductionStmts:
 class LoopDependentArg:
     """An argument of a marked statement that is defined in its loop."""
 
-    position: int
     access: Access
     prev: Alias
     active: Alias
@@ -224,12 +220,6 @@ class MarkedStatement:
     val1: Any
     val2: Any
     dependent_args: list[LoopDependentArg]
-
-    @property
-    def single(self) -> bool:
-        """Whether the statement has a single loop-dependent argument, whose
-        active set then holds its changed entries rather than a mask."""
-        return len(self.dependent_args) == 1
 
 
 def _call(op: Any, *args: Expression) -> PointwiseCall:
@@ -294,12 +284,11 @@ class ActiveSetPass(Pass[Function]):
         loop_dependent = self.loop_dependence.get_loop_dependent_args(statement)
         dependent_args = [
             LoopDependentArg(
-                position,
                 arg,
                 Alias(gensym(f"{arg.tns.name}_prev")),
                 Alias(gensym("active")),
             )
-            for position, arg in enumerate(statement.arg.args)
+            for arg in statement.arg.args
             if isinstance(arg, Access) and arg.tns in loop_dependent
         ]
         if not dependent_args:
@@ -342,7 +331,7 @@ class ActiveSetPass(Pass[Function]):
                         for arg in marked.dependent_args
                     )
                     for arg in marked.dependent_args:
-                        statements.extend(self._create_active_set(arg, marked))
+                        statements.extend(self._create_active_set(arg))
                     statements.append(statement)
                 case Einsum() if id(statement) in self.marked:
                     statements.extend(
@@ -380,24 +369,16 @@ class ActiveSetPass(Pass[Function]):
             return []
         return create_like(tns, source, self.formats)
 
-    def _create_active_set(
-        self, arg: LoopDependentArg, marked: MarkedStatement
-    ) -> list[Node]:
+    def _create_active_set(self, arg: LoopDependentArg) -> list[Node]:
         """The creation of the active set of arg."""
-        fill = marked.val1 if marked.single else False
-        return self._create(arg.active, arg.access.tns, fill, active=True)
+        return self._create(arg.active, arg.access.tns, False, active=True)
 
-    def _write_active_set(
-        self, arg: LoopDependentArg, marked: MarkedStatement
-    ) -> tuple[Einsum, Einsum]:
-        """Write the active set of arg, then copy arg to its prev alias. With
-        a single loop-dependent argument the active set holds the changed
-        entries of arg, and otherwise whether they changed. The copy is plain,
-        so CopyPropagation sees that prev holds arg."""
+    @staticmethod
+    def _write_active_set(arg: LoopDependentArg) -> tuple[Einsum, Einsum]:
+        """Write the active set of arg, whether each entry changed, then copy
+        arg to its prev alias."""
         idxs = arg.access.idxs
         changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
-        if marked.single:
-            changed = _call(ffuncs.where, changed, arg.access, Literal(marked.val1))
         return (
             _overwrite(arg.active, idxs, changed),
             _overwrite(arg.prev, idxs, arg.access),
@@ -408,34 +389,21 @@ class ActiveSetPass(Pass[Function]):
     ) -> list[Node]:
         statements: list[Node] = []
         for arg in marked.dependent_args:
-            statements.extend(self._write_active_set(arg, marked))
+            statements.extend(self._write_active_set(arg))
         statements.append(self._masked_update(statement, marked))
         return statements
 
     @staticmethod
     def _masked_update(statement: Einsum, marked: MarkedStatement) -> Einsum:
-        """The statement reading only the entries the active sets mark. A
-        single loop-dependent argument is replaced by its active set, and
-        otherwise g also takes val2 where any active set marks an entry and
-        val1 elsewhere."""
+        """The statement reading only the entries the active sets mark: g also
+        takes val2 where any active set marks an entry and val1 elsewhere."""
         call = statement.arg
         assert isinstance(call, PointwiseCall)
-        args = list(call.args)
-        if marked.single:
-            (arg,) = marked.dependent_args
-            args[arg.position] = Access(arg.active, arg.access.idxs)
-        else:
-            active = [
-                Access(arg.active, arg.access.idxs) for arg in marked.dependent_args
-            ]
-            combined = _chain(ffuncs.logical_or, active)
-            args.insert(
-                0,
-                _call(
-                    ffuncs.where,
-                    combined,
-                    Literal(marked.val2),
-                    Literal(marked.val1),
-                ),
-            )
-        return replace(statement, arg=PointwiseCall(call.op, tuple(args)))
+        active = [Access(arg.active, arg.access.idxs) for arg in marked.dependent_args]
+        mask = _call(
+            ffuncs.where,
+            _chain(ffuncs.logical_or, active),
+            Literal(marked.val2),
+            Literal(marked.val1),
+        )
+        return replace(statement, arg=PointwiseCall(call.op, (mask, *call.args)))
