@@ -60,7 +60,7 @@ BENCHMARK_VARIANTS = {
     "multi_source_bfs": (multi_source_bfs_prgm, BFS_VARIANTS),
     "sssp": (sssp_prgm, SSSP_VARIANTS),
     "multi_source_sssp": (multi_source_sssp_prgm, SSSP_VARIANTS),
-    "betweenness": (betweenness_prgm, (((), None), ((PUSH_PULL,), None))),
+    "betweenness": (betweenness_prgm, (((), None), ((PUSH_PULL,), G_TRANSPOSED))),
 }
 
 
