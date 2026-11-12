@@ -313,7 +313,7 @@ class CoreCFGBuilder:
 
 class AssemblyCFGBuilder(CoreCFGBuilder):
     """Build a control-flow graph from a Glam Assembly function, in which
-    each kernel, initialization and custom constructor is a block of its own."""
+    each kernel and construct is a block of its own."""
 
     def _build(
         self,
@@ -322,7 +322,7 @@ class AssemblyCFGBuilder(CoreCFGBuilder):
         return_block: BasicBlock,
     ) -> None:
         match node:
-            case asm.OpaqueFinchKernel() | asm.Initialize() | asm.CustomConstructor():
+            case asm.OpaqueFinchKernel() | asm.Construct():
                 self._emit_isolated(node)
             case asm.Release():
                 self._emit(node)

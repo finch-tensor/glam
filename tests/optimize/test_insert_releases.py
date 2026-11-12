@@ -7,8 +7,9 @@ import pytest
 from glam.ir.assembly_nodes import (
     Break,
     Function,
+    ALLOCATE,
+    Construct,
     IfElse,
-    Initialize,
     OpaqueFinchKernel,
     Release,
     Return,
@@ -65,7 +66,7 @@ def test_kernel_releases_an_argument_after_its_last_read():
 
 def test_kernel_releases_storage_its_result_displaces():
     move = kernel((x, y), (x,), (x,), sources={x: y})
-    init = Initialize(x, VECTOR, ())
+    init = Construct(x, VECTOR, ALLOCATE, ())
 
     result = run(init, move, Return((x,)))
 
@@ -118,7 +119,7 @@ def test_alias_which_may_hold_an_argument_is_not_released():
     read = kernel((B, y), (B,), (y,))
 
     result = run(
-        IfElse(c, (move,), (Initialize(B, VECTOR, ()),)),
+        IfElse(c, (move,), (Construct(B, VECTOR, ALLOCATE, ()),)),
         read,
         Return((y,)),
         args=(A, c),
@@ -129,10 +130,10 @@ def test_alias_which_may_hold_an_argument_is_not_released():
 
 def test_branches_release_what_only_the_other_branch_reads():
     read = kernel((x, y), (x,), (y,))
-    init = Initialize(y, VECTOR, ())
+    init = Construct(y, VECTOR, ALLOCATE, ())
 
     result = run(
-        Initialize(x, VECTOR, ()),
+        Construct(x, VECTOR, ALLOCATE, ()),
         IfElse(c, (read,), (init,)),
         Return((y,)),
         args=(c,),
@@ -145,11 +146,11 @@ def test_branches_release_what_only_the_other_branch_reads():
 
 def test_join_does_not_release_what_every_predecessor_released():
     read = kernel((x, y), (x,), (y,))
-    init = Initialize(y, VECTOR, ())
+    init = Construct(y, VECTOR, ALLOCATE, ())
     after = kernel((y, B), (y,), (B,))
 
     result = run(
-        Initialize(x, VECTOR, ()),
+        Construct(x, VECTOR, ALLOCATE, ()),
         IfElse(c, (read,), (init,)),
         after,
         Return((B,)),
@@ -160,7 +161,7 @@ def test_join_does_not_release_what_every_predecessor_released():
 
 
 def test_tensor_rebound_after_its_release_is_released_again():
-    init = Initialize(x, VECTOR, ())
+    init = Construct(x, VECTOR, ALLOCATE, ())
 
     result = run(init, init, Return((A,)))
 
@@ -168,7 +169,7 @@ def test_tensor_rebound_after_its_release_is_released_again():
 
 
 def test_loops_do_not_release_again_what_was_released_before_them():
-    init = Initialize(x, VECTOR, ())
+    init = Construct(x, VECTOR, ALLOCATE, ())
     read = kernel((x, y), (x,), (y,))
     # The body only overwrites the condition c, an argument.
     step = kernel((c,), (c,), (c,))
@@ -183,8 +184,8 @@ def test_loops_release_on_entry_to_their_body_and_on_exit():
     step = kernel((x, c), (x,), (x, c))
 
     result = run(
-        Initialize(x, VECTOR, ()),
-        Initialize(c, FLAG, ()),
+        Construct(x, VECTOR, ALLOCATE, ()),
+        Construct(c, FLAG, ALLOCATE, ()),
         While(c, (step,)),
         Return((x,)),
         args=(),
@@ -199,8 +200,8 @@ def test_loops_which_break_release_on_exit_what_every_path_holds():
     step = kernel((x, c), (x,), (x, c))
 
     result = run(
-        Initialize(x, VECTOR, ()),
-        Initialize(c, FLAG, ()),
+        Construct(x, VECTOR, ALLOCATE, ()),
+        Construct(c, FLAG, ALLOCATE, ()),
         While(c, (step, IfElse(c, (Break(),), ()))),
         Return((x,)),
         args=(),
@@ -231,7 +232,7 @@ def test_tensors_live_in_two_aliases_are_never_released():
 def test_swap_moves_ownership_of_its_source_to_its_destination():
     # y takes the tensor of x before the call, and x the storage of y.
     swap = replace(kernel((x, y), (x,), (x, y)), pre_buffer_swap=((y, x),))
-    init = Initialize(x, VECTOR, ())
+    init = Construct(x, VECTOR, ALLOCATE, ())
 
     result = run(init, swap, Return((x,)))
 
@@ -251,7 +252,7 @@ def test_swap_whose_source_the_kernel_no_longer_takes_keeps_its_tensor():
     swap = replace(
         kernel((y, B), (x,), (x,), sources={x: B}), pre_buffer_swap=((y, x),)
     )
-    init = Initialize(x, VECTOR, ())
+    init = Construct(x, VECTOR, ALLOCATE, ())
 
     result = run(init, swap, Return((x,)))
 
@@ -269,7 +270,7 @@ def test_kernel_releases_a_dead_tensor_it_reallocates():
     step = kernel((c,), (c,), (c,))
 
     result = run(
-        Initialize(x, VECTOR, ()),
+        Construct(x, VECTOR, ALLOCATE, ()),
         While(c, (IfElse(d, (read,), ()), IfElse(d, (), (rebind,)), step)),
         Return((y,)),
         args=(A, c, d),
@@ -281,7 +282,7 @@ def test_kernel_releases_a_dead_tensor_it_reallocates():
 
 
 def test_kernel_does_not_release_again_what_was_released_before_it():
-    init = Initialize(x, VECTOR, ())
+    init = Construct(x, VECTOR, ALLOCATE, ())
     rebind = kernel((A, x), (A,), (x,))
 
     result = run(init, rebind, Return((x,)))

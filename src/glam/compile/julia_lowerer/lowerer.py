@@ -25,12 +25,12 @@ from finch.tensor.level.sparse_hash_level import SparseHashLevelFType
 from finch.tensor.level.sparse_list_level import SparseListLevelFType
 
 from ...ir.assembly_nodes import (
+    ALLOCATE,
     AssemblyNode,
     Break,
-    CustomConstructor,
+    Construct,
     Function,
     IfElse,
-    Initialize,
     OpaqueFinchKernel,
     Release,
     Return,
@@ -387,16 +387,23 @@ class JuliaLowerer:
         name = self.assign(release.tns)
         return f"{name} = glam_release!({name}, glam_args)"
 
-    def custom_constructor(self, node: CustomConstructor) -> str:
-        args = [self.get_or_create_julia_name(arg) for arg in node.args]
-        if node.name in ("glam_dimension_size", "glam_size", "glam_nnz"):
-            # A stored count or nnz takes the 0-based level it counts, if any,
-            # and a size the 0-based axis it reads.
-            args.extend(map(str, node.perm))
-        elif node.perm:
-            # A transpose takes its perm as a tuple of the 0-based axes.
-            args.append(f"({', '.join(map(str, node.perm))},)")
-        return f"{self.assign(node.tns)} = {node.name}({', '.join(args)})"
+    def construct(self, node: Construct) -> str:
+        """Bind node.tns to a new tensor of node.ftype filled with its fill,
+        or to the result of the Julia kernel of node."""
+        if node.kernel == ALLOCATE:
+            dims = tuple(self.extent(arg) for arg in node.args)
+            return f"{self.assign(node.tns)} = {jl_alloc_str(node.ftype, dims)}"
+        args = [
+            self.get_or_create_julia_name(arg) for arg in node.args
+            if isinstance(arg, Alias)
+        ]
+        # The 0-based integers: the level a stored count or nnz counts, the
+        # axis a size reads, or the axes of a transpose, which it takes as a
+        # tuple.
+        ints = [str(arg.val) for arg in node.args if isinstance(arg, Literal)]
+        if node.kernel in ("glam_transpose", "glam_has_transpose"):
+            ints = [f"({', '.join(ints)},)"]
+        return f"{self.assign(node.tns)} = {node.kernel}({', '.join(args + ints)})"
 
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
         """Release the dead tensors of the arguments block reallocates,
@@ -471,11 +478,8 @@ class JuliaLowerer:
         match node:
             case OpaqueFinchKernel():
                 return self.kernel_call(node, feed)
-            case Initialize(tns, ftype, args):
-                dims = tuple(self.extent(arg) for arg in args)
-                return [f"{feed}{self.assign(tns)} = {jl_alloc_str(ftype, dims)}"]
-            case CustomConstructor():
-                return [f"{feed}{self.custom_constructor(node)}"]
+            case Construct():
+                return [f"{feed}{self.construct(node)}"]
             case Release():
                 return [f"{feed}{self.release(node)}"]
             case While(cond, bodies):

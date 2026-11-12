@@ -253,7 +253,7 @@ eval(let
         v14 = 1
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_4dfdefbe415942878916f309e5be27ea_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v17,v18)
+    Finch.@finch_kernel function kernel_1d7a8d10b210438b9d5f8ad2bcd42574_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v17,v18)
         v9 .= 0.0
         for v32 = 1:v13
             for v33 = 1:v14
@@ -278,12 +278,12 @@ eval(let
     end
 end)
 
-function kernel_4dfdefbe415942878916f309e5be27ea(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v17, v18)
+function kernel_1d7a8d10b210438b9d5f8ad2bcd42574(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v17, v18)
     glam_s_v7 = Finch.Scalar{0, Int64}(glam_scalar_value(v7))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v11 = Finch.Scalar{false, Bool}(glam_scalar_value(v11))
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
-    glam_results = kernel_4dfdefbe415942878916f309e5be27ea_scalars(v0, v1, v2, v3, v4, v5, v6, glam_s_v7, v8, v9, glam_s_v10, glam_s_v11, glam_s_v12, v13, v14, v17, v18)
+    glam_results = kernel_1d7a8d10b210438b9d5f8ad2bcd42574_scalars(v0, v1, v2, v3, v4, v5, v6, glam_s_v7, v8, v9, glam_s_v10, glam_s_v11, glam_s_v12, v13, v14, v17, v18)
     glam_scalar_store!(v7, glam_s_v7)
     glam_scalar_store!(v10, glam_s_v10)
     glam_scalar_store!(v11, glam_s_v11)
@@ -309,18 +309,18 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v13 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_93fed9b466fb4fa6bbd94c7d06c33057_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_ad3c2333f3c8450f8b156524b323e9de_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v13[] := false
         return v0,v1,v13,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12
     end
 end)
 
-function kernel_93fed9b466fb4fa6bbd94c7d06c33057(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_ad3c2333f3c8450f8b156524b323e9de(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v6 = Finch.Scalar{0, Int64}(glam_scalar_value(v6))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
     glam_s_v13 = Finch.Scalar{false, Bool}(glam_scalar_value(v13))
-    glam_results = kernel_93fed9b466fb4fa6bbd94c7d06c33057_scalars(v0, v1, v2, v3, v4, v5, glam_s_v6, v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13)
+    glam_results = kernel_ad3c2333f3c8450f8b156524b323e9de_scalars(v0, v1, v2, v3, v4, v5, glam_s_v6, v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13)
     glam_scalar_store!(v6, glam_s_v6)
     glam_scalar_store!(v8, glam_s_v8)
     glam_scalar_store!(v9, glam_s_v9)
@@ -348,19 +348,19 @@ eval(let
         v13 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v14 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v15 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_6bf697f6df164a9d92945c32e82a78e2_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_c4e8fea327864a8a8b3f17e3cd3de0a7_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v15[] := true
         return v0,v1,v2,v3,v15,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14
     end
 end)
 
-function kernel_6bf697f6df164a9d92945c32e82a78e2(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15)
+function kernel_c4e8fea327864a8a8b3f17e3cd3de0a7(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v11 = Finch.Scalar{false, Bool}(glam_scalar_value(v11))
     glam_s_v15 = Finch.Scalar{false, Bool}(glam_scalar_value(v15))
-    glam_results = kernel_6bf697f6df164a9d92945c32e82a78e2_scalars(v0, v1, glam_s_v2, v3, v4, v5, v6, v7, glam_s_v8, v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15)
+    glam_results = kernel_c4e8fea327864a8a8b3f17e3cd3de0a7_scalars(v0, v1, glam_s_v2, v3, v4, v5, v6, v7, glam_s_v8, v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v8, glam_s_v8)
     glam_scalar_store!(v10, glam_s_v10)
@@ -391,20 +391,20 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v17 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_aee4575d315648fab4fd446e04dd61e2_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_7315445c0ef64edd8da6bd9087dd5467_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v17[] := false
         return v0,v17,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16
     end
 end)
 
-function kernel_aee4575d315648fab4fd446e04dd61e2(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17)
+function kernel_7315445c0ef64edd8da6bd9087dd5467(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17)
     glam_s_v3 = Finch.Scalar{false, Bool}(glam_scalar_value(v3))
     glam_s_v5 = Finch.Scalar{false, Bool}(glam_scalar_value(v5))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
     glam_s_v13 = Finch.Scalar{false, Bool}(glam_scalar_value(v13))
     glam_s_v17 = Finch.Scalar{false, Bool}(glam_scalar_value(v17))
-    glam_results = kernel_aee4575d315648fab4fd446e04dd61e2_scalars(v0, v1, v2, glam_s_v3, v4, glam_s_v5, v6, v7, v8, v9, glam_s_v10, v11, glam_s_v12, glam_s_v13, v14, v15, v16, glam_s_v17)
+    glam_results = kernel_7315445c0ef64edd8da6bd9087dd5467_scalars(v0, v1, v2, glam_s_v3, v4, glam_s_v5, v6, v7, v8, v9, glam_s_v10, v11, glam_s_v12, glam_s_v13, v14, v15, v16, glam_s_v17)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v10, glam_s_v10)
@@ -438,13 +438,13 @@ eval(let
         v17 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v19 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
-    Finch.@finch_kernel function kernel_4a3ecc0100fb489a9b605b02a9523b6b_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_190c71d5a5dc40eb8d45b4aec8eb982e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v0[] += 1
         return v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v0,v15,v16,v17,v18,v19
     end
 end)
 
-function kernel_4a3ecc0100fb489a9b605b02a9523b6b(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19)
+function kernel_190c71d5a5dc40eb8d45b4aec8eb982e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -453,7 +453,7 @@ function kernel_4a3ecc0100fb489a9b605b02a9523b6b(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v8 = Finch.Scalar{false, Bool}(glam_scalar_value(v8))
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_4a3ecc0100fb489a9b605b02a9523b6b_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, v15, glam_s_v16, v17, v18, v19)
+    glam_results = kernel_190c71d5a5dc40eb8d45b4aec8eb982e_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, v15, glam_s_v16, v17, v18, v19)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -491,7 +491,7 @@ eval(let
         v19 = Finch.Scalar{0, Int64}(0)
         v23 = 1
         v24 = 1
-    Finch.@finch_kernel function kernel_51394c3657504ad28b847c4f990904e3_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v23,v24)
+    Finch.@finch_kernel function kernel_169df049698a44599d21e5d78593e732_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v23,v24)
         v19[] := (v0[] - 1)
         for v45 = 1:v23
             for v46 = 1:v24
@@ -506,7 +506,7 @@ eval(let
     end
 end)
 
-function kernel_51394c3657504ad28b847c4f990904e3(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v23, v24)
+function kernel_169df049698a44599d21e5d78593e732(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v23, v24)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
@@ -515,7 +515,7 @@ function kernel_51394c3657504ad28b847c4f990904e3(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_51394c3657504ad28b847c4f990904e3_scalars(glam_s_v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19, v23, v24)
+    glam_results = kernel_169df049698a44599d21e5d78593e732_scalars(glam_s_v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19, v23, v24)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -555,14 +555,14 @@ eval(let
         v21 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v22 = Finch.Scalar{0.0, Float64}(0.0)
         v23 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_e7e45f15eae441fca20476404f3df023_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
+    Finch.@finch_kernel function kernel_bcc783bbe0e24019a41ca82ef3849f1c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
         v22[] := min((v0[] * v1[]),(v2[] * v3[]))
         v23[] := (v22[] > (0.04 * (v2[] * v3[])))
         return v4,v5,v6,v7,v8,v9,v10,v11,v23,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21
     end
 end)
 
-function kernel_e7e45f15eae441fca20476404f3df023(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
+function kernel_bcc783bbe0e24019a41ca82ef3849f1c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -575,7 +575,7 @@ function kernel_e7e45f15eae441fca20476404f3df023(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v18 = Finch.Scalar{0, Int64}(glam_scalar_value(v18))
     glam_s_v22 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v22))
     glam_s_v23 = Finch.Scalar{false, Bool}(glam_scalar_value(v23))
-    glam_results = kernel_e7e45f15eae441fca20476404f3df023_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, v11, v12, v13, v14, v15, glam_s_v16, v17, glam_s_v18, v19, v20, v21, glam_s_v22, glam_s_v23)
+    glam_results = kernel_bcc783bbe0e24019a41ca82ef3849f1c_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, v11, v12, v13, v14, v15, glam_s_v16, v17, glam_s_v18, v19, v20, v21, glam_s_v22, glam_s_v23)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -617,7 +617,7 @@ eval(let
         v19 = Finch.Scalar{0, Int64}(0)
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_9b50566019a44a19983a3fb10aaab24e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_754475d913ba44a18a979c9722148bf8_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v19 .= 0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -637,7 +637,7 @@ eval(let
     end
 end)
 
-function kernel_9b50566019a44a19983a3fb10aaab24e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
+function kernel_754475d913ba44a18a979c9722148bf8(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -646,7 +646,7 @@ function kernel_9b50566019a44a19983a3fb10aaab24e(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
     glam_s_v18 = Finch.Scalar{0, Int64}(glam_scalar_value(v18))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_9b50566019a44a19983a3fb10aaab24e_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, glam_s_v18, glam_s_v19, v20, v21)
+    glam_results = kernel_754475d913ba44a18a979c9722148bf8_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, glam_s_v18, glam_s_v19, v20, v21)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -686,7 +686,7 @@ eval(let
         v21 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v22 = Finch.Scalar{false, Bool}(false)
         v23 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_7664d32e694648b9bba166f9a51e8391_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
+    Finch.@finch_kernel function kernel_7b15b92621594f359a35b4ee2151d835_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
         v22[] := ((v0[] * v1[]) > (0.04 * (v2[] * v3[])))
         v23 .= false
         v23[] <<Finch.initwrite(false)>>= !(v22[])
@@ -694,7 +694,7 @@ eval(let
     end
 end)
 
-function kernel_7664d32e694648b9bba166f9a51e8391(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
+function kernel_7b15b92621594f359a35b4ee2151d835(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -707,7 +707,7 @@ function kernel_7664d32e694648b9bba166f9a51e8391(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v18 = Finch.Scalar{0, Int64}(glam_scalar_value(v18))
     glam_s_v22 = Finch.Scalar{false, Bool}(glam_scalar_value(v22))
     glam_s_v23 = Finch.Scalar{false, Bool}(glam_scalar_value(v23))
-    glam_results = kernel_7664d32e694648b9bba166f9a51e8391_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, v11, v12, v13, v14, v15, glam_s_v16, v17, glam_s_v18, v19, v20, v21, glam_s_v22, glam_s_v23)
+    glam_results = kernel_7b15b92621594f359a35b4ee2151d835_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, v11, v12, v13, v14, v15, glam_s_v16, v17, glam_s_v18, v19, v20, v21, glam_s_v22, glam_s_v23)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -748,7 +748,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_0a3573c163a54e79bff74e7d4e59d538_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_4fe337dd8b7247d99940d646e2d5a21e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= false
         for v44 = 1:v19
             for v45 = 1:v20
@@ -763,7 +763,7 @@ eval(let
     end
 end)
 
-function kernel_0a3573c163a54e79bff74e7d4e59d538(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_4fe337dd8b7247d99940d646e2d5a21e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
@@ -771,7 +771,7 @@ function kernel_0a3573c163a54e79bff74e7d4e59d538(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v8 = Finch.Scalar{false, Bool}(glam_scalar_value(v8))
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
-    glam_results = kernel_0a3573c163a54e79bff74e7d4e59d538_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, v20)
+    glam_results = kernel_4fe337dd8b7247d99940d646e2d5a21e_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, v20)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -807,7 +807,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_e29b424d26be40ea9c61532ffb8bb87f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_68334591dee54b6582f00a351243829f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= false
         for v44 = 1:v19
             for v45 = 1:v20
@@ -825,7 +825,7 @@ eval(let
     end
 end)
 
-function kernel_e29b424d26be40ea9c61532ffb8bb87f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_68334591dee54b6582f00a351243829f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -833,7 +833,7 @@ function kernel_e29b424d26be40ea9c61532ffb8bb87f(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_e29b424d26be40ea9c61532ffb8bb87f_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, v20)
+    glam_results = kernel_68334591dee54b6582f00a351243829f_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, v20)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -847,7 +847,7 @@ end
 # block kernel 11
 # arguments: ##unvisited_alt#33_stored#51 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##unvisited_alt#33_stored#52 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_size#49 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_size#50 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_est#53 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_use_dense#38 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_use_dense#38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_e7e45f15eae441fca20476404f3df023
+# reuses kernel_bcc783bbe0e24019a41ca82ef3849f1c
 
 # block kernel 12
 # arguments: paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), #unvisited_nnz_count#37 :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -874,7 +874,7 @@ eval(let
         v18 = Finch.Scalar{0, Int64}(0)
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_1c5e1f8aca8a475b8674880e9300cf52_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_6d8eafc44b744b2b9666797d0ed57e80_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v17 .= false
         v18 .= 0
         for v44 = 1:v19
@@ -892,7 +892,7 @@ eval(let
     end
 end)
 
-function kernel_1c5e1f8aca8a475b8674880e9300cf52(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_6d8eafc44b744b2b9666797d0ed57e80(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -900,7 +900,7 @@ function kernel_1c5e1f8aca8a475b8674880e9300cf52(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v18 = Finch.Scalar{0, Int64}(glam_scalar_value(v18))
-    glam_results = kernel_1c5e1f8aca8a475b8674880e9300cf52_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, glam_s_v18, v19, v20)
+    glam_results = kernel_6d8eafc44b744b2b9666797d0ed57e80_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, glam_s_v18, v19, v20)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -914,12 +914,12 @@ end
 # block kernel 13
 # arguments: #unvisited_stored#54 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_stored#55 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_size#56 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_size#57 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#38 :: FiberTensorFType(ElementLevelFType(fv=False)), #unvisited_to_sparse#58 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_to_sparse#58, #unvisited_use_dense#38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_7664d32e694648b9bba166f9a51e8391
+# reuses kernel_7b15b92621594f359a35b4ee2151d835
 
 # block kernel 14
 # arguments: unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#38 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_use_dense#38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_0a3573c163a54e79bff74e7d4e59d538
+# reuses kernel_4fe337dd8b7247d99940d646e2d5a21e
 
 # block kernel 15
 # arguments: paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#38 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -946,7 +946,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_b0cb6a3704fb4fc8bc017bd6d6fa31d7_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_24d6f1622ad0478f84120e361353206d_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         for v44 = 1:v19
             for v45 = 1:v20
                 let v46 = v1[v45,v44]
@@ -959,7 +959,7 @@ eval(let
     end
 end)
 
-function kernel_b0cb6a3704fb4fc8bc017bd6d6fa31d7(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_24d6f1622ad0478f84120e361353206d(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -967,7 +967,7 @@ function kernel_b0cb6a3704fb4fc8bc017bd6d6fa31d7(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_b0cb6a3704fb4fc8bc017bd6d6fa31d7_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, v20)
+    glam_results = kernel_24d6f1622ad0478f84120e361353206d_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, v20)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -1002,14 +1002,14 @@ eval(let
         v17 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v19 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_2151e1950aca44a4919d609599279be1_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
+    Finch.@finch_kernel function kernel_884e401ff7e145be9b86b3adec20fcaa_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19)
         v19 .= false
         v19[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v3,v4,v5,v6,v7,v8,v19,v0,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18
     end
 end)
 
-function kernel_2151e1950aca44a4919d609599279be1(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19)
+function kernel_884e401ff7e145be9b86b3adec20fcaa(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19)
     glam_s_v0 = Finch.Scalar{false, Bool}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -1018,7 +1018,7 @@ function kernel_2151e1950aca44a4919d609599279be1(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v19 = Finch.Scalar{false, Bool}(glam_scalar_value(v19))
-    glam_results = kernel_2151e1950aca44a4919d609599279be1_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19)
+    glam_results = kernel_884e401ff7e145be9b86b3adec20fcaa_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -1062,14 +1062,14 @@ eval(let
         v25 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v26 = Finch.Scalar{0.0, Float64}(0.0)
         v27 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_54c42b9508fb44de8c63a2f3648b3056_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
+    Finch.@finch_kernel function kernel_3bb7daea90824ffb9622272eead30344_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
         v26[] := min(((max(min(v0[],v1[]),1) * max(min(v2[],v3[]),1)) * max(min(v4[],v5[]),1)),(v6[] * v7[]))
         v27[] := (v26[] > (0.04 * (v6[] * v7[])))
         return v8,v27,v9,v10,v11,v4,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25
     end
 end)
 
-function kernel_54c42b9508fb44de8c63a2f3648b3056(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
+function kernel_3bb7daea90824ffb9622272eead30344(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -1086,7 +1086,7 @@ function kernel_54c42b9508fb44de8c63a2f3648b3056(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v22 = Finch.Scalar{0, Int64}(glam_scalar_value(v22))
     glam_s_v26 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v26))
     glam_s_v27 = Finch.Scalar{false, Bool}(glam_scalar_value(v27))
-    glam_results = kernel_54c42b9508fb44de8c63a2f3648b3056_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
+    glam_results = kernel_3bb7daea90824ffb9622272eead30344_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -1133,7 +1133,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_ef7133f1cdc74770b9edb307824372c0_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_93521f96eb5e43c48dcb1d4f373ff45d_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v18 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -1156,7 +1156,7 @@ eval(let
     end
 end)
 
-function kernel_ef7133f1cdc74770b9edb307824372c0(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_93521f96eb5e43c48dcb1d4f373ff45d(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
@@ -1165,7 +1165,7 @@ function kernel_ef7133f1cdc74770b9edb307824372c0(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_ef7133f1cdc74770b9edb307824372c0_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
+    glam_results = kernel_93521f96eb5e43c48dcb1d4f373ff45d_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -1206,7 +1206,7 @@ eval(let
         v22 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v23 = Finch.Scalar{false, Bool}(false)
         v24 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_6d5e6610b50c447c8feec9b27a9fb459_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24)
+    Finch.@finch_kernel function kernel_c2cfd78405a2448baa2e2ea3f70dd3cd_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24)
         v23[] := ((v0[] * v1[]) > (0.04 * (v2[] * v3[])))
         v24 .= false
         v24[] <<Finch.initwrite(false)>>= !(v23[])
@@ -1214,7 +1214,7 @@ eval(let
     end
 end)
 
-function kernel_6d5e6610b50c447c8feec9b27a9fb459(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24)
+function kernel_c2cfd78405a2448baa2e2ea3f70dd3cd(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -1228,7 +1228,7 @@ function kernel_6d5e6610b50c447c8feec9b27a9fb459(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
     glam_s_v23 = Finch.Scalar{false, Bool}(glam_scalar_value(v23))
     glam_s_v24 = Finch.Scalar{false, Bool}(glam_scalar_value(v24))
-    glam_results = kernel_6d5e6610b50c447c8feec9b27a9fb459_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, v14, v15, v16, glam_s_v17, v18, glam_s_v19, v20, v21, v22, glam_s_v23, glam_s_v24)
+    glam_results = kernel_c2cfd78405a2448baa2e2ea3f70dd3cd_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, v14, v15, v16, glam_s_v17, v18, glam_s_v19, v20, v21, v22, glam_s_v23, glam_s_v24)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -1271,7 +1271,7 @@ eval(let
         v19 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_e59e8c05e1a04cb9a638edeff07475ed_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_3067623e66714eae8cfe5b2ae8c89155_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v19 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -1286,7 +1286,7 @@ eval(let
     end
 end)
 
-function kernel_e59e8c05e1a04cb9a638edeff07475ed(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
+function kernel_3067623e66714eae8cfe5b2ae8c89155(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
     glam_s_v1 = Finch.Scalar{false, Bool}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -1295,7 +1295,7 @@ function kernel_e59e8c05e1a04cb9a638edeff07475ed(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v8 = Finch.Scalar{false, Bool}(glam_scalar_value(v8))
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
-    glam_results = kernel_e59e8c05e1a04cb9a638edeff07475ed_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, v20, v21)
+    glam_results = kernel_3067623e66714eae8cfe5b2ae8c89155_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, v20, v21)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -1334,7 +1334,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_bc21c49c313b4ebeafec17f8ec3cc9a3_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_0de125b865c84ff890ff4829d1604187_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v19 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -1357,7 +1357,7 @@ eval(let
     end
 end)
 
-function kernel_bc21c49c313b4ebeafec17f8ec3cc9a3(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_0de125b865c84ff890ff4829d1604187(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -1366,7 +1366,7 @@ function kernel_bc21c49c313b4ebeafec17f8ec3cc9a3(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_bc21c49c313b4ebeafec17f8ec3cc9a3_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, v20, v21, v23)
+    glam_results = kernel_0de125b865c84ff890ff4829d1604187_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, v20, v21, v23)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -1403,14 +1403,14 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v19 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v20 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_6a4a2e4ae77b4351ae61aa183b019dd1_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_e988f82ea2e84709afb016310277ae8f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v20 .= false
         v20[] <<Finch.initwrite(false)>>= v0[]
         return v1,v20,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19
     end
 end)
 
-function kernel_6a4a2e4ae77b4351ae61aa183b019dd1(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_e988f82ea2e84709afb016310277ae8f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v0 = Finch.Scalar{false, Bool}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -1420,7 +1420,7 @@ function kernel_6a4a2e4ae77b4351ae61aa183b019dd1(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
     glam_s_v20 = Finch.Scalar{false, Bool}(glam_scalar_value(v20))
-    glam_results = kernel_6a4a2e4ae77b4351ae61aa183b019dd1_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, glam_s_v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, glam_s_v20)
+    glam_results = kernel_e988f82ea2e84709afb016310277ae8f_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, glam_s_v9, v10, v11, v12, v13, glam_s_v14, v15, glam_s_v16, v17, v18, v19, glam_s_v20)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -1465,14 +1465,14 @@ eval(let
         v25 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v26 = Finch.Scalar{0.0, Float64}(0.0)
         v27 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_53c134c01f6441e7a0a08c1876e1e739_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
+    Finch.@finch_kernel function kernel_6f2bbeb50595451eb88fc6656768cb66_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
         v26[] := min(((max(min(v0[],v1[]),1) * max(min(v2[],v3[]),1)) * max(min(v4[],v5[]),1)),(v6[] * v7[]))
         v27[] := (v26[] > (0.04 * (v6[] * v7[])))
         return v8,v27,v4,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25
     end
 end)
 
-function kernel_53c134c01f6441e7a0a08c1876e1e739(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
+function kernel_6f2bbeb50595451eb88fc6656768cb66(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -1489,7 +1489,7 @@ function kernel_53c134c01f6441e7a0a08c1876e1e739(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v22 = Finch.Scalar{0, Int64}(glam_scalar_value(v22))
     glam_s_v26 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v26))
     glam_s_v27 = Finch.Scalar{false, Bool}(glam_scalar_value(v27))
-    glam_results = kernel_53c134c01f6441e7a0a08c1876e1e739_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
+    glam_results = kernel_6f2bbeb50595451eb88fc6656768cb66_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -1536,7 +1536,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_d6c9f8794d3b409e8ba41017a63b34cd_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_fcbc470bafca483c99d1393c62dd9b6c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v18 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -1559,7 +1559,7 @@ eval(let
     end
 end)
 
-function kernel_d6c9f8794d3b409e8ba41017a63b34cd(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_fcbc470bafca483c99d1393c62dd9b6c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
@@ -1568,7 +1568,7 @@ function kernel_d6c9f8794d3b409e8ba41017a63b34cd(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_d6c9f8794d3b409e8ba41017a63b34cd_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, glam_s_v14, v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
+    glam_results = kernel_fcbc470bafca483c99d1393c62dd9b6c_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, glam_s_v14, v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -1583,12 +1583,12 @@ end
 # block kernel 25
 # arguments: ###frontier#6_alt#81_stored#111 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_stored#112 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_size#113 :: FiberTensorFType(ElementLevelFType(fv=0)), ###frontier#6_alt#81_size#114 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#101 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_to_sparse#115 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_to_sparse#115, ##frontier#6_use_dense#101, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_6d5e6610b50c447c8feec9b27a9fb459
+# reuses kernel_c2cfd78405a2448baa2e2ea3f70dd3cd
 
 # block kernel 26
 # arguments: ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#101 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
 # produces: ##frontier#6_alt#81, ##frontier#6_use_dense#101, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_e59e8c05e1a04cb9a638edeff07475ed
+# reuses kernel_3067623e66714eae8cfe5b2ae8c89155
 
 # block kernel 27
 # arguments: #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#101 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -1617,7 +1617,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_7f93e2ac1db74ec38aa13d51b9e526c9_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_3af7e782571242459e3f39218f703443_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v19 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -1640,7 +1640,7 @@ eval(let
     end
 end)
 
-function kernel_7f93e2ac1db74ec38aa13d51b9e526c9(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_3af7e782571242459e3f39218f703443(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -1649,7 +1649,7 @@ function kernel_7f93e2ac1db74ec38aa13d51b9e526c9(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v9 = Finch.Scalar{false, Bool}(glam_scalar_value(v9))
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
-    glam_results = kernel_7f93e2ac1db74ec38aa13d51b9e526c9_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, v20, v21, v23)
+    glam_results = kernel_3af7e782571242459e3f39218f703443_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, v20, v21, v23)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -1664,7 +1664,7 @@ end
 # block kernel 28
 # arguments: ##frontier#6_use_dense#101 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_in_dense#84, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_6a4a2e4ae77b4351ae61aa183b019dd1
+# reuses kernel_e988f82ea2e84709afb016310277ae8f
 
 # block kernel 29
 # arguments: d :: FiberTensorFType(ElementLevelFType(fv=0)), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #init_arg#13 :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -1692,7 +1692,7 @@ eval(let
         v19 = Finch.Scalar{0, Int64}(0)
         v23 = 1
         v24 = 1
-    Finch.@finch_kernel function kernel_69eb8dc98cc84eaab1a18fb07b7d389e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v23,v24)
+    Finch.@finch_kernel function kernel_7da9acc8c73f437cb33bf088b081649d_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v23,v24)
         v19[] := (v0[] - 1)
         for v45 = 1:v23
             for v46 = 1:v24
@@ -1707,7 +1707,7 @@ eval(let
     end
 end)
 
-function kernel_69eb8dc98cc84eaab1a18fb07b7d389e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v23, v24)
+function kernel_7da9acc8c73f437cb33bf088b081649d(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v23, v24)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
@@ -1716,7 +1716,7 @@ function kernel_69eb8dc98cc84eaab1a18fb07b7d389e(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v11 = Finch.Scalar{false, Bool}(glam_scalar_value(v11))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_69eb8dc98cc84eaab1a18fb07b7d389e_scalars(glam_s_v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19, v23, v24)
+    glam_results = kernel_7da9acc8c73f437cb33bf088b081649d_scalars(glam_s_v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, glam_s_v19, v23, v24)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -1731,7 +1731,7 @@ end
 # block kernel 30
 # arguments: #unvisited_stored#62 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_stored#63 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_size#60 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_size#61 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_est#64 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_e7e45f15eae441fca20476404f3df023
+# reuses kernel_bcc783bbe0e24019a41ca82ef3849f1c
 
 # block kernel 31
 # arguments: paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_nnz_count#37 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_nnz_delta#2356 :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -1759,7 +1759,7 @@ eval(let
         v19 = Finch.Scalar{0, Int64}(0)
         v20 = 1
         v21 = 1
-    Finch.@finch_kernel function kernel_00dca494f58c4d99b288b239ee4aacd1_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_78915a395b5945b79f04d5e936298ff9_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v19 .= 0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -1779,7 +1779,7 @@ eval(let
     end
 end)
 
-function kernel_00dca494f58c4d99b288b239ee4aacd1(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
+function kernel_78915a395b5945b79f04d5e936298ff9(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -1788,7 +1788,7 @@ function kernel_00dca494f58c4d99b288b239ee4aacd1(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
     glam_s_v18 = Finch.Scalar{0, Int64}(glam_scalar_value(v18))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_00dca494f58c4d99b288b239ee4aacd1_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, glam_s_v18, glam_s_v19, v20, v21)
+    glam_results = kernel_78915a395b5945b79f04d5e936298ff9_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, glam_s_v18, glam_s_v19, v20, v21)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -1803,12 +1803,12 @@ end
 # block kernel 32
 # arguments: #unvisited_stored#65 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_stored#66 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_size#67 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_size#68 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), #unvisited_to_sparse#69 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_to_sparse#69, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_7664d32e694648b9bba166f9a51e8391
+# reuses kernel_7b15b92621594f359a35b4ee2151d835
 
 # block kernel 33
 # arguments: unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_0a3573c163a54e79bff74e7d4e59d538
+# reuses kernel_4fe337dd8b7247d99940d646e2d5a21e
 
 # block kernel 34
 # arguments: paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))))
@@ -1835,7 +1835,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(false, Bool[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_56811970862a44abb8aec7907325169c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_474e1f2ba0df48f0a82fc00f69128fdf_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v18 .= false
         for v44 = 1:v19
             for v45 = 1:v20
@@ -1853,7 +1853,7 @@ eval(let
     end
 end)
 
-function kernel_56811970862a44abb8aec7907325169c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_474e1f2ba0df48f0a82fc00f69128fdf(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -1861,7 +1861,7 @@ function kernel_56811970862a44abb8aec7907325169c(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_56811970862a44abb8aec7907325169c_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20)
+    glam_results = kernel_474e1f2ba0df48f0a82fc00f69128fdf_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -1875,7 +1875,7 @@ end
 # block kernel 35
 # arguments: ##unvisited_alt#33_stored#72 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##unvisited_alt#33_stored#73 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_size#70 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_size#71 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_est#74 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_e7e45f15eae441fca20476404f3df023
+# reuses kernel_bcc783bbe0e24019a41ca82ef3849f1c
 
 # block kernel 36
 # arguments: paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), #unvisited_nnz_count#37 :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -1902,7 +1902,7 @@ eval(let
         v18 = Finch.Scalar{0, Int64}(0)
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_20135a6210b54816a1af07552db5093a_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_f9a7b90c1acc453881695a9bba4f6251_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         v17 .= false
         v18 .= 0
         for v44 = 1:v19
@@ -1920,7 +1920,7 @@ eval(let
     end
 end)
 
-function kernel_20135a6210b54816a1af07552db5093a(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_f9a7b90c1acc453881695a9bba4f6251(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -1928,7 +1928,7 @@ function kernel_20135a6210b54816a1af07552db5093a(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v18 = Finch.Scalar{0, Int64}(glam_scalar_value(v18))
-    glam_results = kernel_20135a6210b54816a1af07552db5093a_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, v13, glam_s_v14, glam_s_v15, v16, v17, glam_s_v18, v19, v20)
+    glam_results = kernel_f9a7b90c1acc453881695a9bba4f6251_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, v10, v11, v12, v13, glam_s_v14, glam_s_v15, v16, v17, glam_s_v18, v19, v20)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -1942,12 +1942,12 @@ end
 # block kernel 37
 # arguments: #unvisited_stored#75 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_stored#76 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_size#77 :: FiberTensorFType(ElementLevelFType(fv=0)), #unvisited_size#78 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), #unvisited_to_sparse#79 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_to_sparse#79, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_7664d32e694648b9bba166f9a51e8391
+# reuses kernel_7b15b92621594f359a35b4ee2151d835
 
 # block kernel 38
 # arguments: unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False))))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_0a3573c163a54e79bff74e7d4e59d538
+# reuses kernel_4fe337dd8b7247d99940d646e2d5a21e
 
 # block kernel 39
 # arguments: paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -1974,7 +1974,7 @@ eval(let
         v18 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v19 = 1
         v20 = 1
-    Finch.@finch_kernel function kernel_75b0c0806ec3463b86d531c732c673ed_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
+    Finch.@finch_kernel function kernel_6d3ee22342354768b19a64e50526df98_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20)
         for v44 = 1:v19
             for v45 = 1:v20
                 let v46 = v1[v45,v44]
@@ -1987,7 +1987,7 @@ eval(let
     end
 end)
 
-function kernel_75b0c0806ec3463b86d531c732c673ed(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
+function kernel_6d3ee22342354768b19a64e50526df98(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -1995,7 +1995,7 @@ function kernel_75b0c0806ec3463b86d531c732c673ed(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_75b0c0806ec3463b86d531c732c673ed_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20)
+    glam_results = kernel_6d3ee22342354768b19a64e50526df98_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -2009,7 +2009,7 @@ end
 # block kernel 40
 # arguments: #unvisited_use_dense#59 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, #unvisited_use_dense#59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_2151e1950aca44a4919d609599279be1
+# reuses kernel_884e401ff7e145be9b86b3adec20fcaa
 
 # block kernel 41
 # arguments: #frontier_stored#119 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_stored#120 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_stored#121 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_size#122 :: FiberTensorFType(ElementLevelFType(fv=0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_stored#124 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_size#117 :: FiberTensorFType(ElementLevelFType(fv=0)), ###frontier#6_alt#81_size#118 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_est#125 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier#6_use_dense#116 :: FiberTensorFType(ElementLevelFType(fv=False))
@@ -2043,14 +2043,14 @@ eval(let
         v25 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v26 = Finch.Scalar{0.0, Float64}(0.0)
         v27 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_2443c1fc8147438eb7eed864e95867ae_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
+    Finch.@finch_kernel function kernel_5b268ddb6d824bb8834d0f55f2b42fbe_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
         v26[] := min(((max(min(v0[],v1[]),1) * max(min(v2[],v3[]),1)) * max(min(v4[],v5[]),1)),(v6[] * v7[]))
         v27[] := (v26[] > (0.04 * (v6[] * v7[])))
         return v8,v27,v9,v4,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25
     end
 end)
 
-function kernel_2443c1fc8147438eb7eed864e95867ae(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
+function kernel_5b268ddb6d824bb8834d0f55f2b42fbe(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
@@ -2067,7 +2067,7 @@ function kernel_2443c1fc8147438eb7eed864e95867ae(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v22 = Finch.Scalar{0, Int64}(glam_scalar_value(v22))
     glam_s_v26 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v26))
     glam_s_v27 = Finch.Scalar{false, Bool}(glam_scalar_value(v27))
-    glam_results = kernel_2443c1fc8147438eb7eed864e95867ae_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
+    glam_results = kernel_5b268ddb6d824bb8834d0f55f2b42fbe_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -2114,7 +2114,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_90ce30ad02984c2fb1f1a966604787ca_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_5aefdd32976d434f87d8bd177a06344b_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v18 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -2137,7 +2137,7 @@ eval(let
     end
 end)
 
-function kernel_90ce30ad02984c2fb1f1a966604787ca(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_5aefdd32976d434f87d8bd177a06344b(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
@@ -2146,7 +2146,7 @@ function kernel_90ce30ad02984c2fb1f1a966604787ca(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_90ce30ad02984c2fb1f1a966604787ca_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, v9, glam_s_v10, v11, v12, v13, glam_s_v14, glam_s_v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
+    glam_results = kernel_5aefdd32976d434f87d8bd177a06344b_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, v9, glam_s_v10, v11, v12, v13, glam_s_v14, glam_s_v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -2161,12 +2161,12 @@ end
 # block kernel 43
 # arguments: ###frontier#6_alt#81_stored#126 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_stored#127 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_size#128 :: FiberTensorFType(ElementLevelFType(fv=0)), ###frontier#6_alt#81_size#129 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#116 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_to_sparse#130 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_to_sparse#130, ##frontier#6_use_dense#116, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_6d5e6610b50c447c8feec9b27a9fb459
+# reuses kernel_c2cfd78405a2448baa2e2ea3f70dd3cd
 
 # block kernel 44
 # arguments: ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#116 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
 # produces: ##frontier#6_alt#81, ##frontier#6_use_dense#116, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_e59e8c05e1a04cb9a638edeff07475ed
+# reuses kernel_3067623e66714eae8cfe5b2ae8c89155
 
 # block kernel 45
 # arguments: frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#116 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -2195,7 +2195,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_a0b49cd064ce473fafd222d3b4e5d8af_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_0fb276600851482397e3f30310efef68_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v19 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -2218,7 +2218,7 @@ eval(let
     end
 end)
 
-function kernel_a0b49cd064ce473fafd222d3b4e5d8af(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_0fb276600851482397e3f30310efef68(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -2227,7 +2227,7 @@ function kernel_a0b49cd064ce473fafd222d3b4e5d8af(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v11 = Finch.Scalar{false, Bool}(glam_scalar_value(v11))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_a0b49cd064ce473fafd222d3b4e5d8af_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, glam_s_v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v23)
+    glam_results = kernel_0fb276600851482397e3f30310efef68_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, v10, glam_s_v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v23)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -2242,7 +2242,7 @@ end
 # block kernel 46
 # arguments: ##frontier#6_use_dense#116 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_in_dense#84, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_6a4a2e4ae77b4351ae61aa183b019dd1
+# reuses kernel_e988f82ea2e84709afb016310277ae8f
 
 # block kernel 47
 # arguments: #frontier_stored#134 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##unvisited_alt#33_size#135 :: FiberTensorFType(ElementLevelFType(fv=0)), #frontier_stored#136 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_size#137 :: FiberTensorFType(ElementLevelFType(fv=0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##unvisited_alt#33_stored#139 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_size#132 :: FiberTensorFType(ElementLevelFType(fv=0)), ###frontier#6_alt#81_size#133 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_est#140 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier#6_use_dense#131 :: FiberTensorFType(ElementLevelFType(fv=False))
@@ -2276,14 +2276,14 @@ eval(let
         v25 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v26 = Finch.Scalar{0.0, Float64}(0.0)
         v27 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_8ef43cda7ddd44fca83eb6377976e0da_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
+    Finch.@finch_kernel function kernel_4ce1a275da7f4654809493d67ff4e434_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25,v26,v27)
         v26[] := min(((max(min(v0[],v1[]),1) * max(min(v2[],v3[]),1)) * max(min(v4[],v5[]),1)),(v6[] * v7[]))
         v27[] := (v26[] > (0.04 * (v6[] * v7[])))
         return v8,v27,v9,v10,v4,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25
     end
 end)
 
-function kernel_8ef43cda7ddd44fca83eb6377976e0da(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
+function kernel_4ce1a275da7f4654809493d67ff4e434(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
@@ -2300,7 +2300,7 @@ function kernel_8ef43cda7ddd44fca83eb6377976e0da(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v22 = Finch.Scalar{0, Int64}(glam_scalar_value(v22))
     glam_s_v26 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v26))
     glam_s_v27 = Finch.Scalar{false, Bool}(glam_scalar_value(v27))
-    glam_results = kernel_8ef43cda7ddd44fca83eb6377976e0da_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
+    glam_results = kernel_4ce1a275da7f4654809493d67ff4e434_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, v8, glam_s_v9, glam_s_v10, glam_s_v11, v12, v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, glam_s_v22, v23, v24, v25, glam_s_v26, glam_s_v27)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -2347,7 +2347,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_82c0dece7c1046ad8768d2220adefb05_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_2f402543bf234c9bbbeee36d92385e02_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v18 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -2370,7 +2370,7 @@ eval(let
     end
 end)
 
-function kernel_82c0dece7c1046ad8768d2220adefb05(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_2f402543bf234c9bbbeee36d92385e02(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
@@ -2379,7 +2379,7 @@ function kernel_82c0dece7c1046ad8768d2220adefb05(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v19 = Finch.Scalar{0, Int64}(glam_scalar_value(v19))
-    glam_results = kernel_82c0dece7c1046ad8768d2220adefb05_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, glam_s_v9, v10, v11, v12, glam_s_v13, glam_s_v14, v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
+    glam_results = kernel_2f402543bf234c9bbbeee36d92385e02_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, glam_s_v9, v10, v11, v12, glam_s_v13, glam_s_v14, v15, v16, v17, v18, glam_s_v19, v20, v21, v23)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -2394,12 +2394,12 @@ end
 # block kernel 49
 # arguments: ###frontier#6_alt#81_stored#141 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_stored#142 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ###frontier#6_alt#81_size#143 :: FiberTensorFType(ElementLevelFType(fv=0)), ###frontier#6_alt#81_size#144 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#131 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_to_sparse#145 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_to_sparse#145, ##frontier#6_use_dense#131, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_6d5e6610b50c447c8feec9b27a9fb459
+# reuses kernel_c2cfd78405a2448baa2e2ea3f70dd3cd
 
 # block kernel 50
 # arguments: ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#131 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
 # produces: ##frontier#6_alt#81, ##frontier#6_use_dense#131, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_e59e8c05e1a04cb9a638edeff07475ed
+# reuses kernel_3067623e66714eae8cfe5b2ae8c89155
 
 # block kernel 51
 # arguments: frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_use_dense#131 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -2428,7 +2428,7 @@ eval(let
         v20 = 1
         v21 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_6d3e5d10b2e241baae2833e840f9523e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
+    Finch.@finch_kernel function kernel_4f1a92b33b4d460eba4d337b8fcf787f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v23)
         v19 .= 0.0
         for v45 = 1:v20
             for v46 = 1:v21
@@ -2451,7 +2451,7 @@ eval(let
     end
 end)
 
-function kernel_6d3e5d10b2e241baae2833e840f9523e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
+function kernel_4f1a92b33b4d460eba4d337b8fcf787f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v23)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v5))
     glam_s_v6 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v6))
@@ -2460,7 +2460,7 @@ function kernel_6d3e5d10b2e241baae2833e840f9523e(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
-    glam_results = kernel_6d3e5d10b2e241baae2833e840f9523e_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, glam_s_v14, glam_s_v15, v16, v17, v18, v19, v20, v21, v23)
+    glam_results = kernel_4f1a92b33b4d460eba4d337b8fcf787f_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, glam_s_v14, glam_s_v15, v16, v17, v18, v19, v20, v21, v23)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v6, glam_s_v6)
@@ -2475,7 +2475,7 @@ end
 # block kernel 52
 # arguments: ##frontier#6_use_dense#131 :: FiberTensorFType(ElementLevelFType(fv=False)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_in_dense#84, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_6a4a2e4ae77b4351ae61aa183b019dd1
+# reuses kernel_e988f82ea2e84709afb016310277ae8f
 
 # block kernel 53
 # arguments: ##frontier#6_stored#25 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier#6_stored#26 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier_alt#17_size#23 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier_alt#17_size#24 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_est#27 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_use_dense#22 :: FiberTensorFType(ElementLevelFType(fv=False))
@@ -2507,14 +2507,14 @@ eval(let
         v23 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v24 = Finch.Scalar{0.0, Float64}(0.0)
         v25 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_1ebc5538df7a4adcb1752500780eb63f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25)
+    Finch.@finch_kernel function kernel_e3d3b15a7b334eb591b90ed6445ed2a2_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25)
         v24[] := min((max(v0[],1) * max(v1[],1)),(v2[] * v3[]))
         v25[] := (v24[] > (0.04 * (v2[] * v3[])))
         return v4,v5,v6,v7,v8,v9,v10,v11,v25,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23
     end
 end)
 
-function kernel_1ebc5538df7a4adcb1752500780eb63f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25)
+function kernel_e3d3b15a7b334eb591b90ed6445ed2a2(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -2529,7 +2529,7 @@ function kernel_1ebc5538df7a4adcb1752500780eb63f(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v20 = Finch.Scalar{0, Int64}(glam_scalar_value(v20))
     glam_s_v24 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v24))
     glam_s_v25 = Finch.Scalar{false, Bool}(glam_scalar_value(v25))
-    glam_results = kernel_1ebc5538df7a4adcb1752500780eb63f_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, v15, v16, v17, glam_s_v18, v19, glam_s_v20, v21, v22, v23, glam_s_v24, glam_s_v25)
+    glam_results = kernel_e3d3b15a7b334eb591b90ed6445ed2a2_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, v15, v16, v17, glam_s_v18, v19, glam_s_v20, v21, v22, v23, glam_s_v24, glam_s_v25)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -2574,7 +2574,7 @@ eval(let
         v20 = Finch.Scalar{0, Int64}(0)
         v21 = 1
         v22 = 1
-    Finch.@finch_kernel function kernel_81043c5d6da945c7b49a7d725287aac2_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
+    Finch.@finch_kernel function kernel_5145f54e44664767aae3a5dd233db5ba_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
         v19 .= 0.0
         v20 .= 0
         for v46 = 1:v21
@@ -2589,7 +2589,7 @@ eval(let
     end
 end)
 
-function kernel_81043c5d6da945c7b49a7d725287aac2(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
+function kernel_5145f54e44664767aae3a5dd233db5ba(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
     glam_s_v1 = Finch.Scalar{false, Bool}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -2599,7 +2599,7 @@ function kernel_81043c5d6da945c7b49a7d725287aac2(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v20 = Finch.Scalar{0, Int64}(glam_scalar_value(v20))
-    glam_results = kernel_81043c5d6da945c7b49a7d725287aac2_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, v22)
+    glam_results = kernel_5145f54e44664767aae3a5dd233db5ba_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, v22)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -2642,7 +2642,7 @@ eval(let
         v23 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v24 = Finch.Scalar{false, Bool}(false)
         v25 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_3514beef8d784fc2976cef7afac9c9d9_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25)
+    Finch.@finch_kernel function kernel_7af51bbb68d64f4b97fa2e1c1696bd9e_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23,v24,v25)
         v24[] := ((v0[] * v1[]) > (0.04 * (v2[] * v3[])))
         v25 .= false
         v25[] <<Finch.initwrite(false)>>= !(v24[])
@@ -2650,7 +2650,7 @@ eval(let
     end
 end)
 
-function kernel_3514beef8d784fc2976cef7afac9c9d9(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25)
+function kernel_7af51bbb68d64f4b97fa2e1c1696bd9e(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -2665,7 +2665,7 @@ function kernel_3514beef8d784fc2976cef7afac9c9d9(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v20 = Finch.Scalar{0, Int64}(glam_scalar_value(v20))
     glam_s_v24 = Finch.Scalar{false, Bool}(glam_scalar_value(v24))
     glam_s_v25 = Finch.Scalar{false, Bool}(glam_scalar_value(v25))
-    glam_results = kernel_3514beef8d784fc2976cef7afac9c9d9_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, v15, v16, v17, glam_s_v18, v19, glam_s_v20, v21, v22, v23, glam_s_v24, glam_s_v25)
+    glam_results = kernel_7af51bbb68d64f4b97fa2e1c1696bd9e_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, glam_s_v6, glam_s_v7, glam_s_v8, glam_s_v9, v10, v11, v12, glam_s_v13, v14, v15, v16, v17, glam_s_v18, v19, glam_s_v20, v21, v22, v23, glam_s_v24, glam_s_v25)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -2710,7 +2710,7 @@ eval(let
         v20 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v21 = 1
         v22 = 1
-    Finch.@finch_kernel function kernel_77f4bfd2d313408584d993132aa81aa2_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
+    Finch.@finch_kernel function kernel_0bfe7a2f5fd847f9a5e0221f66b1ec64_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
         v20 .= 0.0
         for v46 = 1:v21
             for v47 = 1:v22
@@ -2725,7 +2725,7 @@ eval(let
     end
 end)
 
-function kernel_77f4bfd2d313408584d993132aa81aa2(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
+function kernel_0bfe7a2f5fd847f9a5e0221f66b1ec64(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
     glam_s_v1 = Finch.Scalar{false, Bool}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -2735,7 +2735,7 @@ function kernel_77f4bfd2d313408584d993132aa81aa2(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_77f4bfd2d313408584d993132aa81aa2_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v22)
+    glam_results = kernel_0bfe7a2f5fd847f9a5e0221f66b1ec64_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v22)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -2751,12 +2751,12 @@ end
 # block kernel 57
 # arguments: ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #frontier_use_dense#22 :: FiberTensorFType(ElementLevelFType(fv=False)), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
 # produces: ##frontier#6_alt#81, ##frontier#6_in_dense#84, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #frontier_use_dense#22, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_77f4bfd2d313408584d993132aa81aa2
+# reuses kernel_0bfe7a2f5fd847f9a5e0221f66b1ec64
 
 # block kernel 58
 # arguments: ##frontier#6_stored#25 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier#6_stored#26 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier_alt#17_size#23 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier_alt#17_size#24 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_est#27 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier_use_dense#22 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_in_dense#84, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #frontier_use_dense#22, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_1ebc5538df7a4adcb1752500780eb63f
+# reuses kernel_e3d3b15a7b334eb591b90ed6445ed2a2
 
 # block kernel 59
 # arguments: #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier_alt#17_nnz_count#21 :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -2785,7 +2785,7 @@ eval(let
         v20 = Finch.Scalar{0, Int64}(0)
         v21 = 1
         v22 = 1
-    Finch.@finch_kernel function kernel_0bb6e61c17cf43b6ac5ec0c140745ff3_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
+    Finch.@finch_kernel function kernel_e8be9d6c25cc4921921fda207bfb8d2c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
         v19 .= 0.0
         v20 .= 0
         for v46 = 1:v21
@@ -2800,7 +2800,7 @@ eval(let
     end
 end)
 
-function kernel_0bb6e61c17cf43b6ac5ec0c140745ff3(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
+function kernel_e8be9d6c25cc4921921fda207bfb8d2c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
@@ -2810,7 +2810,7 @@ function kernel_0bb6e61c17cf43b6ac5ec0c140745ff3(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v20 = Finch.Scalar{0, Int64}(glam_scalar_value(v20))
-    glam_results = kernel_0bb6e61c17cf43b6ac5ec0c140745ff3_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, v22)
+    glam_results = kernel_e8be9d6c25cc4921921fda207bfb8d2c_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, v10, v11, v12, glam_s_v13, v14, glam_s_v15, v16, v17, v18, v19, glam_s_v20, v21, v22)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -2826,7 +2826,7 @@ end
 # block kernel 60
 # arguments: ##frontier_alt#17_stored#28 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier_alt#17_stored#29 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##frontier_alt#17_size#30 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier_alt#17_size#31 :: FiberTensorFType(ElementLevelFType(fv=0)), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_use_dense#22 :: FiberTensorFType(ElementLevelFType(fv=False)), #frontier_to_sparse#32 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: ##frontier#6_alt#81, ##frontier#6_in_dense#84, #G_stored#108, #G_stored#123, #G_stored#138, #G_stored#93, #frontier#6, #frontier_alt#17, #frontier_to_sparse#32, #frontier_use_dense#22, #unvisited_alt#33, #unvisited_in_dense#36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd
-# reuses kernel_3514beef8d784fc2976cef7afac9c9d9
+# reuses kernel_7af51bbb68d64f4b97fa2e1c1696bd9e
 
 # block kernel 61
 # arguments: #frontier_alt#17 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_alt#81 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##frontier#6_in_dense#84 :: FiberTensorFType(ElementLevelFType(fv=False)), #G_stored#108 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#123 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#138 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #G_stored#93 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #frontier#6 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #frontier_use_dense#22 :: FiberTensorFType(ElementLevelFType(fv=False)), #unvisited_alt#33 :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=False)))), #unvisited_in_dense#36 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), unvisited :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=False)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), frontier :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -2855,7 +2855,7 @@ eval(let
         v20 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v21 = 1
         v22 = 1
-    Finch.@finch_kernel function kernel_607b3971d16243a3aa4e08987ad1dacc_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
+    Finch.@finch_kernel function kernel_a5601deb33aa49cfaccb92bb10427b98_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
         v20 .= 0.0
         for v46 = 1:v21
             for v47 = 1:v22
@@ -2870,7 +2870,7 @@ eval(let
     end
 end)
 
-function kernel_607b3971d16243a3aa4e08987ad1dacc(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
+function kernel_a5601deb33aa49cfaccb92bb10427b98(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
@@ -2880,7 +2880,7 @@ function kernel_607b3971d16243a3aa4e08987ad1dacc(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_607b3971d16243a3aa4e08987ad1dacc_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v22)
+    glam_results = kernel_a5601deb33aa49cfaccb92bb10427b98_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v22)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -2920,7 +2920,7 @@ eval(let
         v20 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v21 = 1
         v22 = 1
-    Finch.@finch_kernel function kernel_59a387ba05c04cc3a1f1906ed517d18a_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
+    Finch.@finch_kernel function kernel_473f6dc3335e486099a7b126da053817_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22)
         v20 .= 0.0
         for v46 = 1:v21
             for v47 = 1:v22
@@ -2935,7 +2935,7 @@ eval(let
     end
 end)
 
-function kernel_59a387ba05c04cc3a1f1906ed517d18a(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
+function kernel_473f6dc3335e486099a7b126da053817(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
@@ -2945,7 +2945,7 @@ function kernel_59a387ba05c04cc3a1f1906ed517d18a(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
-    glam_results = kernel_59a387ba05c04cc3a1f1906ed517d18a_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v22)
+    glam_results = kernel_473f6dc3335e486099a7b126da053817_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, glam_s_v16, v17, v18, v19, v20, v21, v22)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -2984,14 +2984,14 @@ eval(let
         v19 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(false, Bool[]), 1), 1))
         v20 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v21 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_966c219651fa4e73a3ab4f3f4612db57_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
+    Finch.@finch_kernel function kernel_d268177781e740fbaa252bb5df22a5e4_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21)
         v21 .= false
         v21[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v3,v4,v5,v6,v7,v8,v21,v0,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20
     end
 end)
 
-function kernel_966c219651fa4e73a3ab4f3f4612db57(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
+function kernel_d268177781e740fbaa252bb5df22a5e4(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21)
     glam_s_v0 = Finch.Scalar{false, Bool}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
@@ -3002,7 +3002,7 @@ function kernel_966c219651fa4e73a3ab4f3f4612db57(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v17 = Finch.Scalar{0, Int64}(glam_scalar_value(v17))
     glam_s_v21 = Finch.Scalar{false, Bool}(glam_scalar_value(v21))
-    glam_results = kernel_966c219651fa4e73a3ab4f3f4612db57_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, v16, glam_s_v17, v18, v19, v20, glam_s_v21)
+    glam_results = kernel_d268177781e740fbaa252bb5df22a5e4_scalars(glam_s_v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, v16, glam_s_v17, v18, v19, v20, glam_s_v21)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -3044,7 +3044,7 @@ eval(let
         v21 = Finch.Scalar{false, Bool}(false)
         v22 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_f59dc4171bd64f5b8d36831e74ffa93a_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
+    Finch.@finch_kernel function kernel_53550e2e9efd43c583b00f3196c48004_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
         v21 .= false
         for v47 = 1:v22
             for v48 = 1:v23
@@ -3055,7 +3055,7 @@ eval(let
     end
 end)
 
-function kernel_f59dc4171bd64f5b8d36831e74ffa93a(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
+function kernel_53550e2e9efd43c583b00f3196c48004(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
@@ -3066,7 +3066,7 @@ function kernel_f59dc4171bd64f5b8d36831e74ffa93a(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v15 = Finch.Scalar{0, Int64}(glam_scalar_value(v15))
     glam_s_v17 = Finch.Scalar{0, Int64}(glam_scalar_value(v17))
     glam_s_v21 = Finch.Scalar{false, Bool}(glam_scalar_value(v21))
-    glam_results = kernel_f59dc4171bd64f5b8d36831e74ffa93a_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, v16, glam_s_v17, v18, v19, v20, glam_s_v21, v22, v23)
+    glam_results = kernel_53550e2e9efd43c583b00f3196c48004_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, glam_s_v8, v9, glam_s_v10, v11, v12, v13, v14, glam_s_v15, v16, glam_s_v17, v18, v19, v20, glam_s_v21, v22, v23)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -3108,7 +3108,7 @@ eval(let
         v21 = Finch.Scalar{false, Bool}(false)
         v22 = 1
         v23 = 1
-    Finch.@finch_kernel function kernel_7832efb9deb44c04b5a9903a2d02e5e2_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
+    Finch.@finch_kernel function kernel_e93e22151a09429ab9e064b5b867bb4b_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18,v19,v20,v21,v22,v23)
         v21 .= false
         for v47 = 1:v22
             for v48 = 1:v23
@@ -3119,7 +3119,7 @@ eval(let
     end
 end)
 
-function kernel_7832efb9deb44c04b5a9903a2d02e5e2(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
+function kernel_e93e22151a09429ab9e064b5b867bb4b(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v4))
@@ -3130,7 +3130,7 @@ function kernel_7832efb9deb44c04b5a9903a2d02e5e2(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v16 = Finch.Scalar{0, Int64}(glam_scalar_value(v16))
     glam_s_v17 = Finch.Scalar{0, Int64}(glam_scalar_value(v17))
     glam_s_v21 = Finch.Scalar{false, Bool}(glam_scalar_value(v21))
-    glam_results = kernel_7832efb9deb44c04b5a9903a2d02e5e2_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, glam_s_v9, v10, glam_s_v11, v12, v13, v14, v15, glam_s_v16, glam_s_v17, v18, v19, v20, glam_s_v21, v22, v23)
+    glam_results = kernel_e93e22151a09429ab9e064b5b867bb4b_scalars(v0, v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, glam_s_v6, v7, v8, glam_s_v9, v10, glam_s_v11, v12, v13, v14, v15, glam_s_v16, glam_s_v17, v18, v19, v20, glam_s_v21, v22, v23)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -3159,20 +3159,20 @@ eval(let
         v8 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v9 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v10 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_add5591c92594ac6bddefea334992afa_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_66a4d73e175b4c90b4ded7283afc9e06_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         v10 .= false
         v10[] <<Finch.initwrite(false)>>= !(v0[])
         return v1,v10,v2,v3,v4,v5,v6,v7,v8,v9
     end
 end)
 
-function kernel_add5591c92594ac6bddefea334992afa(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
+function kernel_66a4d73e175b4c90b4ded7283afc9e06(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
     glam_s_v0 = Finch.Scalar{false, Bool}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{false, Bool}(glam_scalar_value(v1))
     glam_s_v6 = Finch.Scalar{0, Int64}(glam_scalar_value(v6))
     glam_s_v7 = Finch.Scalar{0, Int64}(glam_scalar_value(v7))
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
-    glam_results = kernel_add5591c92594ac6bddefea334992afa_scalars(glam_s_v0, glam_s_v1, v2, v3, v4, v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10)
+    glam_results = kernel_66a4d73e175b4c90b4ded7283afc9e06_scalars(glam_s_v0, glam_s_v1, v2, v3, v4, v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v6, glam_s_v6)
@@ -3196,7 +3196,7 @@ eval(let
         v8 = Finch.Scalar{false, Bool}(false)
         v9 = 1
         v10 = 1
-    Finch.@finch_kernel function kernel_d3a9507b710d450d91ee0a0449f40ef5_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_7e4bdd74e4e54984ab7b31a55bcd68c9_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         for v22 = 1:v9
             for v23 = 1:v10
                 v0[v23,v22] := 1.0
@@ -3208,11 +3208,11 @@ eval(let
     end
 end)
 
-function kernel_d3a9507b710d450d91ee0a0449f40ef5(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
+function kernel_7e4bdd74e4e54984ab7b31a55bcd68c9(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v5 = Finch.Scalar{0, Int64}(glam_scalar_value(v5))
     glam_s_v8 = Finch.Scalar{false, Bool}(glam_scalar_value(v8))
-    glam_results = kernel_d3a9507b710d450d91ee0a0449f40ef5_scalars(v0, glam_s_v1, v2, v3, v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10)
+    glam_results = kernel_7e4bdd74e4e54984ab7b31a55bcd68c9_scalars(v0, glam_s_v1, v2, v3, v4, glam_s_v5, v6, v7, glam_s_v8, v9, v10)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v8, glam_s_v8)
@@ -3234,18 +3234,18 @@ eval(let
         v8 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v9 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v10 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_17e0f9c69af64d5b8d1cca47e011e452_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
+    Finch.@finch_kernel function kernel_8ce617787c4448139317e52f36273301_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10)
         v10[] := false
         return v0,v10,v1,v2,v3,v4,v5,v6,v7,v8,v9
     end
 end)
 
-function kernel_17e0f9c69af64d5b8d1cca47e011e452(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
+function kernel_8ce617787c4448139317e52f36273301(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10)
     glam_s_v1 = Finch.Scalar{false, Bool}(glam_scalar_value(v1))
     glam_s_v6 = Finch.Scalar{0, Int64}(glam_scalar_value(v6))
     glam_s_v7 = Finch.Scalar{0, Int64}(glam_scalar_value(v7))
     glam_s_v10 = Finch.Scalar{false, Bool}(glam_scalar_value(v10))
-    glam_results = kernel_17e0f9c69af64d5b8d1cca47e011e452_scalars(v0, glam_s_v1, v2, v3, v4, v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10)
+    glam_results = kernel_8ce617787c4448139317e52f36273301_scalars(v0, glam_s_v1, v2, v3, v4, v5, glam_s_v6, glam_s_v7, v8, v9, glam_s_v10)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v6, glam_s_v6)
     glam_scalar_store!(v7, glam_s_v7)
@@ -3270,19 +3270,19 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_fc54df0d04b447d5a45dc820d768f880_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_6da70f99c92d4fa0a817cc529d068332_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12[] := false
         return v0,v1,v2,v3,v12,v4,v5,v6,v7,v8,v9,v10,v11
     end
 end)
 
-function kernel_fc54df0d04b447d5a45dc820d768f880(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
+function kernel_6da70f99c92d4fa0a817cc529d068332(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
     glam_s_v1 = Finch.Scalar{false, Bool}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v12 = Finch.Scalar{false, Bool}(glam_scalar_value(v12))
-    glam_results = kernel_fc54df0d04b447d5a45dc820d768f880_scalars(v0, glam_s_v1, glam_s_v2, v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, glam_s_v12)
+    glam_results = kernel_6da70f99c92d4fa0a817cc529d068332_scalars(v0, glam_s_v1, glam_s_v2, v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, glam_s_v12)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v8, glam_s_v8)
@@ -3311,7 +3311,7 @@ eval(let
         v13 = Finch.Scalar{0, Int64}(0)
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_f7ce1d39631a4921959cc6c6cee64681_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v17,v18)
+    Finch.@finch_kernel function kernel_ca22712767624a80990b9fbd7e685d38_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v17,v18)
         v13[] := (v0[] - 1)
         v1 .= false
         for v33 = 1:v17
@@ -3327,13 +3327,13 @@ eval(let
     end
 end)
 
-function kernel_f7ce1d39631a4921959cc6c6cee64681(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v17, v18)
+function kernel_ca22712767624a80990b9fbd7e685d38(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v17, v18)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v3 = Finch.Scalar{0, Int64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0, Int64}(glam_scalar_value(v4))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
-    glam_results = kernel_f7ce1d39631a4921959cc6c6cee64681_scalars(glam_s_v0, v1, v2, glam_s_v3, glam_s_v4, v5, v6, v7, v8, v9, glam_s_v10, v11, v12, glam_s_v13, v17, v18)
+    glam_results = kernel_ca22712767624a80990b9fbd7e685d38_scalars(glam_s_v0, v1, v2, glam_s_v3, glam_s_v4, v5, v6, v7, v8, v9, glam_s_v10, v11, v12, glam_s_v13, v17, v18)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
@@ -3365,14 +3365,14 @@ eval(let
         v16 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v17 = Finch.Scalar{0.0, Float64}(0.0)
         v18 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_e2fcf597bea742dda39983d8236b048b_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
+    Finch.@finch_kernel function kernel_29e528691c454fb79e7f061ff6dad685_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17,v18)
         v17[] := min((v0[] * v1[]),(v2[] * v3[]))
         v18[] := (v17[] > (0.04 * (v2[] * v3[])))
         return v4,v5,v6,v7,v18,v8,v9,v10,v11,v12,v13,v14,v15,v16
     end
 end)
 
-function kernel_e2fcf597bea742dda39983d8236b048b(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18)
+function kernel_29e528691c454fb79e7f061ff6dad685(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -3383,7 +3383,7 @@ function kernel_e2fcf597bea742dda39983d8236b048b(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v14 = Finch.Scalar{0, Int64}(glam_scalar_value(v14))
     glam_s_v17 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v17))
     glam_s_v18 = Finch.Scalar{false, Bool}(glam_scalar_value(v18))
-    glam_results = kernel_e2fcf597bea742dda39983d8236b048b_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, v10, v11, v12, glam_s_v13, glam_s_v14, v15, v16, glam_s_v17, glam_s_v18)
+    glam_results = kernel_29e528691c454fb79e7f061ff6dad685_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, v10, v11, v12, glam_s_v13, glam_s_v14, v15, v16, glam_s_v17, glam_s_v18)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -3417,7 +3417,7 @@ eval(let
         v13 = Finch.Scalar{0, Int64}(0)
         v14 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_46a69bbd8da94a42a99c75f3c9412b10_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_1d613e001e884e8da8ad0565660919ec_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v12 .= 0.0
         v13 .= 0
         for v33 = 1:v14
@@ -3436,13 +3436,13 @@ eval(let
     end
 end)
 
-function kernel_46a69bbd8da94a42a99c75f3c9412b10(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15)
+function kernel_1d613e001e884e8da8ad0565660919ec(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15)
     glam_s_v3 = Finch.Scalar{0, Int64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0, Int64}(glam_scalar_value(v4))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
-    glam_results = kernel_46a69bbd8da94a42a99c75f3c9412b10_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, glam_s_v13, v14, v15)
+    glam_results = kernel_1d613e001e884e8da8ad0565660919ec_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, glam_s_v13, v14, v15)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v9, glam_s_v9)
@@ -3473,7 +3473,7 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v16 = Finch.Scalar{false, Bool}(false)
         v17 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_597be9aabf7e40b0ba0b741f245b6729_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_9c716d30826f4c3badb1c85fbc04de81_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v16[] := ((v0[] * v1[]) > (0.04 * (v2[] * v3[])))
         v17 .= false
         v17[] <<Finch.initwrite(false)>>= !(v16[])
@@ -3481,7 +3481,7 @@ eval(let
     end
 end)
 
-function kernel_597be9aabf7e40b0ba0b741f245b6729(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17)
+function kernel_9c716d30826f4c3badb1c85fbc04de81(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -3492,7 +3492,7 @@ function kernel_597be9aabf7e40b0ba0b741f245b6729(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v16 = Finch.Scalar{false, Bool}(glam_scalar_value(v16))
     glam_s_v17 = Finch.Scalar{false, Bool}(glam_scalar_value(v17))
-    glam_results = kernel_597be9aabf7e40b0ba0b741f245b6729_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, v10, v11, glam_s_v12, glam_s_v13, v14, v15, glam_s_v16, glam_s_v17)
+    glam_results = kernel_9c716d30826f4c3badb1c85fbc04de81_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, v10, v11, glam_s_v12, glam_s_v13, v14, v15, glam_s_v16, glam_s_v17)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -3525,7 +3525,7 @@ eval(let
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v13 = 1
         v14 = 1
-    Finch.@finch_kernel function kernel_e29bf20a491446dc9430e2a99c1b31d9_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
+    Finch.@finch_kernel function kernel_f552098e07e64e4d992f6f43645ffe57_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14)
         v12 .= 0.0
         for v30 = 1:v13
             for v31 = 1:v14
@@ -3540,13 +3540,13 @@ eval(let
     end
 end)
 
-function kernel_e29bf20a491446dc9430e2a99c1b31d9(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+function kernel_f552098e07e64e4d992f6f43645ffe57(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{false, Bool}(glam_scalar_value(v3))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
-    glam_results = kernel_e29bf20a491446dc9430e2a99c1b31d9_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, v12, v13, v14)
+    glam_results = kernel_f552098e07e64e4d992f6f43645ffe57_scalars(v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, v12, v13, v14)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
@@ -3575,7 +3575,7 @@ eval(let
         v13 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v14 = 1
         v15 = 1
-    Finch.@finch_kernel function kernel_d4f13c75406b4a56b539115a87010d5c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
+    Finch.@finch_kernel function kernel_0461460c399446c792adade33b3cba05_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15)
         v13 .= 0.0
         for v33 = 1:v14
             for v34 = 1:v15
@@ -3594,13 +3594,13 @@ eval(let
     end
 end)
 
-function kernel_d4f13c75406b4a56b539115a87010d5c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15)
+function kernel_0461460c399446c792adade33b3cba05(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15)
     glam_s_v3 = Finch.Scalar{0, Int64}(glam_scalar_value(v3))
     glam_s_v4 = Finch.Scalar{0, Int64}(glam_scalar_value(v4))
     glam_s_v6 = Finch.Scalar{false, Bool}(glam_scalar_value(v6))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v11 = Finch.Scalar{0, Int64}(glam_scalar_value(v11))
-    glam_results = kernel_d4f13c75406b4a56b539115a87010d5c_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, v5, glam_s_v6, v7, v8, v9, glam_s_v10, glam_s_v11, v12, v13, v14, v15)
+    glam_results = kernel_0461460c399446c792adade33b3cba05_scalars(v0, v1, v2, glam_s_v3, glam_s_v4, v5, glam_s_v6, v7, v8, v9, glam_s_v10, glam_s_v11, v12, v13, v14, v15)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v6, glam_s_v6)
@@ -3627,21 +3627,21 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v12 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v13 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_dd51cc3847814c0ebfbc652cd92472da_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_e2dc7b201b1243eb8b34faebb0729266_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v13 .= false
         v13[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v3,v13,v0,v4,v5,v6,v7,v8,v9,v10,v11,v12
     end
 end)
 
-function kernel_dd51cc3847814c0ebfbc652cd92472da(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_e2dc7b201b1243eb8b34faebb0729266(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v0 = Finch.Scalar{false, Bool}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v13 = Finch.Scalar{false, Bool}(glam_scalar_value(v13))
-    glam_results = kernel_dd51cc3847814c0ebfbc652cd92472da_scalars(glam_s_v0, glam_s_v1, glam_s_v2, v3, v4, v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, glam_s_v13)
+    glam_results = kernel_e2dc7b201b1243eb8b34faebb0729266_scalars(glam_s_v0, glam_s_v1, glam_s_v2, v3, v4, v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, glam_s_v13)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -3671,7 +3671,7 @@ eval(let
         v13 = Finch.Scalar{0, Int64}(0)
         v17 = 1
         v18 = 1
-    Finch.@finch_kernel function kernel_32feb9b5dbb943998c1f01aff1ba2f00_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v17,v18)
+    Finch.@finch_kernel function kernel_decab203727548c79874256357dbb29a_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v17,v18)
         v13[] := (v0[] - 2)
         v1 .= false
         for v33 = 1:v17
@@ -3687,13 +3687,13 @@ eval(let
     end
 end)
 
-function kernel_32feb9b5dbb943998c1f01aff1ba2f00(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v17, v18)
+function kernel_decab203727548c79874256357dbb29a(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v17, v18)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{false, Bool}(glam_scalar_value(v5))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
-    glam_results = kernel_32feb9b5dbb943998c1f01aff1ba2f00_scalars(glam_s_v0, v1, v2, v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, glam_s_v10, v11, v12, glam_s_v13, v17, v18)
+    glam_results = kernel_decab203727548c79874256357dbb29a_scalars(glam_s_v0, v1, v2, v3, glam_s_v4, glam_s_v5, v6, v7, v8, v9, glam_s_v10, v11, v12, glam_s_v13, v17, v18)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
@@ -3724,14 +3724,14 @@ eval(let
         v15 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v16 = Finch.Scalar{0.0, Float64}(0.0)
         v17 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_36e60bd195af479f8a026716669e26fb_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
+    Finch.@finch_kernel function kernel_04d9e6602b4f47b9804e24e8f61027ec_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16,v17)
         v16[] := min((v0[] * v1[]),(v2[] * v3[]))
         v17[] := (v16[] > (0.04 * (v2[] * v3[])))
         return v4,v5,v6,v7,v17,v8,v9,v10,v11,v12,v13,v14,v15
     end
 end)
 
-function kernel_36e60bd195af479f8a026716669e26fb(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17)
+function kernel_04d9e6602b4f47b9804e24e8f61027ec(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -3741,7 +3741,7 @@ function kernel_36e60bd195af479f8a026716669e26fb(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v13 = Finch.Scalar{0, Int64}(glam_scalar_value(v13))
     glam_s_v16 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v16))
     glam_s_v17 = Finch.Scalar{false, Bool}(glam_scalar_value(v17))
-    glam_results = kernel_36e60bd195af479f8a026716669e26fb_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, v5, glam_s_v6, v7, v8, v9, v10, v11, glam_s_v12, glam_s_v13, v14, v15, glam_s_v16, glam_s_v17)
+    glam_results = kernel_04d9e6602b4f47b9804e24e8f61027ec_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, v5, glam_s_v6, v7, v8, v9, v10, v11, glam_s_v12, glam_s_v13, v14, v15, glam_s_v16, glam_s_v17)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -3774,7 +3774,7 @@ eval(let
         v13 = 1
         v14 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_d267022dcf4741e9bd82a09671c23976_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
+    Finch.@finch_kernel function kernel_488fb1b26493402d9e9d6ce9fd377702_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
         v11 .= 0.0
         for v32 = 1:v13
             for v33 = 1:v14
@@ -3797,12 +3797,12 @@ eval(let
     end
 end)
 
-function kernel_d267022dcf4741e9bd82a09671c23976(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
+function kernel_488fb1b26493402d9e9d6ce9fd377702(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
     glam_s_v3 = Finch.Scalar{false, Bool}(glam_scalar_value(v3))
     glam_s_v7 = Finch.Scalar{0, Int64}(glam_scalar_value(v7))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
-    glam_results = kernel_d267022dcf4741e9bd82a09671c23976_scalars(v0, v1, v2, glam_s_v3, v4, v5, v6, glam_s_v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, v14, v16)
+    glam_results = kernel_488fb1b26493402d9e9d6ce9fd377702_scalars(v0, v1, v2, glam_s_v3, v4, v5, v6, glam_s_v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, v14, v16)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v7, glam_s_v7)
     glam_scalar_store!(v8, glam_s_v8)
@@ -3831,7 +3831,7 @@ eval(let
         v14 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v15 = Finch.Scalar{false, Bool}(false)
         v16 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_f2ca96118c9a4c7abdc155695817f576_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
+    Finch.@finch_kernel function kernel_ada27e3e1bcc4fc792c9f06d92c3b0fd_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v15,v16)
         v15[] := ((v0[] * v1[]) > (0.04 * (v2[] * v3[])))
         v16 .= false
         v16[] <<Finch.initwrite(false)>>= !(v15[])
@@ -3839,7 +3839,7 @@ eval(let
     end
 end)
 
-function kernel_f2ca96118c9a4c7abdc155695817f576(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16)
+function kernel_ada27e3e1bcc4fc792c9f06d92c3b0fd(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16)
     glam_s_v0 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v0))
     glam_s_v1 = Finch.Scalar{0.0, Float64}(glam_scalar_value(v1))
     glam_s_v2 = Finch.Scalar{0, Int64}(glam_scalar_value(v2))
@@ -3849,7 +3849,7 @@ function kernel_f2ca96118c9a4c7abdc155695817f576(v0, v1, v2, v3, v4, v5, v6, v7,
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
     glam_s_v15 = Finch.Scalar{false, Bool}(glam_scalar_value(v15))
     glam_s_v16 = Finch.Scalar{false, Bool}(glam_scalar_value(v16))
-    glam_results = kernel_f2ca96118c9a4c7abdc155695817f576_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, v6, v7, v8, v9, v10, glam_s_v11, glam_s_v12, v13, v14, glam_s_v15, glam_s_v16)
+    glam_results = kernel_ada27e3e1bcc4fc792c9f06d92c3b0fd_scalars(glam_s_v0, glam_s_v1, glam_s_v2, glam_s_v3, v4, glam_s_v5, v6, v7, v8, v9, v10, glam_s_v11, glam_s_v12, v13, v14, glam_s_v15, glam_s_v16)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v1, glam_s_v1)
     glam_scalar_store!(v2, glam_s_v2)
@@ -3880,7 +3880,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_8a7cea5d1c5d4cf3a91bbfc2b2443778_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_06b9879753e14262b8b8d8a708c979ae_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v11 .= 0.0
         for v29 = 1:v12
             for v30 = 1:v13
@@ -3895,12 +3895,12 @@ eval(let
     end
 end)
 
-function kernel_8a7cea5d1c5d4cf3a91bbfc2b2443778(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_06b9879753e14262b8b8d8a708c979ae(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v3 = Finch.Scalar{false, Bool}(glam_scalar_value(v3))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
-    glam_results = kernel_8a7cea5d1c5d4cf3a91bbfc2b2443778_scalars(v0, v1, glam_s_v2, glam_s_v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, v12, v13)
+    glam_results = kernel_06b9879753e14262b8b8d8a708c979ae_scalars(v0, v1, glam_s_v2, glam_s_v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, v12, v13)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v8, glam_s_v8)
@@ -3928,7 +3928,7 @@ eval(let
         v13 = 1
         v14 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_091e1aab25f347439bb9dfd54ff4aa21_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
+    Finch.@finch_kernel function kernel_de7bf6290ebe4e93b20b490d7d8d4f82_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
         v12 .= 0.0
         for v32 = 1:v13
             for v33 = 1:v14
@@ -3951,12 +3951,12 @@ eval(let
     end
 end)
 
-function kernel_091e1aab25f347439bb9dfd54ff4aa21(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
+function kernel_de7bf6290ebe4e93b20b490d7d8d4f82(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
     glam_s_v3 = Finch.Scalar{false, Bool}(glam_scalar_value(v3))
     glam_s_v5 = Finch.Scalar{false, Bool}(glam_scalar_value(v5))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
-    glam_results = kernel_091e1aab25f347439bb9dfd54ff4aa21_scalars(v0, v1, v2, glam_s_v3, v4, glam_s_v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, v13, v14, v16)
+    glam_results = kernel_de7bf6290ebe4e93b20b490d7d8d4f82_scalars(v0, v1, v2, glam_s_v3, v4, glam_s_v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, v13, v14, v16)
     glam_scalar_store!(v3, glam_s_v3)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v9, glam_s_v9)
@@ -3981,20 +3981,20 @@ eval(let
         v10 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1), 1))
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_c17d4c4cb07c40ba9a897f9bb3980897_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
+    Finch.@finch_kernel function kernel_618f3556e9c148d8b361aa328bfa213b_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12)
         v12 .= false
         v12[] <<Finch.initwrite(false)>>= v0[]
         return v1,v2,v3,v12,v4,v5,v6,v7,v8,v9,v10,v11
     end
 end)
 
-function kernel_c17d4c4cb07c40ba9a897f9bb3980897(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
+function kernel_618f3556e9c148d8b361aa328bfa213b(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12)
     glam_s_v0 = Finch.Scalar{false, Bool}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v12 = Finch.Scalar{false, Bool}(glam_scalar_value(v12))
-    glam_results = kernel_c17d4c4cb07c40ba9a897f9bb3980897_scalars(glam_s_v0, v1, glam_s_v2, v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, glam_s_v12)
+    glam_results = kernel_618f3556e9c148d8b361aa328bfa213b_scalars(glam_s_v0, v1, glam_s_v2, v3, v4, v5, v6, v7, glam_s_v8, glam_s_v9, v10, v11, glam_s_v12)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v8, glam_s_v8)
@@ -4006,7 +4006,7 @@ end
 # block kernel 84
 # arguments: ##H_slice#3_stored#181 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##H_slice#3_stored#182 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##upd_alt#162_size#179 :: FiberTensorFType(ElementLevelFType(fv=0)), ##upd_alt#162_size#180 :: FiberTensorFType(ElementLevelFType(fv=0)), #H_slice#3 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #upd_est#183 :: FiberTensorFType(ElementLevelFType(fv=0.0)), #upd_use_dense#178 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: #H_slice#3, #W_alt#146, #W_in_dense#149, #upd_alt#162, #upd_use_dense#178, G, H, W, bc_update, d, nS0, paths, upd
-# reuses kernel_36e60bd195af479f8a026716669e26fb
+# reuses kernel_04d9e6602b4f47b9804e24e8f61027ec
 
 # block kernel 85
 # arguments: #H_slice#3 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), ##upd_alt#162_nnz_count#166 :: FiberTensorFType(ElementLevelFType(fv=0))
@@ -4028,7 +4028,7 @@ eval(let
         v13 = 1
         v14 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_990a5448091c4f6392155cd223ed1a9c_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
+    Finch.@finch_kernel function kernel_94a00fbf20b6409e8c2511e7d1061f8f_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
         v11 .= 0.0
         for v32 = 1:v13
             for v33 = 1:v14
@@ -4051,12 +4051,12 @@ eval(let
     end
 end)
 
-function kernel_990a5448091c4f6392155cd223ed1a9c(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
+function kernel_94a00fbf20b6409e8c2511e7d1061f8f(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v7 = Finch.Scalar{0, Int64}(glam_scalar_value(v7))
     glam_s_v8 = Finch.Scalar{0, Int64}(glam_scalar_value(v8))
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
-    glam_results = kernel_990a5448091c4f6392155cd223ed1a9c_scalars(v0, v1, v2, v3, glam_s_v4, v5, v6, glam_s_v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, v14, v16)
+    glam_results = kernel_94a00fbf20b6409e8c2511e7d1061f8f_scalars(v0, v1, v2, v3, glam_s_v4, v5, v6, glam_s_v7, glam_s_v8, v9, v10, v11, glam_s_v12, v13, v14, v16)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v7, glam_s_v7)
     glam_scalar_store!(v8, glam_s_v8)
@@ -4067,12 +4067,12 @@ end
 # block kernel 86
 # arguments: ##upd_alt#162_stored#184 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##upd_alt#162_stored#185 :: FiberTensorFType(ElementLevelFType(fv=0.0)), ##upd_alt#162_size#186 :: FiberTensorFType(ElementLevelFType(fv=0)), ##upd_alt#162_size#187 :: FiberTensorFType(ElementLevelFType(fv=0)), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #upd_use_dense#178 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_to_sparse#188 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: #W_alt#146, #W_in_dense#149, #upd_alt#162, #upd_to_sparse#188, #upd_use_dense#178, G, H, W, bc_update, d, nS0, paths, upd
-# reuses kernel_f2ca96118c9a4c7abdc155695817f576
+# reuses kernel_ada27e3e1bcc4fc792c9f06d92c3b0fd
 
 # block kernel 87
 # arguments: #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_use_dense#178 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
 # produces: #W_alt#146, #W_in_dense#149, #upd_alt#162, #upd_use_dense#178, G, H, W, bc_update, d, nS0, paths, upd
-# reuses kernel_8a7cea5d1c5d4cf3a91bbfc2b2443778
+# reuses kernel_06b9879753e14262b8b8d8a708c979ae
 
 # block kernel 88
 # arguments: #H_slice#3 :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #upd_use_dense#178 :: FiberTensorFType(ElementLevelFType(fv=False)), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -4094,7 +4094,7 @@ eval(let
         v13 = 1
         v14 = 1
         v16 = 1
-    Finch.@finch_kernel function kernel_3ece5ebc4c434025b56c6fa3f3b1c043_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
+    Finch.@finch_kernel function kernel_f457ff0f7fc845b994227c4c93893e01_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14,v16)
         v12 .= 0.0
         for v32 = 1:v13
             for v33 = 1:v14
@@ -4117,12 +4117,12 @@ eval(let
     end
 end)
 
-function kernel_3ece5ebc4c434025b56c6fa3f3b1c043(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
+function kernel_f457ff0f7fc845b994227c4c93893e01(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v16)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v6 = Finch.Scalar{false, Bool}(glam_scalar_value(v6))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
-    glam_results = kernel_3ece5ebc4c434025b56c6fa3f3b1c043_scalars(v0, v1, v2, v3, glam_s_v4, v5, glam_s_v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, v13, v14, v16)
+    glam_results = kernel_f457ff0f7fc845b994227c4c93893e01_scalars(v0, v1, v2, v3, glam_s_v4, v5, glam_s_v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, v13, v14, v16)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v6, glam_s_v6)
     glam_scalar_store!(v9, glam_s_v9)
@@ -4133,7 +4133,7 @@ end
 # block kernel 89
 # arguments: #upd_use_dense#178 :: FiberTensorFType(ElementLevelFType(fv=False)), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), #upd_in_dense#165 :: FiberTensorFType(ElementLevelFType(fv=False))
 # produces: #W_alt#146, #W_in_dense#149, #upd_alt#162, #upd_in_dense#165, G, H, W, bc_update, d, nS0, paths, upd
-# reuses kernel_c17d4c4cb07c40ba9a897f9bb3980897
+# reuses kernel_618f3556e9c148d8b361aa328bfa213b
 
 # block kernel 90
 # arguments: bc_update :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #upd_alt#162 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), paths :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_alt#146 :: FiberTensorFType(DenseLevelFType(DenseLevelFType(ElementLevelFType(fv=0.0)))), #W_in_dense#149 :: FiberTensorFType(ElementLevelFType(fv=False)), #upd_in_dense#165 :: FiberTensorFType(ElementLevelFType(fv=False)), G :: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False)))), H :: FiberTensorFType(SparseHashLevelFType(DenseLevelFType(SparseListLevelFType(ElementLevelFType(fv=False))))), W :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0)))), d :: FiberTensorFType(ElementLevelFType(fv=0)), nS0 :: FiberTensorFType(ElementLevelFType(fv=0)), upd :: FiberTensorFType(DenseLevelFType(SparseByteMapLevelFType(ElementLevelFType(fv=0.0))))
@@ -4153,7 +4153,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_a43d9e76c26a42c1bd616a29229fd684_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_af588356e258418e897b3e4cbd66f2e3_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         for v29 = 1:v12
             for v30 = 1:v13
                 v0[v30,v29] += (v1[v30,v29] * v2[v30,v29])
@@ -4163,12 +4163,12 @@ eval(let
     end
 end)
 
-function kernel_a43d9e76c26a42c1bd616a29229fd684(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_af588356e258418e897b3e4cbd66f2e3(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v5 = Finch.Scalar{false, Bool}(glam_scalar_value(v5))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
-    glam_results = kernel_a43d9e76c26a42c1bd616a29229fd684_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, v13)
+    glam_results = kernel_af588356e258418e897b3e4cbd66f2e3_scalars(v0, v1, v2, v3, glam_s_v4, glam_s_v5, v6, v7, v8, glam_s_v9, glam_s_v10, v11, v12, v13)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v5, glam_s_v5)
     glam_scalar_store!(v9, glam_s_v9)
@@ -4194,7 +4194,7 @@ eval(let
         v11 = Finch.Scalar{0, Int64}(0)
         v12 = 1
         v13 = 1
-    Finch.@finch_kernel function kernel_f5596a34181f4a27b3692264b0adb54b_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_a208370158b54ddd807fe992ded0f022_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         for v29 = 1:v12
             for v30 = 1:v13
                 v0[v30,v29] += (v1[v30,v29] * v2[v30,v29])
@@ -4204,12 +4204,12 @@ eval(let
     end
 end)
 
-function kernel_f5596a34181f4a27b3692264b0adb54b(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_a208370158b54ddd807fe992ded0f022(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v6 = Finch.Scalar{false, Bool}(glam_scalar_value(v6))
     glam_s_v10 = Finch.Scalar{0, Int64}(glam_scalar_value(v10))
     glam_s_v11 = Finch.Scalar{0, Int64}(glam_scalar_value(v11))
-    glam_results = kernel_f5596a34181f4a27b3692264b0adb54b_scalars(v0, v1, v2, v3, glam_s_v4, v5, glam_s_v6, v7, v8, v9, glam_s_v10, glam_s_v11, v12, v13)
+    glam_results = kernel_a208370158b54ddd807fe992ded0f022_scalars(v0, v1, v2, v3, glam_s_v4, v5, glam_s_v6, v7, v8, v9, glam_s_v10, glam_s_v11, v12, v13)
     glam_scalar_store!(v4, glam_s_v4)
     glam_scalar_store!(v6, glam_s_v6)
     glam_scalar_store!(v10, glam_s_v10)
@@ -4235,7 +4235,7 @@ eval(let
         v11 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, Float64[]), 1, Finch.PlusOneVector(Int64[]), Bool[], Finch.PlusOneVector(Int64[])), 1))
         v12 = Finch.Scalar{0, Int64}(0)
         v13 = Finch.Scalar{false, Bool}(false)
-    Finch.@finch_kernel function kernel_1e9845cefa464fea9a07014750460930_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
+    Finch.@finch_kernel function kernel_1a2a5670dcce4a779c0c1a8504aca872_scalars(v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,v13)
         v12[] := (v0[] - 1)
         v13 .= false
         v13[] <<Finch.initwrite(false)>>= (v12[] > 2)
@@ -4243,14 +4243,14 @@ eval(let
     end
 end)
 
-function kernel_1e9845cefa464fea9a07014750460930(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
+function kernel_1a2a5670dcce4a779c0c1a8504aca872(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13)
     glam_s_v0 = Finch.Scalar{0, Int64}(glam_scalar_value(v0))
     glam_s_v2 = Finch.Scalar{false, Bool}(glam_scalar_value(v2))
     glam_s_v4 = Finch.Scalar{false, Bool}(glam_scalar_value(v4))
     glam_s_v9 = Finch.Scalar{0, Int64}(glam_scalar_value(v9))
     glam_s_v12 = Finch.Scalar{0, Int64}(glam_scalar_value(v12))
     glam_s_v13 = Finch.Scalar{false, Bool}(glam_scalar_value(v13))
-    glam_results = kernel_1e9845cefa464fea9a07014750460930_scalars(glam_s_v0, v1, glam_s_v2, v3, glam_s_v4, v5, v6, v7, v8, glam_s_v9, v10, v11, glam_s_v12, glam_s_v13)
+    glam_results = kernel_1a2a5670dcce4a779c0c1a8504aca872_scalars(glam_s_v0, v1, glam_s_v2, v3, glam_s_v4, v5, v6, v7, v8, glam_s_v9, v10, v11, glam_s_v12, glam_s_v13)
     glam_scalar_store!(v0, glam_s_v0)
     glam_scalar_store!(v2, glam_s_v2)
     glam_scalar_store!(v4, glam_s_v4)
@@ -4270,7 +4270,7 @@ eval(let
         v3 = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, Float64[]), 1))
         v4 = 1
         v5 = 1
-    Finch.@finch_kernel function kernel_7034953aa34f4a9486a3baea8f82c18d_scalars(v0,v1,v2,v3,v4,v5)
+    Finch.@finch_kernel function kernel_40ec14ad86614f54a84b44d3a8f05e7f_scalars(v0,v1,v2,v3,v4,v5)
         v2 .= 0.0
         for v8 = 1:v4
             for v9 = 1:v5
@@ -4284,9 +4284,9 @@ eval(let
     end
 end)
 
-function kernel_7034953aa34f4a9486a3baea8f82c18d(v0, v1, v2, v3, v4, v5)
+function kernel_40ec14ad86614f54a84b44d3a8f05e7f(v0, v1, v2, v3, v4, v5)
     glam_s_v1 = Finch.Scalar{0, Int64}(glam_scalar_value(v1))
-    glam_results = kernel_7034953aa34f4a9486a3baea8f82c18d_scalars(v0, glam_s_v1, v2, v3, v4, v5)
+    glam_results = kernel_40ec14ad86614f54a84b44d3a8f05e7f_scalars(v0, glam_s_v1, v2, v3, v4, v5)
     glam_scalar_store!(v1, glam_s_v1)
     return map(x -> x === glam_s_v1 ? v1 : x, glam_results)
 end
@@ -4326,7 +4326,7 @@ function betweenness(G, S)
     d = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
     nonempty = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
     _unvisited_nnz_count_37 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-    (G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_4dfdefbe415942878916f309e5be27ea(S, paths, unvisited, G, H, W, bc_update, nS0, upd, frontier, d, nonempty, _unvisited_nnz_count_37, finch_size(S, 0), finch_size(S, 1), finch_size(unvisited, 0), finch_size(unvisited, 1))
+    (G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_1d7a8d10b210438b9d5f8ad2bcd42574(S, paths, unvisited, G, H, W, bc_update, nS0, upd, frontier, d, nonempty, _unvisited_nnz_count_37, finch_size(S, 0), finch_size(S, 1), finch_size(unvisited, 0), finch_size(unvisited, 1))
     _init_arg_7 = glam_size(frontier, 0)
     _init_arg_8 = glam_size(frontier, 1)
     _frontier_6 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(0.0, fill(Float64(0.0), Int(_init_arg_7[]) * Int(_init_arg_8[]))), Int(_init_arg_8[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_7[]) + 1)), zeros(Bool, Int(_init_arg_7[]) * Int(_init_arg_8[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_7[])))
@@ -4340,14 +4340,14 @@ function betweenness(G, S)
     __frontier_alt_17_nnz_count_21 = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
     __frontier_alt_17_nnz_count_21 = glam_release!(__frontier_alt_17_nnz_count_21, glam_args)
     _frontier_in_dense_20 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_frontier_6, _frontier_alt_17, _frontier_in_dense_20, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_93fed9b466fb4fa6bbd94c7d06c33057(_frontier_6, _frontier_alt_17, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, _frontier_in_dense_20)
+    (_frontier_6, _frontier_alt_17, _frontier_in_dense_20, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_ad3c2333f3c8450f8b156524b323e9de(_frontier_6, _frontier_alt_17, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, _frontier_in_dense_20)
     _init_arg_34 = glam_size(unvisited, 0)
     _init_arg_35 = glam_size(unvisited, 1)
     _unvisited_alt_33 = Finch.Tensor(Finch.DenseLevel(Finch.SparseByteMapLevel(Finch.ElementLevel(false, fill(Bool(false), Int(_init_arg_34[]) * Int(_init_arg_35[]))), Int(_init_arg_35[]), Finch.PlusOneVector(zeros(Int64, Int(_init_arg_34[]) + 1)), zeros(Bool, Int(_init_arg_34[]) * Int(_init_arg_35[])), Finch.PlusOneVector(Int64[])), Int(_init_arg_34[])))
     _init_arg_34 = glam_release!(_init_arg_34, glam_args)
     _init_arg_35 = glam_release!(_init_arg_35, glam_args)
     _unvisited_in_dense_36 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_6bf697f6df164a9d92945c32e82a78e2(_frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, _unvisited_in_dense_36)
+    (_frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_c4e8fea327864a8a8b3f17e3cd3de0a7(_frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, _unvisited_in_dense_36)
     _init_arg_82 = glam_size(_frontier_6, 0)
     _init_arg_83 = glam_size(_frontier_6, 1)
     __frontier_6_alt_81 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, fill(Float64(0.0), Int(_init_arg_82[]) * Int(_init_arg_83[]))), Int(_init_arg_83[])), Int(_init_arg_82[])))
@@ -4355,19 +4355,19 @@ function betweenness(G, S)
     _init_arg_83 = glam_release!(_init_arg_83, glam_args)
     ___frontier_6_alt_81_nnz_count_85 = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
     __frontier_6_in_dense_84 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (__frontier_6_alt_81, __frontier_6_in_dense_84, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_aee4575d315648fab4fd446e04dd61e2(__frontier_6_alt_81, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, __frontier_6_in_dense_84)
+    (__frontier_6_alt_81, __frontier_6_in_dense_84, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_7315445c0ef64edd8da6bd9087dd5467(__frontier_6_alt_81, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, __frontier_6_in_dense_84)
     _G_stored_93 = glam_dimension_size(G, 1)
     _G_stored_108 = glam_dimension_size(G, 1)
     _G_stored_123 = glam_dimension_size(G, 1)
     _G_stored_138 = glam_dimension_size(G, 1)
     while nonempty[]
         nonempty = glam_release!(nonempty, glam_args)
-        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4a3ecc0100fb489a9b605b02a9523b6b(d, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, frontier, nS0, paths, unvisited, upd)
+        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_190c71d5a5dc40eb8d45b4aec8eb982e(d, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, frontier, nS0, paths, unvisited, upd)
         __frontier_6_in_dense_84 = glam_release!(__frontier_6_in_dense_84, glam_args)
         if _frontier_in_dense_20[]
             _frontier_in_dense_20 = glam_release!(_frontier_in_dense_20, glam_args)
             _init_arg_13 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_51394c3657504ad28b847c4f990904e3(d, H, _frontier_alt_17, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, _unvisited_in_dense_36, G, W, bc_update, frontier, nS0, paths, unvisited, upd, _init_arg_13, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1))
+            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_169df049698a44599d21e5d78593e732(d, H, _frontier_alt_17, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, _unvisited_in_dense_36, G, W, bc_update, frontier, nS0, paths, unvisited, upd, _init_arg_13, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1))
             _init_arg_13 = glam_release!(_init_arg_13, glam_args)
             if _unvisited_in_dense_36[]
                 _unvisited_in_dense_36 = glam_release!(_unvisited_in_dense_36, glam_args)
@@ -4377,7 +4377,7 @@ function betweenness(G, S)
                 _unvisited_stored_42 = glam_nnz(unvisited, _unvisited_nnz_count_37, 1)
                 _unvisited_est_43 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _unvisited_use_dense_38 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e7e45f15eae441fca20476404f3df023(_unvisited_stored_41, _unvisited_stored_42, _unvisited_size_39, _unvisited_size_40, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_43, _unvisited_use_dense_38)
+                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_bcc783bbe0e24019a41ca82ef3849f1c(_unvisited_stored_41, _unvisited_stored_42, _unvisited_size_39, _unvisited_size_40, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_43, _unvisited_use_dense_38)
                 _unvisited_est_43 = glam_release!(_unvisited_est_43, glam_args)
                 _unvisited_size_39 = glam_release!(_unvisited_size_39, glam_args)
                 _unvisited_size_40 = glam_release!(_unvisited_size_40, glam_args)
@@ -4385,7 +4385,7 @@ function betweenness(G, S)
                 _unvisited_stored_42 = glam_release!(_unvisited_stored_42, glam_args)
                 if _unvisited_use_dense_38[]
                     _unvisited_nnz_delta_740 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_9b50566019a44a19983a3fb10aaab24e(paths, _frontier_alt_17, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, upd, _unvisited_nnz_count_37, _unvisited_nnz_delta_740, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_754475d913ba44a18a979c9722148bf8(paths, _frontier_alt_17, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, upd, _unvisited_nnz_count_37, _unvisited_nnz_delta_740, finch_size(paths, 0), finch_size(paths, 1))
                     _unvisited_nnz_delta_740 = glam_release!(_unvisited_nnz_delta_740, glam_args)
                     _unvisited_use_dense_38 = glam_release!(_unvisited_use_dense_38, glam_args)
                     _unvisited_stored_44 = glam_nnz(unvisited, _unvisited_nnz_count_37, 0)
@@ -4394,7 +4394,7 @@ function betweenness(G, S)
                     _unvisited_size_47 = glam_size(unvisited, 1)
                     _unvisited_use_dense_38 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _unvisited_to_sparse_48 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_48, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7664d32e694648b9bba166f9a51e8391(_unvisited_stored_44, _unvisited_stored_45, _unvisited_size_46, _unvisited_size_47, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_38, _unvisited_to_sparse_48)
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_48, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7b15b92621594f359a35b4ee2151d835(_unvisited_stored_44, _unvisited_stored_45, _unvisited_size_46, _unvisited_size_47, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_38, _unvisited_to_sparse_48)
                     _unvisited_size_46 = glam_release!(_unvisited_size_46, glam_args)
                     _unvisited_size_47 = glam_release!(_unvisited_size_47, glam_args)
                     _unvisited_stored_44 = glam_release!(_unvisited_stored_44, glam_args)
@@ -4403,14 +4403,14 @@ function betweenness(G, S)
                         _unvisited_to_sparse_48 = glam_release!(_unvisited_to_sparse_48, glam_args)
                         _unvisited_alt_33 = glam_release!(_unvisited_alt_33, glam_args)
                         _unvisited_alt_33 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(unvisited, 0), finch_size(unvisited, 1), ))
-                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0a3573c163a54e79bff74e7d4e59d538(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
+                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4fe337dd8b7247d99940d646e2d5a21e(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
                     else
                         _unvisited_to_sparse_48 = glam_release!(_unvisited_to_sparse_48, glam_args)
                     end
                 else
                     _unvisited_alt_33 = glam_release!(_unvisited_alt_33, glam_args)
                     _unvisited_alt_33 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(paths, 0), finch_size(paths, 1), ))
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e29b424d26be40ea9c61532ffb8bb87f(paths, _frontier_alt_17, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, upd, _unvisited_alt_33, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_68334591dee54b6582f00a351243829f(paths, _frontier_alt_17, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, upd, _unvisited_alt_33, finch_size(paths, 0), finch_size(paths, 1))
                 end
             else
                 _unvisited_in_dense_36 = glam_release!(_unvisited_in_dense_36, glam_args)
@@ -4420,7 +4420,7 @@ function betweenness(G, S)
                 __unvisited_alt_33_stored_52 = glam_dimension_size(_unvisited_alt_33, 1)
                 _unvisited_est_53 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _unvisited_use_dense_38 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e7e45f15eae441fca20476404f3df023(__unvisited_alt_33_stored_51, __unvisited_alt_33_stored_52, _unvisited_size_49, _unvisited_size_50, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_53, _unvisited_use_dense_38)
+                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_bcc783bbe0e24019a41ca82ef3849f1c(__unvisited_alt_33_stored_51, __unvisited_alt_33_stored_52, _unvisited_size_49, _unvisited_size_50, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_53, _unvisited_use_dense_38)
                 __unvisited_alt_33_stored_51 = glam_release!(__unvisited_alt_33_stored_51, glam_args)
                 __unvisited_alt_33_stored_52 = glam_release!(__unvisited_alt_33_stored_52, glam_args)
                 _unvisited_est_53 = glam_release!(_unvisited_est_53, glam_args)
@@ -4431,7 +4431,7 @@ function betweenness(G, S)
                     unvisited = glam_release!(unvisited, glam_args)
                     unvisited = glam_acquire(glam_alloc_6, GLAM_POOL_6, (finch_size(paths, 0), finch_size(paths, 1), ))
                     _unvisited_nnz_count_37 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_1c5e1f8aca8a475b8674880e9300cf52(paths, _frontier_alt_17, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, G, H, W, bc_update, d, frontier, nS0, upd, unvisited, _unvisited_nnz_count_37, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_6d8eafc44b744b2b9666797d0ed57e80(paths, _frontier_alt_17, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, G, H, W, bc_update, d, frontier, nS0, upd, unvisited, _unvisited_nnz_count_37, finch_size(paths, 0), finch_size(paths, 1))
                     _unvisited_use_dense_38 = glam_release!(_unvisited_use_dense_38, glam_args)
                     _unvisited_stored_54 = glam_nnz(unvisited, _unvisited_nnz_count_37, 0)
                     _unvisited_stored_55 = glam_nnz(unvisited, _unvisited_nnz_count_37, 1)
@@ -4439,7 +4439,7 @@ function betweenness(G, S)
                     _unvisited_size_57 = glam_size(unvisited, 1)
                     _unvisited_use_dense_38 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _unvisited_to_sparse_58 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_58, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7664d32e694648b9bba166f9a51e8391(_unvisited_stored_54, _unvisited_stored_55, _unvisited_size_56, _unvisited_size_57, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_38, _unvisited_to_sparse_58)
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_58, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7b15b92621594f359a35b4ee2151d835(_unvisited_stored_54, _unvisited_stored_55, _unvisited_size_56, _unvisited_size_57, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_38, _unvisited_to_sparse_58)
                     _unvisited_size_56 = glam_release!(_unvisited_size_56, glam_args)
                     _unvisited_size_57 = glam_release!(_unvisited_size_57, glam_args)
                     _unvisited_stored_54 = glam_release!(_unvisited_stored_54, glam_args)
@@ -4448,16 +4448,16 @@ function betweenness(G, S)
                         _unvisited_to_sparse_58 = glam_release!(_unvisited_to_sparse_58, glam_args)
                         _unvisited_alt_33 = glam_release!(_unvisited_alt_33, glam_args)
                         _unvisited_alt_33 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(unvisited, 0), finch_size(unvisited, 1), ))
-                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0a3573c163a54e79bff74e7d4e59d538(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
+                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4fe337dd8b7247d99940d646e2d5a21e(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
                     else
                         _unvisited_to_sparse_58 = glam_release!(_unvisited_to_sparse_58, glam_args)
                     end
                 else
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_b0cb6a3704fb4fc8bc017bd6d6fa31d7(paths, _frontier_alt_17, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, unvisited, upd, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_24d6f1622ad0478f84120e361353206d(paths, _frontier_alt_17, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, unvisited, upd, finch_size(paths, 0), finch_size(paths, 1))
                 end
             end
             _unvisited_in_dense_36 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_2151e1950aca44a4919d609599279be1(_unvisited_use_dense_38, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_in_dense_36)
+            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, _unvisited_use_dense_38, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_884e401ff7e145be9b86b3adec20fcaa(_unvisited_use_dense_38, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_in_dense_36)
             if _unvisited_use_dense_38[]
                 _unvisited_use_dense_38 = glam_release!(_unvisited_use_dense_38, glam_args)
                 ___frontier_6_alt_81_size_87 = glam_size(__frontier_6_alt_81, 0)
@@ -4469,7 +4469,7 @@ function betweenness(G, S)
                 _unvisited_stored_94 = glam_nnz(unvisited, _unvisited_nnz_count_37, 1)
                 __frontier_6_est_95 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 __frontier_6_use_dense_86 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_54c42b9508fb44de8c63a2f3648b3056(__frontier_alt_17_size_89, _unvisited_stored_90, __frontier_alt_17_size_91, _G_size_92, _G_stored_93, _unvisited_stored_94, ___frontier_6_alt_81_size_87, ___frontier_6_alt_81_size_88, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_95, __frontier_6_use_dense_86)
+                (__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3bb7daea90824ffb9622272eead30344(__frontier_alt_17_size_89, _unvisited_stored_90, __frontier_alt_17_size_91, _G_size_92, _G_stored_93, _unvisited_stored_94, ___frontier_6_alt_81_size_87, ___frontier_6_alt_81_size_88, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_95, __frontier_6_use_dense_86)
                 ___frontier_6_alt_81_size_87 = glam_release!(___frontier_6_alt_81_size_87, glam_args)
                 ___frontier_6_alt_81_size_88 = glam_release!(___frontier_6_alt_81_size_88, glam_args)
                 __frontier_6_est_95 = glam_release!(__frontier_6_est_95, glam_args)
@@ -4483,7 +4483,7 @@ function betweenness(G, S)
                     __frontier_6_alt_81 = glam_release!(__frontier_6_alt_81, glam_args)
                     __frontier_6_alt_81 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_frontier_alt_17, 0), finch_size(G, 1), ))
                     ___frontier_6_alt_81_nnz_count_85 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_ef7133f1cdc74770b9edb307824372c0(_frontier_alt_17, G, unvisited, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_93521f96eb5e43c48dcb1d4f373ff45d(_frontier_alt_17, G, unvisited, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
                     __frontier_6_use_dense_86 = glam_release!(__frontier_6_use_dense_86, glam_args)
                     ___frontier_6_alt_81_stored_96 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 0)
                     ___frontier_6_alt_81_stored_97 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 1)
@@ -4491,7 +4491,7 @@ function betweenness(G, S)
                     ___frontier_6_alt_81_size_99 = glam_size(__frontier_6_alt_81, 1)
                     __frontier_6_use_dense_86 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     __frontier_6_to_sparse_100 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, __frontier_6_to_sparse_100, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6d5e6610b50c447c8feec9b27a9fb459(___frontier_6_alt_81_stored_96, ___frontier_6_alt_81_stored_97, ___frontier_6_alt_81_size_98, ___frontier_6_alt_81_size_99, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_86, __frontier_6_to_sparse_100)
+                    (__frontier_6_alt_81, __frontier_6_to_sparse_100, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_c2cfd78405a2448baa2e2ea3f70dd3cd(___frontier_6_alt_81_stored_96, ___frontier_6_alt_81_stored_97, ___frontier_6_alt_81_size_98, ___frontier_6_alt_81_size_99, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_86, __frontier_6_to_sparse_100)
                     ___frontier_6_alt_81_size_98 = glam_release!(___frontier_6_alt_81_size_98, glam_args)
                     ___frontier_6_alt_81_size_99 = glam_release!(___frontier_6_alt_81_size_99, glam_args)
                     ___frontier_6_alt_81_stored_96 = glam_release!(___frontier_6_alt_81_stored_96, glam_args)
@@ -4500,17 +4500,17 @@ function betweenness(G, S)
                         __frontier_6_to_sparse_100 = glam_release!(__frontier_6_to_sparse_100, glam_args)
                         _frontier_6 = glam_release!(_frontier_6, glam_args)
                         _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
-                        (__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e59e8c05e1a04cb9a638edeff07475ed(__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                        (__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3067623e66714eae8cfe5b2ae8c89155(__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
                     else
                         __frontier_6_to_sparse_100 = glam_release!(__frontier_6_to_sparse_100, glam_args)
                     end
                 else
                     _frontier_6 = glam_release!(_frontier_6, glam_args)
                     _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_frontier_alt_17, 0), finch_size(G, 1), ))
-                    (__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_bc21c49c313b4ebeafec17f8ec3cc9a3(_frontier_alt_17, G, unvisited, __frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, upd, _frontier_6, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0de125b865c84ff890ff4829d1604187(_frontier_alt_17, G, unvisited, __frontier_6_alt_81, __frontier_6_use_dense_86, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, upd, _frontier_6, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
                 end
                 __frontier_6_in_dense_84 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6a4a2e4ae77b4351ae61aa183b019dd1(__frontier_6_use_dense_86, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e988f82ea2e84709afb016310277ae8f(__frontier_6_use_dense_86, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
                 __frontier_6_use_dense_86 = glam_release!(__frontier_6_use_dense_86, glam_args)
             else
                 _unvisited_use_dense_38 = glam_release!(_unvisited_use_dense_38, glam_args)
@@ -4523,7 +4523,7 @@ function betweenness(G, S)
                 __unvisited_alt_33_stored_109 = glam_dimension_size(_unvisited_alt_33, 1)
                 __frontier_6_est_110 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 __frontier_6_use_dense_101 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_53c134c01f6441e7a0a08c1876e1e739(__frontier_alt_17_size_104, __unvisited_alt_33_size_105, __frontier_alt_17_size_106, _G_size_107, _G_stored_108, __unvisited_alt_33_stored_109, ___frontier_6_alt_81_size_102, ___frontier_6_alt_81_size_103, __frontier_6_alt_81, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_110, __frontier_6_use_dense_101)
+                (__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6f2bbeb50595451eb88fc6656768cb66(__frontier_alt_17_size_104, __unvisited_alt_33_size_105, __frontier_alt_17_size_106, _G_size_107, _G_stored_108, __unvisited_alt_33_stored_109, ___frontier_6_alt_81_size_102, ___frontier_6_alt_81_size_103, __frontier_6_alt_81, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_110, __frontier_6_use_dense_101)
                 ___frontier_6_alt_81_size_102 = glam_release!(___frontier_6_alt_81_size_102, glam_args)
                 ___frontier_6_alt_81_size_103 = glam_release!(___frontier_6_alt_81_size_103, glam_args)
                 __frontier_6_est_110 = glam_release!(__frontier_6_est_110, glam_args)
@@ -4537,7 +4537,7 @@ function betweenness(G, S)
                     __frontier_6_alt_81 = glam_release!(__frontier_6_alt_81, glam_args)
                     __frontier_6_alt_81 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_frontier_alt_17, 0), finch_size(G, 1), ))
                     ___frontier_6_alt_81_nnz_count_85 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_d6c9f8794d3b409e8ba41017a63b34cd(_frontier_alt_17, G, _unvisited_alt_33, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_fcbc470bafca483c99d1393c62dd9b6c(_frontier_alt_17, G, _unvisited_alt_33, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
                     __frontier_6_use_dense_101 = glam_release!(__frontier_6_use_dense_101, glam_args)
                     ___frontier_6_alt_81_stored_111 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 0)
                     ___frontier_6_alt_81_stored_112 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 1)
@@ -4545,7 +4545,7 @@ function betweenness(G, S)
                     ___frontier_6_alt_81_size_114 = glam_size(__frontier_6_alt_81, 1)
                     __frontier_6_use_dense_101 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     __frontier_6_to_sparse_115 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, __frontier_6_to_sparse_115, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6d5e6610b50c447c8feec9b27a9fb459(___frontier_6_alt_81_stored_111, ___frontier_6_alt_81_stored_112, ___frontier_6_alt_81_size_113, ___frontier_6_alt_81_size_114, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_101, __frontier_6_to_sparse_115)
+                    (__frontier_6_alt_81, __frontier_6_to_sparse_115, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_c2cfd78405a2448baa2e2ea3f70dd3cd(___frontier_6_alt_81_stored_111, ___frontier_6_alt_81_stored_112, ___frontier_6_alt_81_size_113, ___frontier_6_alt_81_size_114, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_101, __frontier_6_to_sparse_115)
                     ___frontier_6_alt_81_size_113 = glam_release!(___frontier_6_alt_81_size_113, glam_args)
                     ___frontier_6_alt_81_size_114 = glam_release!(___frontier_6_alt_81_size_114, glam_args)
                     ___frontier_6_alt_81_stored_111 = glam_release!(___frontier_6_alt_81_stored_111, glam_args)
@@ -4554,23 +4554,23 @@ function betweenness(G, S)
                         __frontier_6_to_sparse_115 = glam_release!(__frontier_6_to_sparse_115, glam_args)
                         _frontier_6 = glam_release!(_frontier_6, glam_args)
                         _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
-                        (__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e59e8c05e1a04cb9a638edeff07475ed(__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                        (__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3067623e66714eae8cfe5b2ae8c89155(__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
                     else
                         __frontier_6_to_sparse_115 = glam_release!(__frontier_6_to_sparse_115, glam_args)
                     end
                 else
                     _frontier_6 = glam_release!(_frontier_6, glam_args)
                     _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_frontier_alt_17, 0), finch_size(G, 1), ))
-                    (__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7f93e2ac1db74ec38aa13d51b9e526c9(_frontier_alt_17, G, _unvisited_alt_33, __frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3af7e782571242459e3f39218f703443(_frontier_alt_17, G, _unvisited_alt_33, __frontier_6_alt_81, __frontier_6_use_dense_101, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _unvisited_in_dense_36, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), finch_size(G, 1))
                 end
                 __frontier_6_in_dense_84 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6a4a2e4ae77b4351ae61aa183b019dd1(__frontier_6_use_dense_101, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e988f82ea2e84709afb016310277ae8f(__frontier_6_use_dense_101, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
                 __frontier_6_use_dense_101 = glam_release!(__frontier_6_use_dense_101, glam_args)
             end
         else
             _frontier_in_dense_20 = glam_release!(_frontier_in_dense_20, glam_args)
             _init_arg_13 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_69eb8dc98cc84eaab1a18fb07b7d389e(d, H, frontier, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, W, bc_update, nS0, paths, unvisited, upd, _init_arg_13, finch_size(frontier, 0), finch_size(frontier, 1))
+            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7da9acc8c73f437cb33bf088b081649d(d, H, frontier, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, W, bc_update, nS0, paths, unvisited, upd, _init_arg_13, finch_size(frontier, 0), finch_size(frontier, 1))
             _init_arg_13 = glam_release!(_init_arg_13, glam_args)
             if _unvisited_in_dense_36[]
                 _unvisited_in_dense_36 = glam_release!(_unvisited_in_dense_36, glam_args)
@@ -4580,7 +4580,7 @@ function betweenness(G, S)
                 _unvisited_stored_63 = glam_nnz(unvisited, _unvisited_nnz_count_37, 1)
                 _unvisited_est_64 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _unvisited_use_dense_59 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e7e45f15eae441fca20476404f3df023(_unvisited_stored_62, _unvisited_stored_63, _unvisited_size_60, _unvisited_size_61, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_64, _unvisited_use_dense_59)
+                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_bcc783bbe0e24019a41ca82ef3849f1c(_unvisited_stored_62, _unvisited_stored_63, _unvisited_size_60, _unvisited_size_61, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_64, _unvisited_use_dense_59)
                 _unvisited_est_64 = glam_release!(_unvisited_est_64, glam_args)
                 _unvisited_size_60 = glam_release!(_unvisited_size_60, glam_args)
                 _unvisited_size_61 = glam_release!(_unvisited_size_61, glam_args)
@@ -4588,7 +4588,7 @@ function betweenness(G, S)
                 _unvisited_stored_63 = glam_release!(_unvisited_stored_63, glam_args)
                 if _unvisited_use_dense_59[]
                     _unvisited_nnz_delta_2356 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_00dca494f58c4d99b288b239ee4aacd1(paths, frontier, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, nS0, upd, _unvisited_nnz_count_37, _unvisited_nnz_delta_2356, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_78915a395b5945b79f04d5e936298ff9(paths, frontier, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, nS0, upd, _unvisited_nnz_count_37, _unvisited_nnz_delta_2356, finch_size(paths, 0), finch_size(paths, 1))
                     _unvisited_nnz_delta_2356 = glam_release!(_unvisited_nnz_delta_2356, glam_args)
                     _unvisited_use_dense_59 = glam_release!(_unvisited_use_dense_59, glam_args)
                     _unvisited_stored_65 = glam_nnz(unvisited, _unvisited_nnz_count_37, 0)
@@ -4597,7 +4597,7 @@ function betweenness(G, S)
                     _unvisited_size_68 = glam_size(unvisited, 1)
                     _unvisited_use_dense_59 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _unvisited_to_sparse_69 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_69, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7664d32e694648b9bba166f9a51e8391(_unvisited_stored_65, _unvisited_stored_66, _unvisited_size_67, _unvisited_size_68, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_59, _unvisited_to_sparse_69)
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_69, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7b15b92621594f359a35b4ee2151d835(_unvisited_stored_65, _unvisited_stored_66, _unvisited_size_67, _unvisited_size_68, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_59, _unvisited_to_sparse_69)
                     _unvisited_size_67 = glam_release!(_unvisited_size_67, glam_args)
                     _unvisited_size_68 = glam_release!(_unvisited_size_68, glam_args)
                     _unvisited_stored_65 = glam_release!(_unvisited_stored_65, glam_args)
@@ -4606,14 +4606,14 @@ function betweenness(G, S)
                         _unvisited_to_sparse_69 = glam_release!(_unvisited_to_sparse_69, glam_args)
                         _unvisited_alt_33 = glam_release!(_unvisited_alt_33, glam_args)
                         _unvisited_alt_33 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(unvisited, 0), finch_size(unvisited, 1), ))
-                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0a3573c163a54e79bff74e7d4e59d538(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
+                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4fe337dd8b7247d99940d646e2d5a21e(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
                     else
                         _unvisited_to_sparse_69 = glam_release!(_unvisited_to_sparse_69, glam_args)
                     end
                 else
                     _unvisited_alt_33 = glam_release!(_unvisited_alt_33, glam_args)
                     _unvisited_alt_33 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(paths, 0), finch_size(paths, 1), ))
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_56811970862a44abb8aec7907325169c(paths, frontier, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, nS0, upd, _unvisited_alt_33, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_474e1f2ba0df48f0a82fc00f69128fdf(paths, frontier, unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, nS0, upd, _unvisited_alt_33, finch_size(paths, 0), finch_size(paths, 1))
                 end
             else
                 _unvisited_in_dense_36 = glam_release!(_unvisited_in_dense_36, glam_args)
@@ -4623,7 +4623,7 @@ function betweenness(G, S)
                 __unvisited_alt_33_stored_73 = glam_dimension_size(_unvisited_alt_33, 1)
                 _unvisited_est_74 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 _unvisited_use_dense_59 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e7e45f15eae441fca20476404f3df023(__unvisited_alt_33_stored_72, __unvisited_alt_33_stored_73, _unvisited_size_70, _unvisited_size_71, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_74, _unvisited_use_dense_59)
+                (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_bcc783bbe0e24019a41ca82ef3849f1c(__unvisited_alt_33_stored_72, __unvisited_alt_33_stored_73, _unvisited_size_70, _unvisited_size_71, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_est_74, _unvisited_use_dense_59)
                 __unvisited_alt_33_stored_72 = glam_release!(__unvisited_alt_33_stored_72, glam_args)
                 __unvisited_alt_33_stored_73 = glam_release!(__unvisited_alt_33_stored_73, glam_args)
                 _unvisited_est_74 = glam_release!(_unvisited_est_74, glam_args)
@@ -4634,7 +4634,7 @@ function betweenness(G, S)
                     unvisited = glam_release!(unvisited, glam_args)
                     unvisited = glam_acquire(glam_alloc_6, GLAM_POOL_6, (finch_size(paths, 0), finch_size(paths, 1), ))
                     _unvisited_nnz_count_37 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_20135a6210b54816a1af07552db5093a(paths, frontier, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, G, H, W, bc_update, d, nS0, upd, unvisited, _unvisited_nnz_count_37, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_nnz_count_37, ) = kernel_f9a7b90c1acc453881695a9bba4f6251(paths, frontier, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, G, H, W, bc_update, d, nS0, upd, unvisited, _unvisited_nnz_count_37, finch_size(paths, 0), finch_size(paths, 1))
                     _unvisited_use_dense_59 = glam_release!(_unvisited_use_dense_59, glam_args)
                     _unvisited_stored_75 = glam_nnz(unvisited, _unvisited_nnz_count_37, 0)
                     _unvisited_stored_76 = glam_nnz(unvisited, _unvisited_nnz_count_37, 1)
@@ -4642,7 +4642,7 @@ function betweenness(G, S)
                     _unvisited_size_78 = glam_size(unvisited, 1)
                     _unvisited_use_dense_59 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     _unvisited_to_sparse_79 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_79, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7664d32e694648b9bba166f9a51e8391(_unvisited_stored_75, _unvisited_stored_76, _unvisited_size_77, _unvisited_size_78, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_59, _unvisited_to_sparse_79)
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_to_sparse_79, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7b15b92621594f359a35b4ee2151d835(_unvisited_stored_75, _unvisited_stored_76, _unvisited_size_77, _unvisited_size_78, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_use_dense_59, _unvisited_to_sparse_79)
                     _unvisited_size_77 = glam_release!(_unvisited_size_77, glam_args)
                     _unvisited_size_78 = glam_release!(_unvisited_size_78, glam_args)
                     _unvisited_stored_75 = glam_release!(_unvisited_stored_75, glam_args)
@@ -4651,16 +4651,16 @@ function betweenness(G, S)
                         _unvisited_to_sparse_79 = glam_release!(_unvisited_to_sparse_79, glam_args)
                         _unvisited_alt_33 = glam_release!(_unvisited_alt_33, glam_args)
                         _unvisited_alt_33 = glam_acquire(glam_alloc_5, GLAM_POOL_5, (finch_size(unvisited, 0), finch_size(unvisited, 1), ))
-                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0a3573c163a54e79bff74e7d4e59d538(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
+                        (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4fe337dd8b7247d99940d646e2d5a21e(unvisited, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, upd, _unvisited_alt_33, finch_size(unvisited, 0), finch_size(unvisited, 1))
                     else
                         _unvisited_to_sparse_79 = glam_release!(_unvisited_to_sparse_79, glam_args)
                     end
                 else
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_75b0c0806ec3463b86d531c732c673ed(paths, frontier, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, nS0, unvisited, upd, finch_size(paths, 0), finch_size(paths, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6d3ee22342354768b19a64e50526df98(paths, frontier, _unvisited_alt_33, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_use_dense_59, G, H, W, bc_update, d, nS0, unvisited, upd, finch_size(paths, 0), finch_size(paths, 1))
                 end
             end
             _unvisited_in_dense_36 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_2151e1950aca44a4919d609599279be1(_unvisited_use_dense_59, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_in_dense_36)
+            (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, _unvisited_use_dense_59, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_884e401ff7e145be9b86b3adec20fcaa(_unvisited_use_dense_59, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _unvisited_in_dense_36)
             if _unvisited_use_dense_59[]
                 _unvisited_use_dense_59 = glam_release!(_unvisited_use_dense_59, glam_args)
                 ___frontier_6_alt_81_size_117 = glam_size(__frontier_6_alt_81, 0)
@@ -4672,7 +4672,7 @@ function betweenness(G, S)
                 _unvisited_stored_124 = glam_nnz(unvisited, _unvisited_nnz_count_37, 1)
                 __frontier_6_est_125 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 __frontier_6_use_dense_116 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_2443c1fc8147438eb7eed864e95867ae(_frontier_stored_119, _unvisited_stored_120, _frontier_stored_121, _G_size_122, _G_stored_123, _unvisited_stored_124, ___frontier_6_alt_81_size_117, ___frontier_6_alt_81_size_118, __frontier_6_alt_81, _G_stored_108, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_125, __frontier_6_use_dense_116)
+                (__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_5b268ddb6d824bb8834d0f55f2b42fbe(_frontier_stored_119, _unvisited_stored_120, _frontier_stored_121, _G_size_122, _G_stored_123, _unvisited_stored_124, ___frontier_6_alt_81_size_117, ___frontier_6_alt_81_size_118, __frontier_6_alt_81, _G_stored_108, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_125, __frontier_6_use_dense_116)
                 ___frontier_6_alt_81_size_117 = glam_release!(___frontier_6_alt_81_size_117, glam_args)
                 ___frontier_6_alt_81_size_118 = glam_release!(___frontier_6_alt_81_size_118, glam_args)
                 __frontier_6_est_125 = glam_release!(__frontier_6_est_125, glam_args)
@@ -4686,7 +4686,7 @@ function betweenness(G, S)
                     __frontier_6_alt_81 = glam_release!(__frontier_6_alt_81, glam_args)
                     __frontier_6_alt_81 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(frontier, 0), finch_size(G, 1), ))
                     ___frontier_6_alt_81_nnz_count_85 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_90ce30ad02984c2fb1f1a966604787ca(frontier, G, unvisited, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_5aefdd32976d434f87d8bd177a06344b(frontier, G, unvisited, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
                     __frontier_6_use_dense_116 = glam_release!(__frontier_6_use_dense_116, glam_args)
                     ___frontier_6_alt_81_stored_126 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 0)
                     ___frontier_6_alt_81_stored_127 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 1)
@@ -4694,7 +4694,7 @@ function betweenness(G, S)
                     ___frontier_6_alt_81_size_129 = glam_size(__frontier_6_alt_81, 1)
                     __frontier_6_use_dense_116 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     __frontier_6_to_sparse_130 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, __frontier_6_to_sparse_130, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6d5e6610b50c447c8feec9b27a9fb459(___frontier_6_alt_81_stored_126, ___frontier_6_alt_81_stored_127, ___frontier_6_alt_81_size_128, ___frontier_6_alt_81_size_129, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_116, __frontier_6_to_sparse_130)
+                    (__frontier_6_alt_81, __frontier_6_to_sparse_130, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_c2cfd78405a2448baa2e2ea3f70dd3cd(___frontier_6_alt_81_stored_126, ___frontier_6_alt_81_stored_127, ___frontier_6_alt_81_size_128, ___frontier_6_alt_81_size_129, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_116, __frontier_6_to_sparse_130)
                     ___frontier_6_alt_81_size_128 = glam_release!(___frontier_6_alt_81_size_128, glam_args)
                     ___frontier_6_alt_81_size_129 = glam_release!(___frontier_6_alt_81_size_129, glam_args)
                     ___frontier_6_alt_81_stored_126 = glam_release!(___frontier_6_alt_81_stored_126, glam_args)
@@ -4703,17 +4703,17 @@ function betweenness(G, S)
                         __frontier_6_to_sparse_130 = glam_release!(__frontier_6_to_sparse_130, glam_args)
                         _frontier_6 = glam_release!(_frontier_6, glam_args)
                         _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
-                        (__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e59e8c05e1a04cb9a638edeff07475ed(__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                        (__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3067623e66714eae8cfe5b2ae8c89155(__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
                     else
                         __frontier_6_to_sparse_130 = glam_release!(__frontier_6_to_sparse_130, glam_args)
                     end
                 else
                     _frontier_6 = glam_release!(_frontier_6, glam_args)
                     _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(frontier, 0), finch_size(G, 1), ))
-                    (__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_a0b49cd064ce473fafd222d3b4e5d8af(frontier, G, unvisited, __frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, upd, _frontier_6, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0fb276600851482397e3f30310efef68(frontier, G, unvisited, __frontier_6_alt_81, __frontier_6_use_dense_116, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, upd, _frontier_6, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
                 end
                 __frontier_6_in_dense_84 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6a4a2e4ae77b4351ae61aa183b019dd1(__frontier_6_use_dense_116, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e988f82ea2e84709afb016310277ae8f(__frontier_6_use_dense_116, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
                 __frontier_6_use_dense_116 = glam_release!(__frontier_6_use_dense_116, glam_args)
             else
                 _unvisited_use_dense_59 = glam_release!(_unvisited_use_dense_59, glam_args)
@@ -4726,7 +4726,7 @@ function betweenness(G, S)
                 __unvisited_alt_33_stored_139 = glam_dimension_size(_unvisited_alt_33, 1)
                 __frontier_6_est_140 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
                 __frontier_6_use_dense_131 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_8ef43cda7ddd44fca83eb6377976e0da(_frontier_stored_134, __unvisited_alt_33_size_135, _frontier_stored_136, _G_size_137, _G_stored_138, __unvisited_alt_33_stored_139, ___frontier_6_alt_81_size_132, ___frontier_6_alt_81_size_133, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_140, __frontier_6_use_dense_131)
+                (__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4ce1a275da7f4654809493d67ff4e434(_frontier_stored_134, __unvisited_alt_33_size_135, _frontier_stored_136, _G_size_137, _G_stored_138, __unvisited_alt_33_stored_139, ___frontier_6_alt_81_size_132, ___frontier_6_alt_81_size_133, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_est_140, __frontier_6_use_dense_131)
                 ___frontier_6_alt_81_size_132 = glam_release!(___frontier_6_alt_81_size_132, glam_args)
                 ___frontier_6_alt_81_size_133 = glam_release!(___frontier_6_alt_81_size_133, glam_args)
                 __frontier_6_est_140 = glam_release!(__frontier_6_est_140, glam_args)
@@ -4740,7 +4740,7 @@ function betweenness(G, S)
                     __frontier_6_alt_81 = glam_release!(__frontier_6_alt_81, glam_args)
                     __frontier_6_alt_81 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(frontier, 0), finch_size(G, 1), ))
                     ___frontier_6_alt_81_nnz_count_85 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_82c0dece7c1046ad8768d2220adefb05(frontier, G, _unvisited_alt_33, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, unvisited, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ___frontier_6_alt_81_nnz_count_85, ) = kernel_2f402543bf234c9bbbeee36d92385e02(frontier, G, _unvisited_alt_33, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, unvisited, upd, __frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
                     __frontier_6_use_dense_131 = glam_release!(__frontier_6_use_dense_131, glam_args)
                     ___frontier_6_alt_81_stored_141 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 0)
                     ___frontier_6_alt_81_stored_142 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 1)
@@ -4748,7 +4748,7 @@ function betweenness(G, S)
                     ___frontier_6_alt_81_size_144 = glam_size(__frontier_6_alt_81, 1)
                     __frontier_6_use_dense_131 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                     __frontier_6_to_sparse_145 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                    (__frontier_6_alt_81, __frontier_6_to_sparse_145, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6d5e6610b50c447c8feec9b27a9fb459(___frontier_6_alt_81_stored_141, ___frontier_6_alt_81_stored_142, ___frontier_6_alt_81_size_143, ___frontier_6_alt_81_size_144, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_131, __frontier_6_to_sparse_145)
+                    (__frontier_6_alt_81, __frontier_6_to_sparse_145, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_c2cfd78405a2448baa2e2ea3f70dd3cd(___frontier_6_alt_81_stored_141, ___frontier_6_alt_81_stored_142, ___frontier_6_alt_81_size_143, ___frontier_6_alt_81_size_144, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_use_dense_131, __frontier_6_to_sparse_145)
                     ___frontier_6_alt_81_size_143 = glam_release!(___frontier_6_alt_81_size_143, glam_args)
                     ___frontier_6_alt_81_size_144 = glam_release!(___frontier_6_alt_81_size_144, glam_args)
                     ___frontier_6_alt_81_stored_141 = glam_release!(___frontier_6_alt_81_stored_141, glam_args)
@@ -4757,17 +4757,17 @@ function betweenness(G, S)
                         __frontier_6_to_sparse_145 = glam_release!(__frontier_6_to_sparse_145, glam_args)
                         _frontier_6 = glam_release!(_frontier_6, glam_args)
                         _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
-                        (__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e59e8c05e1a04cb9a638edeff07475ed(__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                        (__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3067623e66714eae8cfe5b2ae8c89155(__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_6, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
                     else
                         __frontier_6_to_sparse_145 = glam_release!(__frontier_6_to_sparse_145, glam_args)
                     end
                 else
                     _frontier_6 = glam_release!(_frontier_6, glam_args)
                     _frontier_6 = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(frontier, 0), finch_size(G, 1), ))
-                    (__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6d3e5d10b2e241baae2833e840f9523e(frontier, G, _unvisited_alt_33, __frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, unvisited, upd, _frontier_6, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
+                    (__frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_4f1a92b33b4d460eba4d337b8fcf787f(frontier, G, _unvisited_alt_33, __frontier_6_alt_81, __frontier_6_use_dense_131, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _unvisited_in_dense_36, H, W, bc_update, d, nS0, paths, unvisited, upd, _frontier_6, finch_size(frontier, 0), finch_size(frontier, 1), finch_size(G, 1))
                 end
                 __frontier_6_in_dense_84 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_6a4a2e4ae77b4351ae61aa183b019dd1(__frontier_6_use_dense_131, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e988f82ea2e84709afb016310277ae8f(__frontier_6_use_dense_131, __frontier_6_alt_81, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_6_in_dense_84)
                 __frontier_6_use_dense_131 = glam_release!(__frontier_6_use_dense_131, glam_args)
             end
         end
@@ -4778,7 +4778,7 @@ function betweenness(G, S)
             __frontier_6_stored_26 = glam_nnz(__frontier_6_alt_81, ___frontier_6_alt_81_nnz_count_85, 1)
             _frontier_est_27 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
             _frontier_use_dense_22 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_1ebc5538df7a4adcb1752500780eb63f(__frontier_6_stored_25, __frontier_6_stored_26, __frontier_alt_17_size_23, __frontier_alt_17_size_24, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_est_27, _frontier_use_dense_22)
+            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e3d3b15a7b334eb591b90ed6445ed2a2(__frontier_6_stored_25, __frontier_6_stored_26, __frontier_alt_17_size_23, __frontier_alt_17_size_24, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_est_27, _frontier_use_dense_22)
             __frontier_6_stored_25 = glam_release!(__frontier_6_stored_25, glam_args)
             __frontier_6_stored_26 = glam_release!(__frontier_6_stored_26, glam_args)
             __frontier_alt_17_size_23 = glam_release!(__frontier_alt_17_size_23, glam_args)
@@ -4788,7 +4788,7 @@ function betweenness(G, S)
                 _frontier_alt_17 = glam_release!(_frontier_alt_17, glam_args)
                 _frontier_alt_17 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
                 __frontier_alt_17_nnz_count_21 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_alt_17_nnz_count_21, ) = kernel_81043c5d6da945c7b49a7d725287aac2(__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_alt_17, __frontier_alt_17_nnz_count_21, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_alt_17_nnz_count_21, ) = kernel_5145f54e44664767aae3a5dd233db5ba(__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_alt_17, __frontier_alt_17_nnz_count_21, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
                 _frontier_use_dense_22 = glam_release!(_frontier_use_dense_22, glam_args)
                 __frontier_alt_17_stored_28 = glam_nnz(_frontier_alt_17, __frontier_alt_17_nnz_count_21, 0)
                 __frontier_alt_17_stored_29 = glam_nnz(_frontier_alt_17, __frontier_alt_17_nnz_count_21, 1)
@@ -4797,7 +4797,7 @@ function betweenness(G, S)
                 __frontier_alt_17_size_31 = glam_size(_frontier_alt_17, 1)
                 _frontier_use_dense_22 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                 _frontier_to_sparse_32 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_to_sparse_32, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3514beef8d784fc2976cef7afac9c9d9(__frontier_alt_17_stored_28, __frontier_alt_17_stored_29, __frontier_alt_17_size_30, __frontier_alt_17_size_31, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_use_dense_22, _frontier_to_sparse_32)
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_to_sparse_32, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7af51bbb68d64f4b97fa2e1c1696bd9e(__frontier_alt_17_stored_28, __frontier_alt_17_stored_29, __frontier_alt_17_size_30, __frontier_alt_17_size_31, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_use_dense_22, _frontier_to_sparse_32)
                 __frontier_alt_17_size_30 = glam_release!(__frontier_alt_17_size_30, glam_args)
                 __frontier_alt_17_size_31 = glam_release!(__frontier_alt_17_size_31, glam_args)
                 __frontier_alt_17_stored_28 = glam_release!(__frontier_alt_17_stored_28, glam_args)
@@ -4806,21 +4806,21 @@ function betweenness(G, S)
                     _frontier_to_sparse_32 = glam_release!(_frontier_to_sparse_32, glam_args)
                     frontier = glam_release!(frontier, glam_args)
                     frontier = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
-                    (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_77f4bfd2d313408584d993132aa81aa2(__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                    (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0bfe7a2f5fd847f9a5e0221f66b1ec64(__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
                 else
                     _frontier_to_sparse_32 = glam_release!(_frontier_to_sparse_32, glam_args)
                 end
             else
                 frontier = glam_release!(frontier, glam_args)
                 frontier = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1), ))
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_77f4bfd2d313408584d993132aa81aa2(__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_0bfe7a2f5fd847f9a5e0221f66b1ec64(__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(__frontier_6_alt_81, 0), finch_size(__frontier_6_alt_81, 1))
             end
         else
             __frontier_6_stored_25 = glam_dimension_size(_frontier_6, 0)
             __frontier_6_stored_26 = glam_dimension_size(_frontier_6, 1)
             _frontier_est_27 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
             _frontier_use_dense_22 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_1ebc5538df7a4adcb1752500780eb63f(__frontier_6_stored_25, __frontier_6_stored_26, __frontier_alt_17_size_23, __frontier_alt_17_size_24, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_est_27, _frontier_use_dense_22)
+            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_e3d3b15a7b334eb591b90ed6445ed2a2(__frontier_6_stored_25, __frontier_6_stored_26, __frontier_alt_17_size_23, __frontier_alt_17_size_24, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_est_27, _frontier_use_dense_22)
             __frontier_6_stored_25 = glam_release!(__frontier_6_stored_25, glam_args)
             __frontier_6_stored_26 = glam_release!(__frontier_6_stored_26, glam_args)
             __frontier_alt_17_size_23 = glam_release!(__frontier_alt_17_size_23, glam_args)
@@ -4830,7 +4830,7 @@ function betweenness(G, S)
                 _frontier_alt_17 = glam_release!(_frontier_alt_17, glam_args)
                 _frontier_alt_17 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_frontier_6, 0), finch_size(_frontier_6, 1), ))
                 __frontier_alt_17_nnz_count_21 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_alt_17_nnz_count_21, ) = kernel_0bb6e61c17cf43b6ac5ec0c140745ff3(_frontier_6, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_alt_17, __frontier_alt_17_nnz_count_21, finch_size(_frontier_6, 0), finch_size(_frontier_6, 1))
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, __frontier_alt_17_nnz_count_21, ) = kernel_e8be9d6c25cc4921921fda207bfb8d2c(_frontier_6, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_alt_17, __frontier_alt_17_nnz_count_21, finch_size(_frontier_6, 0), finch_size(_frontier_6, 1))
                 _frontier_use_dense_22 = glam_release!(_frontier_use_dense_22, glam_args)
                 __frontier_alt_17_stored_28 = glam_nnz(_frontier_alt_17, __frontier_alt_17_nnz_count_21, 0)
                 __frontier_alt_17_stored_29 = glam_nnz(_frontier_alt_17, __frontier_alt_17_nnz_count_21, 1)
@@ -4839,7 +4839,7 @@ function betweenness(G, S)
                 __frontier_alt_17_size_31 = glam_size(_frontier_alt_17, 1)
                 _frontier_use_dense_22 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                 _frontier_to_sparse_32 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_to_sparse_32, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_3514beef8d784fc2976cef7afac9c9d9(__frontier_alt_17_stored_28, __frontier_alt_17_stored_29, __frontier_alt_17_size_30, __frontier_alt_17_size_31, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_use_dense_22, _frontier_to_sparse_32)
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_to_sparse_32, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_7af51bbb68d64f4b97fa2e1c1696bd9e(__frontier_alt_17_stored_28, __frontier_alt_17_stored_29, __frontier_alt_17_size_30, __frontier_alt_17_size_31, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_use_dense_22, _frontier_to_sparse_32)
                 __frontier_alt_17_size_30 = glam_release!(__frontier_alt_17_size_30, glam_args)
                 __frontier_alt_17_size_31 = glam_release!(__frontier_alt_17_size_31, glam_args)
                 __frontier_alt_17_stored_28 = glam_release!(__frontier_alt_17_stored_28, glam_args)
@@ -4848,26 +4848,26 @@ function betweenness(G, S)
                     _frontier_to_sparse_32 = glam_release!(_frontier_to_sparse_32, glam_args)
                     frontier = glam_release!(frontier, glam_args)
                     frontier = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1), ))
-                    (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_607b3971d16243a3aa4e08987ad1dacc(_frontier_alt_17, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1))
+                    (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_a5601deb33aa49cfaccb92bb10427b98(_frontier_alt_17, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1))
                 else
                     _frontier_to_sparse_32 = glam_release!(_frontier_to_sparse_32, glam_args)
                 end
             else
                 frontier = glam_release!(frontier, glam_args)
                 frontier = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_frontier_6, 0), finch_size(_frontier_6, 1), ))
-                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_59a387ba05c04cc3a1f1906ed517d18a(_frontier_6, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(_frontier_6, 0), finch_size(_frontier_6, 1))
+                (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_473f6dc3335e486099a7b126da053817(_frontier_6, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_alt_17, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, frontier, finch_size(_frontier_6, 0), finch_size(_frontier_6, 1))
             end
         end
         _frontier_in_dense_20 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_966c219651fa4e73a3ab4f3f4612db57(_frontier_use_dense_22, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_in_dense_20)
+        (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _frontier_use_dense_22, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, ) = kernel_d268177781e740fbaa252bb5df22a5e4(_frontier_use_dense_22, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, _frontier_in_dense_20)
         if _frontier_use_dense_22[]
             _frontier_use_dense_22 = glam_release!(_frontier_use_dense_22, glam_args)
             nonempty = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_f59dc4171bd64f5b8d36831e74ffa93a(_frontier_alt_17, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, nonempty, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1))
+            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_53550e2e9efd43c583b00f3196c48004(_frontier_alt_17, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, paths, unvisited, upd, nonempty, finch_size(_frontier_alt_17, 0), finch_size(_frontier_alt_17, 1))
         else
             _frontier_use_dense_22 = glam_release!(_frontier_use_dense_22, glam_args)
             nonempty = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_7832efb9deb44c04b5a9903a2d02e5e2(frontier, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, nonempty, finch_size(frontier, 0), finch_size(frontier, 1))
+            (__frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, frontier, nS0, nonempty, paths, unvisited, upd, ) = kernel_e93e22151a09429ab9e064b5b867bb4b(frontier, __frontier_6_alt_81, __frontier_6_in_dense_84, _G_stored_108, _G_stored_123, _G_stored_138, _G_stored_93, _frontier_6, _frontier_alt_17, _frontier_in_dense_20, _unvisited_alt_33, _unvisited_in_dense_36, G, H, W, bc_update, d, nS0, paths, unvisited, upd, nonempty, finch_size(frontier, 0), finch_size(frontier, 1))
         end
     end
     nonempty = glam_release!(nonempty, glam_args)
@@ -4889,7 +4889,7 @@ function betweenness(G, S)
         _frontier_in_dense_20 = glam_release!(_frontier_in_dense_20, glam_args)
     end
     _unvisited_in_alt_80 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (__frontier_6_in_dense_84, _unvisited_in_alt_80, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_add5591c92594ac6bddefea334992afa(_unvisited_in_dense_36, __frontier_6_in_dense_84, G, H, W, bc_update, d, nS0, paths, upd, _unvisited_in_alt_80)
+    (__frontier_6_in_dense_84, _unvisited_in_alt_80, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_66a4d73e175b4c90b4ded7283afc9e06(_unvisited_in_dense_36, __frontier_6_in_dense_84, G, H, W, bc_update, d, nS0, paths, upd, _unvisited_in_alt_80)
     _unvisited_in_dense_36 = glam_release!(_unvisited_in_dense_36, glam_args)
     if _unvisited_in_alt_80[]
         _unvisited_in_alt_80 = glam_release!(_unvisited_in_alt_80, glam_args)
@@ -4902,7 +4902,7 @@ function betweenness(G, S)
         __frontier_6_in_dense_84 = glam_release!(__frontier_6_in_dense_84, glam_args)
     end
     _condition_14 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_condition_14, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_d3a9507b710d450d91ee0a0449f40ef5(bc_update, d, G, H, W, nS0, paths, upd, _condition_14, finch_size(bc_update, 0), finch_size(bc_update, 1))
+    (_condition_14, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_7e4bdd74e4e54984ab7b31a55bcd68c9(bc_update, d, G, H, W, nS0, paths, upd, _condition_14, finch_size(bc_update, 0), finch_size(bc_update, 1))
     _init_arg_147 = glam_size(W, 0)
     _init_arg_148 = glam_size(W, 1)
     _W_alt_146 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, fill(Float64(0.0), Int(_init_arg_147[]) * Int(_init_arg_148[]))), Int(_init_arg_148[])), Int(_init_arg_147[])))
@@ -4911,7 +4911,7 @@ function betweenness(G, S)
     __W_alt_146_nnz_count_150 = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
     __W_alt_146_nnz_count_150 = glam_release!(__W_alt_146_nnz_count_150, glam_args)
     _W_in_dense_149 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_W_alt_146, _W_in_dense_149, _condition_14, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_17e0f9c69af64d5b8d1cca47e011e452(_W_alt_146, _condition_14, G, H, W, bc_update, d, nS0, paths, upd, _W_in_dense_149)
+    (_W_alt_146, _W_in_dense_149, _condition_14, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_8ce617787c4448139317e52f36273301(_W_alt_146, _condition_14, G, H, W, bc_update, d, nS0, paths, upd, _W_in_dense_149)
     _init_arg_163 = glam_size(upd, 0)
     _init_arg_164 = glam_size(upd, 1)
     _upd_alt_162 = Finch.Tensor(Finch.DenseLevel(Finch.DenseLevel(Finch.ElementLevel(0.0, fill(Float64(0.0), Int(_init_arg_163[]) * Int(_init_arg_164[]))), Int(_init_arg_164[])), Int(_init_arg_163[])))
@@ -4920,7 +4920,7 @@ function betweenness(G, S)
     __upd_alt_162_nnz_count_166 = Finch.Tensor(Finch.ElementLevel(0, fill(Int64(0), 1)))
     __upd_alt_162_nnz_count_166 = glam_release!(__upd_alt_162_nnz_count_166, glam_args)
     _upd_in_dense_165 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-    (_W_alt_146, _W_in_dense_149, _condition_14, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_fc54df0d04b447d5a45dc820d768f880(_W_alt_146, _W_in_dense_149, _condition_14, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_in_dense_165)
+    (_W_alt_146, _W_in_dense_149, _condition_14, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_6da70f99c92d4fa0a817cc529d068332(_W_alt_146, _W_in_dense_149, _condition_14, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_in_dense_165)
     while _condition_14[]
         _condition_14 = glam_release!(_condition_14, glam_args)
         _H_size_1 = glam_size(H, 1)
@@ -4929,7 +4929,7 @@ function betweenness(G, S)
         _H_size_2 = glam_size(H, 2)
         _H_slice_0 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, fill(Bool(false), 0)), Int(_H_size_2[]), Finch.PlusOneVector(zeros(Int64, Int(_H_size_1[]) + 1)), Finch.PlusOneVector(Int64[])), Int(_H_size_1[])))
         _init_arg_15 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_H_size_1, _H_size_2, _H_slice_0, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_f7ce1d39631a4921959cc6c6cee64681(d, _H_slice_0, H, _H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, W, bc_update, nS0, paths, upd, _init_arg_15, finch_size(H, 1), finch_size(H, 2))
+        (_H_size_1, _H_size_2, _H_slice_0, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_ca22712767624a80990b9fbd7e685d38(d, _H_slice_0, H, _H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, W, bc_update, nS0, paths, upd, _init_arg_15, finch_size(H, 1), finch_size(H, 2))
         _init_arg_15 = glam_release!(_init_arg_15, glam_args)
         __W_alt_146_size_152 = glam_size(_W_alt_146, 0)
         __W_alt_146_size_153 = glam_size(_W_alt_146, 1)
@@ -4937,7 +4937,7 @@ function betweenness(G, S)
         __H_slice_0_stored_155 = glam_dimension_size(_H_slice_0, 1)
         _W_est_156 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
         _W_use_dense_151 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_H_size_1, _H_size_2, _H_slice_0, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_e2fcf597bea742dda39983d8236b048b(__H_slice_0_stored_154, __H_slice_0_stored_155, __W_alt_146_size_152, __W_alt_146_size_153, _H_size_1, _H_size_2, _H_slice_0, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _W_est_156, _W_use_dense_151)
+        (_H_size_1, _H_size_2, _H_slice_0, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_29e528691c454fb79e7f061ff6dad685(__H_slice_0_stored_154, __H_slice_0_stored_155, __W_alt_146_size_152, __W_alt_146_size_153, _H_size_1, _H_size_2, _H_slice_0, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _W_est_156, _W_use_dense_151)
         __H_slice_0_stored_154 = glam_release!(__H_slice_0_stored_154, glam_args)
         __H_slice_0_stored_155 = glam_release!(__H_slice_0_stored_155, glam_args)
         __W_alt_146_size_152 = glam_release!(__W_alt_146_size_152, glam_args)
@@ -4947,7 +4947,7 @@ function betweenness(G, S)
             _W_alt_146 = glam_release!(_W_alt_146, glam_args)
             _W_alt_146 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_H_slice_0, 0), finch_size(_H_slice_0, 1), ))
             __W_alt_146_nnz_count_150 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-            (_H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, __W_alt_146_nnz_count_150, ) = kernel_46a69bbd8da94a42a99c75f3c9412b10(_H_slice_0, bc_update, paths, _H_size_1, _H_size_2, _upd_alt_162, G, H, W, d, nS0, upd, _W_alt_146, __W_alt_146_nnz_count_150, finch_size(_H_slice_0, 0), finch_size(_H_slice_0, 1))
+            (_H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, __W_alt_146_nnz_count_150, ) = kernel_1d613e001e884e8da8ad0565660919ec(_H_slice_0, bc_update, paths, _H_size_1, _H_size_2, _upd_alt_162, G, H, W, d, nS0, upd, _W_alt_146, __W_alt_146_nnz_count_150, finch_size(_H_slice_0, 0), finch_size(_H_slice_0, 1))
             _H_slice_0 = glam_release!(_H_slice_0, glam_args)
             _W_use_dense_151 = glam_release!(_W_use_dense_151, glam_args)
             __W_alt_146_stored_157 = glam_nnz(_W_alt_146, __W_alt_146_nnz_count_150, 0)
@@ -4957,7 +4957,7 @@ function betweenness(G, S)
             __W_alt_146_size_160 = glam_size(_W_alt_146, 1)
             _W_use_dense_151 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
             _W_to_sparse_161 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_H_size_1, _H_size_2, _W_alt_146, _W_to_sparse_161, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_597be9aabf7e40b0ba0b741f245b6729(__W_alt_146_stored_157, __W_alt_146_stored_158, __W_alt_146_size_159, __W_alt_146_size_160, _H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _W_use_dense_151, _W_to_sparse_161)
+            (_H_size_1, _H_size_2, _W_alt_146, _W_to_sparse_161, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_9c716d30826f4c3badb1c85fbc04de81(__W_alt_146_stored_157, __W_alt_146_stored_158, __W_alt_146_size_159, __W_alt_146_size_160, _H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _W_use_dense_151, _W_to_sparse_161)
             __W_alt_146_size_159 = glam_release!(__W_alt_146_size_159, glam_args)
             __W_alt_146_size_160 = glam_release!(__W_alt_146_size_160, glam_args)
             __W_alt_146_stored_157 = glam_release!(__W_alt_146_stored_157, glam_args)
@@ -4966,23 +4966,23 @@ function betweenness(G, S)
                 _W_to_sparse_161 = glam_release!(_W_to_sparse_161, glam_args)
                 W = glam_release!(W, glam_args)
                 W = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_W_alt_146, 0), finch_size(_W_alt_146, 1), ))
-                (_H_size_1, _H_size_2, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_e29bf20a491446dc9430e2a99c1b31d9(_W_alt_146, _H_size_1, _H_size_2, _W_use_dense_151, _upd_alt_162, G, H, bc_update, d, nS0, paths, upd, W, finch_size(_W_alt_146, 0), finch_size(_W_alt_146, 1))
+                (_H_size_1, _H_size_2, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_f552098e07e64e4d992f6f43645ffe57(_W_alt_146, _H_size_1, _H_size_2, _W_use_dense_151, _upd_alt_162, G, H, bc_update, d, nS0, paths, upd, W, finch_size(_W_alt_146, 0), finch_size(_W_alt_146, 1))
             else
                 _W_to_sparse_161 = glam_release!(_W_to_sparse_161, glam_args)
             end
         else
             W = glam_release!(W, glam_args)
             W = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_H_slice_0, 0), finch_size(_H_slice_0, 1), ))
-            (_H_size_1, _H_size_2, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_d4f13c75406b4a56b539115a87010d5c(_H_slice_0, bc_update, paths, _H_size_1, _H_size_2, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, d, nS0, upd, W, finch_size(_H_slice_0, 0), finch_size(_H_slice_0, 1))
+            (_H_size_1, _H_size_2, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_0461460c399446c792adade33b3cba05(_H_slice_0, bc_update, paths, _H_size_1, _H_size_2, _W_alt_146, _W_use_dense_151, _upd_alt_162, G, H, d, nS0, upd, W, finch_size(_H_slice_0, 0), finch_size(_H_slice_0, 1))
             _H_slice_0 = glam_release!(_H_slice_0, glam_args)
         end
         _W_in_dense_149 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-        (_H_size_1, _H_size_2, _W_alt_146, _W_in_dense_149, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_dd51cc3847814c0ebfbc652cd92472da(_W_use_dense_151, _H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _W_in_dense_149)
+        (_H_size_1, _H_size_2, _W_alt_146, _W_in_dense_149, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_e2dc7b201b1243eb8b34faebb0729266(_W_use_dense_151, _H_size_1, _H_size_2, _W_alt_146, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _W_in_dense_149)
         _H_slice_3 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(false, fill(Bool(false), 0)), Int(_H_size_2[]), Finch.PlusOneVector(zeros(Int64, Int(_H_size_1[]) + 1)), Finch.PlusOneVector(Int64[])), Int(_H_size_1[])))
         _H_size_1 = glam_release!(_H_size_1, glam_args)
         _H_size_2 = glam_release!(_H_size_2, glam_args)
         _init_arg_16 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-        (_H_slice_3, _W_alt_146, _W_in_dense_149, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_32feb9b5dbb943998c1f01aff1ba2f00(d, _H_slice_3, H, _W_alt_146, _W_in_dense_149, _W_use_dense_151, _upd_alt_162, G, W, bc_update, nS0, paths, upd, _init_arg_16, finch_size(H, 1), finch_size(H, 2))
+        (_H_slice_3, _W_alt_146, _W_in_dense_149, _W_use_dense_151, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_decab203727548c79874256357dbb29a(d, _H_slice_3, H, _W_alt_146, _W_in_dense_149, _W_use_dense_151, _upd_alt_162, G, W, bc_update, nS0, paths, upd, _init_arg_16, finch_size(H, 1), finch_size(H, 2))
         _init_arg_16 = glam_release!(_init_arg_16, glam_args)
         if _W_use_dense_151[]
             _W_use_dense_151 = glam_release!(_W_use_dense_151, glam_args)
@@ -4992,7 +4992,7 @@ function betweenness(G, S)
             __H_slice_3_stored_171 = glam_dimension_size(_H_slice_3, 1)
             _upd_est_172 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
             _upd_use_dense_167 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_36e60bd195af479f8a026716669e26fb(__H_slice_3_stored_170, __H_slice_3_stored_171, __upd_alt_162_size_168, __upd_alt_162_size_169, _H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_est_172, _upd_use_dense_167)
+            (_H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_04d9e6602b4f47b9804e24e8f61027ec(__H_slice_3_stored_170, __H_slice_3_stored_171, __upd_alt_162_size_168, __upd_alt_162_size_169, _H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_est_172, _upd_use_dense_167)
             __H_slice_3_stored_170 = glam_release!(__H_slice_3_stored_170, glam_args)
             __H_slice_3_stored_171 = glam_release!(__H_slice_3_stored_171, glam_args)
             __upd_alt_162_size_168 = glam_release!(__upd_alt_162_size_168, glam_args)
@@ -5002,7 +5002,7 @@ function betweenness(G, S)
                 _upd_alt_162 = glam_release!(_upd_alt_162, glam_args)
                 _upd_alt_162 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), ))
                 __upd_alt_162_nnz_count_166 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                (_W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, __upd_alt_162_nnz_count_166, ) = kernel_d267022dcf4741e9bd82a09671c23976(_H_slice_3, G, _W_alt_146, _W_in_dense_149, H, W, bc_update, d, nS0, paths, upd, _upd_alt_162, __upd_alt_162_nnz_count_166, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
+                (_W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, __upd_alt_162_nnz_count_166, ) = kernel_488fb1b26493402d9e9d6ce9fd377702(_H_slice_3, G, _W_alt_146, _W_in_dense_149, H, W, bc_update, d, nS0, paths, upd, _upd_alt_162, __upd_alt_162_nnz_count_166, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
                 _H_slice_3 = glam_release!(_H_slice_3, glam_args)
                 _upd_use_dense_167 = glam_release!(_upd_use_dense_167, glam_args)
                 __upd_alt_162_stored_173 = glam_nnz(_upd_alt_162, __upd_alt_162_nnz_count_166, 0)
@@ -5012,7 +5012,7 @@ function betweenness(G, S)
                 __upd_alt_162_size_176 = glam_size(_upd_alt_162, 1)
                 _upd_use_dense_167 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                 _upd_to_sparse_177 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_to_sparse_177, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_f2ca96118c9a4c7abdc155695817f576(__upd_alt_162_stored_173, __upd_alt_162_stored_174, __upd_alt_162_size_175, __upd_alt_162_size_176, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_use_dense_167, _upd_to_sparse_177)
+                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_to_sparse_177, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_ada27e3e1bcc4fc792c9f06d92c3b0fd(__upd_alt_162_stored_173, __upd_alt_162_stored_174, __upd_alt_162_size_175, __upd_alt_162_size_176, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_use_dense_167, _upd_to_sparse_177)
                 __upd_alt_162_size_175 = glam_release!(__upd_alt_162_size_175, glam_args)
                 __upd_alt_162_size_176 = glam_release!(__upd_alt_162_size_176, glam_args)
                 __upd_alt_162_stored_173 = glam_release!(__upd_alt_162_stored_173, glam_args)
@@ -5021,18 +5021,18 @@ function betweenness(G, S)
                     _upd_to_sparse_177 = glam_release!(_upd_to_sparse_177, glam_args)
                     upd = glam_release!(upd, glam_args)
                     upd = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_upd_alt_162, 0), finch_size(_upd_alt_162, 1), ))
-                    (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_8a7cea5d1c5d4cf3a91bbfc2b2443778(_upd_alt_162, _W_alt_146, _W_in_dense_149, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, finch_size(_upd_alt_162, 0), finch_size(_upd_alt_162, 1))
+                    (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_06b9879753e14262b8b8d8a708c979ae(_upd_alt_162, _W_alt_146, _W_in_dense_149, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, finch_size(_upd_alt_162, 0), finch_size(_upd_alt_162, 1))
                 else
                     _upd_to_sparse_177 = glam_release!(_upd_to_sparse_177, glam_args)
                 end
             else
                 upd = glam_release!(upd, glam_args)
                 upd = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), ))
-                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_091e1aab25f347439bb9dfd54ff4aa21(_H_slice_3, G, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, H, W, bc_update, d, nS0, paths, upd, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
+                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_de7bf6290ebe4e93b20b490d7d8d4f82(_H_slice_3, G, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_167, H, W, bc_update, d, nS0, paths, upd, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
                 _H_slice_3 = glam_release!(_H_slice_3, glam_args)
             end
             _upd_in_dense_165 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_c17d4c4cb07c40ba9a897f9bb3980897(_upd_use_dense_167, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_in_dense_165)
+            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_618f3556e9c148d8b361aa328bfa213b(_upd_use_dense_167, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_in_dense_165)
             _upd_use_dense_167 = glam_release!(_upd_use_dense_167, glam_args)
         else
             _W_use_dense_151 = glam_release!(_W_use_dense_151, glam_args)
@@ -5042,7 +5042,7 @@ function betweenness(G, S)
             __H_slice_3_stored_182 = glam_dimension_size(_H_slice_3, 1)
             _upd_est_183 = glam_acquire(glam_alloc_4, GLAM_POOL_4, ())
             _upd_use_dense_178 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_36e60bd195af479f8a026716669e26fb(__H_slice_3_stored_181, __H_slice_3_stored_182, __upd_alt_162_size_179, __upd_alt_162_size_180, _H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_est_183, _upd_use_dense_178)
+            (_H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_04d9e6602b4f47b9804e24e8f61027ec(__H_slice_3_stored_181, __H_slice_3_stored_182, __upd_alt_162_size_179, __upd_alt_162_size_180, _H_slice_3, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_est_183, _upd_use_dense_178)
             __H_slice_3_stored_181 = glam_release!(__H_slice_3_stored_181, glam_args)
             __H_slice_3_stored_182 = glam_release!(__H_slice_3_stored_182, glam_args)
             __upd_alt_162_size_179 = glam_release!(__upd_alt_162_size_179, glam_args)
@@ -5052,7 +5052,7 @@ function betweenness(G, S)
                 _upd_alt_162 = glam_release!(_upd_alt_162, glam_args)
                 _upd_alt_162 = glam_acquire(glam_alloc_7, GLAM_POOL_7, (finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), ))
                 __upd_alt_162_nnz_count_166 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
-                (_W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, __upd_alt_162_nnz_count_166, ) = kernel_990a5448091c4f6392155cd223ed1a9c(_H_slice_3, G, W, _W_alt_146, _W_in_dense_149, H, bc_update, d, nS0, paths, upd, _upd_alt_162, __upd_alt_162_nnz_count_166, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
+                (_W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, __upd_alt_162_nnz_count_166, ) = kernel_94a00fbf20b6409e8c2511e7d1061f8f(_H_slice_3, G, W, _W_alt_146, _W_in_dense_149, H, bc_update, d, nS0, paths, upd, _upd_alt_162, __upd_alt_162_nnz_count_166, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
                 _H_slice_3 = glam_release!(_H_slice_3, glam_args)
                 _upd_use_dense_178 = glam_release!(_upd_use_dense_178, glam_args)
                 __upd_alt_162_stored_184 = glam_nnz(_upd_alt_162, __upd_alt_162_nnz_count_166, 0)
@@ -5062,7 +5062,7 @@ function betweenness(G, S)
                 __upd_alt_162_size_187 = glam_size(_upd_alt_162, 1)
                 _upd_use_dense_178 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
                 _upd_to_sparse_188 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_to_sparse_188, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_f2ca96118c9a4c7abdc155695817f576(__upd_alt_162_stored_184, __upd_alt_162_stored_185, __upd_alt_162_size_186, __upd_alt_162_size_187, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_use_dense_178, _upd_to_sparse_188)
+                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_to_sparse_188, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_ada27e3e1bcc4fc792c9f06d92c3b0fd(__upd_alt_162_stored_184, __upd_alt_162_stored_185, __upd_alt_162_size_186, __upd_alt_162_size_187, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_use_dense_178, _upd_to_sparse_188)
                 __upd_alt_162_size_186 = glam_release!(__upd_alt_162_size_186, glam_args)
                 __upd_alt_162_size_187 = glam_release!(__upd_alt_162_size_187, glam_args)
                 __upd_alt_162_stored_184 = glam_release!(__upd_alt_162_stored_184, glam_args)
@@ -5071,29 +5071,29 @@ function betweenness(G, S)
                     _upd_to_sparse_188 = glam_release!(_upd_to_sparse_188, glam_args)
                     upd = glam_release!(upd, glam_args)
                     upd = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_upd_alt_162, 0), finch_size(_upd_alt_162, 1), ))
-                    (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_8a7cea5d1c5d4cf3a91bbfc2b2443778(_upd_alt_162, _W_alt_146, _W_in_dense_149, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, finch_size(_upd_alt_162, 0), finch_size(_upd_alt_162, 1))
+                    (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_06b9879753e14262b8b8d8a708c979ae(_upd_alt_162, _W_alt_146, _W_in_dense_149, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, finch_size(_upd_alt_162, 0), finch_size(_upd_alt_162, 1))
                 else
                     _upd_to_sparse_188 = glam_release!(_upd_to_sparse_188, glam_args)
                 end
             else
                 upd = glam_release!(upd, glam_args)
                 upd = glam_acquire(glam_alloc_1, GLAM_POOL_1, (finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), ))
-                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_3ece5ebc4c434025b56c6fa3f3b1c043(_H_slice_3, G, W, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, H, bc_update, d, nS0, paths, upd, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
+                (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_f457ff0f7fc845b994227c4c93893e01(_H_slice_3, G, W, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_use_dense_178, H, bc_update, d, nS0, paths, upd, finch_size(_H_slice_3, 0), finch_size(_H_slice_3, 1), finch_size(G, 1))
                 _H_slice_3 = glam_release!(_H_slice_3, glam_args)
             end
             _upd_in_dense_165 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
-            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_c17d4c4cb07c40ba9a897f9bb3980897(_upd_use_dense_178, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_in_dense_165)
+            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_618f3556e9c148d8b361aa328bfa213b(_upd_use_dense_178, _W_alt_146, _W_in_dense_149, _upd_alt_162, G, H, W, bc_update, d, nS0, paths, upd, _upd_in_dense_165)
             _upd_use_dense_178 = glam_release!(_upd_use_dense_178, glam_args)
         end
         if _upd_in_dense_165[]
-            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_a43d9e76c26a42c1bd616a29229fd684(bc_update, _upd_alt_162, paths, _W_alt_146, _W_in_dense_149, _upd_in_dense_165, G, H, W, d, nS0, upd, finch_size(bc_update, 0), finch_size(bc_update, 1))
+            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_af588356e258418e897b3e4cbd66f2e3(bc_update, _upd_alt_162, paths, _W_alt_146, _W_in_dense_149, _upd_in_dense_165, G, H, W, d, nS0, upd, finch_size(bc_update, 0), finch_size(bc_update, 1))
         else
-            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_f5596a34181f4a27b3692264b0adb54b(bc_update, upd, paths, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, d, nS0, finch_size(bc_update, 0), finch_size(bc_update, 1))
+            (_W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_a208370158b54ddd807fe992ded0f022(bc_update, upd, paths, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, d, nS0, finch_size(bc_update, 0), finch_size(bc_update, 1))
         end
         _d_11 = glam_acquire(glam_alloc_2, GLAM_POOL_2, ())
         _condition_14 = glam_acquire(glam_alloc_3, GLAM_POOL_3, ())
         glam_release!(d, glam_args)
-        (_W_alt_146, _W_in_dense_149, _condition_14, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_1e9845cefa464fea9a07014750460930(d, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, nS0, paths, upd, _d_11, _condition_14)
+        (_W_alt_146, _W_in_dense_149, _condition_14, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, d, nS0, paths, upd, ) = kernel_1a2a5670dcce4a779c0c1a8504aca872(d, _W_alt_146, _W_in_dense_149, _upd_alt_162, _upd_in_dense_165, G, H, W, bc_update, nS0, paths, upd, _d_11, _condition_14)
     end
     _condition_14 = glam_release!(_condition_14, glam_args)
     _W_alt_146 = glam_release!(_W_alt_146, glam_args)
@@ -5116,7 +5116,7 @@ function betweenness(G, S)
     centrality = glam_acquire(glam_alloc_8, GLAM_POOL_8, (finch_size(bc_update, 1), ))
     _centrality_9 = glam_acquire(glam_alloc_8, GLAM_POOL_8, (finch_size(bc_update, 1), ))
     glam_release!(centrality, glam_args)
-    (centrality, ) = kernel_7034953aa34f4a9486a3baea8f82c18d(bc_update, nS0, centrality, _centrality_9, finch_size(bc_update, 0), finch_size(bc_update, 1))
+    (centrality, ) = kernel_40ec14ad86614f54a84b44d3a8f05e7f(bc_update, nS0, centrality, _centrality_9, finch_size(bc_update, 0), finch_size(bc_update, 1))
     bc_update = glam_release!(bc_update, glam_args)
     nS0 = glam_release!(nS0, glam_args)
     return (centrality, )

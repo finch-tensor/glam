@@ -9,6 +9,7 @@ from glam.ir.core_nodes import (
     Access,
     Alias,
     Einsum,
+    Literal,
     Return,
     While,
     FunctionCall,
@@ -68,7 +69,7 @@ def test_executor_groups_bellman_ford_into_kernel_blocks():
     # loop. The size the first initialization takes is computed by a kernel.
     before, init, assign, assembly_loop, assembly_return = executor.compiled.bodies
     assert isinstance(before, asm.OpaqueFinchKernel)
-    assert isinstance(init, asm.Initialize)
+    assert isinstance(init, asm.Construct) and init.kernel == asm.ALLOCATE
     assert isinstance(assign, asm.OpaqueFinchKernel)
     assert assembly_loop.cond == loop.cond.tns
     assert any(isinstance(body, asm.OpaqueFinchKernel) for body in assembly_loop.bodies)
@@ -523,12 +524,13 @@ def test_executor_transposes_outside_of_kernels():
     # The provided transpose is looked up outside of kernels, and otherwise
     # copied in a kernel.
     (lookup, branch, _) = executor.compiled.bodies
-    assert lookup == asm.CustomConstructor(
-        lookup.tns, "glam_has_transpose", (Alias("G"),), lookup.ftype, (1, 0)
+    perm = (Literal(1), Literal(0))
+    assert lookup == asm.Construct(
+        lookup.tns, lookup.ftype, "glam_has_transpose", (Alias("G"), *perm)
     )
     (transpose,) = branch.if_bodies
-    assert transpose == asm.CustomConstructor(
-        Alias("G_T"), "glam_transpose", (Alias("G"),), transpose.ftype, (1, 0)
+    assert transpose == asm.Construct(
+        Alias("G_T"), transpose.ftype, "glam_transpose", (Alias("G"), *perm)
     )
     np.testing.assert_array_equal(_from_julia(executor({"G": [_csr(NON_SQUARE)]})), NON_SQUARE.T)
 
@@ -563,9 +565,9 @@ def test_executor_hoists_transposes_out_of_loops():
     calls = [
         body
         for body in executor.compiled.bodies
-        if isinstance(body, asm.CustomConstructor)
+        if isinstance(body, asm.Construct) and body.kernel != asm.ALLOCATE
     ]
-    assert [call.name for call in calls] == ["glam_has_transpose"]
+    assert [call.kernel for call in calls] == ["glam_has_transpose"]
     result = executor({"G": [_csr(NON_SQUARE)], "n": [scalar(3)]})
     np.testing.assert_array_equal(finch.to_numpy(result), 3.0 * NON_SQUARE.T)
 
@@ -654,9 +656,9 @@ def test_executor_counts_dimension_sizes_outside_of_kernels():
     calls = [
         body
         for body in executor.compiled.bodies
-        if isinstance(body, asm.CustomConstructor)
+        if isinstance(body, asm.Construct) and body.kernel != asm.ALLOCATE
     ]
-    assert {call.name for call in calls} == {"glam_dimension_size"}
+    assert {call.kernel for call in calls} == {"glam_dimension_size"}
     total = 5 / 3 + 10 * 4 + 100 * 3 + 1000 * 3
     assert _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})) == pytest.approx(total)
 

@@ -94,7 +94,7 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
         asm.Break(),
     )
     # A scalar shape argument is read from its alias.
-    assert init_v == asm.Initialize(v, ftypes[v], (n,))
+    assert init_v == asm.Construct(v, ftypes[v], asm.ALLOCATE, (n,))
     assert return_ == asm.Return((v,))
 
 
@@ -117,7 +117,7 @@ def test_lowering_keeps_initializations_whose_values_are_read():
 
     n, D = Alias("n"), Alias("D")
     init, update, _ = function.bodies
-    assert init == asm.Initialize(D, ftypes[D], (n,))
+    assert init == asm.Construct(D, ftypes[D], asm.ALLOCATE, (n,))
     assert isinstance(update, asm.OpaqueFinchKernel)
 
 
@@ -140,5 +140,5 @@ def test_lowering_compiles_index_assignments_into_kernels():
 
     n, D = Alias("n"), Alias("D")
     init, assign, _ = function.bodies
-    assert init == asm.Initialize(D, ftypes[D], (n,))
+    assert init == asm.Construct(D, ftypes[D], asm.ALLOCATE, (n,))
     assert isinstance(assign, asm.OpaqueFinchKernel)
