@@ -228,6 +228,10 @@ def _call(op: Any, *args: Expression) -> PointwiseCall:
     return PointwiseCall(Literal(op), args)
 
 
+def _overwrite(tns: Alias, idxs: tuple, arg: Expression) -> Einsum:
+    return Einsum(Literal(ffuncs.overwrite), tns, idxs, arg)
+
+
 def _chain(op: Any, args: list[Expression]) -> Expression:
     """The binary op applied left to right over args."""
     result = args[0]
@@ -330,9 +334,7 @@ class ActiveSetPass(Pass[Function]):
                     for arg in marked.dependent_args:
                         statements.extend(self._create(arg.prev, arg.access.tns))
                     statements.extend(
-                        Einsum(
-                            Literal(ffuncs.overwrite), arg.prev, arg.access.idxs, arg.access
-                        )
+                        _overwrite(arg.prev, arg.access.idxs, arg.access)
                         for arg in marked.dependent_args
                     )
                     for arg in marked.dependent_args:
@@ -376,82 +378,57 @@ class ActiveSetPass(Pass[Function]):
         marked = self.marked.get(id(statement))
         if marked is None or not marked.single:
             return None
+        # Marking found the fold of statement, which can only be fold, and
+        # the fold and the filter give A, T and X the indices k.
         (arg,) = marked.dependent_args
-        x = arg.access.tns
-        if (
-            not isinstance(fold, Einsum)
-            or fold.is_store
-            or not _is_fold_of(fold, statement.tns, statement.op)
-        ):
-            return None
-        a, k = fold.tns, fold.idxs
+        x, a, k = arg.access.tns, fold.tns, fold.idxs
+        val1 = Literal(marked.val1)
         if filtered is None:
-            if a != x:
-                return None
-            value: Expression = Access(x, k)
+            value: Expression | None = Access(x, k) if a == x else None
         else:
             value = self._filter_value(filtered, x, a, k, marked.val1, loop.bodies)
-            if value is None:
-                return None
-        if not set(loop.tnss) <= {a, x}:
-            return None
-        x_fmt, t_fmt = self.formats[x], self.formats[statement.tns]
         if (
-            x_fmt.ndim not in SWAPPED_NDIMS
-            or t_fmt.ndim != x_fmt.ndim
-            or self.formats[a].ndim != x_fmt.ndim
-            or x_fmt.fill_value.value != marked.val1
-            or t_fmt.fill_value.value != marked.val1
+            value is None
+            or not set(loop.tnss) <= {a, x}
+            or len(k) not in SWAPPED_NDIMS
+            or self.formats[x].fill_value.value != marked.val1
+            or self.formats[statement.tns].fill_value.value != marked.val1
         ):
             return None
 
-        val1 = Literal(marked.val1)
-        overwrite = Literal(ffuncs.overwrite)
         active, prev = arg.active, arg.prev
         result = Alias(gensym(f"{statement.tns.name}_new"))
         changed = Alias(gensym("changed"))
         self.formats[changed] = fiber_ftype((), np.False_)
         statements: list[Node] = [
             *self._create(active, x, marked.val1, active=True),
-            Einsum(overwrite, active, k, value),
+            _overwrite(active, k, value),
             *self._create(prev, x),
-            Einsum(overwrite, prev, k, value),
+            _overwrite(prev, k, value),
             *self._create(result, statement.tns, marked.val1, active=True),
-            Einsum(overwrite, changed, (), Literal(True)),
+            _overwrite(changed, (), Literal(True)),
         ]
         # Both carry their values from one iteration to the next, so a
         # fixpoint loop around this one compares them.
         self.recomputed.discard(active)
         self.recomputed.discard(result)
-        update = replace(self._masked_update(statement, marked), tns=result)
         reached = _call(ffuncs.ne, Access(result, k), val1)
         moved = _call(ffuncs.ne, Access(prev, k), value)
         is_active = _call(ffuncs.ne, Access(active, k), val1)
         body = (
-            update,
+            replace(self._masked_update(statement, marked), tns=result),
             Einsum(statement.op, a, k, Access(result, k)),
-            Einsum(
-                overwrite,
+            _overwrite(
                 active,
                 k,
-                _call(
-                    ffuncs.where,
-                    _call(ffuncs.logical_and, reached, moved),
-                    value,
-                    val1,
-                ),
+                _call(ffuncs.where, _call(ffuncs.logical_and, reached, moved), value, val1),
             ),
-            Einsum(
-                overwrite,
-                prev,
-                k,
-                _call(ffuncs.where, is_active, value, Access(prev, k)),
-            ),
+            _overwrite(prev, k, _call(ffuncs.where, is_active, value, Access(prev, k))),
             Einsum(Literal(ffuncs.logical_or), changed, (), is_active),
         )
         statements.append(While(Access(changed, ()), body))
         if filtered is not None:
-            statements.append(Einsum(overwrite, x, k, value))
+            statements.append(_overwrite(x, k, value))
         return statements
 
     @staticmethod
@@ -469,7 +446,6 @@ class ActiveSetPass(Pass[Function]):
         match statement:
             case Einsum(Literal(op), tns, idxs, PointwiseCall(Literal(where), (cond, kept, Literal(other)))) if (
                 op is ffuncs.overwrite
-                and not statement.is_store
                 and where is ffuncs.where
                 and tns == x
                 and tns != a
@@ -540,7 +516,6 @@ class ActiveSetPass(Pass[Function]):
         set holds the changed entries of arg, and otherwise whether they
         changed."""
         idxs = arg.access.idxs
-        overwrite = Literal(ffuncs.overwrite)
         val1 = Literal(marked.val1)
         changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
         if marked.single:
@@ -551,8 +526,8 @@ class ActiveSetPass(Pass[Function]):
             is_active = Access(arg.active, idxs)
         masked_copy = _call(ffuncs.where, is_active, arg.access, Access(arg.prev, idxs))
         return (
-            Einsum(overwrite, arg.active, idxs, mask),
-            Einsum(overwrite, arg.prev, idxs, masked_copy),
+            _overwrite(arg.active, idxs, mask),
+            _overwrite(arg.prev, idxs, masked_copy),
         )
 
     def _insert_active_set(
