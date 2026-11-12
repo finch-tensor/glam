@@ -1,9 +1,7 @@
 """Choose the order of the loops of each Einsum of a kernel block.
 
 The order is stored in the LOOP_ORDER metadata of the Einsum, outermost loop
-first, and covers the indices it writes followed by those it reduces over.
-Loops are ordered so every read, and if possible the write, visits its
-indices in storage order.
+first.
 """
 
 from __future__ import annotations
