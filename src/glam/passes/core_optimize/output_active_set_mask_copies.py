@@ -13,10 +13,11 @@ copied from X and X is then only written by such folds, is then narrowed to
 the entries those Ts store, so it only visits them while they are sparse.
 
 A forward dataflow analysis finds the change masks available at each
-statement: P -> (X, Ts) when X differs from P only where some T of Ts stores
-an entry. A copy P = X, or a copy narrowed by MaskCopies to an available mask
-of P != X, makes P equal X, a fold adds its T, and any other write to P, X or
-a T drops the masks it affects.
+statement: {P, X} -> Ts when P and X differ only where some T of Ts stores an
+entry. A copy P = X, or a copy narrowed by MaskCopies to an available mask of
+P != X, makes P equal X, and also equal every Q equal to X. A fold into
+either side adds its T, and any other write to P, X or a T drops the masks it
+affects.
 """
 
 from __future__ import annotations
@@ -45,9 +46,9 @@ from ..passes import Pass, GlamPassContext
 from ..utils import is_identity_copy
 from .mask_copies import Masks, transfer_masks
 
-# The change masks available at a statement, mapping P to (X, Ts) when X
-# differs from P only where some T of Ts stores an entry.
-Changes = dict[Alias, tuple[Alias, tuple[Alias, ...]]]
+# The change masks available at a statement, mapping {P, X} to Ts when P and
+# X differ only where some T of Ts stores an entry.
+Changes = dict[frozenset[Alias], tuple[Alias, ...]]
 
 # The state of the analysis: the masks of MaskCopies, under "masks", and the
 # change masks, under "changes".
@@ -119,17 +120,26 @@ def transfer_changes(
     defined = get_definitions_in_stmt(statement)
     fold = _fold(statement, formats)
     kept: Changes = {}
-    for prev, (tns, folded) in changes.items():
-        if prev in defined or defined & set(folded):
+    for pair, folded in changes.items():
+        if defined & set(folded):
             continue
-        if tns not in defined:
-            kept[prev] = (tns, folded)
-        elif fold is not None and fold[0] == tns:
-            kept[prev] = (tns, tuple(dict.fromkeys((*folded, fold[1]))))
+        if not defined & pair:
+            kept[pair] = folded
+        elif fold is not None and fold[0] in pair:
+            kept[pair] = tuple(dict.fromkeys((*folded, fold[1])))
     equalized = _equalized(statement, masks, formats)
-    if equalized is not None:
-        prev, tns = equalized
-        kept[prev] = (tns, ())
+    if equalized is None:
+        return kept
+    prev, tns = equalized
+    equal = [
+        other
+        for pair, folded in kept.items()
+        if not folded and tns in pair
+        for other in pair - {tns, prev}
+    ]
+    kept[frozenset((prev, tns))] = ()
+    for other in equal:
+        kept[frozenset((prev, other))] = ()
     return kept
 
 
@@ -137,10 +147,7 @@ def _change_mask(
     lhs: Alias, rhs: Alias, changes: Changes
 ) -> tuple[Alias, ...]:
     """The Ts marking where lhs and rhs may differ, or none."""
-    for prev, tns in ((lhs, rhs), (rhs, lhs)):
-        if changes.get(prev, (None, ()))[0] == tns:
-            return changes[prev][1]
-    return ()
+    return changes.get(frozenset((lhs, rhs)), ())
 
 
 def _narrow(
@@ -180,7 +187,7 @@ def narrow_statement(
     if not isinstance(statement, Einsum) or statement.is_store:
         return statement
     changes = {
-        prev: entry for prev, entry in changes.items() if statement.tns not in entry[1]
+        pair: folded for pair, folded in changes.items() if statement.tns not in folded
     }
     return replace(statement, arg=_narrow(statement.arg, changes, formats))
 
@@ -200,12 +207,11 @@ def _step(
 
 
 def _join_changes(changes_1: Changes, changes_2: Changes) -> Changes:
-    joined: Changes = {}
-    for prev, (tns, folded) in changes_1.items():
-        other = changes_2.get(prev)
-        if other is not None and other[0] == tns:
-            joined[prev] = (tns, tuple(dict.fromkeys((*folded, *other[1]))))
-    return joined
+    return {
+        pair: tuple(dict.fromkeys((*folded, *changes_2[pair])))
+        for pair, folded in changes_1.items()
+        if pair in changes_2
+    }
 
 
 class AvailableChangeMasksAnalysis(DataFlowAnalysis):
@@ -218,8 +224,8 @@ class AvailableChangeMasksAnalysis(DataFlowAnalysis):
 
     def stmt_str(self, stmt: Node, state: State) -> str:
         changes = ", ".join(
-            f"{prev} ~ {tns} by {', '.join(map(str, folded))}"
-            for prev, (tns, folded) in state.get("changes", {}).items()
+            f"{' ~ '.join(map(str, pair))} by {', '.join(map(str, folded))}"
+            for pair, folded in state.get("changes", {}).items()
         )
         return f"Changes: {{{changes}}} | Stmt: {stmt}"
 

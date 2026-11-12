@@ -15,6 +15,11 @@ changed, and their union selects the entries g reads:
     X_prev[idxs] = X[idxs]
     T[out] f= g(where(active_X[idxs] or active_Y[idxs] ..., val2, val1), args...)
 
+A loop-dependent argument is an access X[idxs] or a masked X,
+where(c, X[idxs], val1) with the branches in either order, whose condition
+reads nothing else the loop defines. A masked X only changes where X does,
+so the active set of X masks it too.
+
 The copy to X_prev is plain, so CopyPropagation sees that X_prev holds X,
 and MaskCopies then narrows it to the entries active_X marks.
 
@@ -231,6 +236,34 @@ def _overwrite(tns: Alias, idxs: tuple, arg: Expression) -> Einsum:
     return Einsum(Literal(ffuncs.overwrite), tns, idxs, arg)
 
 
+def _is_literal(expression: Expression, value: Any) -> bool:
+    return isinstance(expression, Literal) and expression.val == value
+
+
+def _masked_access(
+    arg: Expression, zero: Any, loop_dependent: set[Alias]
+) -> Access | None:
+    """The access X[idxs] when arg is X[idxs] or a masked X, where(c, X[idxs],
+    zero) or where(c, zero, X[idxs]), with X the only loop-dependent alias arg
+    reads, and None otherwise. A masked X only changes where X does."""
+    match arg:
+        case Access(tns, _) if tns in loop_dependent:
+            return arg
+        case PointwiseCall(Literal(op), (_, Access() as lhs, rhs)) if (
+            op is ffuncs.where and _is_literal(rhs, zero)
+        ):
+            access = lhs
+        case PointwiseCall(Literal(op), (_, lhs, Access() as rhs)) if (
+            op is ffuncs.where and _is_literal(lhs, zero)
+        ):
+            access = rhs
+        case _:
+            return None
+    if get_variables_in_expr(arg) & loop_dependent != {access.tns}:
+        return None
+    return access
+
+
 def _chain(op: Any, args: list[Expression]) -> Expression:
     """The binary op applied left to right over args."""
     result = args[0]
@@ -282,14 +315,25 @@ class ActiveSetPass(Pass[Function]):
         if semiring is None:
             return None
         loop_dependent = self.loop_dependence.get_loop_dependent_args(statement)
+        accesses = [
+            _masked_access(arg, semiring[0], loop_dependent)
+            for arg in statement.arg.args
+        ]
+        # An argument which reads the loop's data in any other way may change
+        # where no active set marks an entry.
+        if any(
+            access is None and get_variables_in_expr(arg) & loop_dependent
+            for arg, access in zip(statement.arg.args, accesses)
+        ):
+            return None
         dependent_args = [
             LoopDependentArg(
-                arg,
-                Alias(gensym(f"{arg.tns.name}_prev")),
+                access,
+                Alias(gensym(f"{access.tns.name}_prev")),
                 Alias(gensym("active")),
             )
-            for arg in statement.arg.args
-            if isinstance(arg, Access) and arg.tns in loop_dependent
+            for access in accesses
+            if access is not None
         ]
         if not dependent_args:
             return None

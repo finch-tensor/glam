@@ -1,17 +1,17 @@
 function multi_source_sssp(G, S)
     D[k, j] overwrite= where(S[k, j], 0.0, inf)
-    #changed#16841[] overwrite= True
-    while #changed#16841[]
-        #D_prev#16845[k, i] overwrite= D[k, i]
+    #changed#16596[] overwrite= True
+    while #changed#16596[]
+        #D_prev#16600[k, i] overwrite= D[k, i]
         D_new[k, j] min= add(D[k, i], G[i, j])
         D[k, i] min= D_new[k, i]
-        #changed#16841[] logical_or= where(ne(D_new[i0, i1], inf), ne(D[i0, i1], #D_prev#16845[i0, i1]), False)
-        while #changed#16841[]
-            #active#16846[k, i] overwrite= where(ne(D_new[k, i], inf), ne(#D_prev#16845[k, i], D[k, i]), False)
-            #D_prev#16845[k, i] overwrite= where(#active#16846[k, i], D[k, i], #D_prev#16845[k, i])
-            D_new[k, j] min= add(where(#active#16846[k, i], 0, inf), D[k, i], G[i, j])
+        #changed#16596[] logical_or= where(ne(D_new[i0, i1], inf), ne(D[i0, i1], #D_prev#16600[i0, i1]), False)
+        while #changed#16596[]
+            #active#16601[k, i] overwrite= where(ne(D_new[k, i], inf), ne(#D_prev#16600[k, i], D[k, i]), False)
+            #D_prev#16600[k, i] overwrite= where(#active#16601[k, i], D[k, i], #D_prev#16600[k, i])
+            D_new[k, j] min= add(where(#active#16601[k, i], 0, inf), D[k, i], G[i, j])
             D[k, i] min= D_new[k, i]
-            #changed#16841[] logical_or= where(ne(D_new[i0, i1], inf), ne(D[i0, i1], #D_prev#16845[i0, i1]), False)
+            #changed#16596[] logical_or= where(ne(D_new[i0, i1], inf), ne(D[i0, i1], #D_prev#16600[i0, i1]), False)
         end
         break
     end
@@ -19,9 +19,9 @@ function multi_source_sssp(G, S)
 
 end
 
-#D_prev#16845: Tensor(Dense(Dense(Element(Inf))))
-#active#16846: Tensor(Dense(SparseByteMap(Element(false))))
-#changed#16841: Scalar(false)
+#D_prev#16600: Tensor(Dense(Dense(Element(Inf))))
+#active#16601: Tensor(Dense(SparseByteMap(Element(false))))
+#changed#16596: Scalar(false)
 D: Tensor(Dense(Dense(Element(Inf))))
 D_new: Tensor(Dense(SparseByteMap(Element(Inf))))
 G: Tensor(Dense(SparseList(Element(Inf))))

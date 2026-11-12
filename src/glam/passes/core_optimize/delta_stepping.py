@@ -15,9 +15,9 @@ extensive and T_B intensive, the reverse. Every operand of T_B other than A
 is loop invariant.
 
 The rewrite processes the entries of A in buckets of width delta, walking
-from the start of A in the direction of ⊕. A dense F, holding identity
-elsewhere, holds the entries of the bucket, which are relaxed into a sparse
-R until an iteration leaves A unchanged:
+from the start of A in the direction of ⊕. Each bucket copies A into a dense
+F, and relaxes the entries of F in the bucket into a sparse R until an
+iteration leaves F unchanged, then copies F back to A:
 
     delta[] = the delta the user gives
     start[] ⊕= A[out]
@@ -26,44 +26,43 @@ R until an iteration leaves A unchanged:
     while remaining[] > 0
         lo[] = start[] + bucket[] * delta[]
         hi[] = start[] + (bucket[] + 1) * delta[]
-        fixpoint(A)
-            F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
-            R[out] ⊕= T_B(F[idxs])
-            A[out] ⊕= R[out]
+        F[out] = A[out]
+        fixpoint(F)
+            R[out] ⊕= T_B(where(lo[] <= F[idxs] < hi[], F[idxs], identity))
+            F[out] ⊕= R[out]
         end
+        A[out] = F[out]
         bucket[] += 1
         remaining[] = 0
         remaining[] += (A[out] >= start[] + bucket[] * delta[]) and (A[out] != fill)
     end
 
-F is written before it is read, so A is the only input of the fixpoint
-loop, and F holds the bucket of the final A once the loop stops. An empty
-bucket stops after one iteration, which leaves A unchanged. As T_B moves
-entries the other way, no entry leaves the bucket towards lo, so F only
-changes where an entry enters the bucket or improves in it. The rewrite
-relaxes all of F each time, and ActiveSetPass narrows the relaxation to the
-entries of F which changed since the last iteration. F is dense, as it
-is rebuilt from all of A each time. As identity is the fill of R, a fold
-only does work for the entries R stores. R is a SparseByteMap, which takes
-writes in any order.
+The fold is the only write of F in the loop, and the bucket masks the
+argument of T_B rather than F, so F keeps the entries the relaxation moves
+past the bucket. An empty bucket stops after one iteration, which leaves F
+unchanged. ActiveSetPass narrows the relaxation to the entries of F which
+changed since the last iteration, which the masked argument only does where
+F does, and OutputActiveSetMaskCopies narrows those to the entries R stores.
+As identity is the fill of R, a fold only does work for the entries R
+stores. R is a SparseByteMap, which takes writes in any order.
 
 When T_B(x) = x ⊗ B for a semiring (⊕, ⊗) whose zero is the fill of B, the
 rewrite splits B ahead of the loop into its heavy edges B_H, those meeting
 the condition heavy which z3 derives, and its
 light edges B_L, the rest, with the fill of B elsewhere. The inner loop
 relaxes only B_L, as a heavy edge moves an entry out of its bucket, and B_H
-is relaxed once from the settled bucket F after it, into a sparse R_H of
+is relaxed once from the settled bucket of F after it, into a sparse R_H of
 its own. For x + B, heavy is delta <= B:
 
     B_L[bidxs] = where(not heavy(B[bidxs], delta[]), B[bidxs], fill)
     B_H[bidxs] = where(heavy(B[bidxs], delta[]), B[bidxs], fill)
     ...
-        fixpoint(A)
-            ...
-            R[out] ⊕= T_B_L(F[idxs])
-            ...
+        fixpoint(F)
+            R[out] ⊕= T_B_L(where(lo[] <= F[idxs] < hi[], F[idxs], identity))
+            F[out] ⊕= R[out]
         end
-        R_H[out] ⊕= T_B_H(F[idxs])
+        A[out] = F[out]
+        R_H[out] ⊕= T_B_H(where(lo[] <= F[idxs] < hi[], F[idxs], identity))
         A[out] ⊕= R_H[out]
     ...
 
@@ -614,9 +613,16 @@ class DeltaSteppingPass(Pass[Function]):
         define_hi, hi = self._define("hi", next_bound)
 
         current = Access(tns, out)
+        copy = Access(bucket_mask, out)
         args = list(call.args)
-        args[candidate.position] = Access(
-            bucket_mask, call.args[candidate.position].idxs
+        # The relaxation reads only the entries of the copy in the bucket.
+        args[candidate.position] = self._bucket_mask(
+            Access(bucket_mask, call.args[candidate.position].idxs),
+            lo,
+            hi,
+            near,
+            far,
+            identity,
         )
         # Each relaxation reduces into a tensor of its own, so that its fold
         # is the only statement which reads it.
@@ -629,16 +635,18 @@ class DeltaSteppingPass(Pass[Function]):
             )
             allocations.extend(self._allocate(reached_heavy, tns))
             args[candidate.weight] = heavy
-            # The fixpoint loop leaves the settled bucket in the mask.
+            # The fixpoint loop leaves the settled bucket in the copy.
             heavy_relax = self._relaxation(reduction, fold, reached_heavy, args)
         if light is not None:
             args[candidate.weight] = light
-        # The bucket is relaxed again until an iteration leaves A unchanged.
+        # The bucket is relaxed into the copy until an iteration leaves it
+        # unchanged, the fold being the only write of the copy in the loop.
         relax = FixpointLoop(
-            (tns,),
-            (
-                self._bucket_mask(bucket_mask, out, current, lo, hi, near, far, identity),
-                *self._relaxation(reduction, fold, reached, args),
+            (bucket_mask,),
+            tuple(
+                self._relaxation(
+                    reduction, replace(fold, tns=bucket_mask), reached, args
+                )
             ),
         )
         fill = Literal(fmt.fill_value.value)
@@ -646,7 +654,9 @@ class DeltaSteppingPass(Pass[Function]):
         bucket_body = [
             define_lo,
             define_hi,
+            _overwrite(bucket_mask, out, current),
             relax,
+            _overwrite(tns, out, copy),
             *heavy_relax,
             Einsum(Literal(ffuncs.add), bucket.tns, (), Literal(1)),
             _overwrite(remaining.tns, (), Literal(0)),
@@ -674,19 +684,16 @@ class DeltaSteppingPass(Pass[Function]):
 
     def _bucket_mask(
         self,
-        mask: Alias,
-        out: tuple,
         value: Access,
         lo: Expression,
         hi: Expression,
         near: Any,
         far: Any,
         identity: Literal,
-    ) -> Einsum:
-        """mask[out] = value where value is in the bucket, and identity
-        elsewhere."""
+    ) -> PointwiseCall:
+        """value where it is in the bucket, and identity elsewhere."""
         kept = self._in_bucket(value, lo, hi, near, far)
-        return _overwrite(mask, out, _call(ffuncs.where, kept, value, identity))
+        return _call(ffuncs.where, kept, value, identity)
 
     def _allocate(self, tns: Alias, source: Alias) -> list[Node]:
         """The statements which allocate tns with the shape of source."""
