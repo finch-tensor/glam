@@ -19,7 +19,7 @@ from the start of A in the direction of ⊕. A dense F, holding identity
 elsewhere, holds the entries of the bucket, which are relaxed into a sparse
 R until an iteration leaves A unchanged:
 
-    delta[] = mean(|B[bidxs]| where B[bidxs] != fill)
+    delta[] = the delta the user gives
     start[] ⊕= A[out]
     bucket[] = 0
     remaining[] = 1
@@ -83,9 +83,8 @@ Bucket k holds the entries in [start + k * delta, start + (k + 1) * delta)
 when ⊕ is intensive, and in (start - (k + 1) * delta, start - k * delta]
 when ⊕ is extensive.
 
-The user gives delta as the delta_stepping_delta metadata of the program.
-Otherwise delta is the mean magnitude of the elements of B other than its
-fill, or 1 when B has none, is all zero, or T_B reads several tensors.
+The user gives delta as the delta_stepping_delta metadata of the program,
+and the pass leaves the program unchanged when there is none.
 
 When T_B only moves entries the other way under a precondition on B, the
 rewrite runs only if every element of B meets it, and the original loop
@@ -295,9 +294,6 @@ class DeltaCandidate:
     precondition: Expression | None
     # The identity of ⊕, which masked out entries of A contribute.
     identity: Any
-    # B when T_B reads a single tensor other than A, whose mean weight the
-    # rewrite takes as delta unless the user gives one, or None.
-    weights: Access | None
     # The delta the rewrite defines, which heavy names.
     delta: Alias
     # The position of B among the arguments of T_B when the rewrite splits it
@@ -398,8 +394,6 @@ def _match_loop(
         return None
 
     identity = init_value(f.val.ftype, formats[tns].element_type)
-    others = {access for access in expression_accesses(call) if access.tns != tns}
-    weights = next(iter(others)) if len(others) == 1 else None
     delta = Alias(gensym("delta"))
     weight, heavy = _heavy_split(call, tns, positions[0], f.val, intensive, delta, formats)
     return DeltaCandidate(
@@ -409,7 +403,6 @@ def _match_loop(
         intensive,
         precondition,
         identity,
-        weights,
         delta,
         weight,
         heavy,
@@ -468,11 +461,13 @@ class DeltaSteppingPass(Pass[Function]):
     entries in buckets."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
+        self.delta = context.metadata.get(DELTA_STEPPING_DELTA)
+        if self.delta is None:
+            return program
         self.candidates = find_candidates(program, context.formats)
         if not self.candidates:
             return program
         self.formats = context.formats
-        self.delta = context.metadata.get(DELTA_STEPPING_DELTA)
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
         context.rebuild_cfg(program)
         return program
@@ -553,7 +548,7 @@ class DeltaSteppingPass(Pass[Function]):
         bucket = self._tensor(f"{tns.name}_bucket", tns, "Dense", identity)
 
         statements = [
-            *self._define_delta(delta, candidate.weights, dtype),
+            _overwrite(delta.tns, (), Literal(dtype(self.delta))),
             Einsum(f, start.tns, (), Access(tns, out)),
             *self._allocate(bucket, tns),
         ]
@@ -692,40 +687,6 @@ class DeltaSteppingPass(Pass[Function]):
         elsewhere."""
         kept = self._in_bucket(value, lo, hi, near, far)
         return _overwrite(mask, out, _call(ffuncs.where, kept, value, identity))
-
-    def _define_delta(
-        self, delta: Access, weights: Access | None, dtype: Any
-    ) -> list[Node]:
-        """The statements which define delta as the width the user gives, or
-        else the mean magnitude of the elements of weights other than its
-        fill."""
-        if self.delta is not None:
-            return [_overwrite(delta.tns, (), Literal(dtype(self.delta)))]
-        if weights is None:
-            return [_overwrite(delta.tns, (), Literal(dtype(1)))]
-        fmt = self.formats[weights.tns]
-        stored = _call(ffuncs.ne, weights, Literal(fmt.fill_value.value))
-        magnitude = _call(
-            ffuncs.where,
-            stored,
-            _call(ffuncs.abs, weights),
-            Literal(np_dtype(fmt.element_type).type(0)),
-        )
-        total = self._scalar("total", scalar_format(magnitude, self.formats))
-        count = self._scalar("count", fiber_ftype((), np.int64(0)))
-        # A zero delta never moves past the first bucket, and a zero total
-        # leaves no width to take the mean of.
-        mean = _call(
-            ffuncs.where,
-            _call(ffuncs.gt, total, Literal(0)),
-            _call(ffuncs.truediv, total, count),
-            Literal(dtype(1)),
-        )
-        return [
-            Einsum(Literal(ffuncs.add), total.tns, (), magnitude),
-            Einsum(Literal(ffuncs.add), count.tns, (), stored),
-            _overwrite(delta.tns, (), mean),
-        ]
 
     def _allocate(self, tns: Alias, source: Alias) -> list[Node]:
         """The statements which allocate tns with the shape of source."""

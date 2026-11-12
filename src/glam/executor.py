@@ -328,7 +328,7 @@ class GlamExecutor:
 
         metadata tunes the passes, with the keys
             delta_stepping_delta: the width of the buckets of delta-step,
-                which otherwise is the mean weight of the graph.
+                which only runs when it is given.
             format_swap_density: the fraction of the entries of a tensor
                 which are not fill above which format swapping keeps it dense,
                 0.01 by default.
