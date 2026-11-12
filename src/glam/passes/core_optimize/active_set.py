@@ -1,106 +1,42 @@
 """Active Set Optimization Pass
 
-A reduction S, T[out] f= g(args...), directly in a loop body, where f and g
-form a semiring <f, g, val1, val2> and f is idempotent, recomputes the
-contributions of unchanged entries every iteration when its result is only
-folded into an accumulator, A[out] f= T[out] or A[out] = f(A[out], T[out]).
-Together they compute A = f(A, f_red(g(args...))). S is such a reduction when
+Masks a reduction T[out] f= g(args...) in a loop, over a semiring
+<f, g, val1, val2> with f idempotent, whose result is only folded into an
+accumulator, A[out] f= T[out]. Together they compute
+A = f(A, f_red(g(args...))), so T may leave out the contributions of entries
+of the loop-dependent arguments that did not change since the last
+iteration, as A already holds them.
 
-    1. S is the only statement of the loop which writes T,
-    2. the fold is the only statement of the function which reads T, and
-    3. every write to A in the loop is an update A[out] = f(A[out], e).
-
-Writes in a branch which ends in a return or a break are left out of 1 and
-3, since the loop does not run S again after them. A then only moves in the
-direction of f, so f(A, T) = f(A, T') for any T' which leaves out the
-contributions A already holds, those of the entries of the loop-dependent
-arguments which did not change since the last iteration.
-
-As a preparatory step we perform loop peeling. We choose to introduce a while
-loop instead of an if since breaks may exist within the loop body and their
-behavior within an if is undefined in the GLAM language.
-
-                                            while cond
-        while cond                              block (B1)
-            block                               while cond
-        end                instead of             block (B2)
-                                                end
-                                                break
-                                            end
-
-A fixpoint loop is peeled the same way, into a fixpoint loop over B1, the
-fixpoint loop over B2 and a break.
-
-In block B1 every loop-dependent argument X[idxs] is copied into
-X_prev[idxs] = X[idxs] right before S and its active set is created. The
-active sets are created in B1 rather than in B2, since their extents must be
-scalars for them to live across iterations.
-
-In block B2 each loop-dependent argument X gets a boolean active set, which
-marks the entries of X which differ from the last iteration, and the update
-only reads the entries the active sets mark:
+The loop is peeled: its first iteration creates X_prev = X and the active
+set of each loop-dependent argument X, and the remaining iterations mask the
+reduction. With several loop-dependent arguments each active set is a
+boolean mask, and their union selects the entries g reads:
     active_X[idxs] = X_prev[idxs] != X[idxs]
     X_prev[idxs] = where(active_X[idxs], X[idxs], X_prev[idxs])
     T[out] f= g(where(active_X[idxs] or active_Y[idxs] ..., val2, val1), args...)
 
-With a single loop-dependent argument X, its active set instead holds the
-changed entries of X themselves, and val1 elsewhere, and the update reads it
-in place of X:
+With a single loop-dependent argument its active set holds the changed
+entries themselves and val1 elsewhere, and replaces X in g:
     active[idxs] = where(X_prev[idxs] != X[idxs], X[idxs], val1)
     X_prev[idxs] = where(active[idxs] != val1, X[idxs], X_prev[idxs])
     T[out] f= g(active[idxs], other args...)
 
-An active set takes byte map levels, which only store the entries which
-changed. An active vector or matrix is dense instead, with the byte map
-levels as its alternate format, and FormatSwapping keeps it in whichever
-suits its density. The copy is a masked write, so it only visits the entries
-active stores.
-
-A copy C, Y[idxs] = X[idxs], directly in the loop body before the
-statement S is reused by it when
-
-    1. C is an identity copy between aliases of the same format,
-    2. S is the first statement after C which reads X,
-    3. no statement between C and S writes X or reads Y, and
-    4. C is the only statement of the loop which writes Y.
-
-C is then dropped, and Y is X_prev. Everywhere after the copy, Y then still
-holds the value X had when the statement started, and before C nothing tells
-whether Y was written by C or by the update of X_prev right before S.
-
-The aliases the rewrite introduces are created right above the statements
-which write them. LoopInvariantCodeMotion moves the allocations in B2 out
-of the loop.
+Active sets are dense with byte map levels as their alternate format, so
+FormatSwapping keeps them sparse while few entries change.
 
 A statement is left unmasked when a loop nested before it in its loop body
-gives one of its loop-dependent arguments an active set, as in the buckets
-of delta-stepping:
-
-    while remaining[] > 0
-        fixpoint(A)
-            F[out] = where(lo[] <= A[out] < hi[], A[out], identity)
-            R[out] ⊕= T(F[idxs])                 (active set of F)
-            A[out] ⊕= R[out]
-        end
-        R_H[out] ⊕= T_H(F[idxs])                 (left unmasked)
-        ...
-    end
-
-The nested loop already runs X to a fixpoint of its own each iteration of
-the outer loop, so X moves a lot between two iterations of the outer loop
-(each bucket of F is disjoint from the last), and an active set of X there
-costs comparisons of all of X with its previous value while leaving out
-next to nothing.
+already gives one of its loop-dependent arguments an active set, as in the
+buckets of delta-stepping, where the argument changes almost everywhere
+between iterations of the outer loop.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
-from finch.algebra import TensorFType, ffuncs
+from finch.algebra import ffuncs
 from finch.symbolic import gensym
 
 from ...ir.core_nodes import (
@@ -126,117 +62,15 @@ from ..core_analyze.liveness_analysis import (
     get_variables_in_expr,
     get_variables_in_stmt,
 )
-from ..core_analyze.loop_dependence_analysis import (
-    LoopDependenceAnalysisPass,
-    LoopDependenceInfo,
-)
+from ..core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from ..passes import Pass, GlamPassContext
 from ..utils import (
     SWAPPED_NDIMS,
     clone,
     create_like,
     expression_accesses,
-    is_identity_copy,
     nested_statements,
 )
-
-# The reusable copies of each statement, by the id of the statement and the
-# alias each copies.
-ReusableCopies = dict[int, dict[Alias, Einsum]]
-
-
-def _nested_reads(statement: Node) -> set[Alias]:
-    """The aliases statement reads, in nested statements too."""
-    match statement:
-        case While(cond, bodies):
-            return get_variables_in_expr(cond) | _nested_reads_all(bodies)
-        case FixpointLoop(tnss, bodies):
-            return set(tnss) | _nested_reads_all(bodies)
-        case IfElse(cond, if_bodies, else_bodies):
-            return (
-                get_variables_in_expr(cond)
-                | _nested_reads_all(if_bodies)
-                | _nested_reads_all(else_bodies)
-            )
-        case _:
-            return get_variables_in_stmt(statement)
-
-
-def _nested_reads_all(bodies: tuple[Node, ...]) -> set[Alias]:
-    return {alias for statement in bodies for alias in _nested_reads(statement)}
-
-
-def _writes_all(bodies: tuple[Node, ...]) -> list[Alias]:
-    """The aliases bodies write, once per write, in nested statements too."""
-    return [
-        alias
-        for statement in nested_statements(bodies)
-        for alias in get_definitions_in_stmt(statement)
-    ]
-
-
-def _reader(
-    bodies: tuple[Node, ...], k: int, writes: list[Alias]
-) -> Einsum | None:
-    """The Einsum which may reuse the copy bodies[k], or None if there is
-    none. writes holds the writes of the loop body."""
-    copy = bodies[k]
-    source = copy.arg.tns
-    if writes.count(copy.tns) != 1:
-        return None
-    for statement in bodies[k + 1 :]:
-        if source in _nested_reads(statement):
-            if (
-                isinstance(statement, Einsum)
-                and not statement.is_store
-                and copy.tns not in _nested_reads(statement)
-            ):
-                return statement
-            return None
-        if source in _writes_all((statement,)) or copy.tns in _nested_reads(statement):
-            return None
-    return None
-
-
-def _find_reusable(
-    bodies: tuple[Node, ...],
-    formats: Mapping[Alias, TensorFType],
-    reusable: ReusableCopies,
-) -> None:
-    for statement in bodies:
-        match statement:
-            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
-                _find_reusable_in_loop_body(loop_bodies, formats, reusable)
-                _find_reusable(loop_bodies, formats, reusable)
-            case IfElse(_, if_bodies, else_bodies):
-                _find_reusable(if_bodies, formats, reusable)
-                _find_reusable(else_bodies, formats, reusable)
-
-
-def _find_reusable_in_loop_body(
-    bodies: tuple[Node, ...],
-    formats: Mapping[Alias, TensorFType],
-    reusable: ReusableCopies,
-) -> None:
-    writes = _writes_all(bodies)
-    for k, statement in enumerate(bodies):
-        if not is_identity_copy(statement, formats):
-            continue
-        reader = _reader(bodies, k, writes)
-        if reader is not None:
-            reusable.setdefault(id(reader), {})[statement.arg.tns] = statement
-
-
-def find_reusable_copies(
-    program: Function, formats: Mapping[Alias, TensorFType]
-) -> ReusableCopies:
-    """The copies in the loops of program which a later statement may reuse
-    as the previous value of the tensor they copy."""
-    reusable: ReusableCopies = {}
-    _find_reusable(program.body.bodies, formats, reusable)
-    return reusable
-
-
 
 # The ids of the reductions whose results are only folded into an accumulator.
 FixpointStatements = set[int]
@@ -378,8 +212,6 @@ class LoopDependentArg:
     access: Access
     prev: Alias
     active: Alias
-    # The copy of the loop body whose alias prev is, which the rewrite drops.
-    reused: Einsum | None
 
 
 @dataclass
@@ -395,13 +227,6 @@ class MarkedStatement:
         """Whether the statement has a single loop-dependent argument, whose
         active set then holds its changed entries rather than a mask."""
         return len(self.dependent_args) == 1
-
-
-def _prev(arg: Access, reused: Einsum | None) -> Alias:
-    """The alias of the copy reused, or a fresh one when there is none."""
-    if reused is None:
-        return Alias(gensym(f"{arg.tns.name}_prev"))
-    return reused.tns
 
 
 def _call(op: Any, *args: Expression) -> PointwiseCall:
@@ -421,7 +246,6 @@ class ActiveSetPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
-        self.reusable = find_reusable_copies(program, context.formats)
         self.fixpoint = find_folded_reductions(program)
         self.formats = context.formats
         self.alternate_formats = context.alternate_formats
@@ -430,12 +254,6 @@ class ActiveSetPass(Pass[Function]):
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
             return program
-        self.dropped = {
-            id(arg.reused)
-            for marked in self.marked.values()
-            for arg in marked.dependent_args
-            if arg.reused is not None
-        }
         program = replace(program, body=Body(self._rewrite(program.body.bodies)))
         context.rebuild_cfg(program)
         return program
@@ -451,16 +269,8 @@ class ActiveSetPass(Pass[Function]):
                 # as active-set eligible, this is because statements
                 # immediately within an if-else can generate compilcated
                 # cases for peeling that we avoid altogether here.
-                case Einsum() if (
-                    in_loop
-                    and not statement.is_store
-                    and id(statement) in self.fixpoint
-                ):
-                    marked = self._mark(
-                        statement,
-                        self.loop_dependence,
-                        self.reusable.get(id(statement), {}),
-                    )
+                case Einsum() if in_loop and id(statement) in self.fixpoint:
+                    marked = self._mark(statement)
                     if marked is not None and not any(
                         arg.access.tns in nested_active
                         for arg in marked.dependent_args
@@ -484,29 +294,19 @@ class ActiveSetPass(Pass[Function]):
             for arg in self.marked[id(statement)].dependent_args
         }
 
-    @staticmethod
-    def _mark(
-        statement: Einsum,
-        loop_dependence: LoopDependenceInfo,
-        reusable: dict[Alias, Einsum],
-    ) -> MarkedStatement | None:
+    def _mark(self, statement: Einsum) -> MarkedStatement | None:
         """Return how to mask statement, a folded reduction, or None if it is
-        left unchanged. reusable holds the copies statement may reuse, by the
-        alias each copies."""
-        if not isinstance(statement.arg, PointwiseCall):
-            return None
+        left unchanged."""
         semiring = SEMIRINGS.get((statement.op.val, statement.arg.op.val))
         if semiring is None:
             return None
-
-        loop_dependent = loop_dependence.get_loop_dependent_args(statement)
+        loop_dependent = self.loop_dependence.get_loop_dependent_args(statement)
         dependent_args = [
             LoopDependentArg(
                 position,
                 arg,
-                _prev(arg, reusable.get(arg.tns)),
+                Alias(gensym(f"{arg.tns.name}_prev")),
                 Alias(gensym("active")),
-                reusable.get(arg.tns),
             )
             for position, arg in enumerate(statement.arg.args)
             if isinstance(arg, Access) and arg.tns in loop_dependent
@@ -545,16 +345,10 @@ class ActiveSetPass(Pass[Function]):
                             else_bodies=self._rewrite(else_bodies, peeled),
                         )
                     )
-                # A reused copy is replaced by the updates of the previous
-                # value of what it copies.
-                case Einsum() if id(statement) in self.dropped:
-                    pass
                 case Einsum() if id(statement) in self.marked and peeled:
                     marked = self.marked[id(statement)]
                     for arg in marked.dependent_args:
-                        # A reused copy writes an alias created already.
-                        if arg.reused is None:
-                            statements.extend(self._create(arg.prev, arg.access.tns))
+                        statements.extend(self._create(arg.prev, arg.access.tns))
                     statements.extend(
                         Einsum(
                             Literal(ffuncs.overwrite), arg.prev, arg.access.idxs, arg.access
@@ -573,18 +367,10 @@ class ActiveSetPass(Pass[Function]):
         return tuple(statements)
 
     def _frontier_loop(self, loop: FixpointLoop) -> list[Node] | None:
-        """The rewrite of a fixpoint loop whose body is a reduction S,
-        T[out] f= g(X[idxs], L...), and its fold A[k] f= T[k] (or
-        A[k] = f(T[k], A[k])) into an accumulator A, where the
-        loop-dependent argument X of S is either A itself or a filter of A
-        which the body writes first,
-
-            X[k] = where(P(A[k]), A[k], val1)
-
-        with P reading A only at k and scalars the loop does not write, into
-        a loop which carries the active set of X, the entries of X that
-        changed, and stops once it is empty. With value(k) the value X takes
-        from A, A[k] or the filter:
+        """Rewrite a fixpoint loop whose body is a reduction T[out] f= g(X[idxs], L...)
+        and its fold A[k] f= T[k], where X is A or a pointwise filter of A the
+        body writes first, into a loop that carries the active set of X and
+        stops once it is empty. With value(k) either A[k] or the filter:
 
             active[k] = value(k)
             X_prev[k] = value(k)
@@ -598,18 +384,8 @@ class ActiveSetPass(Pass[Function]):
             end
             X[k] = value(k)
 
-        val1 is
-        the identity of f, so A only changes where T' holds an entry, and as
-        X is A or a pointwise filter of it, so does X, and the active set is
-        only compared there. The last statement leaves X with the filter of
-        the final A, as the fixpoint loop does, and is left out when X is A.
-        An entry which leaves the filter contributes val1, which g
-        annihilates, so the update needs no contribution of it. The active
-        set and T' are dense with byte map levels as their alternate formats,
-        so FormatSwapping keeps them sparse while the active set is small,
-        and every statement of an iteration then visits only the entries
-        they hold, rather than comparing all of X with its previous value.
-        None when loop is not of this form."""
+        A only changes where T' holds an entry, so the active set is only
+        compared there. None when loop is not of this form."""
         match loop.bodies:
             case (statement, fold):
                 filtered = None
@@ -623,8 +399,7 @@ class ActiveSetPass(Pass[Function]):
         (arg,) = marked.dependent_args
         x = arg.access.tns
         if (
-            arg.reused is not None
-            or not isinstance(fold, Einsum)
+            not isinstance(fold, Einsum)
             or fold.is_store
             or not _is_fold_of(fold, statement.tns, statement.op)
         ):
