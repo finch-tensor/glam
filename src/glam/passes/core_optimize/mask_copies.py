@@ -47,7 +47,7 @@ def _is_boolean_mask(fmt: FiberTensorFType) -> bool:
     return isinstance(fill, (bool, np.bool_)) and not fill
 
 
-def _compared(
+def compared_aliases(
     statement: Node, formats: Mapping[Alias, FiberTensorFType]
 ) -> tuple[Alias, Alias] | None:
     """The aliases (P, X) statement compares when it is a mask
@@ -107,7 +107,7 @@ def transfer_masks(
         for mask, compared in masks.items()
         if mask not in defined and not defined & set(compared)
     }
-    compared = _compared(statement, formats)
+    compared = compared_aliases(statement, formats)
     if compared is not None:
         masks[statement.tns] = compared
     return masks
