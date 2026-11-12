@@ -193,14 +193,18 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
     passes: list[Pass[glm.Function]] = list(NORMALIZATION_PIPELINE)
     if DELTA_STEP in optimizations:
         passes += [DeltaSteppingPass()]
+    # The optimizations below only rewrite while loops, and the finalization
+    # lowers the fixpoint loops when none of them runs.
     if ACTIVE_SET in optimizations:
         passes += [
+            LowerFixpointLoops(),
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             ActiveSetPass(),
         ]
     if PUSH_PULL in optimizations:
         passes += [
+            LowerFixpointLoops(),
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             InsertPushPullTraversal(),

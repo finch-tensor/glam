@@ -62,7 +62,6 @@ from ...ir.core_nodes import (
     PointwiseCall,
     Einsum,
     Expression,
-    FixpointLoop,
     Function,
     IfElse,
     Index,
@@ -336,7 +335,7 @@ class InsertPushPullTraversal(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                case While(_, loop_bodies):
                     rewritten = self._rewrite(loop_bodies)
                     statements.append(replace(statement, bodies=rewritten))
                 case IfElse(_, if_bodies, else_bodies):

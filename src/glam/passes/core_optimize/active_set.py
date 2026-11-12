@@ -1,6 +1,6 @@
 """Active Set Optimization Pass
 
-Masks a reduction T[out] f= g(args...) in a loop, over a semiring
+Masks a reduction T[out] f= g(args...) in a while loop, over a semiring
 <f, g, val1, val2> with f idempotent, whose result is only folded into an
 accumulator, A[out] f= T[out]. Together they compute
 A = f(A, f_red(g(args...))), so T may leave out the contributions of entries
@@ -23,6 +23,8 @@ entries themselves and val1 elsewhere, and replaces X in g:
 
 Active sets are dense with byte map levels as their alternate format, so
 FormatSwapping keeps them sparse while few entries change.
+
+The pass runs after LowerFixpointLoops, so it only sees while loops.
 """
 
 from __future__ import annotations
@@ -41,7 +43,6 @@ from ...ir.core_nodes import (
     Break,
     PointwiseCall,
     Einsum,
-    FixpointLoop,
     Function,
     Expression,
     IfElse,
@@ -63,12 +64,11 @@ from ..utils import (
     SWAPPED_NDIMS,
     clone,
     create_like,
-    expression_accesses,
     nested_statements,
 )
 
 # The ids of the reductions whose results are only folded into an accumulator.
-FixpointStatements = set[int]
+InplaceSemiringReductionStmts = set[int]
 
 
 def _folded(statement: Node, op: Literal) -> Expression | None:
@@ -120,7 +120,7 @@ def _continuing_writes(bodies: tuple[Node, ...], alias: Alias) -> list[Node]:
             case IfElse(_, if_bodies, else_bodies):
                 writes += _continuing_writes(if_bodies, alias)
                 writes += _continuing_writes(else_bodies, alias)
-            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+            case While(_, loop_bodies):
                 writes += [
                     body
                     for body in nested_statements(loop_bodies)
@@ -160,7 +160,7 @@ def _fold(
 def _find_folded_in_loop_body(
     bodies: tuple[Node, ...],
     program_statements: list[Node],
-    fixpoint: FixpointStatements,
+    inplace_semiring_reduction_stmt: InplaceSemiringReductionStmts,
 ) -> None:
     for k, statement in enumerate(bodies):
         if (
@@ -171,31 +171,39 @@ def _find_folded_in_loop_body(
             and isinstance(statement.arg, PointwiseCall)
             and _fold(bodies, k, program_statements) is not None
         ):
-            fixpoint.add(id(statement))
+            inplace_semiring_reduction_stmt.add(id(statement))
 
 
 def _find_folded(
     bodies: tuple[Node, ...],
     program_statements: list[Node],
-    fixpoint: FixpointStatements,
+    inplace_semiring_reduction_stmt: InplaceSemiringReductionStmts,
 ) -> None:
     for statement in bodies:
         match statement:
-            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
-                _find_folded_in_loop_body(loop_bodies, program_statements, fixpoint)
-                _find_folded(loop_bodies, program_statements, fixpoint)
+            case While(_, loop_bodies):
+                _find_folded_in_loop_body(
+                    loop_bodies, program_statements, inplace_semiring_reduction_stmt
+                )
+                _find_folded(
+                    loop_bodies, program_statements, inplace_semiring_reduction_stmt
+                )
             case IfElse(_, if_bodies, else_bodies):
-                _find_folded(if_bodies, program_statements, fixpoint)
-                _find_folded(else_bodies, program_statements, fixpoint)
+                _find_folded(
+                    if_bodies, program_statements, inplace_semiring_reduction_stmt
+                )
+                _find_folded(
+                    else_bodies, program_statements, inplace_semiring_reduction_stmt
+                )
 
 
-def find_folded_reductions(program: Function) -> FixpointStatements:
+def find_folded_reductions(program: Function) -> InplaceSemiringReductionStmts:
     """The ids of the reductions in the loops of program whose results are
     only folded into an accumulator."""
-    fixpoint: FixpointStatements = set()
+    inplace_semiring_reduction_stmt: InplaceSemiringReductionStmts = set()
     bodies = program.body.bodies
-    _find_folded(bodies, nested_statements(bodies), fixpoint)
-    return fixpoint
+    _find_folded(bodies, nested_statements(bodies), inplace_semiring_reduction_stmt)
+    return inplace_semiring_reduction_stmt
 
 
 
@@ -248,7 +256,6 @@ class ActiveSetPass(Pass[Function]):
         self.inplace_semiring_reductions = find_folded_reductions(program)
         self.formats = context.formats
         self.alternate_formats = context.alternate_formats
-        self.recomputed = context.recomputed
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -272,7 +279,7 @@ class ActiveSetPass(Pass[Function]):
                     marked = self._mark(statement)
                     if marked is not None:
                         self.marked[id(statement)] = marked
-                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                case While(_, loop_bodies):
                     self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
                 case IfElse(_, if_bodies, else_bodies):
                     self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
@@ -305,16 +312,13 @@ class ActiveSetPass(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case FixpointLoop() if (rewritten := self._frontier_loop(statement)):
-                    statements.extend(rewritten)
-                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                case While(_, loop_bodies):
                     loop = replace(statement, bodies=self._rewrite(loop_bodies))
                     if any(id(body) in self.marked for body in loop_bodies):
                         # Clone the peeled block so that statements continue to have
                         # unique ids. The peeled iteration runs in a copy of the
                         # loop which breaks after it, so a break in it leaves the
-                        # loop. A fixpoint loop always runs its first iteration,
-                        # as its copy does.
+                        # loop.
                         peeled_bodies = clone(self._rewrite(loop_bodies, peeled=True))
                         statements.append(
                             replace(statement, bodies=(*peeled_bodies, loop, Break()))
@@ -348,126 +352,6 @@ class ActiveSetPass(Pass[Function]):
                     statements.append(statement)
         return tuple(statements)
 
-    def _frontier_loop(self, loop: FixpointLoop) -> list[Node] | None:
-        """Rewrite a fixpoint loop whose body is a reduction T[out] f= g(X[idxs], L...)
-        and its fold A[k] f= T[k], where X is A or a pointwise filter of A the
-        body writes first, into a loop that carries the active set of X and
-        stops once it is empty. With value(k) either A[k] or the filter:
-
-            active[k] = value(k)
-            X_prev[k] = value(k)
-            changed[] = true
-            while changed[]
-                T'[out] f= g(active[idxs], L...)
-                A[k] f= T'[k]
-                active[k] = where(T'[k] != val1 and X_prev[k] != value(k), value(k), val1)
-                X_prev[k] = where(active[k] != val1, value(k), X_prev[k])
-                changed[] or= active[k] != val1
-            end
-            X[k] = value(k)
-
-        A only changes where T' holds an entry, so the active set is only
-        compared there. None when loop is not of this form."""
-        match loop.bodies:
-            case (statement, fold):
-                filtered = None
-            case (filtered, statement, fold):
-                pass
-            case _:
-                return None
-        marked = self.marked.get(id(statement))
-        if marked is None or not marked.single:
-            return None
-        # Marking found the fold of statement, which can only be fold, and
-        # the fold and the filter give A, T and X the indices k.
-        (arg,) = marked.dependent_args
-        x, a, k = arg.access.tns, fold.tns, fold.idxs
-        val1 = Literal(marked.val1)
-        if filtered is None:
-            value: Expression | None = Access(x, k) if a == x else None
-        else:
-            value = self._filter_value(filtered, x, a, k, marked.val1, loop.bodies)
-        if (
-            value is None
-            or not set(loop.tnss) <= {a, x}
-            or len(k) not in SWAPPED_NDIMS
-            or self.formats[x].fill_value.value != marked.val1
-            or self.formats[statement.tns].fill_value.value != marked.val1
-        ):
-            return None
-
-        active, prev = arg.active, arg.prev
-        result = Alias(gensym(f"{statement.tns.name}_new"))
-        changed = Alias(gensym("changed"))
-        self.formats[changed] = fiber_ftype((), np.False_)
-        statements: list[Node] = [
-            *self._create(active, x, marked.val1, active=True),
-            _overwrite(active, k, value),
-            *self._create(prev, x),
-            _overwrite(prev, k, value),
-            *self._create(result, statement.tns, marked.val1, active=True),
-            _overwrite(changed, (), Literal(True)),
-        ]
-        # Both carry their values from one iteration to the next, so a
-        # fixpoint loop around this one compares them.
-        self.recomputed.discard(active)
-        self.recomputed.discard(result)
-        reached = _call(ffuncs.ne, Access(result, k), val1)
-        moved = _call(ffuncs.ne, Access(prev, k), value)
-        is_active = _call(ffuncs.ne, Access(active, k), val1)
-        body = (
-            replace(self._masked_update(statement, marked), tns=result),
-            Einsum(statement.op, a, k, Access(result, k)),
-            _overwrite(
-                active,
-                k,
-                _call(ffuncs.where, _call(ffuncs.logical_and, reached, moved), value, val1),
-            ),
-            _overwrite(prev, k, _call(ffuncs.where, is_active, value, Access(prev, k))),
-            Einsum(Literal(ffuncs.logical_or), changed, (), is_active),
-        )
-        statements.append(While(Access(changed, ()), body))
-        if filtered is not None:
-            statements.append(_overwrite(x, k, value))
-        return statements
-
-    @staticmethod
-    def _filter_value(
-        statement: Node,
-        x: Alias,
-        a: Alias,
-        k: tuple,
-        val1: Any,
-        bodies: tuple[Node, ...],
-    ) -> Expression | None:
-        """The value of statement when it filters A into X,
-        X[k] = where(P(A[k]), A[k], val1), with P reading A only at k and
-        otherwise scalars which bodies do not write, and None otherwise."""
-        match statement:
-            case Einsum(Literal(op), tns, idxs, PointwiseCall(Literal(where), (cond, kept, Literal(other)))) if (
-                op is ffuncs.overwrite
-                and where is ffuncs.where
-                and tns == x
-                and tns != a
-                and idxs == k
-                and kept == Access(a, k)
-                and np.array_equal(other, val1)
-            ):
-                pass
-            case _:
-                return None
-        written = {
-            alias
-            for body in nested_statements(bodies)
-            for alias in get_definitions_in_stmt(body)
-        } - {a}
-        for access in expression_accesses(cond):
-            if access == Access(a, k):
-                continue
-            if access.idxs or access.tns in written:
-                return None
-        return statement.arg
-
     def _create(
         self,
         tns: Alias,
@@ -479,17 +363,12 @@ class ActiveSetPass(Pass[Function]):
         An active set takes byte map levels instead, which only store the
         entries that changed. An active vector or matrix is dense, with the
         byte map levels as its alternate format, so FormatSwapping keeps it
-        in whichever suits its density. The creation of an active set is
-        kept, as a later iteration or the buffer FormatSwapping creates
-        reads it. When source is a scalar, so is tns, which needs no
-        creation."""
+        in whichever suits its density. When source is a scalar, so is tns,
+        which needs no creation."""
         fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
         if active and fmt.ndim > 0:
-            # Each iteration writes an active set from the values of the loop
-            # before reading it.
-            self.recomputed.add(tns)
             fill_value = fmt.fill_value.value
             fmt = fiber_ftype(byte_map_levels(fmt.ndim), fill_value)
             if fmt.ndim in SWAPPED_NDIMS:

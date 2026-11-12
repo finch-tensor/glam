@@ -340,7 +340,6 @@ class FormatSwapping(Pass[Function]):
         self.dense_nnz = context.dense_nnz
         self.swap_buffers = context.swap_buffers
         self.alternates = set(context.alternate_formats)
-        self.recomputed = context.recomputed
         self.density = context.metadata.get(
             FORMAT_SWAP_DENSITY, DEFAULT_FORMAT_SWAP_DENSITY
         )
@@ -415,10 +414,6 @@ class FormatSwapping(Pass[Function]):
         flag = Alias(gensym(f"{tns.name}_in_dense"))
         self.formats[flag] = FLAG_FORMAT
         statements.append(_overwrite(flag, (), Literal(primary_dense)))
-        # The buffers and flag of a tensor each iteration recomputes only hold
-        # it, so they are recomputed too.
-        if tns in self.recomputed:
-            self.recomputed.update((alt, flag))
         dense, sparse = (tns, alt) if primary_dense else (alt, tns)
         self.dense_nnz.register(dense, self.formats)
         return (tns, dense, sparse, flag), statements

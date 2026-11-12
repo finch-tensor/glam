@@ -41,8 +41,8 @@ loop, and F holds the bucket of the final A once the loop stops. An empty
 bucket stops after one iteration, which leaves A unchanged. As T_B moves
 entries the other way, no entry leaves the bucket towards lo, so F only
 changes where an entry enters the bucket or improves in it. The rewrite
-relaxes all of F each time, and ActiveSetPass, as F is a filter of A,
-narrows the relaxation to the entries of F which changed. F is dense, as it
+relaxes all of F each time, and ActiveSetPass narrows the relaxation to the
+entries of F which changed since the last iteration. F is dense, as it
 is rebuilt from all of A each time. As identity is the fill of R, a fold
 only does work for the entries R stores. R is a SparseByteMap, which takes
 writes in any order.
