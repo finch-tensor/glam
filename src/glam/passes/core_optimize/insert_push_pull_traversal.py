@@ -1,7 +1,7 @@
-"""Choose the loop order of a reduction in a loop at runtime.
+"""Choose the loop order of a semiring reduction in a loop at runtime.
 
-A statement A[out] f= g(operands...) in a loop, whose operands have fill 1_S
-or 0_S of the semiring of f and g, may read
+A statement A[out] f= g(operands...) in a loop, where f and g form a
+semiring and whose operands have fill 1_S or 0_S of it, may read
 
     1. a loop invariant tensor and loop dependent vectors, as BFS does,
     2. several loop invariant tensors and vectors, or
@@ -10,8 +10,7 @@ or 0_S of the semiring of f and g, may read
 A loop invariant tensor with a transpose may be read in any orientation, so
 the cheapest loop order may differ on each iteration.
 
-Such a statement is a candidate when each
-operand which reads an index is an access of distinct indices, or the
+Such a statement is a candidate when each operand which reads an index is an access of distinct indices, or the
 negation of one of a boolean when g is and, whose fill is either 1_S, the
 identity of g, or 0_S, the annihilator of g which is the identity of f. The
 operands with fill 1_S are merged by union and those with fill 0_S by
@@ -31,13 +30,14 @@ rejected. The pass then
        the order it visits the indices of the tensor in.
 
 The cost of a loop order is that of SemiringCost, the product of the costs
-of its levels, each costed from the tensors which read its index. This is an
-approximation. Dense tensors the program does not write, such as its
-arguments, cost their extent, which overestimates the entries they let
-through. The dense tensors of one format which the program writes, such as
-the unvisited mask of BFS, are registered in the DenseNnzRegistry instead, so
-their kernels count their entries and the costs read those counts, as they
-do for the dense buffers FormatSwapping registers.
+of its indices, each max(min(sum(union costs) + min(intersection costs),
+extent), 1) over the levels of the tensors which read it, each level costing
+stored(tensor, level), or its size for a dense level of the innermost loop
+index, which filters nothing. This is an approximation. A dense level costs
+its extent, which overestimates the entries it lets through, unless it is the
+innermost level of a dense tensor of one format which the program writes. Those are registered in the
+DenseNnzRegistry instead, so their kernels count their entries and the costs
+read those counts, as they do for the dense buffers FormatSwapping registers.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the transposes and counts
@@ -71,6 +71,7 @@ from ...ir.core_nodes import (
     FunctionCall,
 )
 from ...ir.formats import level_names
+from ...ir.semirings import SEMIRINGS
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
@@ -182,11 +183,11 @@ def statement_orders(
 
 
 def is_reduction_in_loop(statement: Any, loop_dependence: LoopDependenceInfo) -> bool:
-    """Whether statement reduces a call in a loop."""
+    """Whether statement is a semiring einsum reduction in a loop."""
     return (
         isinstance(statement, Einsum)
-        and statement.op.val is not ffuncs.overwrite
         and isinstance(statement.arg, PointwiseCall)
+        and (statement.op.val, statement.arg.op.val) in SEMIRINGS
         and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
     )
 
@@ -359,15 +360,15 @@ class InsertPushPullTraversal(Pass[Function]):
 
             G_T = transpose(G, 1, 0)
             frontier_stored = stored(frontier, 0)
-            G_T_stored = stored(G_T, 1)
-            G_stored = stored(G, 1)
-            G_size = size(G, 0)
-            unvisited_size = size(unvisited, 0)
-            push_pull_cost_0[] = max(min(frontier_stored[], G_size[]), 1)
-                * max(min(unvisited_size[], G_stored[]), 1)
-            G_T_size = size(G_T, 0)
-            push_pull_cost_1[] = max(min(unvisited_size[], G_T_size[]), 1)
-                * max(min(frontier_stored[], G_T_stored[]), 1)
+            G_stored = stored(G, 0)
+            G_stored_1 = stored(G, 1)
+            unvisited_stored = stored(unvisited, 0)
+            push_pull_cost_0[] = max(min(frontier_stored[], G_stored[]), 1)
+                * max(min(G_stored_1[], unvisited_stored[]), 1)
+            G_T_stored = stored(G_T, 0)
+            G_T_stored_1 = stored(G_T, 1)
+            push_pull_cost_1[] = max(min(G_T_stored[], unvisited_stored[]), 1)
+                * max(min(frontier_stored[], G_T_stored_1[]), 1)
             push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
             if push_pull_condition[]
                 frontier[j] or= frontier[i] and G[i, j] and unvisited[j]

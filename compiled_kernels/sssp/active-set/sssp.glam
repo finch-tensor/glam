@@ -3,18 +3,18 @@ function sssp(G, source)
     D = Tensor(nG0[])
     D[i] overwrite= inf
     D[source[]] = 0.0
-    #changed#0[] overwrite= True
-    while #changed#0[]
-        #D_prev#3[i] overwrite= D[i]
+    #changed#15523[] overwrite= True
+    while #changed#15523[]
+        #D_prev#15526[i] overwrite= D[i]
         D_new[j] min= add(D[i], G[i, j])
         D[i] min= D_new[i]
-        #changed#0[] logical_or= where(ne(D_new[i0], inf), ne(D[i0], #D_prev#3[i0]), False)
-        while #changed#0[]
-            #active#4[i] overwrite= where(ne(D_new[i], inf), ne(#D_prev#3[i], D[i]), False)
-            #D_prev#3[i] overwrite= where(#active#4[i], D[i], #D_prev#3[i])
-            D_new[j] min= add(where(#active#4[i], 0, inf), D[i], G[i, j])
+        #changed#15523[] logical_or= where(ne(D_new[i0], inf), ne(D[i0], #D_prev#15526[i0]), False)
+        while #changed#15523[]
+            #active#15527[i] overwrite= where(ne(D_new[i], inf), ne(#D_prev#15526[i], D[i]), False)
+            #D_prev#15526[i] overwrite= where(#active#15527[i], D[i], #D_prev#15526[i])
+            D_new[j] min= add(where(#active#15527[i], 0, inf), D[i], G[i, j])
             D[i] min= D_new[i]
-            #changed#0[] logical_or= where(ne(D_new[i0], inf), ne(D[i0], #D_prev#3[i0]), False)
+            #changed#15523[] logical_or= where(ne(D_new[i0], inf), ne(D[i0], #D_prev#15526[i0]), False)
         end
         break
     end
@@ -22,9 +22,9 @@ function sssp(G, source)
 
 end
 
-#D_prev#3: Tensor(Dense(Element(Inf)))
-#active#4: Tensor(SparseByteMap(Element(false)))
-#changed#0: Scalar(false)
+#D_prev#15526: Tensor(Dense(Element(Inf)))
+#active#15527: Tensor(SparseByteMap(Element(false)))
+#changed#15523: Scalar(false)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(SparseByteMap(Element(Inf)))
 G: Tensor(Dense(SparseList(Element(Inf))))
