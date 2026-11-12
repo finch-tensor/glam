@@ -3,195 +3,195 @@ function multi_source_sssp(G, S)
     nG0 = size(G, 0)
     D_new = Tensor(nS0[], nG0[])
     D[k, j] overwrite= where(S[k, j], 0.0, inf)
-    #active#18058[k, i] overwrite= D[k, i]
-    #D_prev#18057[k, i] overwrite= D[k, i]
-    #init_arg#18065 = size(D_new, 0)
-    #init_arg#18066 = size(D_new, 1)
-    #D_new_new#18059 = Tensor(#init_arg#18065[], #init_arg#18066[])
-    #changed#18060[] overwrite= True
-    #init_arg#18068 = size(#active#18058, 0)
-    #init_arg#18069 = size(#active#18058, 1)
-    ##active#18058_alt#18067 = Tensor(#init_arg#18068[], #init_arg#18069[])
-    ##active#18058_in_dense#18070[] overwrite= True
-    #init_arg#18087 = size(#D_new_new#18059, 0)
-    #init_arg#18088 = size(#D_new_new#18059, 1)
-    ##D_new_new#18059_alt#18086 = Tensor(#init_arg#18087[], #init_arg#18088[])
-    ##D_new_new#18059_in_dense#18089[] overwrite= True
-    #G_stored#18097 = stored(G, 1)
-    #G_stored#18110 = stored(G, 1)
-    while #changed#18060[]
-        if ##active#18058_in_dense#18070[]
-            ##D_new_new#18059_size#18092 = size(#D_new_new#18059, 0)
-            ##D_new_new#18059_size#18093 = size(#D_new_new#18059, 1)
-            ##active#18058_stored#18094 = nnz(#active#18058, 0)
-            ##active#18058_stored#18095 = nnz(#active#18058, 1)
-            #G_size#18096 = size(G, 0)
-            ##D_new_new#18059_est#18098[] overwrite= min(mul(mul(max(##active#18058_stored#18094[], 1), max(min(##active#18058_stored#18095[], #G_size#18096[]), 1)), max(#G_stored#18097[], 1)), mul(##D_new_new#18059_size#18092[], ##D_new_new#18059_size#18093[]))
-            ##D_new_new#18059_use_dense#18091[] overwrite= gt(##D_new_new#18059_est#18098[], mul(0.04, mul(##D_new_new#18059_size#18092[], ##D_new_new#18059_size#18093[])))
-            if ##D_new_new#18059_use_dense#18091[]
-                #D_new_new#18059[k, j] min= add(#active#18058[k, i], G[i, j])
-                ##D_new_new#18059_stored#18099 = nnz(#D_new_new#18059, 0)
-                ##D_new_new#18059_stored#18100 = nnz(#D_new_new#18059, 1)
-                ##D_new_new#18059_size#18101 = size(#D_new_new#18059, 0)
-                ##D_new_new#18059_size#18102 = size(#D_new_new#18059, 1)
-                ##D_new_new#18059_use_dense#18091[] overwrite= gt(mul(##D_new_new#18059_stored#18099[], ##D_new_new#18059_stored#18100[]), mul(0.04, mul(##D_new_new#18059_size#18101[], ##D_new_new#18059_size#18102[])))
-                ##D_new_new#18059_to_sparse#18103[] overwrite= logical_not(##D_new_new#18059_use_dense#18091[])
-                if ##D_new_new#18059_to_sparse#18103[]
-                    ##D_new_new#18059_alt#18086[i0, i1] overwrite= #D_new_new#18059[i0, i1]
+    #active#18490[k, i] overwrite= D[k, i]
+    #D_prev#18489[k, i] overwrite= D[k, i]
+    #init_arg#18497 = size(D_new, 0)
+    #init_arg#18498 = size(D_new, 1)
+    #D_new_new#18491 = Tensor(#init_arg#18497[], #init_arg#18498[])
+    #changed#18492[] overwrite= True
+    #init_arg#18500 = size(#active#18490, 0)
+    #init_arg#18501 = size(#active#18490, 1)
+    ##active#18490_alt#18499 = Tensor(#init_arg#18500[], #init_arg#18501[])
+    ##active#18490_in_dense#18502[] overwrite= True
+    #init_arg#18519 = size(#D_new_new#18491, 0)
+    #init_arg#18520 = size(#D_new_new#18491, 1)
+    ##D_new_new#18491_alt#18518 = Tensor(#init_arg#18519[], #init_arg#18520[])
+    ##D_new_new#18491_in_dense#18521[] overwrite= True
+    #G_stored#18529 = stored(G, 1)
+    #G_stored#18542 = stored(G, 1)
+    while #changed#18492[]
+        if ##active#18490_in_dense#18502[]
+            ##D_new_new#18491_size#18524 = size(#D_new_new#18491, 0)
+            ##D_new_new#18491_size#18525 = size(#D_new_new#18491, 1)
+            ##active#18490_stored#18526 = nnz(#active#18490, 0)
+            ##active#18490_stored#18527 = nnz(#active#18490, 1)
+            #G_size#18528 = size(G, 0)
+            ##D_new_new#18491_est#18530[] overwrite= min(mul(mul(max(##active#18490_stored#18526[], 1), max(min(##active#18490_stored#18527[], #G_size#18528[]), 1)), max(#G_stored#18529[], 1)), mul(##D_new_new#18491_size#18524[], ##D_new_new#18491_size#18525[]))
+            ##D_new_new#18491_use_dense#18523[] overwrite= gt(##D_new_new#18491_est#18530[], mul(0.04, mul(##D_new_new#18491_size#18524[], ##D_new_new#18491_size#18525[])))
+            if ##D_new_new#18491_use_dense#18523[]
+                #D_new_new#18491[k, j] min= add(#active#18490[k, i], G[i, j])
+                ##D_new_new#18491_stored#18531 = nnz(#D_new_new#18491, 0)
+                ##D_new_new#18491_stored#18532 = nnz(#D_new_new#18491, 1)
+                ##D_new_new#18491_size#18533 = size(#D_new_new#18491, 0)
+                ##D_new_new#18491_size#18534 = size(#D_new_new#18491, 1)
+                ##D_new_new#18491_use_dense#18523[] overwrite= gt(mul(##D_new_new#18491_stored#18531[], ##D_new_new#18491_stored#18532[]), mul(0.04, mul(##D_new_new#18491_size#18533[], ##D_new_new#18491_size#18534[])))
+                ##D_new_new#18491_to_sparse#18535[] overwrite= logical_not(##D_new_new#18491_use_dense#18523[])
+                if ##D_new_new#18491_to_sparse#18535[]
+                    ##D_new_new#18491_alt#18518[i0, i1] overwrite= #D_new_new#18491[i0, i1]
                 end
             else
-                ##D_new_new#18059_alt#18086[k, j] min= add(#active#18058[k, i], G[i, j])
+                ##D_new_new#18491_alt#18518[k, j] min= add(#active#18490[k, i], G[i, j])
             end
-            ##D_new_new#18059_in_dense#18089[] overwrite= ##D_new_new#18059_use_dense#18091[]
+            ##D_new_new#18491_in_dense#18521[] overwrite= ##D_new_new#18491_use_dense#18523[]
         else
-            ##D_new_new#18059_size#18105 = size(#D_new_new#18059, 0)
-            ##D_new_new#18059_size#18106 = size(#D_new_new#18059, 1)
-            ###active#18058_alt#18067_size#18107 = size(##active#18058_alt#18067, 0)
-            ###active#18058_alt#18067_stored#18108 = stored(##active#18058_alt#18067, 1)
-            #G_size#18109 = size(G, 0)
-            ##D_new_new#18059_est#18111[] overwrite= min(mul(mul(max(###active#18058_alt#18067_size#18107[], 1), max(min(###active#18058_alt#18067_stored#18108[], #G_size#18109[]), 1)), max(#G_stored#18110[], 1)), mul(##D_new_new#18059_size#18105[], ##D_new_new#18059_size#18106[]))
-            ##D_new_new#18059_use_dense#18104[] overwrite= gt(##D_new_new#18059_est#18111[], mul(0.04, mul(##D_new_new#18059_size#18105[], ##D_new_new#18059_size#18106[])))
-            if ##D_new_new#18059_use_dense#18104[]
-                #D_new_new#18059[k, j] min= add(##active#18058_alt#18067[k, i], G[i, j])
-                ##D_new_new#18059_stored#18112 = nnz(#D_new_new#18059, 0)
-                ##D_new_new#18059_stored#18113 = nnz(#D_new_new#18059, 1)
-                ##D_new_new#18059_size#18114 = size(#D_new_new#18059, 0)
-                ##D_new_new#18059_size#18115 = size(#D_new_new#18059, 1)
-                ##D_new_new#18059_use_dense#18104[] overwrite= gt(mul(##D_new_new#18059_stored#18112[], ##D_new_new#18059_stored#18113[]), mul(0.04, mul(##D_new_new#18059_size#18114[], ##D_new_new#18059_size#18115[])))
-                ##D_new_new#18059_to_sparse#18116[] overwrite= logical_not(##D_new_new#18059_use_dense#18104[])
-                if ##D_new_new#18059_to_sparse#18116[]
-                    ##D_new_new#18059_alt#18086[i0, i1] overwrite= #D_new_new#18059[i0, i1]
+            ##D_new_new#18491_size#18537 = size(#D_new_new#18491, 0)
+            ##D_new_new#18491_size#18538 = size(#D_new_new#18491, 1)
+            ###active#18490_alt#18499_size#18539 = size(##active#18490_alt#18499, 0)
+            ###active#18490_alt#18499_stored#18540 = stored(##active#18490_alt#18499, 1)
+            #G_size#18541 = size(G, 0)
+            ##D_new_new#18491_est#18543[] overwrite= min(mul(mul(max(###active#18490_alt#18499_size#18539[], 1), max(min(###active#18490_alt#18499_stored#18540[], #G_size#18541[]), 1)), max(#G_stored#18542[], 1)), mul(##D_new_new#18491_size#18537[], ##D_new_new#18491_size#18538[]))
+            ##D_new_new#18491_use_dense#18536[] overwrite= gt(##D_new_new#18491_est#18543[], mul(0.04, mul(##D_new_new#18491_size#18537[], ##D_new_new#18491_size#18538[])))
+            if ##D_new_new#18491_use_dense#18536[]
+                #D_new_new#18491[k, j] min= add(##active#18490_alt#18499[k, i], G[i, j])
+                ##D_new_new#18491_stored#18544 = nnz(#D_new_new#18491, 0)
+                ##D_new_new#18491_stored#18545 = nnz(#D_new_new#18491, 1)
+                ##D_new_new#18491_size#18546 = size(#D_new_new#18491, 0)
+                ##D_new_new#18491_size#18547 = size(#D_new_new#18491, 1)
+                ##D_new_new#18491_use_dense#18536[] overwrite= gt(mul(##D_new_new#18491_stored#18544[], ##D_new_new#18491_stored#18545[]), mul(0.04, mul(##D_new_new#18491_size#18546[], ##D_new_new#18491_size#18547[])))
+                ##D_new_new#18491_to_sparse#18548[] overwrite= logical_not(##D_new_new#18491_use_dense#18536[])
+                if ##D_new_new#18491_to_sparse#18548[]
+                    ##D_new_new#18491_alt#18518[i0, i1] overwrite= #D_new_new#18491[i0, i1]
                 end
             else
-                ##D_new_new#18059_alt#18086[k, j] min= add(##active#18058_alt#18067[k, i], G[i, j])
+                ##D_new_new#18491_alt#18518[k, j] min= add(##active#18490_alt#18499[k, i], G[i, j])
             end
-            ##D_new_new#18059_in_dense#18089[] overwrite= ##D_new_new#18059_use_dense#18104[]
+            ##D_new_new#18491_in_dense#18521[] overwrite= ##D_new_new#18491_use_dense#18536[]
         end
-        if ##D_new_new#18059_in_dense#18089[]
-            D[k, i] min= #D_new_new#18059[k, i]
-            ##active#18058_size#18073 = size(#active#18058, 0)
-            ##active#18058_size#18074 = size(#active#18058, 1)
-            #D_stored#18075 = stored(D, 0)
-            #D_stored#18076 = stored(D, 1)
-            ##D_new_new#18059_stored#18077 = nnz(#D_new_new#18059, 0)
-            ##D_new_new#18059_stored#18078 = nnz(#D_new_new#18059, 1)
-            ##active#18058_est#18079[] overwrite= min(min(mul(#D_stored#18075[], #D_stored#18076[]), mul(##D_new_new#18059_stored#18077[], ##D_new_new#18059_stored#18078[])), mul(##active#18058_size#18073[], ##active#18058_size#18074[]))
-            ##active#18058_use_dense#18072[] overwrite= gt(##active#18058_est#18079[], mul(0.04, mul(##active#18058_size#18073[], ##active#18058_size#18074[])))
-            if ##active#18058_use_dense#18072[]
-                #active#18058[k, i] overwrite= where(logical_and(ne(#D_new_new#18059[k, i], inf), ne(#D_prev#18057[k, i], D[k, i])), D[k, i], inf)
-                ##active#18058_stored#18080 = nnz(#active#18058, 0)
-                ##active#18058_stored#18081 = nnz(#active#18058, 1)
-                ##active#18058_size#18082 = size(#active#18058, 0)
-                ##active#18058_size#18083 = size(#active#18058, 1)
-                ##active#18058_use_dense#18072[] overwrite= gt(mul(##active#18058_stored#18080[], ##active#18058_stored#18081[]), mul(0.04, mul(##active#18058_size#18082[], ##active#18058_size#18083[])))
-                ##active#18058_to_sparse#18084[] overwrite= logical_not(##active#18058_use_dense#18072[])
-                if ##active#18058_to_sparse#18084[]
-                    ##active#18058_alt#18067[i0, i1] overwrite= #active#18058[i0, i1]
+        if ##D_new_new#18491_in_dense#18521[]
+            D[k, i] min= #D_new_new#18491[k, i]
+            ##active#18490_size#18505 = size(#active#18490, 0)
+            ##active#18490_size#18506 = size(#active#18490, 1)
+            #D_stored#18507 = stored(D, 0)
+            #D_stored#18508 = stored(D, 1)
+            ##D_new_new#18491_stored#18509 = nnz(#D_new_new#18491, 0)
+            ##D_new_new#18491_stored#18510 = nnz(#D_new_new#18491, 1)
+            ##active#18490_est#18511[] overwrite= min(min(mul(#D_stored#18507[], #D_stored#18508[]), mul(##D_new_new#18491_stored#18509[], ##D_new_new#18491_stored#18510[])), mul(##active#18490_size#18505[], ##active#18490_size#18506[]))
+            ##active#18490_use_dense#18504[] overwrite= gt(##active#18490_est#18511[], mul(0.04, mul(##active#18490_size#18505[], ##active#18490_size#18506[])))
+            if ##active#18490_use_dense#18504[]
+                #active#18490[k, i] overwrite= where(logical_and(ne(#D_new_new#18491[k, i], inf), ne(#D_prev#18489[k, i], D[k, i])), D[k, i], inf)
+                ##active#18490_stored#18512 = nnz(#active#18490, 0)
+                ##active#18490_stored#18513 = nnz(#active#18490, 1)
+                ##active#18490_size#18514 = size(#active#18490, 0)
+                ##active#18490_size#18515 = size(#active#18490, 1)
+                ##active#18490_use_dense#18504[] overwrite= gt(mul(##active#18490_stored#18512[], ##active#18490_stored#18513[]), mul(0.04, mul(##active#18490_size#18514[], ##active#18490_size#18515[])))
+                ##active#18490_to_sparse#18516[] overwrite= logical_not(##active#18490_use_dense#18504[])
+                if ##active#18490_to_sparse#18516[]
+                    ##active#18490_alt#18499[i0, i1] overwrite= #active#18490[i0, i1]
                 end
             else
-                ##active#18058_alt#18067[k, i] overwrite= where(logical_and(ne(#D_new_new#18059[k, i], inf), ne(#D_prev#18057[k, i], D[k, i])), D[k, i], inf)
+                ##active#18490_alt#18499[k, i] overwrite= where(logical_and(ne(#D_new_new#18491[k, i], inf), ne(#D_prev#18489[k, i], D[k, i])), D[k, i], inf)
             end
         else
-            D[k, i] min= ##D_new_new#18059_alt#18086[k, i]
-            ##active#18058_size#18073 = size(#active#18058, 0)
-            ##active#18058_size#18074 = size(#active#18058, 1)
-            #D_stored#18075 = stored(D, 0)
-            #D_stored#18076 = stored(D, 1)
-            ##D_new_new#18059_stored#18077 = stored(##D_new_new#18059_alt#18086, 0)
-            ##D_new_new#18059_stored#18078 = stored(##D_new_new#18059_alt#18086, 1)
-            ##active#18058_est#18079[] overwrite= min(min(mul(#D_stored#18075[], #D_stored#18076[]), mul(##D_new_new#18059_stored#18077[], ##D_new_new#18059_stored#18078[])), mul(##active#18058_size#18073[], ##active#18058_size#18074[]))
-            ##active#18058_use_dense#18072[] overwrite= gt(##active#18058_est#18079[], mul(0.04, mul(##active#18058_size#18073[], ##active#18058_size#18074[])))
-            if ##active#18058_use_dense#18072[]
-                #active#18058[k, i] overwrite= where(logical_and(ne(##D_new_new#18059_alt#18086[k, i], inf), ne(#D_prev#18057[k, i], D[k, i])), D[k, i], inf)
-                ##active#18058_stored#18080 = nnz(#active#18058, 0)
-                ##active#18058_stored#18081 = nnz(#active#18058, 1)
-                ##active#18058_size#18082 = size(#active#18058, 0)
-                ##active#18058_size#18083 = size(#active#18058, 1)
-                ##active#18058_use_dense#18072[] overwrite= gt(mul(##active#18058_stored#18080[], ##active#18058_stored#18081[]), mul(0.04, mul(##active#18058_size#18082[], ##active#18058_size#18083[])))
-                ##active#18058_to_sparse#18084[] overwrite= logical_not(##active#18058_use_dense#18072[])
-                if ##active#18058_to_sparse#18084[]
-                    ##active#18058_alt#18067[i0, i1] overwrite= #active#18058[i0, i1]
+            D[k, i] min= ##D_new_new#18491_alt#18518[k, i]
+            ##active#18490_size#18505 = size(#active#18490, 0)
+            ##active#18490_size#18506 = size(#active#18490, 1)
+            #D_stored#18507 = stored(D, 0)
+            #D_stored#18508 = stored(D, 1)
+            ##D_new_new#18491_stored#18509 = stored(##D_new_new#18491_alt#18518, 0)
+            ##D_new_new#18491_stored#18510 = stored(##D_new_new#18491_alt#18518, 1)
+            ##active#18490_est#18511[] overwrite= min(min(mul(#D_stored#18507[], #D_stored#18508[]), mul(##D_new_new#18491_stored#18509[], ##D_new_new#18491_stored#18510[])), mul(##active#18490_size#18505[], ##active#18490_size#18506[]))
+            ##active#18490_use_dense#18504[] overwrite= gt(##active#18490_est#18511[], mul(0.04, mul(##active#18490_size#18505[], ##active#18490_size#18506[])))
+            if ##active#18490_use_dense#18504[]
+                #active#18490[k, i] overwrite= where(logical_and(ne(##D_new_new#18491_alt#18518[k, i], inf), ne(#D_prev#18489[k, i], D[k, i])), D[k, i], inf)
+                ##active#18490_stored#18512 = nnz(#active#18490, 0)
+                ##active#18490_stored#18513 = nnz(#active#18490, 1)
+                ##active#18490_size#18514 = size(#active#18490, 0)
+                ##active#18490_size#18515 = size(#active#18490, 1)
+                ##active#18490_use_dense#18504[] overwrite= gt(mul(##active#18490_stored#18512[], ##active#18490_stored#18513[]), mul(0.04, mul(##active#18490_size#18514[], ##active#18490_size#18515[])))
+                ##active#18490_to_sparse#18516[] overwrite= logical_not(##active#18490_use_dense#18504[])
+                if ##active#18490_to_sparse#18516[]
+                    ##active#18490_alt#18499[i0, i1] overwrite= #active#18490[i0, i1]
                 end
             else
-                ##active#18058_alt#18067[k, i] overwrite= where(logical_and(ne(##D_new_new#18059_alt#18086[k, i], inf), ne(#D_prev#18057[k, i], D[k, i])), D[k, i], inf)
+                ##active#18490_alt#18499[k, i] overwrite= where(logical_and(ne(##D_new_new#18491_alt#18518[k, i], inf), ne(#D_prev#18489[k, i], D[k, i])), D[k, i], inf)
             end
         end
-        ##active#18058_in_dense#18070[] overwrite= ##active#18058_use_dense#18072[]
-        if ##active#18058_use_dense#18072[]
-            #D_prev#18057[k, i] overwrite= where(ne(#active#18058[k, i], inf), D[k, i], #D_prev#18057[k, i])
-            #changed#18060[] logical_or= ne(#active#18058[k, i], inf)
+        ##active#18490_in_dense#18502[] overwrite= ##active#18490_use_dense#18504[]
+        if ##active#18490_use_dense#18504[]
+            #D_prev#18489[k, i] overwrite= where(ne(#active#18490[k, i], inf), D[k, i], #D_prev#18489[k, i])
+            #changed#18492[] logical_or= ne(#active#18490[k, i], inf)
         else
-            #D_prev#18057[k, i] overwrite= where(ne(##active#18058_alt#18067[k, i], inf), D[k, i], #D_prev#18057[k, i])
-            #changed#18060[] logical_or= ne(##active#18058_alt#18067[k, i], inf)
+            #D_prev#18489[k, i] overwrite= where(ne(##active#18490_alt#18499[k, i], inf), D[k, i], #D_prev#18489[k, i])
+            #changed#18492[] logical_or= ne(##active#18490_alt#18499[k, i], inf)
         end
     end
-    ##active#18058_in_alt#18085[] overwrite= logical_not(##active#18058_in_dense#18070[])
-    if ##active#18058_in_alt#18085[]
+    ##active#18490_in_alt#18517[] overwrite= logical_not(##active#18490_in_dense#18502[])
+    if ##active#18490_in_alt#18517[]
 
     end
-    ##D_new_new#18059_in_alt#18117[] overwrite= logical_not(##D_new_new#18059_in_dense#18089[])
-    if ##D_new_new#18059_in_alt#18117[]
+    ##D_new_new#18491_in_alt#18549[] overwrite= logical_not(##D_new_new#18491_in_dense#18521[])
+    if ##D_new_new#18491_in_alt#18549[]
 
     end
     return ('D',)
 
 end
 
-###active#18058_alt#18067_size#18107: Scalar(0)
-###active#18058_alt#18067_stored#18108: Scalar(0.0)
-##D_new_new#18059_alt#18086: Tensor(Dense(SparseByteMap(Element(Inf))))
-##D_new_new#18059_est#18098: Scalar(0.0)
-##D_new_new#18059_est#18111: Scalar(0.0)
-##D_new_new#18059_in_alt#18117: Scalar(false)
-##D_new_new#18059_in_dense#18089: Scalar(false)
-##D_new_new#18059_size#18092: Scalar(0)
-##D_new_new#18059_size#18093: Scalar(0)
-##D_new_new#18059_size#18101: Scalar(0)
-##D_new_new#18059_size#18102: Scalar(0)
-##D_new_new#18059_size#18105: Scalar(0)
-##D_new_new#18059_size#18106: Scalar(0)
-##D_new_new#18059_size#18114: Scalar(0)
-##D_new_new#18059_size#18115: Scalar(0)
-##D_new_new#18059_stored#18077: Scalar(0.0)
-##D_new_new#18059_stored#18078: Scalar(0.0)
-##D_new_new#18059_stored#18099: Scalar(0.0)
-##D_new_new#18059_stored#18100: Scalar(0.0)
-##D_new_new#18059_stored#18112: Scalar(0.0)
-##D_new_new#18059_stored#18113: Scalar(0.0)
-##D_new_new#18059_to_sparse#18103: Scalar(false)
-##D_new_new#18059_to_sparse#18116: Scalar(false)
-##D_new_new#18059_use_dense#18091: Scalar(false)
-##D_new_new#18059_use_dense#18104: Scalar(false)
-##active#18058_alt#18067: Tensor(Dense(SparseByteMap(Element(Inf))))
-##active#18058_est#18079: Scalar(0.0)
-##active#18058_in_alt#18085: Scalar(false)
-##active#18058_in_dense#18070: Scalar(false)
-##active#18058_size#18073: Scalar(0)
-##active#18058_size#18074: Scalar(0)
-##active#18058_size#18082: Scalar(0)
-##active#18058_size#18083: Scalar(0)
-##active#18058_stored#18080: Scalar(0.0)
-##active#18058_stored#18081: Scalar(0.0)
-##active#18058_stored#18094: Scalar(0.0)
-##active#18058_stored#18095: Scalar(0.0)
-##active#18058_to_sparse#18084: Scalar(false)
-##active#18058_use_dense#18072: Scalar(false)
-#D_new_new#18059: Tensor(Dense(Dense(Element(Inf))))
-#D_prev#18057: Tensor(Dense(Dense(Element(Inf))))
-#D_stored#18075: Scalar(0.0)
-#D_stored#18076: Scalar(0.0)
-#G_size#18096: Scalar(0)
-#G_size#18109: Scalar(0)
-#G_stored#18097: Scalar(0.0)
-#G_stored#18110: Scalar(0.0)
-#active#18058: Tensor(Dense(Dense(Element(Inf))))
-#changed#18060: Scalar(false)
-#init_arg#18065: Scalar(0)
-#init_arg#18066: Scalar(0)
-#init_arg#18068: Scalar(0)
-#init_arg#18069: Scalar(0)
-#init_arg#18087: Scalar(0)
-#init_arg#18088: Scalar(0)
+###active#18490_alt#18499_size#18539: Scalar(0)
+###active#18490_alt#18499_stored#18540: Scalar(0.0)
+##D_new_new#18491_alt#18518: Tensor(Dense(SparseByteMap(Element(Inf))))
+##D_new_new#18491_est#18530: Scalar(0.0)
+##D_new_new#18491_est#18543: Scalar(0.0)
+##D_new_new#18491_in_alt#18549: Scalar(false)
+##D_new_new#18491_in_dense#18521: Scalar(false)
+##D_new_new#18491_size#18524: Scalar(0)
+##D_new_new#18491_size#18525: Scalar(0)
+##D_new_new#18491_size#18533: Scalar(0)
+##D_new_new#18491_size#18534: Scalar(0)
+##D_new_new#18491_size#18537: Scalar(0)
+##D_new_new#18491_size#18538: Scalar(0)
+##D_new_new#18491_size#18546: Scalar(0)
+##D_new_new#18491_size#18547: Scalar(0)
+##D_new_new#18491_stored#18509: Scalar(0.0)
+##D_new_new#18491_stored#18510: Scalar(0.0)
+##D_new_new#18491_stored#18531: Scalar(0.0)
+##D_new_new#18491_stored#18532: Scalar(0.0)
+##D_new_new#18491_stored#18544: Scalar(0.0)
+##D_new_new#18491_stored#18545: Scalar(0.0)
+##D_new_new#18491_to_sparse#18535: Scalar(false)
+##D_new_new#18491_to_sparse#18548: Scalar(false)
+##D_new_new#18491_use_dense#18523: Scalar(false)
+##D_new_new#18491_use_dense#18536: Scalar(false)
+##active#18490_alt#18499: Tensor(Dense(SparseByteMap(Element(Inf))))
+##active#18490_est#18511: Scalar(0.0)
+##active#18490_in_alt#18517: Scalar(false)
+##active#18490_in_dense#18502: Scalar(false)
+##active#18490_size#18505: Scalar(0)
+##active#18490_size#18506: Scalar(0)
+##active#18490_size#18514: Scalar(0)
+##active#18490_size#18515: Scalar(0)
+##active#18490_stored#18512: Scalar(0.0)
+##active#18490_stored#18513: Scalar(0.0)
+##active#18490_stored#18526: Scalar(0.0)
+##active#18490_stored#18527: Scalar(0.0)
+##active#18490_to_sparse#18516: Scalar(false)
+##active#18490_use_dense#18504: Scalar(false)
+#D_new_new#18491: Tensor(Dense(Dense(Element(Inf))))
+#D_prev#18489: Tensor(Dense(Dense(Element(Inf))))
+#D_stored#18507: Scalar(0.0)
+#D_stored#18508: Scalar(0.0)
+#G_size#18528: Scalar(0)
+#G_size#18541: Scalar(0)
+#G_stored#18529: Scalar(0.0)
+#G_stored#18542: Scalar(0.0)
+#active#18490: Tensor(Dense(Dense(Element(Inf))))
+#changed#18492: Scalar(false)
+#init_arg#18497: Scalar(0)
+#init_arg#18498: Scalar(0)
+#init_arg#18500: Scalar(0)
+#init_arg#18501: Scalar(0)
+#init_arg#18519: Scalar(0)
+#init_arg#18520: Scalar(0)
 D: Tensor(Dense(Dense(Element(Inf))))
 D_new: Tensor(Dense(Dense(Element(Inf))))
 G: Tensor(Dense(SparseList(Element(Inf))))

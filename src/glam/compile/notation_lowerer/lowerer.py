@@ -57,6 +57,7 @@ from .short_circuit import (
     short_circuit_ftype,
     split_loop_order,
 )
+from .local_scalars import accessed_in_loop, local_scalar_ftype, localize
 from .remove_redundant_copies import remove_redundant_copies
 
 # The name of the function each kernel block is lowered to.
@@ -550,6 +551,34 @@ class NotationLowerer:
                 if name is not None:
                     self.extents[dim] = representatives.setdefault(name, dim)
 
+    def _localize_scalars(
+        self,
+        stmts: tuple[ntn.NotationStatement, ...],
+        args: dict[Alias, ntn.Variable],
+        prologue: list[ntn.NotationStatement],
+        produces: tuple[Alias, ...],
+    ) -> list[ntn.NotationStatement]:
+        """stmts with each 0-d tensor they access inside a loop kept in a
+        local scalar, a new argument of the kernel which args, prologue and
+        self.ftypes take. See local_scalars."""
+        copies_in: list[ntn.NotationStatement] = []
+        copies_out: list[ntn.NotationStatement] = []
+        for alias, tns_ftype in list(self.ftypes.items()):
+            local_ftype = local_scalar_ftype(tns_ftype)
+            outer = self.slots[alias]
+            if local_ftype is None or not accessed_in_loop(outer, stmts):
+                continue
+            local = Alias(gensym(f"{alias.name}_local"))
+            self.ftypes[local] = local_ftype
+            args[local] = ntn.Variable(gensym(local.name), local_ftype)
+            self.slots[local] = ntn.Slot(gensym(f"_{local.name}"), local_ftype)
+            prologue.append(ntn.Unpack(self.slots[local], args[local]))
+            localized = localize(outer, self.slots[local], stmts, alias in produces)
+            stmts = localized.stmts
+            copies_in.extend(localized.prologue)
+            copies_out.extend(localized.epilogue)
+        return [*copies_in, *stmts, *copies_out]
+
     def lower_block(
         self,
         block: Statements,
@@ -624,6 +653,7 @@ class NotationLowerer:
             )
         )
         stmts.extend(stmt for alias in self.ftypes for stmt in self._freeze(alias))
+        stmts = self._localize_scalars(tuple(stmts), args, prologue, produces)
         stmts.extend(
             ntn.Repack(self.slots[alias], args[alias]) for alias in self.ftypes
         )
@@ -697,8 +727,8 @@ class NotationLowerer:
             )
             for alias in inline:
                 dims.setdefault(alias, ())
-            # Short-circuit scalars and argmin and staged temps are kernel
-            # arguments the block never reads. The temps are shaped like
+            # Short-circuit and local scalars and argmin and staged temps are
+            # kernel arguments the block never reads. The temps are shaped like
             # their tensor.
             for alias in self.ftypes.keys() - block_ftypes.keys():
                 output = self.temp_outputs.get(alias)
