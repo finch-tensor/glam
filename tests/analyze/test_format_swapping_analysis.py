@@ -4,15 +4,12 @@ from glam.executor import NORMALIZATION_PIPELINE
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import Alias, FixpointLoop, While
 from glam.ir.formats import level_names
-from glam.passes.core_analyze.format_swapping_analysis import (
-    FormatSwappingAnalysisPass,
-)
+from glam.passes.core_optimize.format_swapping import find_swaps
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import nested_statements
 
-# Normalization then the analysis, so the swaps it finds are of the loops of
-# the function it returns.
-BEFORE_SWAPPING = (*NORMALIZATION_PIPELINE, FormatSwappingAnalysisPass())
+# Normalization, after which the swaps are found in the function it returns.
+BEFORE_SWAPPING = NORMALIZATION_PIPELINE
 
 X = Alias("X")
 DENSE = "Tensor(Dense(Dense(Element(0.0))))"
@@ -55,7 +52,7 @@ def _analyzed(loop: str, formats: str, source: str = DECAY):
     )
     passes = BEFORE_SWAPPING
     function = run_pipeline(passes, function, context)
-    return function, context.get_result(FormatSwappingAnalysisPass)
+    return function, find_swaps(function, context.alternate_formats)
 
 
 def _swapped(swaps):
@@ -169,7 +166,7 @@ def _analyzed_vector(formats: str):
     )
     passes = BEFORE_SWAPPING
     function = run_pipeline(passes, function, context)
-    return function, context.get_result(FormatSwappingAnalysisPass)
+    return function, find_swaps(function, context.alternate_formats)
 
 
 @pytest.mark.parametrize("sparse", ("SparseList", "SparseByteMap"))

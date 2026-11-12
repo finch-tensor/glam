@@ -15,24 +15,11 @@ from .compile.notation_lowerer import NotationKernel, NotationLowerer
 from .frontend.lark.parser import GlamParser
 from .ir import assembly_nodes as asm
 from .ir import core_nodes as glm
-from .passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
-from .passes.core_analyze.duplicate_copies import DuplicateCopiesAnalysisPass
-from .passes.core_analyze.duplicate_constructors import (
-    DuplicateConstructorAnalysisPass,
-)
-from .passes.core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
-from .passes.core_analyze.format_swapping_analysis import (
-    FormatSwappingAnalysisPass,
-)
 from .passes.core_analyze.identify_full_overwrites import IdentifyFullOverwritesPass
 from .passes.core_analyze.identify_masks import IdentifyMasksPass
 from .passes.core_analyze.liveness_analysis import LivenessAnalysisPass
 from .passes.core_analyze.loop_analysis import LoopAnalysisPass
 from .passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from .passes.core_analyze.push_pull_analysis import (
-    PUSH_PULL_TRANSPOSES,
-    PushPullAnalysisPass,
-)
 from .passes.core_analyze.verify_custom_constructors import VerifyCustomConstructors
 from .passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
@@ -42,10 +29,6 @@ from .passes.core_normalize.lower_transposes import LowerTransposes
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
-from .passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
-    IdentifyMonotonicSemiringEinsumExpr,
-)
-from .passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from .passes.core_optimize.active_set import (
     ACTIVE_SET_EQUALITY_MODE,
     ACTIVE_SET_EQUALITY_MODES,
@@ -75,7 +58,12 @@ from .passes.core_optimize.loop_ordering import LoopOrderingPass
 from .passes.core_optimize.specialize_count_einsums import SpecializeCountEinsums
 from .passes.core_optimize.use_dense_nnz_counts import UseDenseNnzCounts
 from .passes.notation_optimize.scalarization import Scalarization
-from .passes.utils import is_permutation, nested_statements, transpose_perm
+from .passes.utils import (
+    PUSH_PULL_TRANSPOSES,
+    is_permutation,
+    nested_statements,
+    transpose_perm,
+)
 from .passes.passes import (
     GlamPassContext,
     NotationPassContext,
@@ -89,7 +77,6 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     InferInplaceOps(),
     RemoveReadWriteOverlapPass(),
     LoopInvariantCodeMotion(),
-    DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     ScalarExprHoisting(),
     LoopAnalysisPass(),
@@ -98,18 +85,14 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
 
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
-    DuplicateConstructorAnalysisPass(),
     DuplicateConstructorElimination(),
     LoopOrderingPass(),
-    FormatSwappingAnalysisPass(),
     FormatSwapping(),
     LoopInvariantCodeMotion(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LowerTransposes(),
-    FixpointInputsAnalysisPass(),
     LowerFixpointLoops(),
-    DuplicateCopiesAnalysisPass(),
     DuplicateCopyElimination(),
     DeadCodeEliminationPass(),
     SpecializeCountEinsums(),
@@ -245,13 +228,11 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
     """The core pipeline which applies optimizations."""
     passes: list[Pass[glm.Function]] = list(NORMALIZATION_PIPELINE)
     if DELTA_STEP in optimizations:
-        passes += [DeltaSteppingAnalysisPass(), DeltaSteppingPass()]
+        passes += [DeltaSteppingPass()]
     if ACTIVE_SET in optimizations:
         passes += [
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
-            ReusableCopiesAnalysisPass(),
-            IdentifyMonotonicSemiringEinsumExpr(),
             ActiveSetPass(),
             # The masks of the entries a boolean argument stores are the
             # argument itself; reading it lets push-pull pull their marks
@@ -262,7 +243,6 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
         passes += [
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
-            PushPullAnalysisPass(),
             InsertPushPullTraversal(),
         ]
     return (*passes, *FINALIZATION_PIPELINE)

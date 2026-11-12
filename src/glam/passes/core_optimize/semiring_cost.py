@@ -71,10 +71,16 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import level_names
 from ...ir.semirings import SEMIRINGS
-from ..core_analyze.push_pull_analysis import flatten_operands, negated_access
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..dense_nnz import DenseNnzRegistry
-from ..utils import define_extent, expression_idxs, reduced_idxs, scalar_format
+from ..utils import (
+    define_extent,
+    expression_idxs,
+    flatten_operands,
+    negated_access,
+    reduced_idxs,
+    scalar_format,
+)
 
 # The perm of the axes of a tensor and the tensor it reads, by its source.
 Transposes = Mapping[tuple[Alias, tuple[int, ...]], Alias]

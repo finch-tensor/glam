@@ -15,7 +15,9 @@ from finch.algebra import (
     return_type,
     ffuncs,
     init_value,
+    is_annihilator,
     is_dynamic,
+    is_identity,
     np_dtype,
     promote_type,
 )
@@ -489,3 +491,115 @@ def rename_reads(statement: Node, renames: Mapping[Alias, Alias]) -> Node:
             return rename(statement, renames)
         case _:
             return statement
+
+
+# The metadata key of a statement after which the alias it writes holds the
+# value of the alias the key maps to.
+PREVIOUS_VALUE = "previous_value"
+
+# The dimensions of the tensors which are swapped: vectors and matrices.
+SWAPPED_NDIMS = (1, 2)
+
+# The metadata key naming the arguments whose transposes the caller provides,
+# which are then the only tensors read through a transpose.
+PUSH_PULL_TRANSPOSES = "push_pull_transposes"
+
+
+def is_identity_copy(
+    statement: Node, formats: Mapping[Alias, TensorFType]
+) -> bool:
+    """Whether statement copies an alias into another of the same format."""
+    match statement:
+        case Einsum(Literal(op), tns, idxs, Access(source, source_idxs)):
+            return (
+                op is ffuncs.overwrite
+                and not statement.is_store
+                and source != tns
+                and source_idxs == idxs
+                and len(set(idxs)) == len(idxs)
+                and formats[tns] == formats[source]
+            )
+        case _:
+            return False
+
+
+def flatten_operands(call: PointwiseCall) -> tuple[Expression, ...]:
+    """The args of call, with nested calls of the same op flattened, e.g.
+    and(and(x, y), z) gives (x, y, z)."""
+    return tuple(
+        operand
+        for arg in call.args
+        for operand in (
+            flatten_operands(arg)
+            if isinstance(arg, PointwiseCall) and arg.op == call.op
+            else (arg,)
+        )
+    )
+
+
+def operand_fill(operand: Expression, formats: Mapping[Alias, TensorFType]) -> Any:
+    """The value of operand where the tensors it reads hold their fill, or
+    None if a tensor it reads has a dynamic fill."""
+    match operand:
+        case Literal(val):
+            return val
+        case Access(tns, _):
+            fill = formats[tns].fill_value
+            return None if is_dynamic(fill) else fill.value
+        case PointwiseCall(Literal(op), args):
+            fills = [operand_fill(arg, formats) for arg in args]
+            return None if any(fill is None for fill in fills) else op(*fills)
+        case _:
+            return None
+
+
+def _is_distinct_access(operand: Expression) -> bool:
+    """Whether operand is an access of distinct indices."""
+    return isinstance(operand, Access) and len(set(operand.idxs)) == len(operand.idxs)
+
+
+def negated_access(
+    operand: Expression, formats: Mapping[Alias, TensorFType]
+) -> Access | None:
+    """The access B[idxs] of a boolean B of distinct indices which operand,
+    not B[idxs], negates, or None."""
+    match operand:
+        case PointwiseCall(Literal(op), (Access(tns, _) as access,)) if (
+            op is ffuncs.logical_not
+            and _is_distinct_access(access)
+            and np_dtype(formats[tns].element_type) == np.bool_
+        ):
+            return access
+    return None
+
+
+def operand_groups(
+    statement: Einsum, formats: Mapping[Alias, TensorFType]
+) -> frozenset[Access] | None:
+    """The operands of statement which read an index and have fill 1_S, or
+    None unless each other operand which reads an index has fill 0_S. Each
+    must be an access of distinct indices, or the negation of one of a
+    boolean when g is and. 1_S is checked first, so an
+    operand whose fill is both, as 0.0 for += of +, is merged by union. An
+    overwrite has no f, so 0_S is only the annihilator of g."""
+    f = statement.op.val
+    g = statement.arg.op.val
+    ones = []
+    for operand in flatten_operands(statement.arg):
+        if not expression_idxs(operand):
+            continue
+        if not _is_distinct_access(operand) and not (
+            g is ffuncs.logical_and and negated_access(operand, formats)
+        ):
+            return None
+        fill = operand_fill(operand, formats)
+        if fill is None:
+            return None
+        if is_identity(g.ftype, fill):
+            ones.append(operand)
+        elif not (
+            is_annihilator(g.ftype, fill)
+            and (f is ffuncs.overwrite or is_identity(f.ftype, fill))
+        ):
+            return None
+    return frozenset(ones)

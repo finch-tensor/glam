@@ -16,8 +16,8 @@ from finch.algebra import ffuncs
 
 from glam.ir.core_nodes import Access, Alias, Body, PointwiseCall, IfElse, Index, Literal
 from glam.ir.formats import fiber_ftype, scalar
-from glam.passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
-from glam.passes.core_analyze.translation_precondition import (
+from glam.passes.core_optimize.delta_stepping import (
+    find_candidates,
     heavy_condition,
     translation_precondition,
 )
@@ -114,9 +114,8 @@ def _dense(tns):
 def _candidates(source: str):
     function, formats = GlamParser().parse_glam(source)
     context = GlamPassContext(function, formats)
-    pipeline = (*NORMALIZATION_PIPELINE, DeltaSteppingAnalysisPass())
-    run_pipeline(pipeline, function, context)
-    return context.get_result(DeltaSteppingAnalysisPass)
+    function = run_pipeline(NORMALIZATION_PIPELINE, function, context)
+    return find_candidates(function, context.formats)
 
 
 def _weights(n: int, p: float, seed: int, negative: bool = False) -> np.ndarray:

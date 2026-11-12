@@ -27,12 +27,8 @@ from glam.ir.core_nodes import (
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
-    IdentifyMonotonicSemiringEinsumExpr,
-)
-from glam.passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
-from glam.passes.core_analyze.duplicate_copies import PREVIOUS_VALUE
+from glam.passes.utils import PREVIOUS_VALUE
 from glam.passes.core_optimize.active_set import (
     ACTIVE_SET_EQUALITY_MODE,
     ACTIVE_SET_EQUALITY_THRESHOLD,
@@ -91,8 +87,6 @@ def _active_set(source: str, hoist: bool = True, metadata=None):
     passes = (
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        ReusableCopiesAnalysisPass(),
-        IdentifyMonotonicSemiringEinsumExpr(),
         ActiveSetPass(),
     )
     if hoist:

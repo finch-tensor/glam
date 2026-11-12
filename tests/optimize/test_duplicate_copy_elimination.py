@@ -4,16 +4,12 @@ import pytest
 
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import Alias, Body, Einsum, While
-from glam.passes.core_analyze.duplicate_copies import (
-    PREVIOUS_VALUE,
-    DuplicateCopiesAnalysisPass,
-)
 from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
 from glam.passes.core_optimize.duplicate_copy_elimination import (
     DuplicateCopyElimination,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
-from glam.passes.utils import nested_statements
+from glam.passes.utils import PREVIOUS_VALUE, nested_statements
 
 VECTOR = "Tensor(Dense(Element(Inf)))"
 
@@ -86,7 +82,6 @@ def _tag_update(function):
 
 def _eliminated(function, formats):
     passes = (
-        DuplicateCopiesAnalysisPass(),
         DuplicateCopyElimination(),
         DeadCodeEliminationPass(),
     )

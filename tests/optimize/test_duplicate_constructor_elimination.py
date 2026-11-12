@@ -10,9 +10,6 @@ from glam.ir.core_nodes import (
     FunctionCall,
 )
 from glam.passes.core_analyze.liveness_analysis import get_variables_in_expr
-from glam.passes.core_analyze.duplicate_constructors import (
-    DuplicateConstructorAnalysisPass,
-)
 from glam.passes.core_optimize.duplicate_constructor_elimination import (
     DuplicateConstructorElimination,
 )
@@ -30,7 +27,7 @@ FORMATS = {
     "d1": COUNT,
     "d2": COUNT,
 }
-PIPELINE = (DuplicateConstructorAnalysisPass(), DuplicateConstructorElimination())
+PIPELINE = (DuplicateConstructorElimination(),)
 
 
 def _eliminate(statements: str, formats: dict[str, str] = {}):

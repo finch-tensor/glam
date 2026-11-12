@@ -45,10 +45,9 @@ from ...ir.core_nodes import (
     FunctionCall,
     TENSOR,
 )
-from ..core_analyze.push_pull_analysis import PUSH_PULL_TRANSPOSES
 from ..core_analyze.verify_custom_constructors import HAS_TRANSPOSE_FORMAT
 from ..passes import GlamPassContext, Pass
-from ..utils import define_extent, transpose_perm
+from ..utils import PUSH_PULL_TRANSPOSES, define_extent, transpose_perm
 
 
 class LowerTransposes(Pass[Function]):

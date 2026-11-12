@@ -46,7 +46,7 @@ entries which changed, so smaller moves add up until they exceed t.
 
 The copy is a masked write, so it only visits the entries active stores.
 After it X_prev holds X, which its PREVIOUS_VALUE metadata records, so
-DuplicateCopiesAnalysisPass can drop the copy of X a lowered fixpoint loop
+DuplicateCopyElimination can drop the copy of X a lowered fixpoint loop
 makes for the same iteration.
 
 The update then runs on the outputs the active sets reach, which a boolean
@@ -66,20 +66,39 @@ copies from A after the statement, and the merge reads instead:
     A_merged[out] = where(active_result[out], A_new[out], A_last[out])
     A_last[out] = A_merged[out]
 
-When the statement has a single loop-dependent argument X and
-IdentifyMonotonicSemiringEinsumExpr finds that its result is only folded
-into an accumulator, as in fixpoint computations, the accumulator already
-holds the contributions of the unchanged entries of X. The active set then
+When the statement has a single loop-dependent argument X and its result
+is only folded into an accumulator, as in fixpoint computations, the
+accumulator already holds the contributions of the unchanged entries of X.
+A statement S, A'[out] f= g(args...), directly in a loop body, with f
+idempotent, is such a reduction when a later statement of the same body
+folds A' into an accumulator A, as A[out] f= A'[out] or
+A[out] = f(A[out], A'[out]), and
+
+    1. S is the only statement of the loop which writes A',
+    2. the fold is the only statement of the function which reads A', and
+    3. every write to A in the loop is an update A[out] = f(A[out], e).
+
+Writes in a branch which ends in a return or a break are left out of 1 and
+3, since the loop does not run S again after them. A then only moves in the
+direction of f, so f(A, A') = f(A, A'') for any A'' which leaves out the
+contributions to A' which A already holds. The active set then
 holds the changed entries of X themselves, and val1 elsewhere, and the
 update skips the active result and reads it in place of X:
     active[idxs] = where(X_prev[idxs] != X[idxs], X[idxs], val1)
     X_prev[idxs] = where(active[idxs] != val1, X[idxs], X_prev[idxs])
     A[out] f= g(active[idxs], other args...)
 
-A copy Y[idxs] = X[idxs] earlier in the loop body which
-ReusableCopiesAnalysisPass finds reusable by the statement is dropped, and
-Y is X_prev. Everywhere after the copy, Y then still holds the value X had
-when the statement started.
+A copy C, Y[idxs] = X[idxs], directly in the loop body before the
+statement S is reused by it when
+
+    1. C is an identity copy between aliases of the same format,
+    2. S is the first statement after C which reads X,
+    3. no statement between C and S writes X or reads Y, and
+    4. C is the only statement of the loop which writes Y.
+
+C is then dropped, and Y is X_prev. Everywhere after the copy, Y then still
+holds the value X had when the statement started, and before C nothing tells
+whether Y was written by C or by the update of X_prev right before S.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the allocations in B2 out 
@@ -113,7 +132,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
-from finch.algebra import ffuncs
+from finch.algebra import TensorFType, ffuncs
 from finch.symbolic import gensym
 
 from ...ir.core_nodes import (
@@ -129,30 +148,29 @@ from ...ir.core_nodes import (
     IfElse,
     Literal,
     Node,
+    Return,
     While,
     FunctionCall,
 )
 from ...ir.formats import byte_map_levels, fiber_ftype, with_fill
-from ...ir.semirings import SEMIRINGS
-from ..core_analyze.duplicate_copies import PREVIOUS_VALUE
-from ..core_analyze.format_swapping_analysis import SWAPPED_NDIMS
-from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
-    IdentifyMonotonicSemiringEinsumExpr,
+from ...ir.semirings import IDEMPOTENT_OPS, SEMIRINGS
+from ..core_analyze.liveness_analysis import (
+    get_definitions_in_stmt,
+    get_variables_in_expr,
+    get_variables_in_stmt,
 )
-from ..core_analyze.identify_monotonic_semiring_einsum_expr import (
-    _is_fold_of as _is_fold_of_into,
-)
-from ..core_analyze.liveness_analysis import get_definitions_in_stmt
 from ..core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
     LoopDependenceInfo,
 )
 from ..passes import Pass, GlamPassContext
-from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysisPass
 from ..utils import (
+    PREVIOUS_VALUE,
+    SWAPPED_NDIMS,
     clone,
     create_like,
     expression_accesses,
+    is_identity_copy,
     nested_statements,
 )
 
@@ -167,6 +185,236 @@ STRICT = "strict"
 L1_NORM_THRESHOLD = "l1_norm_threshold"
 RELATIVE_THRESHOLD = "relative_threshold"
 ACTIVE_SET_EQUALITY_MODES = (STRICT, L1_NORM_THRESHOLD, RELATIVE_THRESHOLD)
+
+
+# The reusable copies of each statement, by the id of the statement and the
+# alias each copies.
+ReusableCopies = dict[int, dict[Alias, Einsum]]
+
+
+def _nested_reads(statement: Node) -> set[Alias]:
+    """The aliases statement reads, in nested statements too."""
+    match statement:
+        case While(cond, bodies):
+            return get_variables_in_expr(cond) | _nested_reads_all(bodies)
+        case FixpointLoop(tnss, bodies):
+            return set(tnss) | _nested_reads_all(bodies)
+        case IfElse(cond, if_bodies, else_bodies):
+            return (
+                get_variables_in_expr(cond)
+                | _nested_reads_all(if_bodies)
+                | _nested_reads_all(else_bodies)
+            )
+        case _:
+            return get_variables_in_stmt(statement)
+
+
+def _nested_reads_all(bodies: tuple[Node, ...]) -> set[Alias]:
+    return {alias for statement in bodies for alias in _nested_reads(statement)}
+
+
+def _writes_all(bodies: tuple[Node, ...]) -> list[Alias]:
+    """The aliases bodies write, once per write, in nested statements too."""
+    return [
+        alias
+        for statement in nested_statements(bodies)
+        for alias in get_definitions_in_stmt(statement)
+    ]
+
+
+def _reader(
+    bodies: tuple[Node, ...], k: int, writes: list[Alias]
+) -> Einsum | None:
+    """The Einsum which may reuse the copy bodies[k], or None if there is
+    none. writes holds the writes of the loop body."""
+    copy = bodies[k]
+    source = copy.arg.tns
+    if writes.count(copy.tns) != 1:
+        return None
+    for statement in bodies[k + 1 :]:
+        if source in _nested_reads(statement):
+            if (
+                isinstance(statement, Einsum)
+                and not statement.is_store
+                and copy.tns not in _nested_reads(statement)
+            ):
+                return statement
+            return None
+        if source in _writes_all((statement,)) or copy.tns in _nested_reads(statement):
+            return None
+    return None
+
+
+def _find_reusable(
+    bodies: tuple[Node, ...],
+    formats: Mapping[Alias, TensorFType],
+    reusable: ReusableCopies,
+) -> None:
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                _find_reusable_in_loop_body(loop_bodies, formats, reusable)
+                _find_reusable(loop_bodies, formats, reusable)
+            case IfElse(_, if_bodies, else_bodies):
+                _find_reusable(if_bodies, formats, reusable)
+                _find_reusable(else_bodies, formats, reusable)
+
+
+def _find_reusable_in_loop_body(
+    bodies: tuple[Node, ...],
+    formats: Mapping[Alias, TensorFType],
+    reusable: ReusableCopies,
+) -> None:
+    writes = _writes_all(bodies)
+    for k, statement in enumerate(bodies):
+        if not is_identity_copy(statement, formats):
+            continue
+        reader = _reader(bodies, k, writes)
+        if reader is not None:
+            reusable.setdefault(id(reader), {})[statement.arg.tns] = statement
+
+
+def find_reusable_copies(
+    program: Function, formats: Mapping[Alias, TensorFType]
+) -> ReusableCopies:
+    """The copies in the loops of program which a later statement may reuse
+    as the previous value of the tensor they copy."""
+    reusable: ReusableCopies = {}
+    _find_reusable(program.body.bodies, formats, reusable)
+    return reusable
+
+
+
+# The ids of the reductions whose results are only folded into an accumulator.
+FixpointStatements = set[int]
+
+
+def _folded(statement: Node, op: Literal) -> Expression | None:
+    """The value e of an update A[out] f= e or A[out] = f(A[out], e) with op
+    f, and None for any other statement."""
+    match statement:
+        case Einsum() if statement.is_store:
+            return None
+        case Einsum(_, _, _, arg) if statement.is_inplace and statement.op == op:
+            return arg
+        case Einsum(Literal(overwrite), tns, idxs, PointwiseCall(call_op, (lhs, rhs))) if (
+            call_op == op and overwrite is ffuncs.overwrite
+        ):
+            current = Access(tns, idxs)
+            if lhs == current:
+                return rhs
+            if rhs == current:
+                return lhs
+    return None
+
+
+def _direct_reads(statement: Node) -> set[Alias]:
+    """The aliases statement reads, without those of nested statements."""
+    match statement:
+        case While(cond, _) | IfElse(cond, _, _):
+            return get_variables_in_expr(cond)
+        case _:
+            return get_variables_in_stmt(statement)
+
+
+def _is_fold_of(statement: Node, source: Alias, op: Literal) -> bool:
+    """Whether statement folds source into another alias with op."""
+    folded = _folded(statement, op)
+    return (
+        folded is not None
+        and statement.tns != source
+        and folded == Access(source, statement.idxs)
+    )
+
+
+def _continuing_writes(bodies: tuple[Node, ...], alias: Alias) -> list[Node]:
+    """The statements of bodies which write alias, without those of branches
+    which end in a return or a break, after which the loop does not go on."""
+    if any(isinstance(statement, (Return, Break)) for statement in bodies):
+        return []
+    writes: list[Node] = []
+    for statement in bodies:
+        match statement:
+            case IfElse(_, if_bodies, else_bodies):
+                writes += _continuing_writes(if_bodies, alias)
+                writes += _continuing_writes(else_bodies, alias)
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                writes += [
+                    body
+                    for body in nested_statements(loop_bodies)
+                    if alias in get_definitions_in_stmt(body)
+                ]
+            case _ if alias in get_definitions_in_stmt(statement):
+                writes.append(statement)
+    return writes
+
+
+def _fold(
+    bodies: tuple[Node, ...], k: int, program_statements: list[Node]
+) -> Einsum | None:
+    """The fold of the result of the reduction bodies[k] into an accumulator,
+    or None if there is none."""
+    statement = bodies[k]
+    result = statement.tns
+    fold = next(
+        (
+            body
+            for body in bodies[k + 1 :]
+            if _is_fold_of(body, result, statement.op)
+        ),
+        None,
+    )
+    if fold is None:
+        return None
+    reads_result = [body for body in program_statements if result in _direct_reads(body)]
+    writes_accumulator = _continuing_writes(bodies, fold.tns)
+    if _continuing_writes(bodies, result) != [statement] or reads_result != [fold]:
+        return None
+    if any(_folded(body, statement.op) is None for body in writes_accumulator):
+        return None
+    return fold
+
+
+def _find_folded_in_loop_body(
+    bodies: tuple[Node, ...],
+    program_statements: list[Node],
+    fixpoint: FixpointStatements,
+) -> None:
+    for k, statement in enumerate(bodies):
+        if (
+            isinstance(statement, Einsum)
+            and not statement.is_store
+            and not statement.is_inplace
+            and statement.op.val in IDEMPOTENT_OPS
+            and isinstance(statement.arg, PointwiseCall)
+            and _fold(bodies, k, program_statements) is not None
+        ):
+            fixpoint.add(id(statement))
+
+
+def _find_folded(
+    bodies: tuple[Node, ...],
+    program_statements: list[Node],
+    fixpoint: FixpointStatements,
+) -> None:
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                _find_folded_in_loop_body(loop_bodies, program_statements, fixpoint)
+                _find_folded(loop_bodies, program_statements, fixpoint)
+            case IfElse(_, if_bodies, else_bodies):
+                _find_folded(if_bodies, program_statements, fixpoint)
+                _find_folded(else_bodies, program_statements, fixpoint)
+
+
+def find_folded_reductions(program: Function) -> FixpointStatements:
+    """The ids of the reductions in the loops of program whose results are
+    only folded into an accumulator."""
+    fixpoint: FixpointStatements = set()
+    bodies = program.body.bodies
+    _find_folded(bodies, nested_statements(bodies), fixpoint)
+    return fixpoint
+
 
 
 @dataclass
@@ -247,8 +495,8 @@ class ActiveSetPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
-        self.reusable = context.get_result(ReusableCopiesAnalysisPass)
-        self.fixpoint = context.get_result(IdentifyMonotonicSemiringEinsumExpr)
+        self.reusable = find_reusable_copies(program, context.formats)
+        self.fixpoint = find_folded_reductions(program)
         self.formats = context.formats
         self.mode = context.metadata.get(ACTIVE_SET_EQUALITY_MODE, STRICT)
         self.threshold = context.metadata.get(ACTIVE_SET_EQUALITY_THRESHOLD)
@@ -483,7 +731,7 @@ class ActiveSetPass(Pass[Function]):
             arg.reused is not None
             or not isinstance(fold, Einsum)
             or fold.is_store
-            or not _is_fold_of_into(fold, statement.tns, statement.op)
+            or not _is_fold_of(fold, statement.tns, statement.op)
         ):
             return None
         a, k = fold.tns, fold.idxs

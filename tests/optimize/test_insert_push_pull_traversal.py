@@ -26,10 +26,6 @@ from glam.ir.core_nodes import (
 from glam.ir.formats import scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_analyze.push_pull_analysis import (
-    PUSH_PULL_TRANSPOSES,
-    PushPullAnalysisPass,
-)
 from glam.passes.core_normalize.normalize_semiring_einsums import (
     SEMIRING_OPERAND,
     NormalizeSemiringEinsums,
@@ -45,7 +41,11 @@ from glam.passes.core_optimize.insert_push_pull_traversal import (
 )
 from glam.passes.core_optimize.loop_ordering import LOOP_ORDER
 from glam.passes.passes import GlamPassContext, run_pipeline
-from glam.passes.utils import expression_accesses, nested_statements
+from glam.passes.utils import (
+    PUSH_PULL_TRANSPOSES,
+    expression_accesses,
+    nested_statements,
+)
 
 # BFS with a dense frontier, so visited is not counted.
 DENSE_BFS = """
@@ -96,7 +96,6 @@ def _rewritten(source: str, metadata=None):
         NormalizeSemiringEinsums(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        PushPullAnalysisPass(),
         InsertPushPullTraversal(),
         InlineSemiringBooleanOperands(),
     )

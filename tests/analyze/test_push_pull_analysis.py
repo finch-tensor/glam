@@ -18,8 +18,8 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
 )
-from glam.passes.core_analyze.push_pull_analysis import (
-    PushPullAnalysisPass,
+from glam.passes.core_optimize.insert_push_pull_traversal import (
+    find_push_pull,
     valid_orders,
 )
 from glam.passes.core_normalize.normalize_semiring_einsums import (
@@ -45,10 +45,9 @@ def _analyzed(source: str):
         NormalizeSemiringEinsums(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        PushPullAnalysisPass(),
     )
     function = run_pipeline(passes, function, context)
-    return function, context.get_result(PushPullAnalysisPass)
+    return function, find_push_pull(context)
 
 
 def _loop(function):

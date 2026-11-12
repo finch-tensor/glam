@@ -35,8 +35,8 @@ from glam.algorithms.multi_source_sssp import multi_source_sssp_prgm
 from glam.algorithms.sssp import sssp_prgm
 from glam.executor import ACTIVE_SET, DELTA_STEP, PUSH_PULL, GlamExecutor
 from glam.ir.formats import level_names
-from glam.passes.core_analyze.push_pull_analysis import PUSH_PULL_TRANSPOSES
 from glam.passes.core_optimize.delta_stepping import DELTA_STEPPING_DELTA
+from glam.passes.utils import PUSH_PULL_TRANSPOSES
 
 OUT_DIR = Path(__file__).resolve().parent
 DELTA = 2.0

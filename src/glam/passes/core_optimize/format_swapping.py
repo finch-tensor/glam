@@ -1,9 +1,9 @@
 """Keep a tensor of two formats in whichever suits its density.
 
 A tensor X declared with the formats fmt1 | fmt2, one dense and one sparse,
-is held in X, of fmt1, until FormatSwappingAnalysisPass finds a loop in which
-it is swapped. Before the loop, a buffer X_alt of fmt2 is created, and a flag
-records whether the dense buffer holds X. In the loop,
+is held in X, of fmt1, until a loop in which it is swapped. Before the loop,
+a buffer X_alt of fmt2 is created, and a flag records whether the dense
+buffer holds X. In the loop,
 
     1. each write of X estimates the entries it leaves which are not fill,
        and writes the dense buffer when more than the format_swap_density of
@@ -15,6 +15,20 @@ records whether the dense buffer holds X. In the loop,
     2. the statements reading X run in one branch on the flag, from the
        first to the last of them between two writes, reading the buffer
        holding X.
+
+A tensor X declared with the formats fmt1 | fmt2 is swapped in a loop L when
+
+    1. X is a vector or a matrix, and its two formats have the same fill,
+       one dense, Dense or Dense(Dense), while the other is the same around
+       an innermost SparseList or SparseByteMap, e.g. SparseList or
+       Dense(SparseByteMap),
+    2. L is an innermost loop writing X: its body writes X, directly or in
+       branches, and no loop nested in it does,
+    3. every write of X in L is an Einsum, which writes all of X, so the
+       write itself can move X into the other format, and L creates X
+       nowhere,
+    4. X is defined before L, is not a tensor of L when L is a fixpoint
+       loop, and L returns nowhere, so X is copied back after L.
 
 The estimate of a write X[out] f= g(operands...) is the SemiringCost of its
 loop order, which bounds the iterations of its innermost loop, at most the
@@ -68,6 +82,7 @@ the user declares and the active sets ActiveSetPass declares.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -94,9 +109,7 @@ from ...ir.core_nodes import (
     FunctionCall,
     TENSOR,
 )
-from ...ir.formats import fiber_ftype
-from ..core_analyze.format_swapping_analysis import FormatSwappingAnalysisPass
-from ..core_analyze.push_pull_analysis import negated_access, operand_groups
+from ...ir.formats import fiber_ftype, level_names
 from ..core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_expr,
@@ -104,9 +117,12 @@ from ..core_analyze.liveness_analysis import (
 )
 from ..passes import GlamPassContext, Pass
 from ..utils import (
+    SWAPPED_NDIMS,
     define_extent,
     expression_accesses,
+    negated_access,
     nested_statements,
+    operand_groups,
     rename,
     rename_reads,
     scalar_format,
@@ -124,6 +140,98 @@ FLAG_FORMAT = fiber_ftype((), np.False_)
 # A swapped tensor, its dense and sparse buffers, one of which is the tensor,
 # and the flag of whether the dense buffer holds it.
 Swap = tuple[Alias, Alias, Alias, Alias]
+
+SPARSE_LEVELS = ("SparseList", "SparseByteMap")
+
+# The tensors swapped in each loop, by the id of the loop, with their dense
+# and sparse formats.
+Swaps = dict[int, list[tuple[Alias, FiberTensorFType, FiberTensorFType]]]
+
+
+def dense_and_sparse(
+    fmts: tuple[FiberTensorFType, ...],
+) -> tuple[FiberTensorFType, FiberTensorFType] | None:
+    """The dense and sparse formats of fmts when they are the formats of a
+    vector or matrix of the same fill, one all Dense and the other Dense
+    around an innermost SparseList or SparseByteMap, and None otherwise."""
+    if len(fmts) != 2 or fmts[0].fill_value != fmts[1].fill_value:
+        return None
+    ndim = fmts[0].ndim
+    if ndim not in SWAPPED_NDIMS:
+        return None
+    by_levels = {level_names(fmt): fmt for fmt in fmts}
+    outer = ("Dense",) * (ndim - 1)
+    dense = by_levels.get((*outer, "Dense"))
+    sparse = [by_levels.get((*outer, level)) for level in SPARSE_LEVELS]
+    sparse = [fmt for fmt in sparse if fmt is not None]
+    if dense is None or not sparse:
+        return None
+    return dense, sparse[0]
+
+
+def _loop_writes(bodies: tuple[Node, ...]) -> set[Alias]:
+    """The aliases written in the loops nested in bodies."""
+    return {
+        alias
+        for statement in nested_statements(bodies)
+        if isinstance(statement, (While, FixpointLoop))
+        for inner in nested_statements(statement.bodies)
+        for alias in get_definitions_in_stmt(inner)
+    }
+
+
+def _swappable(tns: Alias, loop: While | FixpointLoop, defined: set[Alias]) -> bool:
+    """Whether tns may be swapped in loop, given the aliases defined before it."""
+    statements = nested_statements(loop.bodies)
+    writes = [s for s in statements if tns in get_definitions_in_stmt(s)]
+    if not writes or tns not in defined or tns in _loop_writes(loop.bodies):
+        return False
+    if isinstance(loop, FixpointLoop) and tns in loop.tnss:
+        return False
+    if any(isinstance(s, Return) for s in statements):
+        return False
+    return all(isinstance(s, Einsum) and not s.is_store for s in writes)
+
+
+def _find_swaps(
+    bodies: tuple[Node, ...],
+    defined: set[Alias],
+    candidates: dict[Alias, tuple[FiberTensorFType, FiberTensorFType]],
+    swaps: Swaps,
+) -> None:
+    """Record the swaps of the loops in bodies, where defined holds the
+    aliases defined before bodies. Adds the aliases bodies define."""
+    for statement in bodies:
+        match statement:
+            case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                swapped = [
+                    (tns, *pair)
+                    for tns, pair in candidates.items()
+                    if _swappable(tns, statement, defined)
+                ]
+                if swapped:
+                    swaps[id(statement)] = swapped
+                _find_swaps(loop_bodies, set(defined), candidates, swaps)
+            case IfElse(_, if_bodies, else_bodies):
+                _find_swaps(if_bodies, set(defined), candidates, swaps)
+                _find_swaps(else_bodies, set(defined), candidates, swaps)
+        for inner in nested_statements((statement,)):
+            defined |= get_definitions_in_stmt(inner)
+
+
+def find_swaps(
+    program: Function,
+    alternate_formats: Mapping[Alias, tuple[FiberTensorFType, ...]],
+) -> Swaps:
+    """The tensors swapped in each loop of program, by the id of the loop."""
+    candidates = {
+        tns: pair
+        for tns, fmts in alternate_formats.items()
+        if (pair := dense_and_sparse(fmts)) is not None
+    }
+    swaps: Swaps = {}
+    _find_swaps(program.body.bodies, set(program.args), candidates, swaps)
+    return swaps
 
 
 def _scalar(alias: Alias) -> Access:
@@ -225,7 +333,7 @@ class FormatSwapping(Pass[Function]):
     density in the loops which write them."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
-        self.swaps = context.get_result(FormatSwappingAnalysisPass)
+        self.swaps = find_swaps(program, context.alternate_formats)
         if not self.swaps:
             return program
         self.formats = context.formats
