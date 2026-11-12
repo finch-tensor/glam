@@ -27,7 +27,7 @@ from ...ir.core_nodes import (
     Access,
     Alias,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     Function,
@@ -46,8 +46,8 @@ def _rename(expression: Expression, copies: Mapping[Alias, Alias]) -> Expression
             return Access(
                 copies.get(tns, tns), tuple(_rename(idx, copies) for idx in idxs)
             )
-        case Call(op, args):
-            return Call(op, tuple(_rename(arg, copies) for arg in args))
+        case PointwiseCall(op, args):
+            return PointwiseCall(op, tuple(_rename(arg, copies) for arg in args))
         case _:
             return expression
 
@@ -55,6 +55,8 @@ def _rename(expression: Expression, copies: Mapping[Alias, Alias]) -> Expression
 def propagate(statement: Node, copies: Copies) -> Node:
     """Rewrite the reads of statement to read the sources of copies."""
     match statement:
+        case Einsum() if statement.is_store:
+            return statement
         case Einsum(op, tns, idxs, arg):
             # Don't make statement read the alias it writes.
             copies = {dst: src for dst, src in copies.items() if src != tns}
@@ -79,6 +81,7 @@ def transfer_copies(
     match statement:
         case Einsum(op, tns, idxs, Access(source, source_idxs)) if (
             op.val is ffuncs.overwrite
+            and not statement.is_store
             and source != tns
             and source_idxs == idxs
             and len(set(idxs)) == len(idxs)

@@ -6,7 +6,15 @@ from finch.symbolic import PostOrderDFS
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
+from glam.ir.core_nodes import (
+    Access,
+    Alias,
+    PointwiseCall,
+    Einsum,
+    Index,
+    Literal,
+    FunctionCall,
+)
 from glam.ir.formats import fiber_ftype
 from glam.passes.core_analyze.identify_masks import identify_masks
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
@@ -30,7 +38,7 @@ def _lower(*bodies, produces, ftypes):
         tuple(
             body
             for body in remove_read_write_overlap(bodies, ftypes)
-            if not isinstance(body, Allocation)
+            if not isinstance(body, FunctionCall)
         )
     )
     inits = tuple(reduction_init(body, ftypes) for body in bodies)
@@ -70,7 +78,7 @@ def _push(x):
         Literal(ffuncs.logical_or),
         Y,
         (j,),
-        Call(Literal(ffuncs.logical_and), (x, Access(A, (i, j)))),
+        PointwiseCall(Literal(ffuncs.logical_and), (x, Access(A, (i, j)))),
     )
 
 
@@ -123,7 +131,7 @@ def test_write_to_a_sparse_output_skips_its_fill_rather_than_masks():
 
 
 def test_boolean_read_masks_on_the_fill_when_its_negation_is_a_noop():
-    negated = Call(Literal(ffuncs.logical_not), (Access(X, (i,)),))
+    negated = PointwiseCall(Literal(ffuncs.logical_not), (Access(X, (i,)),))
     function, slots = _lower(
         _push(negated),
         produces=(Y,),
@@ -135,12 +143,12 @@ def test_boolean_read_masks_on_the_fill_when_its_negation_is_a_noop():
 
 def test_comparison_with_the_fill_masks_on_the_fill():
     """Y[j] or= where(X[i] != 0, False, A[i, j])."""
-    nonzero = Call(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
+    nonzero = PointwiseCall(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
     update = Einsum(
         Literal(ffuncs.logical_or),
         Y,
         (j,),
-        Call(Literal(ffuncs.where), (nonzero, Literal(False), Access(A, (i, j)))),
+        PointwiseCall(Literal(ffuncs.where), (nonzero, Literal(False), Access(A, (i, j)))),
     )
     function, slots = _lower(
         update,
@@ -153,13 +161,13 @@ def test_comparison_with_the_fill_masks_on_the_fill():
 
 def test_no_mask_when_neither_the_fill_nor_its_negation_is_a_noop():
     """Y[j] += where(X[i] != 0, X[i], 1) * A[i, j]."""
-    nonzero = Call(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
-    scale = Call(Literal(ffuncs.where), (nonzero, Access(X, (i,)), Literal(1.0)))
+    nonzero = PointwiseCall(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
+    scale = PointwiseCall(Literal(ffuncs.where), (nonzero, Access(X, (i,)), Literal(1.0)))
     update = Einsum(
         Literal(ffuncs.add),
         Y,
         (j,),
-        Call(Literal(ffuncs.mul), (scale, Access(A, (i, j)))),
+        PointwiseCall(Literal(ffuncs.mul), (scale, Access(A, (i, j)))),
     )
     function, _ = _lower(
         update,
@@ -175,7 +183,7 @@ def test_no_mask_on_a_read_without_loop_indices():
         Literal(ffuncs.overwrite),
         Y,
         (i,),
-        Call(Literal(ffuncs.logical_and), (Access(S, ()), Access(X, (i,)))),
+        PointwiseCall(Literal(ffuncs.logical_and), (Access(S, ()), Access(X, (i,)))),
     )
     function, _ = _lower(
         update,
@@ -204,9 +212,9 @@ def test_short_circuit_scalar_does_not_block_a_mask():
         Literal(ffuncs.logical_or),
         Y,
         (j,),
-        Call(
+        PointwiseCall(
             and_,
-            (Call(and_, (Access(X, (i,)), Access(A, (j, i)))), Access(V, (j,))),
+            (PointwiseCall(and_, (Access(X, (i,)), Access(A, (j, i)))), Access(V, (j,))),
         ),
     )
     function, slots = _lower(
@@ -230,7 +238,8 @@ def test_masked_push_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A)
-            Y = Tensor(size(A, 1))
+            nA1 = size(A, 1)
+            Y = Tensor(nA1[])
             Y[j] or= X[i] and A[i, j]
             return Y
         end
@@ -238,6 +247,7 @@ def test_masked_push_step_matches_numpy():
         X: Tensor(Dense(Element(false)))
         A: Tensor(Dense(Dense(Element(false))))
         Y: Tensor(Dense(Element(false)))
+        nA1: Scalar(0)
         """
     )
     rng = np.random.default_rng(0)
@@ -253,7 +263,8 @@ def test_masked_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A, V)
-            Y = Tensor(size(A, 0))
+            nA0 = size(A, 0)
+            Y = Tensor(nA0[])
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
@@ -262,6 +273,7 @@ def test_masked_pull_step_matches_numpy():
         A: Tensor(Dense(Dense(Element(false))))
         V: Tensor(Dense(Element(false)))
         Y: Tensor(Dense(Element(false)))
+        nA0: Scalar(0)
         """
     )
     rng = np.random.default_rng(0)
@@ -280,12 +292,12 @@ def test_masked_pull_step_matches_numpy():
 def test_masked_write_masks_the_innermost_loop_of_a_dense_output():
     """Y[i] = where(X[i] != 0, V[i], Y[i]) writes only the entries where X is
     not 0, keeping the others."""
-    nonzero = Call(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
+    nonzero = PointwiseCall(Literal(ffuncs.ne), (Access(X, (i,)), Literal(0.0)))
     masked = Einsum(
         Literal(ffuncs.overwrite),
         Y,
         (i,),
-        Call(Literal(ffuncs.where), (nonzero, Access(V, (i,)), Access(Y, (i,)))),
+        PointwiseCall(Literal(ffuncs.where), (nonzero, Access(V, (i,)), Access(Y, (i,)))),
     )
     function, slots = _lower(
         masked,
@@ -313,12 +325,12 @@ SPARSE_FLOAT_VECTOR = fiber_ftype(("SparseByteMap",), np.float64(0.0))
 
 def _changed(output):
     """Y[i] = where(X[i] != V[i], 1.0, 0.0), where Y has the format output."""
-    changed = Call(Literal(ffuncs.ne), (Access(X, (i,)), Access(V, (i,))))
+    changed = PointwiseCall(Literal(ffuncs.ne), (Access(X, (i,)), Access(V, (i,))))
     update = Einsum(
         Literal(ffuncs.overwrite),
         Y,
         (i,),
-        Call(Literal(ffuncs.where), (changed, Literal(1.0), Literal(0.0))),
+        PointwiseCall(Literal(ffuncs.where), (changed, Literal(1.0), Literal(0.0))),
     )
     return _lower(
         update,

@@ -13,16 +13,17 @@ def _block(statements: str, *live_out: str):
     vector = "Tensor(Dense(Element(0.0)))"
     function, _ = GlamParser().parse_glam(
         "function f(A, D, E, G)\n"
-        "F = Tensor(size(D, 0))\n"
-        "X = Tensor(size(D, 0))\n"
-        "Y = Tensor(size(D, 0))\n"
+        "nD0 = size(D, 0)\n"
+        "F = Tensor(nD0[])\n"
+        "X = Tensor(nD0[])\n"
+        "Y = Tensor(nD0[])\n"
         f"{statements}\nend\n"
         f"A: {vector}\nD: {vector}\nE: {vector}\n"
         "G: Tensor(Dense(Dense(Element(0.0))))\n"
         f"F: {vector}\nX: {vector}\nY: {vector}"
     )
     bodies = tuple(
-        body for body in function.body.bodies if not isinstance(body, glm.Allocation)
+        body for body in function.body.bodies if not isinstance(body, glm.FunctionCall)
     )
     return bodies, frozenset(glm.Alias(name) for name in live_out)
 

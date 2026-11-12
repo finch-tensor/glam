@@ -12,7 +12,7 @@ rather than a loop over X. A byte map stores each position written, even
 with its fill, so X never stores its fill when
 
     1. X is not an argument of the function, and
-    2. each statement writing X is an Allocation, an IndexAssign of a literal
+    2. each statement writing X is a creation, a store of a literal
        other than the fill, or an Einsum whose op, as it is lowered, has the
        fill as its identity, so that NotationLowerer skips writes of the fill.
 
@@ -32,16 +32,15 @@ from finch.tensor import FiberTensorFType
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
     Einsum,
     FixpointLoop,
     Function,
     IfElse,
-    IndexAssign,
     Literal,
     Node,
     While,
+    FunctionCall,
 )
 from ...ir.formats import level_names
 from ..core_analyze.liveness_analysis import get_definitions_in_stmt
@@ -151,10 +150,12 @@ class SpecializeCountEinsums(Pass[Function]):
     def _skips_fill(self, statement: Node) -> bool:
         """Whether statement writes no entry of the fill of its tensor."""
         match statement:
-            case Allocation():
+            case FunctionCall() if statement.is_allocation:
                 return True
-            case IndexAssign(tns, _, Literal(val)):
+            case Einsum(_, tns, _, Literal(val)) if statement.is_store:
                 return val != self.formats[tns].fill_value.value
+            case Einsum() if statement.is_store:
+                return False
             case Einsum() if masked_write(statement) is None:
                 fill = self.formats[statement.tns].fill_value.value
                 op = get_op_from_einsum(

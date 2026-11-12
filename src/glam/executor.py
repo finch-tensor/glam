@@ -103,20 +103,6 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     NormalizeSemiringEinsums(),
 )
 
-
-# The passes after the optimizations, which every pipeline runs. Format
-# swapping estimates each write from its loop order, so the loops are ordered
-# first, and runs before the cleanup, which drops the creations of the
-# tensors it reads the extents of. The operands of booleans are inlined once
-# format swapping has costed them. Transposes and fixpoint loops are lowered
-# last, as the passes after only annotate or analyze, but for the cleanup of
-# the copies the lowering duplicates, and the loops of the statements the
-# passes since add are ordered. Reductions which only ask whether a tensor
-# holds an entry read the positions it stores once its writes are final, so
-# before sinking, and the counts of the dense tensors whose kernels count
-# their entries read those counts once every count is final. Statements sink
-# into branches once the branches are final, so the copies sinking makes are
-# ordered too.
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopInvariantCodeMotion(),
     DuplicateConstructorAnalysisPass(),
@@ -124,8 +110,6 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     LoopOrderingPass(),
     FormatSwappingAnalysisPass(),
     FormatSwapping(),
-    # The buffers format swapping creates before each loop it swaps in move
-    # out of the loops around it.
     LoopInvariantCodeMotion(),
     InlineSemiringBooleanOperands(),
     CopyPropagation(),
@@ -258,7 +242,7 @@ def required_transposes(
         dict.fromkeys(
             (statement.args[0], transpose_perm(statement))
             for statement in nested_statements(program.body.bodies)
-            if isinstance(statement, glm.CustomConstructor)
+            if isinstance(statement, glm.FunctionCall)
             and statement.name == glm.Literal("transpose")
             and statement.args[0].name in names
         )

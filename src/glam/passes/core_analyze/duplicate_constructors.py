@@ -30,7 +30,15 @@ from collections.abc import Mapping
 from finch.symbolic.dataflow import DataFlowAnalysis
 from finch.tensor import FiberTensorFType
 
-from ...ir.core_nodes import Alias, CustomConstructor, Expression, Function, Literal, Node, Return
+from ...ir.core_nodes import (
+    Alias,
+    Expression,
+    Function,
+    Literal,
+    Node,
+    Return,
+    FunctionCall,
+)
 from ..passes import GlamPassContext, Pass
 from .liveness_analysis import get_definitions_in_stmt, get_variables_in_expr
 
@@ -51,7 +59,7 @@ def transfer_constructors(statement: Node, available: Available) -> Available:
         and not any(get_variables_in_expr(arg) & defined for arg in key[1])
     }
     match statement:
-        case CustomConstructor(tns, name, args):
+        case FunctionCall(tns, name, args) if not statement.is_allocation:
             available.setdefault((name, args), tns)
     return available
 
@@ -114,8 +122,9 @@ def find_duplicates(
         available = analysis.input_states[block.id]
         for statement in block.statements:
             match statement:
-                case CustomConstructor(tns, name, args) if (
-                    (original := available.get((name, args))) is not None
+                case FunctionCall(tns, name, args) if (
+                    not statement.is_allocation
+                    and                     (original := available.get((name, args))) is not None
                     and formats[original] == formats[tns]
                     and counts[original] == 1
                     and counts[tns] == 1

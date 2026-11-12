@@ -12,17 +12,15 @@ from ..ir.core_nodes import (
     Alias,
     Body,
     Break,
-    CustomConstructor,
     Einsum,
     FixpointLoop,
     Function,
     IfElse,
-    IndexAssign,
-    Allocation,
     Literal,
     Node,
     Return,
     While,
+    FunctionCall,
 )
 
 
@@ -121,11 +119,10 @@ class StructuredCFG(ControlFlowGraph):
 
         The builder puts initializations, custom constructors, conditions and
         terminators in blocks of their own, so a block whose first statement
-        is an Einsum or an index assignment holds only those, and is a kernel
-        block.
+        is an Einsum holds only Einsums, and is a kernel block.
         """
         match block.statements:
-            case [Einsum() | IndexAssign(), *_]:
+            case [Einsum(), *_]:
                 return True
             case _:
                 return False
@@ -273,9 +270,9 @@ class CoreCFGBuilder:
         match node:
             case Body(bodies):
                 self._build_block(bodies, break_block, return_block)
-            case Allocation() | CustomConstructor():
+            case FunctionCall():
                 self._emit_isolated(node)
-            case Einsum() | IndexAssign():
+            case Einsum():
                 self._emit(node)
             case Return():
                 self._build_jump(node, return_block, "return")

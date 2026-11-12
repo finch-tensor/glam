@@ -43,9 +43,8 @@ from finch.tensor import FiberTensorFType
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -54,6 +53,7 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     While,
+    FunctionCall,
 )
 from ..core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
@@ -81,7 +81,7 @@ def as_copy(
     match expression:
         case Access():
             return expression
-        case Call(Literal(op), (Access() as access, Literal(value))) | Call(
+        case PointwiseCall(Literal(op), (Access() as access, Literal(value))) | PointwiseCall(
             Literal(op), (Literal(value), Access() as access)
         ) if _is_bool(access, formats) and (
             (op is ffuncs.ne and _is_number(value, 0))
@@ -116,7 +116,8 @@ def _writes(bodies: tuple[Node, ...], allocations: bool = False) -> Counter[Alia
         alias
         for statement in nested_statements(bodies)
         if not isinstance(statement, (While, IfElse, FixpointLoop))
-        and isinstance(statement, Allocation) == allocations
+        and (isinstance(statement, FunctionCall) and statement.is_allocation)
+        == allocations
         for alias in get_definitions_in_stmt(statement)
     )
 
@@ -148,7 +149,11 @@ class DuplicateMaskElimination(Pass[Function]):
 
     def _source(self, statement: Node) -> Alias | None:
         """The tensor statement copies, when it is a duplicate mask."""
-        if not (isinstance(statement, Einsum) and statement.op.val is ffuncs.overwrite):
+        if not (
+            isinstance(statement, Einsum)
+            and statement.op.val is ffuncs.overwrite
+            and not statement.is_store
+        ):
             return None
         mask, idxs = statement.tns, statement.idxs
         access = as_copy(statement.arg, self.formats)
@@ -192,7 +197,11 @@ class DuplicateMaskElimination(Pass[Function]):
     def _rewrite(self, bodies: tuple[Node, ...]) -> tuple[Node, ...]:
         rewritten: list[Node] = []
         for statement in bodies:
-            if isinstance(statement, Einsum) and statement.tns in self.duplicates:
+            if (
+                isinstance(statement, Einsum)
+                and not statement.is_store
+                and statement.tns in self.duplicates
+            ):
                 continue
             renames = self.duplicates
             match statement:

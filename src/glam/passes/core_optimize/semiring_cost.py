@@ -33,7 +33,9 @@ as often as the densest of them, c / extent for a level of cost c, so it
 costs at most extent / c, e.g. for the pull of the BFS frontier update
 
     min(min(frontier_stored[], G_T_stored[]),
-        size(G_T, 1) / max(max(frontier_stored[], G_T_stored[]), 1))
+        G_T_size[] / max(max(frontier_stored[], G_T_stored[]), 1))
+
+with G_T_size = size(G_T, 1)
 
 which is the scan of a row of G_T until a parent in the frontier.
 """
@@ -44,25 +46,24 @@ from collections.abc import Mapping, Set
 from typing import Any
 
 from finch.algebra import TensorFType, ffuncs
-from finch.compile import size
 from finch.symbolic import gensym
 
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     Expression,
     Index,
     Literal,
     Node,
+    FunctionCall,
 )
 from ...ir.formats import level_names
 from ...ir.semirings import SEMIRINGS
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..dense_nnz import DenseNnzRegistry
-from ..utils import expression_accesses, reduced_idxs
+from ..utils import define_extent, expression_accesses, reduced_idxs
 
 # The perm of the axes of a tensor and the tensor it reads, by its source.
 Transposes = Mapping[tuple[Alias, tuple[int, ...]], Alias]
@@ -72,8 +73,8 @@ def scalar(alias: Alias) -> Access:
     return Access(alias, ())
 
 
-def call(op: Any, *args: Expression) -> Call:
-    return Call(Literal(op), args)
+def call(op: Any, *args: Expression) -> PointwiseCall:
+    return PointwiseCall(Literal(op), args)
 
 
 def fold(op: Any, args: list[Expression]) -> Expression:
@@ -109,7 +110,7 @@ def oriented(
 
 def stored_count(
     tns: Alias, level: int, formats: dict[Alias, TensorFType]
-) -> tuple[CustomConstructor, Access]:
+) -> tuple[FunctionCall, Access]:
     """The statement which counts the positions level of tns stores per
     position of the level above it into a fresh scalar, and the scalar. Its
     format is added to formats, e.g.
@@ -118,7 +119,7 @@ def stored_count(
     """
     count = Alias(gensym(f"{tns.name}_stored"))
     formats[count] = STORED_FORMAT
-    constructor = CustomConstructor(count, Literal("stored"), (tns, Literal(level)))
+    constructor = FunctionCall(count, Literal("stored"), (tns, Literal(level)))
     return constructor, scalar(count)
 
 
@@ -152,6 +153,8 @@ class SemiringCost:
         self.countable = countable
         self.registry = registry
         self.stored = stored
+        # The scalar bound to each extent the costs read, by tensor and axis.
+        self.sizes: dict[tuple[Alias, int], Access] = {}
 
     def order_cost(
         self, order: tuple[Index, ...], statements: list[Node]
@@ -159,11 +162,13 @@ class SemiringCost:
         """The product of the costs of the levels of order, each the least of
         the sum of the costs of its tensors with fill 1_S, at most the extent
         of the index, and the costs of those with fill 0_S. Appends the counts
-        it reads to statements, e.g. for the BFS frontier update in the order
-        (i, j)
+        and sizes it reads to statements, e.g. for the BFS frontier update in
+        the order (i, j)
 
-            max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(size(unvisited, 0), G_stored[]), 1)
+            max(min(frontier_stored[], G_size[]), 1)
+                * max(min(unvisited_size[], G_stored[]), 1)
+
+        with G_size = size(G, 0) and unvisited_size = size(unvisited, 0)
         """
         accesses = [
             a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
@@ -181,13 +186,17 @@ class SemiringCost:
                     [self._read_cost(read, order, idx, statements) for read in ones],
                 )
                 if len(ones) > 1:
-                    union = call(ffuncs.min, union, self._extent(ones, order, idx))
+                    union = call(
+                        ffuncs.min, union, self._extent(ones, order, idx, statements)
+                    )
                 costs.insert(0, union)
             level_cost = fold(ffuncs.min, costs)
             if idx in stops_early and not ones and len(costs) > 1:
                 densest = call(ffuncs.max, fold(ffuncs.max, costs), Literal(1))
                 until_hit = call(
-                    ffuncs.truediv, self._extent(zeros, order, idx), densest
+                    ffuncs.truediv,
+                    self._extent(zeros, order, idx, statements),
+                    densest,
                 )
                 level_cost = call(ffuncs.min, level_cost, until_hit)
             cost_per_level.append(call(ffuncs.max, level_cost, Literal(1)))
@@ -199,7 +208,7 @@ class SemiringCost:
         the annihilator of its reduction; else none, as for
         is_short_circuit_eligible."""
         match self.statement:
-            case Einsum(op, _, _, Call(g, _)) if (
+            case Einsum(op, _, _, PointwiseCall(g, _)) if (
                 op.val is not ffuncs.overwrite and (op.val, g.val) in SEMIRINGS
             ):
                 reduced = reduced_idxs(self.statement)
@@ -220,14 +229,32 @@ class SemiringCost:
         return self._level_cost(read, idx, statements)
 
     def _extent(
-        self, accesses: list[Access], order: tuple[Index, ...], idx: Index
-    ) -> Call:
+        self,
+        accesses: list[Access],
+        order: tuple[Index, ...],
+        idx: Index,
+        statements: list[Node],
+    ) -> Access:
         """The extent of idx, read from the first of accesses which
         NormalizeSemiringEinsums did not hoist, if any, as
         InlineSemiringBooleanOperands rewrites the sizes of those."""
         access = next((a for a in accesses if a.tns not in self.hoisted), accesses[0])
         read = oriented(access, order, self.transposes)
-        return call(size, read.tns, Literal(read.idxs.index(idx)))
+        return self._size(read.tns, read.idxs.index(idx), statements)
+
+    def _size(self, tns: Alias, axis: int, statements: list[Node]) -> Access:
+        """The extent of axis of tns, bound to a fresh scalar once. Appends to
+        statements, e.g.
+
+            G_size = size(G, 0)
+        """
+        if (tns, axis) not in self.sizes:
+            definition, extent = define_extent(
+                tns, axis, self.formats, f"{tns.name}_size"
+            )
+            statements.append(definition)
+            self.sizes[tns, axis] = extent
+        return self.sizes[tns, axis]
 
     def _level_cost(
         self, access: Access, idx: Index, statements: list[Node]
@@ -237,7 +264,7 @@ class SemiringCost:
         position the level above it stores, e.g. for G[i, j] of
         Dense(SparseList) at i and j
 
-            size(G, 0)
+            G_size[]
             G_stored[]
 
         The innermost level of a countable dense tensor costs its stored
@@ -247,9 +274,9 @@ class SemiringCost:
         names = level_names(self.formats[tns])
         if tns not in self.alternates and names[level] == "Dense":
             if self.registry is None or tns not in self.countable:
-                return call(size, tns, Literal(level))
+                return self._size(tns, level, statements)
             if level < len(names) - 1:
-                return call(size, tns, Literal(level))
+                return self._size(tns, level, statements)
             self.registry.register(tns, self.formats)
         return self._stored(tns, level, statements)
 

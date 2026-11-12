@@ -1,7 +1,8 @@
 sssp_prgm = """
 function sssp(G, source)
-    D = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
+    D_new = Tensor(nG0[])
 
     D[i] = Inf
     D[source[]] = 0.0
@@ -16,4 +17,5 @@ G: Tensor(Dense(SparseList(Element(Inf))))
 source: Scalar(0)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
+nG0: Scalar(0)
 """

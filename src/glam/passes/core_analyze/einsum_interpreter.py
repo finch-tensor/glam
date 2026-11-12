@@ -24,7 +24,7 @@ from finch.algebra import TensorFType, ffuncs, ftype, is_dynamic, is_identity
 from finch.symbolic import Chain, Fixpoint, PostWalk, Rewrite
 from finch.symbolic.simplification import simplify_rules
 
-from ...ir.core_nodes import Access, Call, Einsum, Expression, Literal
+from ...ir.core_nodes import Access, PointwiseCall, Einsum, Expression, Literal
 from ..utils import expression_accesses, substitute
 
 
@@ -32,9 +32,9 @@ def _fold_where(node):
     """Fold where(true, a, b) to a, where(false, a, b) to b, and
     where(c, a, a) to a."""
     match node:
-        case Call(Literal(op), (Literal(cond), a, b)) if op is ffuncs.where:
+        case PointwiseCall(Literal(op), (Literal(cond), a, b)) if op is ffuncs.where:
             return a if cond else b
-        case Call(Literal(op), (_, a, b)) if op is ffuncs.where and a == b:
+        case PointwiseCall(Literal(op), (_, a, b)) if op is ffuncs.where and a == b:
             return a
     return None
 
@@ -56,7 +56,7 @@ def assume_not_fill(expression: Expression, access: Access, fill: Any) -> Expres
 
     def fold_comparison(node):
         match node:
-            case Call(Literal(op), (a, b)) if (a, b) in (
+            case PointwiseCall(Literal(op), (a, b)) if (a, b) in (
                 (access, Literal(fill)),
                 (Literal(fill), access),
             ):
@@ -85,7 +85,7 @@ class Mask:
     def cond(self) -> Expression:
         """The condition under which the Einsum does work."""
         op = ffuncs.eq if self.when_fill else ffuncs.ne
-        return Call(Literal(op), (self.access, Literal(self.fill)))
+        return PointwiseCall(Literal(op), (self.access, Literal(self.fill)))
 
 
 def _is_noop(expression: Expression, op: Any) -> bool:

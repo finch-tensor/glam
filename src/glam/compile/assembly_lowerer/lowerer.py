@@ -32,6 +32,7 @@ JULIA_CUSTOM_KERNELS = {
     "transpose": "glam_transpose",
     "has_transpose": "glam_has_transpose",
     "stored": "glam_dimension_size",
+    glm.SIZE: "glam_size",
     "diagonal": "glam_diagonal",
     "arange": "glam_arange",
     "outdegree": "glam_outdegree",
@@ -81,11 +82,13 @@ class AssemblyLowerer:
         self, block: BasicBlock, statement: glm.Node
     ) -> tuple[asm.AssemblyNode, ...]:
         match statement:
-            case glm.Allocation(alias, _) if alias not in self.live_out[block.id]:
+            case glm.FunctionCall(alias, _, _) if (
+                statement.is_allocation and alias not in self.live_out[block.id]
+            ):
                 # Nothing reads the initial value, so the kernel which writes
                 # the alias allocates its storage.
                 return ()
-            case glm.Allocation(alias, args):
+            case glm.FunctionCall(alias, _, args) if statement.is_allocation:
                 initialize = asm.Initialize(
                     alias,
                     self.ftypes[alias],
@@ -96,7 +99,7 @@ class AssemblyLowerer:
                     return (initialize,)
                 # A new tensor holds only its fill.
                 return (initialize, asm.Initialize(count, NNZ_COUNT_FORMAT, ()))
-            case glm.CustomConstructor(alias, Literal("nnz"), (source, level)):
+            case glm.FunctionCall(alias, Literal("nnz"), (source, level)):
                 return (
                     asm.CustomConstructor(
                         alias,
@@ -106,8 +109,8 @@ class AssemblyLowerer:
                         (level.val,),
                     ),
                 )
-            case glm.CustomConstructor(alias, Literal(name), (source, *axes)) if (
-                name in ("transpose", "has_transpose", "stored")
+            case glm.FunctionCall(alias, Literal(name), (source, *axes)) if (
+                name in ("transpose", "has_transpose", "stored", glm.SIZE)
             ):
                 return (
                     asm.CustomConstructor(
@@ -118,7 +121,7 @@ class AssemblyLowerer:
                         tuple(axis.val for axis in axes),
                     ),
                 )
-            case glm.CustomConstructor(alias, Literal(name), args):
+            case glm.FunctionCall(alias, Literal(name), args):
                 return (
                     asm.CustomConstructor(
                         alias, JULIA_CUSTOM_KERNELS[name], args, self.ftypes[alias]

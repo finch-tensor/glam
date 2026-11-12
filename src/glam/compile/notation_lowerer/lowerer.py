@@ -22,12 +22,11 @@ from finch.tensor import DenseLevelFType, ElementLevelFType, FiberTensorFType
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     Function,
     Index,
-    IndexAssign,
     Literal,
 )
 from ...ir.formats import byte_map_levels, fiber_ftype, level_names, with_fill
@@ -192,10 +191,10 @@ class NotationLowerer:
         self, ex: Expression, loops: dict[Index, ntn.Variable]
     ) -> ntn.NotationExpression:
         match ex:
-            case Call(Literal(op), (Access(_, (idx, *_)),)) if op is index_of:
+            case PointwiseCall(Literal(op), (Access(_, (idx, *_)),)) if op is index_of:
                 # The first index of the access, as a value.
                 return loops[idx]
-            case Call(Literal(op), args):
+            case PointwiseCall(Literal(op), args):
                 return ntn.Call(
                     ntn.Literal(_FASTMATH_SAFE_OPS.get(op, op)),
                     tuple(self._pointwise(arg, loops) for arg in args),
@@ -213,9 +212,6 @@ class NotationLowerer:
                 return loops[ex]
             case Literal(val):
                 return ntn.Literal(val)
-            case Alias():
-                # A tensor passed whole to a call, such as size.
-                return self.slots[ex]
             case _:
                 raise NotImplementedError(
                     f"Cannot lower {type(ex).__name__} to a pointwise expression"
@@ -381,9 +377,7 @@ class NotationLowerer:
         )
         return ntn.If(changed, write)
 
-    def _lower_index_assign(
-        self, statement: IndexAssign
-    ) -> tuple[ntn.NotationStatement, ...]:
+    def _lower_store(self, statement: Einsum) -> tuple[ntn.NotationStatement, ...]:
         """Store into the tensor at the positions of statement, looping over
         its loop indices. The other entries are kept, so the tensor is thawed,
         unless statement has no positions and so writes every entry.
@@ -412,7 +406,7 @@ class NotationLowerer:
         else:
             op = ntn.Literal(ffuncs.overwrite)
             prepare = self._thaw(alias, op)
-        dims = self._index_dims(statement.val, Access(alias, statement.idxs))
+        dims = self._index_dims(statement.arg, Access(alias, statement.idxs))
         loops = {
             idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
         }
@@ -421,7 +415,7 @@ class NotationLowerer:
             ntn.Update(op),
             tuple(self._pointwise(idx, loops) for idx in statement.idxs),
         )
-        write = self._write(alias, op, out, self._pointwise(statement.val, loops))
+        write = self._write(alias, op, out, self._pointwise(statement.arg, loops))
         return (*freezes, *prepare, self._loops(order, loops, dims, write, {}))
 
     def _argmin_ftype(self, statement: Einsum) -> FiberTensorFType:
@@ -455,7 +449,7 @@ class NotationLowerer:
             Literal(ffuncs.overwrite),
             statement.tns,
             statement.idxs,
-            Call(Literal(ffuncs.last), (Access(temp, statement.idxs),)),
+            PointwiseCall(Literal(ffuncs.last), (Access(temp, statement.idxs),)),
             metadata=((LOOP_ORDER, order),),
         )
         return (
@@ -466,10 +460,10 @@ class NotationLowerer:
         )
 
     def _lower_statement(
-        self, statement: Einsum | IndexAssign, init: Any
+        self, statement: Einsum, init: Any
     ) -> tuple[ntn.NotationStatement, ...]:
-        if isinstance(statement, IndexAssign):
-            return self._lower_index_assign(statement)
+        if statement.is_store:
+            return self._lower_store(statement)
         if statement.op.val is argmin:
             return self._lower_argmin(statement)
         alias = statement.tns

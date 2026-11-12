@@ -39,7 +39,7 @@ def identify_masks(
                 ),
             ),
         )
-        if isinstance(body, Einsum)
+        if isinstance(body, Einsum) and not body.is_store
         else body
         for body in bodies
     )

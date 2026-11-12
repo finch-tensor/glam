@@ -34,7 +34,7 @@ from functools import partial
 from finch import finch_notation as ntn
 from finch.symbolic import PostOrderDFS, PostWalk, Rewrite, TermTree, gensym
 
-from ...ir.notation_nodes import Let
+from ...backend.notation_nodes import Let
 from ..passes import NotationPassContext, Pass
 
 

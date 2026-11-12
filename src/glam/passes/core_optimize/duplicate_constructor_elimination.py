@@ -20,7 +20,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ...ir.core_nodes import Alias, Body, CustomConstructor, Function, Node
+from ...ir.core_nodes import (
+    Alias,
+    Body,
+    Function,
+    Node,
+    FunctionCall,
+)
 from ..core_analyze.duplicate_constructors import DuplicateConstructorAnalysisPass
 from ..passes import GlamPassContext, Pass
 from ..utils import rename_reads
@@ -30,7 +36,11 @@ def eliminate(statements: list[Node], duplicates: Mapping[Alias, Alias]) -> list
     return [
         rename_reads(statement, duplicates)
         for statement in statements
-        if not (isinstance(statement, CustomConstructor) and statement.tns in duplicates)
+        if not (
+            isinstance(statement, FunctionCall)
+            and not statement.is_allocation
+            and statement.tns in duplicates
+        )
     ]
 
 

@@ -1,7 +1,7 @@
 """The weakest precondition on B under which a translation T_B is extensive,
 x <= T_B(x) for every x, or intensive, T_B(x) <= x for every x.
 
-T_B is a Call over the tensor A and loop invariant operands B. Each access
+T_B is a PointwiseCall over the tensor A and loop invariant operands B. Each access
 stands for one element, as the ops of T_B are element wise, so A becomes the
 variable x and each other access a variable of its own. Eliminating x leaves
 a condition on the variables of B, such as 0 <= G[i, j] for x + G[i, j].
@@ -16,7 +16,7 @@ from typing import Any
 import z3
 from finch.algebra import ffuncs
 
-from ...ir.core_nodes import Access, Alias, Call, Expression, Literal
+from ...ir.core_nodes import Access, Alias, PointwiseCall, Expression, Literal
 
 # The glam ops which to_z3 expresses.
 TO_Z3_OPS = frozenset({ffuncs.add, ffuncs.sub, ffuncs.mul, ffuncs.min, ffuncs.max})
@@ -70,7 +70,7 @@ def to_z3(
             return variables[expression]
         case Literal(val) if isinstance(val, Real) and math.isfinite(val):
             return z3.RealVal(float(val))
-        case Call(Literal(op), args) if op in TO_Z3_OPS:
+        case PointwiseCall(Literal(op), args) if op in TO_Z3_OPS:
             terms = [to_z3(arg, tns, x, variables) for arg in args]
             if any(term is None for term in terms):
                 return None
@@ -95,7 +95,7 @@ def from_z3(term: z3.ExprRef, accesses: dict[str, Access]) -> Expression | None:
     args = [from_z3(child, accesses) for child in term.children()]
     if any(arg is None for arg in args):
         return None
-    return Call(Literal(FROM_Z3[kind]), tuple(args))
+    return PointwiseCall(Literal(FROM_Z3[kind]), tuple(args))
 
 
 def translation_precondition(

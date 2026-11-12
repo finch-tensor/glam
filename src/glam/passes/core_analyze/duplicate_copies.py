@@ -93,7 +93,7 @@ def _makes_equal(
     statement: Node, source: Alias, formats: Mapping[Alias, TensorFType]
 ) -> bool:
     """Whether the alias statement writes holds source after it."""
-    if not isinstance(statement, Einsum):
+    if not isinstance(statement, Einsum) or statement.is_store:
         return False
     if statement.get_metadata(PREVIOUS_VALUE) == source:
         return True
@@ -150,7 +150,9 @@ def _holder(
     """The alias P which the copy bodies[k] duplicates, or None if there is
     none. readers holds the statements of the function which read the copy."""
     # Only the reads of einsums are renamed.
-    if not all(isinstance(reader, Einsum) for reader in readers):
+    if not all(
+        isinstance(reader, Einsum) and not reader.is_store for reader in readers
+    ):
         return None
     copy = bodies[k]
     copied, source = copy.tns, copy.arg.tns
@@ -223,10 +225,13 @@ class DuplicateCopiesAnalysisPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         statements = nested_statements(program.body.bodies)
-        # Creations only give an alias its shape, so only einsums count. An
-        # argument holds a value before any of them.
+        # Creations only give an alias its shape, so only einsums count, and
+        # stores are left out too. An argument holds a value before any of
+        # them.
         writes = Counter(
-            statement.tns for statement in statements if isinstance(statement, Einsum)
+            statement.tns
+            for statement in statements
+            if isinstance(statement, Einsum) and not statement.is_store
         )
         writes.update(program.args)
         duplicates: DuplicateCopies = {}

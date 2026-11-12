@@ -7,13 +7,14 @@ true and e(false) elsewhere. Where it holds the annihilator of the g of the
 statement reading it, the statement is skipped, so a sparse level of T costs
 the positions X stores there when e(true) is not the annihilator, and the
 extent of the level less those when e(false) is not. A dense level costs its
-extent. The reads of T are replaced by e(X[idxs]), and the sizes of T the
-costs read by those costs, e.g. for unvisited[j] = not visited[j] of the BFS
-frontier update
+extent. The reads of T are replaced by e(X[idxs]), and each size of T the
+costs read is bound to its cost instead, e.g. for unvisited[j] = not
+visited[j] of the BFS frontier update
 
+    visited_size = size(visited, 0)
     visited_stored = stored(visited, 0)
-    push_pull_cost_0[] = max(min(size(visited, 0) - visited_stored[],
-        size(G_T, 0)), 1) * ...
+    unvisited_size[] = visited_size[] - visited_stored[]
+    push_pull_cost_0[] = max(min(unvisited_size[], G_T_size[]), 1) * ...
     if push_pull_condition[]
         frontier[j] or= frontier[i] and G_T[j, i] and not visited[j]
     ...
@@ -27,14 +28,12 @@ from typing import Any
 
 import numpy as np
 from finch.algebra import TensorFType, ffuncs, is_annihilator, np_dtype
-from finch.compile import size
 
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -43,11 +42,19 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     While,
+    FunctionCall,
+    SIZE,
 )
 from ...ir.formats import level_names
 from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND, evaluate_at
 from ..passes import Pass, GlamPassContext
-from ..utils import expression_accesses, nested_statements, substitute
+from ..utils import (
+    define_extent,
+    expression_accesses,
+    nested_statements,
+    scalar_format,
+    substitute,
+)
 from .semiring_cost import stored_count
 
 
@@ -111,8 +118,20 @@ class InlineSemiringBooleanOperands(Pass[Function]):
                             else_bodies=self._rewrite(else_bodies),
                         )
                     )
-                case Allocation(tns, _) if tns in self.hoisted:
+                case FunctionCall(tns, _, _) if (
+                    statement.is_allocation and tns in self.hoisted
+                ):
                     pass
+                case FunctionCall(extent, Literal(name), (Alias() as tns, Literal(level))) if (
+                    name == SIZE and tns in self.operands
+                ):
+                    cost = self.costs[tns, level]
+                    self.formats[extent] = scalar_format(cost, self.formats)
+                    statements.append(
+                        Einsum(Literal(ffuncs.overwrite), extent, (), cost)
+                    )
+                case Einsum() if statement.is_store:
+                    statements.append(statement)
                 case Einsum(_, tns, _, _) if tns in self.hoisted:
                     access = boolean_operand(statement, self.formats)
                     self.operands[tns] = (statement, access)
@@ -136,32 +155,33 @@ class InlineSemiringBooleanOperands(Pass[Function]):
         source = access.tns
         statements: list[Node] = []
         for level, name in enumerate(level_names(self.formats[source])):
-            extent = Call(Literal(size), (source, Literal(level)))
-            if name == "Dense" or (live_true and live_false):
-                self.costs[tns, level] = extent
-                continue
-            if not (live_true or live_false):
+            if not (live_true or live_false) and name != "Dense":
                 self.costs[tns, level] = Literal(0)
+                continue
+            if live_true and not live_false and name != "Dense":
+                call, count = stored_count(source, level, self.formats)
+                statements.append(call)
+                self.costs[tns, level] = count
+                continue
+            definition, extent = define_extent(
+                source, level, self.formats, f"{source.name}_size"
+            )
+            statements.append(definition)
+            if name == "Dense" or live_true:
+                self.costs[tns, level] = extent
                 continue
             call, count = stored_count(source, level, self.formats)
             statements.append(call)
-            self.costs[tns, level] = (
-                count if live_true else Call(Literal(ffuncs.sub), (extent, count))
-            )
+            self.costs[tns, level] = PointwiseCall(Literal(ffuncs.sub), (extent, count))
         return statements
 
     def _inline(self, expression: Expression) -> Expression:
-        """expression reading e(X[idxs]) for each hoisted T[idxs] = e(X[idxs]),
-        and the cost of its level for each size(T, level)."""
+        """expression reading e(X[idxs]) for each hoisted T[idxs] = e(X[idxs])."""
         match expression:
             case Access(tns, idxs) if tns in self.operands:
                 definition, access = self.operands[tns]
                 return substitute(definition.arg, access, Access(access.tns, idxs))
-            case Call(Literal(op), (Alias() as tns, Literal(level))) if (
-                op is size and tns in self.operands
-            ):
-                return self.costs[tns, level]
-            case Call(_, args):
+            case PointwiseCall(_, args):
                 return replace(
                     expression, args=tuple(self._inline(arg) for arg in args)
                 )

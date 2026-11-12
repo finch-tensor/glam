@@ -21,7 +21,9 @@ BYTE_MAP = "Tensor(Dense(SparseByteMap(Element(0.0))))"
 
 DECAY = """
 function decay(A)
-    X = Tensor(size(A, 0), size(A, 1))
+    nA0 = size(A, 0)
+    nA1 = size(A, 1)
+    X = Tensor(nA0[], nA1[])
     X[k, j] = A[k, j]
     count[] = 51
     %s
@@ -31,6 +33,8 @@ end
 A: Tensor(Dense(Dense(Element(0.0))))
 X: %s
 count: Scalar(0)
+nA0: Scalar(0)
+nA1: Scalar(0)
 """
 
 WHILE = """
@@ -139,7 +143,8 @@ def test_only_the_innermost_loop_writing_a_tensor_swaps_it():
 
 VECTOR_DECAY = """
 function decay(a)
-    x = Tensor(size(a, 0))
+    na0 = size(a, 0)
+    x = Tensor(na0[])
     x[j] = a[j]
     count[] = 51
     while count[] > 50
@@ -152,6 +157,7 @@ end
 a: Tensor(Dense(Element(0.0)))
 x: %s
 count: Scalar(0)
+na0: Scalar(0)
 """
 
 

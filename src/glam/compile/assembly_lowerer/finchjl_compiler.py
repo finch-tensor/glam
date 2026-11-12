@@ -38,7 +38,7 @@ from finch.tensor import (
 )
 
 from ...backend.runtime import load_julia_kernels
-from ...ir.notation_nodes import Let
+from ...backend.notation_nodes import Let
 
 
 def _level_at(access: ntn.Access, idx: ntn.Variable):

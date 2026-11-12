@@ -139,7 +139,7 @@ RESERVED_NAMES = frozenset(
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
         "finch_size", "glam_transpose", "glam_has_transpose",
-        "glam_dimension_size", "glam_child_positions",
+        "glam_dimension_size", "glam_size", "glam_child_positions",
         "glam_diagonal", "glam_arange", "glam_outdegree", "glam_nnz", "glam_count_nnz", "glam_row_lengths!", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
         "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
@@ -389,8 +389,9 @@ class JuliaLowerer:
 
     def custom_constructor(self, node: CustomConstructor) -> str:
         args = [self.get_or_create_julia_name(arg) for arg in node.args]
-        if node.name in ("glam_dimension_size", "glam_nnz"):
-            # A stored count or nnz takes the 0-based level it counts, if any.
+        if node.name in ("glam_dimension_size", "glam_size", "glam_nnz"):
+            # A stored count or nnz takes the 0-based level it counts, if any,
+            # and a size the 0-based axis it reads.
             args.extend(map(str, node.perm))
         elif node.perm:
             # A transpose takes its perm as a tuple of the 0-based axes.

@@ -5,21 +5,20 @@ import scipy.sparse as sp
 from finch.algebra import ffuncs
 from finch.compile_jl.julia import jl
 
-from finch.compile import size
 
 from glam.executor import CORE_STATIC_PIPELINE, GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Break,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     IfElse,
     Literal,
     While,
+    FunctionCall,
+    SIZE,
 )
 from glam.ir.formats import level_names
 from glam.passes.passes import GlamPassContext, run_pipeline
@@ -32,7 +31,9 @@ DENSE = "Tensor(Dense(Dense(Element(0.0))))"
 # dense to sparse.
 DECAY = """
 function decay(A)
-    X = Tensor(size(A, 0), size(A, 1))
+    nA0 = size(A, 0)
+    nA1 = size(A, 1)
+    X = Tensor(nA0[], nA1[])
     X[k, j] = A[k, j]
     count[] = 51
     while count[] > 50
@@ -45,6 +46,8 @@ end
 A: Tensor(Dense(Dense(Element(0.0))))
 X: %s
 count: Scalar(0)
+nA0: Scalar(0)
+nA1: Scalar(0)
 """
 
 
@@ -68,7 +71,9 @@ def _sparse(level: str) -> str:
 # Masks X by the sparse B, so X goes from dense to sparse.
 MASK = """
 function mask(A, B)
-    X = Tensor(size(A, 0), size(A, 1))
+    nA0 = size(A, 0)
+    nA1 = size(A, 1)
+    X = Tensor(nA0[], nA1[])
     X[k, j] = A[k, j]
     t[] = 0
     while t[] < 3
@@ -82,6 +87,8 @@ A: Tensor(Dense(Dense(Element(0.0))))
 B: Tensor(Dense(SparseList(Element(0.0))))
 X: %s
 t: Scalar(0)
+nA0: Scalar(0)
+nA1: Scalar(0)
 """
 
 
@@ -102,7 +109,7 @@ def _named(bodies, prefix: str):
     return [
         body
         for body in nested_statements(bodies)
-        if isinstance(body, (Einsum, Allocation, CustomConstructor))
+        if isinstance(body, (Einsum, FunctionCall))
         and body.tns.name.startswith(prefix)
     ]
 
@@ -118,7 +125,9 @@ def test_buffers_of_both_formats_are_created_before_the_loop():
     (alt,) = [
         body
         for body in bodies
-        if isinstance(body, Allocation) and body.tns.name.startswith("#X_alt")
+        if isinstance(body, FunctionCall)
+        and body.is_allocation
+        and body.tns.name.startswith("#X_alt")
     ]
     assert level_names(context.formats[alt.tns]) == ("Dense", "SparseList")
     (flag,) = _named(bodies[: bodies.index(alt) + 2], "#X_in_dense")
@@ -131,7 +140,7 @@ def test_buffers_of_both_formats_are_created_before_the_loop():
 
     # After the loop, X is copied back from the sparse buffer if it holds X.
     in_alt, copy = bodies[bodies.index(loop) + 1 : bodies.index(loop) + 3]
-    assert in_alt.arg == Call(Literal(ffuncs.logical_not), (Access(flag.tns, ()),))
+    assert in_alt.arg == PointwiseCall(Literal(ffuncs.logical_not), (Access(flag.tns, ()),))
     assert copy.cond == Access(in_alt.tns, ())
     (back,) = copy.if_bodies
     assert back.tns == X and back.arg.tns == alt.tns
@@ -148,13 +157,23 @@ def test_writes_write_the_buffer_their_estimate_suits():
 
     # Held densely, the estimate is the fewer of the entries of X, its size,
     # and those of B, which X mul= B intersects with.
-    count, estimate, use_dense, branch = holder.if_bodies
+    sizes = {
+        body.tns: body.args
+        for body in holder.if_bodies
+        if isinstance(body, FunctionCall) and body.name == Literal(SIZE)
+    }
+    count, estimate, use_dense, branch = [
+        body
+        for body in holder.if_bodies
+        if not (isinstance(body, FunctionCall) and body.name == Literal(SIZE))
+    ]
     assert count.name == Literal("stored") and count.args[0] == Alias("B")
     held, cost = estimate.arg.args[0].args
-    assert held == Call(
-        Literal(ffuncs.mul),
-        (Call(Literal(size), (X, Literal(0))), Call(Literal(size), (X, Literal(1)))),
-    )
+    assert held.op == Literal(ffuncs.mul)
+    assert [sizes[extent.tns] for extent in held.args] == [
+        (X, Literal(0)),
+        (X, Literal(1)),
+    ]
     assert estimate.arg.op == Literal(ffuncs.min)
     assert use_dense.arg.args[0] == Access(estimate.tns, ())
     assert flag.arg == Access(use_dense.tns, ())
@@ -175,7 +194,7 @@ def test_writes_write_the_buffer_their_estimate_suits():
     counts = [
         body.args[0]
         for body in holder.else_bodies
-        if isinstance(body, CustomConstructor)
+        if isinstance(body, FunctionCall)
     ]
     assert counts.count(alt) == 2
 
@@ -201,7 +220,8 @@ def test_dense_in_place_unions_stay_dense():
 # Grows X by B each iteration.
 GROW = """
 function grow(B, n)
-    X = Tensor(size(B, 0))
+    nB0 = size(B, 0)
+    X = Tensor(nB0[])
     t[] = 0
     while t[] < n[]
         X[i] or= B[i]
@@ -214,6 +234,7 @@ B: Tensor(SparseList(Element(false)))
 X: %s
 n: Scalar(0)
 t: Scalar(0)
+nB0: Scalar(0)
 """
 
 
@@ -264,7 +285,7 @@ def _thresholds(function):
     return {
         body.arg.args[1].args[0].val
         for body in _named(_loop(function).bodies, "#X_use_dense")
-        if isinstance(body.arg, Call)
+        if isinstance(body.arg, PointwiseCall)
     }
 
 

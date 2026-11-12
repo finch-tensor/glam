@@ -23,13 +23,13 @@ from dataclasses import replace
 
 from ...ir.core_nodes import (
     Body,
-    CustomConstructor,
     FixpointLoop,
     Function,
     IfElse,
     Literal,
     Node,
     While,
+    FunctionCall,
 )
 from ..passes import GlamPassContext, Pass
 
@@ -62,7 +62,7 @@ class UseDenseNnzCounts(Pass[Function]):
                     if_bodies=self._rewrite(if_bodies),
                     else_bodies=self._rewrite(else_bodies),
                 )
-            case CustomConstructor(_, Literal("stored"), (tns, *_)) if (
+            case FunctionCall(_, Literal("stored"), (tns, *_)) if (
                 tns in self.registry
             ):
                 return replace(statement, name=Literal("nnz"))

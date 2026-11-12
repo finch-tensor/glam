@@ -25,7 +25,7 @@ writes the count. Here each statement writing X sets it from 0:
        counted as in 1. The statements after it read X_next, and the block
        returns X_next as X, so the storage of X goes back to the free pool.
     4. any other write of X, such as a reduction whose reduced loop is outside
-       a loop over X, a masked write or an index assignment, counts X after it
+       a loop over X, a masked write or a store, counts X after it
        in the same kernel:
 
            X_nnz_count[] += X[i0, ...] != fill
@@ -44,7 +44,7 @@ import numpy as np
 from finch.algebra import TensorFType, ffuncs
 from finch.symbolic import PostOrderDFS, gensym
 
-from ...ir.core_nodes import Access, Alias, Call, Einsum, Expression, Index, Literal
+from ...ir.core_nodes import Access, Alias, PointwiseCall, Einsum, Expression, Index, Literal
 from ...ir.operators import argmin
 from ...passes.core_optimize.loop_ordering import LOOP_ORDER
 from ...passes.dense_nnz import NNZ_COUNT_FORMAT, DenseNnzRegistry
@@ -67,7 +67,7 @@ def recount(
     """count[] += tns[i0, ...] != fill, in the storage order of tns."""
     fmt = ftypes[tns]
     idxs = tuple(Index(f"i{k}") for k in range(fmt.ndim))
-    non_fill = Call(
+    non_fill = PointwiseCall(
         Literal(ffuncs.ne), (Access(tns, idxs), Literal(fmt.fill_value.value))
     )
     return Einsum(
@@ -90,9 +90,9 @@ def _negate(expr: Expression) -> Expression:
     """logical_not(expr), dropping a double negation, so the expression keeps
     the sparsity of an operand which was negated."""
     match expr:
-        case Call(Literal(op), (inner,)) if op is ffuncs.logical_not:
+        case PointwiseCall(Literal(op), (inner,)) if op is ffuncs.logical_not:
             return inner
-    return Call(Literal(ffuncs.logical_not), (expr,))
+    return PointwiseCall(Literal(ffuncs.logical_not), (expr,))
 
 
 def inplace_count_change(
@@ -125,9 +125,9 @@ def inplace_count_change(
     logical_and = Literal(ffuncs.logical_and)
     match statement.op.val:
         case ffuncs.logical_and:
-            return Call(logical_and, (entry, _negate(statement.arg))), ffuncs.sub
+            return PointwiseCall(logical_and, (entry, _negate(statement.arg))), ffuncs.sub
         case ffuncs.logical_or:
-            return Call(logical_and, (_negate(entry), statement.arg)), ffuncs.add
+            return PointwiseCall(logical_and, (_negate(entry), statement.arg)), ffuncs.add
     return None
 
 
@@ -141,7 +141,7 @@ def _next_buffer(
     tns = statement.tns
     target = Alias(gensym(f"{tns.name}_next"))
     ftypes[target] = ftypes[tns]
-    arg = Call(statement.op, (Access(holder, statement.idxs), statement.arg))
+    arg = PointwiseCall(statement.op, (Access(holder, statement.idxs), statement.arg))
     order = statement.get_metadata(LOOP_ORDER)
     metadata = () if order is None else ((LOOP_ORDER, order),)
     return Einsum(
@@ -219,7 +219,7 @@ class _Counter:
         )
         term: Expression = Access(delta, ())
         if op is ffuncs.sub:
-            term = Call(Literal(ffuncs.neg), (term,))
+            term = PointwiseCall(Literal(ffuncs.neg), (term,))
         self.emit(
             Einsum(
                 Literal(ffuncs.add), count, (), term, metadata=((LOOP_ORDER, ()),)
@@ -295,17 +295,17 @@ def count_dense_nnz(
         count = registry.count(tns)
         change = (
             inplace_count_change(statement, ftypes)
-            if isinstance(statement, Einsum) and tns not in renames
+            if not statement.is_store and tns not in renames
             else None
         )
         if change is not None:
             counter.update_in_place(statement, init, count, *change)
             continue
         holder = renames.pop(tns, tns)
-        if isinstance(statement, Einsum) and statement.is_inplace:
+        if statement.is_inplace:
             statement, init = _next_buffer(statement, holder, ftypes), None
             renames[tns] = statement.tns
-        if isinstance(statement, Einsum) and counts_inline(statement, init):
+        if not statement.is_store and counts_inline(statement, init):
             counter.count_inline(statement, init, count)
         else:
             counter.emit(statement, init)

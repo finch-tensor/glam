@@ -35,7 +35,7 @@ from finch.algebra import (
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     Function,
@@ -56,7 +56,7 @@ MAX_INDICES = 5
 PUSH_PULL_TRANSPOSES = "push_pull_transposes"
 
 
-def flatten_operands(call: Call) -> tuple[Expression, ...]:
+def flatten_operands(call: PointwiseCall) -> tuple[Expression, ...]:
     """The args of call, with nested calls of the same op flattened, e.g.
     and(and(x, y), z) gives (x, y, z)."""
     return tuple(
@@ -64,7 +64,7 @@ def flatten_operands(call: Call) -> tuple[Expression, ...]:
         for arg in call.args
         for operand in (
             flatten_operands(arg)
-            if isinstance(arg, Call) and arg.op == call.op
+            if isinstance(arg, PointwiseCall) and arg.op == call.op
             else (arg,)
         )
     )
@@ -79,7 +79,7 @@ def operand_fill(operand: Expression, formats: Mapping[Alias, TensorFType]) -> A
         case Access(tns, _):
             fill = formats[tns].fill_value
             return None if is_dynamic(fill) else fill.value
-        case Call(Literal(op), args):
+        case PointwiseCall(Literal(op), args):
             fills = [operand_fill(arg, formats) for arg in args]
             return None if any(fill is None for fill in fills) else op(*fills)
         case _:
@@ -202,7 +202,7 @@ def is_reduction_in_loop(statement: Any, loop_dependence: LoopDependenceInfo) ->
     return (
         isinstance(statement, Einsum)
         and statement.op.val is not ffuncs.overwrite
-        and isinstance(statement.arg, Call)
+        and isinstance(statement.arg, PointwiseCall)
         and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
     )
 

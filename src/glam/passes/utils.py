@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable, Mapping, Set
 from dataclasses import replace
 from typing import Any, TypeVar
 
+import numpy as np
 from finch.algebra import (
     FType,
     TensorFType,
@@ -18,25 +19,24 @@ from finch.algebra import (
     np_dtype,
     promote_type,
 )
-from finch.compile import size
 from finch.symbolic import gensym
 from finch.tensor import FiberTensorFType
 
 from ..ir.core_nodes import (
     Access,
     Alias,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
     IfElse,
     Index,
-    IndexAssign,
-    Allocation,
     Literal,
     Node,
     While,
+    FunctionCall,
+    SIZE,
+    TENSOR,
 )
 from ..ir.formats import fiber_ftype, level_names
 from ..ir.operators import index_of
@@ -44,6 +44,9 @@ from ..ir.operators import index_of
 T = TypeVar("T")
 
 INIT_ARG_ALIAS_PREFIX = "init_arg"
+
+# The format of the extent size(X, k) binds.
+SIZE_FORMAT = fiber_ftype((), np.int64(0))
 
 
 def expression_idxs(expression: Expression) -> tuple[Index, ...]:
@@ -55,7 +58,7 @@ def expression_idxs(expression: Expression) -> tuple[Index, ...]:
             if not all(isinstance(idx, Index) for idx in idxs):
                 raise NotImplementedError("Tensors can only be accessed with indices")
             return idxs
-        case Call(_, args):
+        case PointwiseCall(_, args):
             return tuple(
                 dict.fromkeys(idx for arg in args for idx in expression_idxs(arg))
             )
@@ -81,7 +84,7 @@ def expression_reads(expression: Expression) -> tuple[Alias, ...]:
             return tuple(dict.fromkeys((tns, *reads)))
         case Alias():
             return (expression,)
-        case Call(_, args):
+        case PointwiseCall(_, args):
             return tuple(
                 dict.fromkeys(alias for arg in args for alias in expression_reads(arg))
             )
@@ -129,7 +132,7 @@ def expression_accesses(expression: Expression) -> list[Access]:
     match expression:
         case Access():
             return [expression]
-        case Call(_, args):
+        case PointwiseCall(_, args):
             return [access for arg in args for access in expression_accesses(arg)]
         case _:
             return []
@@ -145,9 +148,10 @@ def masked_write(statement: Node) -> tuple[Expression, Expression] | None:
             Literal(op),
             tns,
             idxs,
-            Call(Literal(where), (cond, val, Access() as fallback)),
+            PointwiseCall(Literal(where), (cond, val, Access() as fallback)),
         ) if (
             op is ffuncs.overwrite
+            and not statement.is_store
             and where is ffuncs.where
             and fallback == Access(tns, idxs)
             and tns not in (*expression_reads(cond), *expression_reads(val))
@@ -157,13 +161,13 @@ def masked_write(statement: Node) -> tuple[Expression, Expression] | None:
     return None
 
 
-def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
+def statement_reads(statement: Einsum) -> tuple[Alias, ...]:
     """The aliases statement reads, in order of first appearance. In-place
-    updates and index assignments read the alias they write, and tensor value
-    inits read its shape."""
+    updates and stores read the alias they write, and tensor value inits read
+    its shape."""
     match statement:
-        case IndexAssign(tns, idxs, val):
-            reads = (alias for arg in (*idxs, val) for alias in expression_reads(arg))
+        case Einsum(_, tns, idxs, arg) if statement.is_store:
+            reads = (alias for val in (*idxs, arg) for alias in expression_reads(val))
             return tuple(dict.fromkeys((tns, *reads)))
         case Einsum(_, tns, _, arg) if statement.is_inplace or statement.is_tensor_value_init:
             return tuple(dict.fromkeys((tns, *expression_reads(arg))))
@@ -172,7 +176,7 @@ def statement_reads(statement: Einsum | IndexAssign) -> tuple[Alias, ...]:
 
 
 def block_arguments(
-    statements: Iterable[Einsum | IndexAssign], produces: Iterable[Alias]
+    statements: Iterable[Einsum], produces: Iterable[Alias]
 ) -> tuple[Alias, ...]:
     """The aliases statements read before defining them, followed by the
     aliases in produces which they don't define."""
@@ -198,7 +202,7 @@ def element_type(expression: Expression, types: Mapping[Alias, FType]) -> FType:
             return types[tns]
         case Alias():
             return types[expression]
-        case Call(Literal(op), args):
+        case PointwiseCall(Literal(op), args):
             return return_type(op.ftype, *(element_type(arg, types) for arg in args))
         case _:
             raise NotImplementedError(
@@ -216,12 +220,12 @@ def scalar_format(
 
 
 def reduction_init(
-    statement: Einsum | IndexAssign, ftypes: Mapping[Alias, TensorFType]
+    statement: Einsum, ftypes: Mapping[Alias, TensorFType]
 ) -> Any:
     """The init of a reducing Einsum, the identity of its op for the element
     type of the alias it writes, and None for the other statements."""
     if (
-        isinstance(statement, IndexAssign)
+        statement.is_store
         or statement.is_inplace
         or not reduced_idxs(statement)
     ):
@@ -230,20 +234,28 @@ def reduction_init(
 
 
 def define_extent(
-    source: Alias, k: int, formats: dict[Alias, TensorFType]
-) -> tuple[Einsum, Access]:
-    """Define a scalar as the extent of dimension k of source."""
-    extent = Call(Literal(size), (source, Literal(k)))
-    alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
-    formats[alias] = scalar_format(extent, formats)
-    return Einsum(Literal(ffuncs.overwrite), alias, (), extent), Access(alias, ())
+    source: Alias, k: int, formats: dict[Alias, TensorFType], prefix: str = INIT_ARG_ALIAS_PREFIX
+) -> tuple[FunctionCall, Access]:
+    """The statement binding a fresh scalar to the extent of dimension k of
+    source, and the scalar. Its format is added to formats."""
+    alias = Alias(gensym(prefix))
+    formats[alias] = SIZE_FORMAT
+    return FunctionCall(alias, Literal(SIZE), (source, Literal(k))), Access(alias, ())
 
 
-def create_like(tns: Alias, source: Alias, ndim: int) -> Allocation:
-    """Create tns with the shape of source, which has ndim dimensions."""
-    return Allocation(
-        tns, tuple(Call(Literal(size), (source, Literal(k))) for k in range(ndim))
-    )
+def create_like(
+    tns: Alias, source: Alias, formats: dict[Alias, TensorFType]
+) -> list[Node]:
+    """The statements creating tns with the shape of source: the extents of
+    source, then the creation."""
+    statements: list[Node] = []
+    extents = []
+    for k in range(formats[source].ndim):
+        definition, extent = define_extent(source, k, formats)
+        statements.append(definition)
+        extents.append(extent)
+    statements.append(FunctionCall(tns, Literal(TENSOR), tuple(extents)))
+    return statements
 
 
 def is_permutation(perm: tuple[int, ...], ndim: int) -> bool:
@@ -252,15 +264,15 @@ def is_permutation(perm: tuple[int, ...], ndim: int) -> bool:
     return sorted(perm) == list(range(ndim)) and perm != tuple(range(ndim))
 
 
-def make_transpose(tns: Alias, source: Alias, perm: tuple[int, ...]) -> CustomConstructor:
+def make_transpose(tns: Alias, source: Alias, perm: tuple[int, ...]) -> FunctionCall:
     """tns = transpose(source, perm), where axis d of tns is axis perm[d] of
     source."""
-    return CustomConstructor(
+    return FunctionCall(
         tns, Literal("transpose"), (source, *(Literal(axis) for axis in perm))
     )
 
 
-def transpose_perm(call: CustomConstructor) -> tuple[int, ...]:
+def transpose_perm(call: FunctionCall) -> tuple[int, ...]:
     """The perm of the transpose or has_transpose call."""
     return tuple(arg.val for arg in call.args[1:])
 
@@ -301,7 +313,7 @@ def _expression_dims(
     match expression:
         case Access(tns, idxs):
             return dict(zip(idxs, dim_bindings[tns], strict=True))
-        case Call(_, args):
+        case PointwiseCall(_, args):
             dims: dict[Index, T | None] = {}
             for arg in args:
                 for idx, dim in _expression_dims(arg, op, dim_bindings).items():
@@ -333,7 +345,7 @@ def merge_dim_type(d1: FType | None, d2: FType | None) -> FType | None:
 
 
 def shape_vars(
-    bodies: Iterable[Einsum | IndexAssign], arguments: Mapping[Alias, TensorFType]
+    bodies: Iterable[Einsum], arguments: Mapping[Alias, TensorFType]
 ) -> dict[Alias, tuple[Index | None, ...]]:
     """Name the dimensions of the arguments and of the aliases bodies define,
     so dimensions which must be equal share a name. Dimensions which may be
@@ -361,8 +373,8 @@ def shape_vars(
         return dim1
 
     for body in bodies:
-        # An index assignment writes a tensor whose shape is already known.
-        if isinstance(body, IndexAssign):
+        # A store writes a tensor whose shape is already known.
+        if body.is_store:
             continue
         dims = statement_dims(body, merge, dim_bindings)
         if body.tns in dim_bindings:
@@ -387,7 +399,7 @@ def shape_vars(
 
 
 # The statements of a kernel block.
-Statements = tuple[Einsum | IndexAssign, ...]
+Statements = tuple[Einsum, ...]
 
 
 def _accesses(expression: Expression, alias: Alias) -> list[Access]:
@@ -406,7 +418,7 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
     """
     definition = bodies[k]
     alias = definition.tns
-    if not isinstance(definition, Einsum) or alias in live_out:
+    if not isinstance(definition, Einsum) or definition.is_store or alias in live_out:
         return None
     if _accesses(definition.arg, alias):
         return None
@@ -414,8 +426,8 @@ def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | Non
     for m, body in enumerate(bodies):
         if m == k:
             continue
-        if isinstance(body, IndexAssign):
-            # An index assignment reads only scalars, so nothing is inlined
+        if body.is_store:
+            # A store reads only scalars and slices, so nothing is inlined
             # into it.
             if alias in statement_reads(body):
                 return None
@@ -440,10 +452,10 @@ def substitute(expression: Expression, access: Access, value: Expression) -> Exp
     match expression:
         case Access() if expression == access:
             return value
-        case Call(Literal(op), _) if op is index_of and not isinstance(value, Access):
+        case PointwiseCall(Literal(op), _) if op is index_of and not isinstance(value, Access):
             return expression
-        case Call(op, args):
-            return Call(op, tuple(substitute(arg, access, value) for arg in args))
+        case PointwiseCall(op, args):
+            return PointwiseCall(op, tuple(substitute(arg, access, value) for arg in args))
         case _:
             return expression
 
@@ -456,8 +468,8 @@ def rename(expression: Expression, renames: Mapping[Alias, Alias]) -> Expression
             return Access(
                 renames.get(tns, tns), tuple(rename(idx, renames) for idx in idxs)
             )
-        case Call(op, args):
-            return Call(op, tuple(rename(arg, renames) for arg in args))
+        case PointwiseCall(op, args):
+            return PointwiseCall(op, tuple(rename(arg, renames) for arg in args))
         case _:
             return expression
 
@@ -465,16 +477,14 @@ def rename(expression: Expression, renames: Mapping[Alias, Alias]) -> Expression
 def rename_reads(statement: Node, renames: Mapping[Alias, Alias]) -> Node:
     """statement, reading the aliases renames maps instead of its keys."""
     match statement:
-        case Einsum(_, _, _, arg):
-            return replace(statement, arg=rename(arg, renames))
-        case Allocation(_, args) | CustomConstructor(_, _, args):
-            return replace(statement, args=tuple(rename(arg, renames) for arg in args))
-        case IndexAssign(_, idxs, val):
+        case Einsum(_, _, idxs, arg):
             return replace(
                 statement,
                 idxs=tuple(rename(idx, renames) for idx in idxs),
-                val=rename(val, renames),
+                arg=rename(arg, renames),
             )
+        case FunctionCall(_, _, args):
+            return replace(statement, args=tuple(rename(arg, renames) for arg in args))
         case Expression():
             return rename(statement, renames)
         case _:

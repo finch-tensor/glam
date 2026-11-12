@@ -7,20 +7,22 @@
 # failed rounds.
 maximal_matching_prgm = """
 function maximal_matching(E, seed)
-    Eb = Tensor(size(E, 0), size(E, 1))
-    E0 = Tensor(size(E, 0), size(E, 1))
-    node_degree = Tensor(size(E, 0))
-    degree = Tensor(size(E, 1))
-    candidates = Tensor(size(E, 1))
-    matching = Tensor(size(E, 1))
-    s = Tensor(size(E, 1))
-    score = Tensor(size(E, 1))
-    max_node_neighbor = Tensor(size(E, 0))
-    max_neighbor = Tensor(size(E, 1))
-    new_members = Tensor(size(E, 1))
-    new_members_node_degree = Tensor(size(E, 0))
-    new_members_nodes = Tensor(size(E, 0))
-    new_neighbors = Tensor(size(E, 1))
+    nE0 = size(E, 0)
+    nE1 = size(E, 1)
+    Eb = Tensor(nE0[], nE1[])
+    E0 = Tensor(nE0[], nE1[])
+    node_degree = Tensor(nE0[])
+    degree = Tensor(nE1[])
+    candidates = Tensor(nE1[])
+    matching = Tensor(nE1[])
+    s = Tensor(nE1[])
+    score = Tensor(nE1[])
+    max_node_neighbor = Tensor(nE0[])
+    max_neighbor = Tensor(nE1[])
+    new_members = Tensor(nE1[])
+    new_members_node_degree = Tensor(nE0[])
+    new_members_nodes = Tensor(nE0[])
+    new_neighbors = Tensor(nE1[])
 
     Eb[v, e] = E[v, e] != 0.0
     Eb_t = transpose(Eb)
@@ -31,7 +33,7 @@ function maximal_matching(E, seed)
     candidates[e] = true
     s[e] = splitmix64(seed[e])
     nfailures[] = 0
-    ncandidates[] = size(E, 1)
+    ncandidates = size(E, 1)
     while ncandidates[] > 0
         score[e] = where(candidates[e], udiv(s[e], degree[e]), -Inf)
         max_node_neighbor[v] max= E0[v, e] + score[e]
@@ -75,4 +77,6 @@ new_neighbors: Tensor(SparseByteMap(Element(false))) | Tensor(Dense(Element(fals
 ncandidates: Scalar(0)
 nconflicts: Scalar(0)
 nfailures: Scalar(0)
+nE0: Scalar(0)
+nE1: Scalar(0)
 """

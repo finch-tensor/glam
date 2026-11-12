@@ -23,7 +23,7 @@ from finch.finch_einsum.parser import reduction_ops
 from ...ir.core_nodes import (
     Access,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Function,
     Literal,
@@ -38,7 +38,9 @@ def infer_inplace_op(statement: Einsum) -> Einsum:
     """statement as an in-place update when it combines its alias with an
     expression over the same indices, and statement otherwise."""
     match statement:
-        case Einsum(Literal(ffuncs.overwrite), tns, idxs, Call(Literal(op), args)):
+        case Einsum(Literal(ffuncs.overwrite), tns, idxs, PointwiseCall(Literal(op), args)) if (
+            not statement.is_store
+        ):
             pass
         case _:
             return statement
@@ -53,7 +55,7 @@ def infer_inplace_op(statement: Einsum) -> Einsum:
         return statement
     if len(rest) > 1 and not is_associative(op.ftype):
         return statement
-    arg = rest[0] if len(rest) == 1 else Call(Literal(op), rest)
+    arg = rest[0] if len(rest) == 1 else PointwiseCall(Literal(op), rest)
     if arg.get_idxs() != set(idxs):
         return statement
     return Einsum(Literal(op), tns, idxs, arg)

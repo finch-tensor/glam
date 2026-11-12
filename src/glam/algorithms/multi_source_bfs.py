@@ -1,8 +1,10 @@
 multi_source_bfs_prgm = """
 function multi_source_bfs(G, S)
-    frontier = Tensor(size(S, 0), size(G, 0))
-    level = Tensor(size(S, 0), size(G, 0))
-    unvisited = Tensor(size(S, 0), size(G, 0))
+    nS0 = size(S, 0)
+    nG0 = size(G, 0)
+    frontier = Tensor(nS0[], nG0[])
+    level = Tensor(nS0[], nG0[])
+    unvisited = Tensor(nS0[], nG0[])
 
     frontier[k, j] = S[k, j]
     unvisited[k, i] = true
@@ -26,4 +28,6 @@ level: Tensor(Dense(Dense(Element(0))))
 unvisited: Tensor(Dense(Dense(Element(false))))
 level_idx: Scalar(0)
 nonempty: Scalar(false)
+nS0: Scalar(0)
+nG0: Scalar(0)
 """

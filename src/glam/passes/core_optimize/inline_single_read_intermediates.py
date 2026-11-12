@@ -25,8 +25,8 @@ from ..utils import Statements, expression_idxs, single_reader, substitute
 
 def _inline_one(bodies: Statements, live_out: Set[Alias]) -> Statements | None:
     for k, definition in enumerate(bodies):
-        # Avoid inlining index assignments, broadcasts and reductions.
-        if not isinstance(definition, Einsum):
+        # Avoid inlining stores, broadcasts and reductions.
+        if not isinstance(definition, Einsum) or definition.is_store:
             continue
         if set(expression_idxs(definition.arg)) != set(definition.idxs):
             continue

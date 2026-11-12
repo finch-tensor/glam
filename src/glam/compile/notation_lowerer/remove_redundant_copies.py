@@ -20,7 +20,7 @@ from typing import Any
 
 from finch.algebra import TensorFType, ffuncs
 
-from ...ir.core_nodes import Access, Alias, Einsum, IndexAssign, Literal
+from ...ir.core_nodes import Access, Alias, Einsum, Literal
 from ...passes.core_analyze.identify_masks import MASKS
 from ...passes.utils import (
     Statements,
@@ -40,23 +40,23 @@ def first_write(statements: Statements, alias: Alias, start: int) -> int | None:
     return None
 
 
-def redefines(statement: Einsum | IndexAssign, alias: Alias) -> bool:
+def redefines(statement: Einsum, alias: Alias) -> bool:
     """Whether statement writes every entry of alias without reading it."""
     return (
-        isinstance(statement, Einsum)
+        not statement.is_store
         and statement.tns == alias
         and alias not in statement_reads(statement)
         and masked_write(statement) is None
     )
 
 
-def touches(statement: Einsum | IndexAssign, alias: Alias) -> bool:
+def touches(statement: Einsum, alias: Alias) -> bool:
     return statement.tns == alias or alias in statement_reads(statement)
 
 
 def rename_operands(
-    statement: Einsum | IndexAssign, renames: Mapping[Alias, Alias]
-) -> Einsum | IndexAssign:
+    statement: Einsum, renames: Mapping[Alias, Alias]
+) -> Einsum:
     """statement, reading the aliases renames maps instead of its keys, its
     masks, which are accesses of its operands, included."""
     statement = rename_reads(statement, renames)
@@ -73,13 +73,14 @@ def rename_operands(
 
 
 def copied(
-    statement: Einsum | IndexAssign, ftypes: Mapping[Alias, TensorFType]
+    statement: Einsum, ftypes: Mapping[Alias, TensorFType]
 ) -> tuple[Alias, Alias] | None:
     """The destination and source of statement if it is a copy
     X[i...] = Y[i...] between distinct aliases of the same format."""
     match statement:
         case Einsum(Literal(op), dst, idxs, Access(src, src_idxs)) if (
             op is ffuncs.overwrite
+            and not statement.is_store
             and src_idxs == idxs
             and dst != src
             and ftypes[dst] == ftypes[src]

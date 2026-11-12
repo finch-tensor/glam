@@ -9,7 +9,8 @@ finds them. The tensors a fixpoint loop names only name it. E.g.
 
 becomes
 
-    D_prev = Tensor(size(D, 0))
+    n = size(D, 0)
+    D_prev = Tensor(n[])
     changed[] = true
     while changed[]
         D_prev[i0] = D[i0]
@@ -40,9 +41,8 @@ from finch.symbolic import gensym
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -52,6 +52,8 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     While,
+    FunctionCall,
+    TENSOR,
 )
 from ...ir.formats import fiber_ftype
 from ..core_analyze.fixpoint_inputs import FixpointInputsAnalysisPass
@@ -70,7 +72,7 @@ def _any(flags: list[Alias]) -> Expression:
     """The or of the scalars flags."""
     expression: Expression = Access(flags[0], ())
     for flag in flags[1:]:
-        expression = Call(Literal(ffuncs.logical_or), (expression, Access(flag, ())))
+        expression = PointwiseCall(Literal(ffuncs.logical_or), (expression, Access(flag, ())))
     return expression
 
 
@@ -133,7 +135,7 @@ class LowerFixpointLoops(Pass[Function]):
             definition, extent = define_extent(tns, k, self.formats)
             statements.append(definition)
             extents.append(extent)
-        statements.append(Allocation(prev, tuple(extents)))
+        statements.append(FunctionCall(prev, Literal(TENSOR), tuple(extents)))
         return prev, statements
 
     def _lower(self, tnss: tuple[Alias, ...], bodies: tuple[Node, ...]) -> list[Node]:
@@ -152,7 +154,7 @@ class LowerFixpointLoops(Pass[Function]):
             # Without indices there is nothing to reduce, so the comparison
             # overwrites the flag.
             op = ffuncs.logical_or if idxs else ffuncs.overwrite
-            ne = Call(Literal(ffuncs.ne), (Access(tns, idxs), Access(prev, idxs)))
+            ne = PointwiseCall(Literal(ffuncs.ne), (Access(tns, idxs), Access(prev, idxs)))
             comparisons.append(Einsum(Literal(op), flag, (), ne))
         if len(tnss) > 1:
             comparisons.append(_overwrite(changed, (), _any(flags)))

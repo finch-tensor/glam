@@ -83,6 +83,7 @@ def is_identity_copy(
         case Einsum(Literal(op), tns, idxs, Access(source, source_idxs)):
             return (
                 op is ffuncs.overwrite
+                and not statement.is_store
                 and source != tns
                 and source_idxs == idxs
                 and len(set(idxs)) == len(idxs)
@@ -103,7 +104,11 @@ def _reader(
         return None
     for statement in bodies[k + 1 :]:
         if source in _reads(statement):
-            if isinstance(statement, Einsum) and copy.tns not in _reads(statement):
+            if (
+                isinstance(statement, Einsum)
+                and not statement.is_store
+                and copy.tns not in _reads(statement)
+            ):
                 return statement
             return None
         if source in _writes_all((statement,)) or copy.tns in _reads(statement):

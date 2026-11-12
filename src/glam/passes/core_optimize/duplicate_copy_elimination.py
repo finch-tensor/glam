@@ -33,7 +33,11 @@ def eliminate(statements: list[Node], duplicates: Mapping[Alias, Alias]) -> list
     return [
         rename_reads(statement, duplicates)
         for statement in statements
-        if not (isinstance(statement, Einsum) and statement.tns in duplicates)
+        if not (
+            isinstance(statement, Einsum)
+            and not statement.is_store
+            and statement.tns in duplicates
+        )
     ]
 
 

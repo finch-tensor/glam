@@ -1,13 +1,15 @@
 betweenness_prgm = """
 function betweenness(G, S)
-    frontier = Tensor(size(S, 0), size(G, 0))
-    paths = Tensor(size(S, 0), size(G, 0))
-    H = Tensor(size(G, 0), size(S, 0), size(G, 0))
-    unvisited = Tensor(size(S, 0), size(G, 0))
-    bc_update = Tensor(size(S, 0), size(G, 0))
-    W = Tensor(size(S, 0), size(G, 0))
-    upd = Tensor(size(S, 0), size(G, 0))
-    centrality = Tensor(size(G, 0))
+    nS0 = size(S, 0)
+    nG0 = size(G, 0)
+    frontier = Tensor(nS0[], nG0[])
+    paths = Tensor(nS0[], nG0[])
+    H = Tensor(nG0[], nS0[], nG0[])
+    unvisited = Tensor(nS0[], nG0[])
+    bc_update = Tensor(nS0[], nG0[])
+    W = Tensor(nS0[], nG0[])
+    upd = Tensor(nS0[], nG0[])
+    centrality = Tensor(nG0[])
 
     frontier[k, j] = where(S[k, j], 1.0, 0.0)
     paths[k, i] = 0.0
@@ -30,9 +32,8 @@ function betweenness(G, S)
         bc_update[k, i] = bc_update[k, i] + upd[k, i] * paths[k, i]
         d[] = d[] - 1
     end
-    ns[] = size(S, 0)
     centrality[i] += bc_update[k, i]
-    centrality[i] = centrality[i] - ns[]
+    centrality[i] = centrality[i] - nS0[]
     return centrality
 end
 
@@ -47,6 +48,7 @@ W: Tensor(Dense(SparseByteMap(Element(0.0)))) | Tensor(Dense(Dense(Element(0.0))
 upd: Tensor(Dense(SparseByteMap(Element(0.0)))) | Tensor(Dense(Dense(Element(0.0))))
 centrality: Tensor(Dense(Element(0.0)))
 d: Scalar(0)
-ns: Scalar(0)
 nonempty: Scalar(false)
+nS0: Scalar(0)
+nG0: Scalar(0)
 """

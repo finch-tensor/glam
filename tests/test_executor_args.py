@@ -30,10 +30,12 @@ G_T: Tensor(Dense(SparseList(Element(0.0))))
 # format, which the released transpose's storage would be reused for.
 TRANSPOSE_THEN_ALLOCATE = """
 function f(G)
+    nG1 = size(G, 1)
+    nG0 = size(G, 0)
     G_T = transpose(G)
-    R = Tensor(size(G, 1))
+    R = Tensor(nG1[])
     R[i] += G_T[i, j]
-    H = Tensor(size(G, 0), size(G, 1))
+    H = Tensor(nG0[], nG1[])
     H[i, j] = G[i, j] * 2.0
     S[] += H[i, j]
     T[] += R[i]
@@ -48,6 +50,8 @@ R: Tensor(Dense(Element(0.0)))
 S: Scalar(0.0)
 T: Scalar(0.0)
 U: Scalar(0.0)
+nG1: Scalar(0)
+nG0: Scalar(0)
 """
 
 
@@ -116,7 +120,7 @@ def _transposes(executor):
     return [
         statement.name.val
         for statement in nested_statements(executor.core_program.body.bodies)
-        if isinstance(statement, glm.CustomConstructor)
+        if isinstance(statement, glm.FunctionCall)
         and statement.name.val in ("transpose", "has_transpose")
     ]
 
@@ -249,7 +253,10 @@ CUBE = np.arange(24, dtype=np.float64).reshape(2, 3, 4) * (np.arange(4) % 3 != 0
 # Transposes a sparse copy of X by its axes.
 TRANSPOSE_SPARSE_CUBE = """
 function f(X)
-    S = Tensor(size(X, 0), size(X, 1), size(X, 2))
+    nX0 = size(X, 0)
+    nX1 = size(X, 1)
+    nX2 = size(X, 2)
+    S = Tensor(nX0[], nX1[], nX2[])
     S[a, b, c] = X[a, b, c]
     P = transpose(S, 2, 0, 1)
     return P
@@ -258,6 +265,9 @@ end
 X: Tensor(Dense(Dense(Dense(Element(0.0)))))
 S: Tensor(Dense(Dense(SparseList(Element(0.0)))))
 P: Tensor(Dense(Dense(SparseList(Element(0.0)))))
+nX0: Scalar(0)
+nX1: Scalar(0)
+nX2: Scalar(0)
 """
 
 # Transposes X by its axes twice, and the result of the first back.

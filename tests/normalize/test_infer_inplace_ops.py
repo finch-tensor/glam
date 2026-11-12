@@ -44,7 +44,7 @@ def test_combines_the_other_arguments_of_an_associative_op():
         glm.Literal(ffuncs.min),
         A,
         (i,),
-        glm.Call(glm.Literal(ffuncs.min), (glm.Access(B, (i,)), glm.Access(C, (i,)))),
+        glm.PointwiseCall(glm.Literal(ffuncs.min), (glm.Access(B, (i,)), glm.Access(C, (i,)))),
     )
 
 

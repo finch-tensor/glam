@@ -51,7 +51,7 @@ def order_loops(bodies: Statements) -> Statements:
                 (LOOP_ORDER, loop_order(body)),
             ),
         )
-        if isinstance(body, Einsum)
+        if isinstance(body, Einsum) and not body.is_store
         else body
         for body in bodies
     )

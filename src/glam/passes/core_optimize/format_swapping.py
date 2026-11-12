@@ -32,12 +32,14 @@ e.g. for X of Dense | SparseList, with X[i] = Y[i] and Z[i]
 becomes
 
     if X_in_dense[]
-        X_est[] = min(max(min(Y_stored[], Z_stored[]), 1), size(X, 0))
-        X_use_dense[] = X_est[] > 0.05 * size(X, 0)
+        X_size = size(X, 0)
+        X_est[] = min(max(min(Y_stored[], Z_stored[]), 1), X_size[])
+        X_use_dense[] = X_est[] > 0.05 * X_size[]
         if X_use_dense[]
             X[i] = Y[i] and Z[i]
             X_stored = stored(X, 0)
-            X_use_dense[] = X_stored[] > 0.05 * size(X, 0)
+            X_size_1 = size(X, 0)
+            X_use_dense[] = X_stored[] > 0.05 * X_size_1[]
             X_to_sparse[] = not X_use_dense[]
             if X_to_sparse[]
                 X_alt[i0] = X[i0]
@@ -71,17 +73,14 @@ from typing import Any
 
 import numpy as np
 from finch.algebra import ffuncs, is_annihilator, is_identity
-from finch.compile import size
 from finch.symbolic import gensym
 from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -92,6 +91,8 @@ from ...ir.core_nodes import (
     Node,
     Return,
     While,
+    FunctionCall,
+    TENSOR,
 )
 from ...ir.formats import fiber_ftype
 from ..core_analyze.format_swapping_analysis import FormatSwappingAnalysisPass
@@ -130,8 +131,8 @@ def _scalar(alias: Alias) -> Access:
     return Access(alias, ())
 
 
-def _call(op: Any, *args: Expression) -> Call:
-    return Call(Literal(op), args)
+def _call(op: Any, *args: Expression) -> PointwiseCall:
+    return PointwiseCall(Literal(op), args)
 
 
 def _overwrite(tns: Alias, idxs: tuple[Index, ...], arg: Expression) -> Einsum:
@@ -297,7 +298,9 @@ class FormatSwapping(Pass[Function]):
         """The swap of tns and the statements creating its other buffer and
         its flag, e.g. for X of Dense(Dense) | Dense(SparseList)
 
-            X_alt = Tensor(size(X, 0), size(X, 1))
+            n0 = size(X, 0)
+            n1 = size(X, 1)
+            X_alt = Tensor(n0[], n1[])
             X_in_dense[] = true
         """
         primary_dense = self.formats[tns] == dense_format
@@ -310,7 +313,7 @@ class FormatSwapping(Pass[Function]):
             definition, extent = define_extent(tns, k, self.formats)
             statements.append(definition)
             extents.append(extent)
-        statements.append(Allocation(alt, tuple(extents)))
+        statements.append(FunctionCall(alt, Literal(TENSOR), tuple(extents)))
         flag = Alias(gensym(f"{tns.name}_in_dense"))
         self.formats[flag] = FLAG_FORMAT
         statements.append(_overwrite(flag, (), Literal(primary_dense)))
@@ -330,7 +333,7 @@ class FormatSwapping(Pass[Function]):
         statements: list[Node] = []
         for write, following in _split_at_writes(bodies, tns):
             match write:
-                case Einsum():
+                case Einsum() if not write.is_store:
                     statements.extend(self._swap_write(write, swap))
                 case IfElse(_, if_bodies, else_bodies):
                     statements.append(
@@ -399,7 +402,7 @@ class FormatSwapping(Pass[Function]):
                 _overwrite(use_dense, (), Literal(True)),
             )
         statements: list[Node] = []
-        entries = self._size(dense)
+        entries = self._size(dense, statements)
         written = self._estimate(
             rename_statement(statement, {tns: holder}), holder, dense, statements
         )
@@ -432,15 +435,20 @@ class FormatSwapping(Pass[Function]):
         if not statement.is_inplace or holder == target:
             return _on_buffer(statement, tns, holder, target)
         renamed = rename_statement(statement, {tns: holder})
-        arg = Call(statement.op, (Access(holder, statement.idxs), renamed.arg))
+        arg = PointwiseCall(statement.op, (Access(holder, statement.idxs), renamed.arg))
         return replace(renamed, op=Literal(ffuncs.overwrite), tns=target, arg=arg)
 
-    def _size(self, tns: Alias) -> Expression:
-        """The entries of tns, the product of its extents."""
-        return fold(
-            ffuncs.mul,
-            [_call(size, tns, Literal(k)) for k in range(self.formats[tns].ndim)],
-        )
+    def _size(self, tns: Alias, statements: list[Node]) -> Expression:
+        """The entries of tns, the product of its extents. Appends the sizes
+        binding the extents to statements."""
+        extents = []
+        for k in range(self.formats[tns].ndim):
+            definition, extent = define_extent(
+                tns, k, self.formats, f"{tns.name}_size"
+            )
+            statements.append(definition)
+            extents.append(extent)
+        return fold(ffuncs.mul, extents)
 
     def _estimate(
         self, statement: Einsum, holder: Alias, dense: Alias, statements: list[Node]
@@ -451,12 +459,11 @@ class FormatSwapping(Pass[Function]):
         those of e when the fill is the identity of f, and intersects them
         when it is the annihilator. Appends the counts the estimate reads to
         statements."""
-        entries = self._size(holder)
         if not statement.is_inplace:
             return (
                 self._cost(statement, statements)
                 or self._selected(statement, holder, statements)
-                or entries
+                or self._size(holder, statements)
             )
         f = statement.op.val
         fill = self.formats[holder].fill_value
@@ -464,7 +471,7 @@ class FormatSwapping(Pass[Function]):
         cost = self._cost(update, statements)
         annihilates = is_annihilator(f.ftype, fill)
         if cost is None and not annihilates:
-            return entries
+            return self._size(holder, statements)
         held = self._held(holder, statements)
         # An update the fill annihilates only drops entries, so it keeps at
         # most those holder holds, even when e has no cost.
@@ -472,7 +479,7 @@ class FormatSwapping(Pass[Function]):
             return held if cost is None else _call(ffuncs.min, held, cost)
         if is_identity(f.ftype, fill):
             return _call(ffuncs.add, held, cost)
-        return entries
+        return self._size(holder, statements)
 
     def _selected(
         self, statement: Einsum, holder: Alias, statements: list[Node]
@@ -486,7 +493,7 @@ class FormatSwapping(Pass[Function]):
         other statement, or when no tensor bounds it. Appends the counts the
         estimate reads to statements."""
         match statement.arg:
-            case Call(Literal(op), (cond, value, Literal(other))) if (
+            case PointwiseCall(Literal(op), (cond, value, Literal(other))) if (
                 op is ffuncs.where
             ):
                 pass
@@ -505,7 +512,7 @@ class FormatSwapping(Pass[Function]):
                 ):
                     # A mask A[idxs] of fill false holds wherever it is true.
                     bounds.append(access.tns)
-                case Call(Literal(ne), (Access() as access, Literal(a))) | Call(
+                case PointwiseCall(Literal(ne), (Access() as access, Literal(a))) | PointwiseCall(
                     Literal(ne), (Literal(a), Access() as access)
                 ) if ne is ffuncs.ne and self._holds_fill(
                     access, statement.idxs, a
@@ -533,7 +540,7 @@ class FormatSwapping(Pass[Function]):
     def _conjuncts(expression: Expression) -> list[Expression]:
         """The terms of expression, when it is a conjunction, or expression."""
         match expression:
-            case Call(Literal(op), args) if op is ffuncs.logical_and:
+            case PointwiseCall(Literal(op), args) if op is ffuncs.logical_and:
                 return [term for arg in args for term in FormatSwapping._conjuncts(arg)]
         return [expression]
 
@@ -556,7 +563,7 @@ class FormatSwapping(Pass[Function]):
         match statement.arg:
             case Access():
                 ones = frozenset()
-            case Call():
+            case PointwiseCall():
                 ones = operand_groups(statement, self.formats)
             case _:
                 ones = None
@@ -589,7 +596,9 @@ class FormatSwapping(Pass[Function]):
 
             X_stored = stored(X, 0)
             X_stored_1 = stored(X, 1)
-            X_use_dense[] = X_stored[] * X_stored_1[] > 0.05 * (size(X, 0) * size(X, 1))
+            X_size = size(X, 0)
+            X_size_1 = size(X, 1)
+            X_use_dense[] = X_stored[] * X_stored_1[] > 0.05 * (X_size[] * X_size_1[])
             X_to_sparse[] = not X_use_dense[]
             if X_to_sparse[]
                 X_alt[i0, i1] = X[i0, i1]
@@ -598,7 +607,7 @@ class FormatSwapping(Pass[Function]):
         tns, dense, sparse, _ = swap
         statements: list[Node] = []
         held = self._held(dense, statements)
-        threshold = _call(ffuncs.mul, Literal(self.density), self._size(dense))
+        threshold = _call(ffuncs.mul, Literal(self.density), self._size(dense, statements))
         to_sparse, negated = self._negated(use_dense, f"{tns.name}_to_sparse")
         return (
             *statements,

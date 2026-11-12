@@ -80,6 +80,7 @@ from ..utils import clone, expression_accesses, nested_statements, reduced_idxs
 def is_pointwise(statement: Node) -> bool:
     return (
         isinstance(statement, Einsum)
+        and not statement.is_store
         and len(statement.idxs) > 0
         and not reduced_idxs(statement)
     )

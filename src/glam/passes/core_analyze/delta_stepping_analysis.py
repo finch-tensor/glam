@@ -44,7 +44,7 @@ from finch.tensor import FiberTensorFType
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -95,7 +95,7 @@ DeltaCandidates = dict[int, DeltaCandidate]
 
 
 def _split(
-    call: Call,
+    call: PointwiseCall,
     tns: Alias,
     position: int,
     f: Any,
@@ -128,7 +128,10 @@ def _match_loop(
     # The loop holds the einsum and nothing else, as stratifying it would
     # change what any other statement sees during the loop.
     match loop.bodies:
-        case (Einsum(arg=Call() as call) as reduction, Einsum() as written_fold):
+        case (
+            Einsum(arg=PointwiseCall() as call) as reduction,
+            Einsum() as written_fold,
+        ) if not (reduction.is_store or written_fold.is_store):
             pass
         case _:
             return None

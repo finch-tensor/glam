@@ -121,16 +121,16 @@ from ...ir.core_nodes import (
     Alias,
     Body,
     Break,
-    Call,
+    PointwiseCall,
     Einsum,
     FixpointLoop,
     Function,
     Expression,
     IfElse,
-    Allocation,
     Literal,
     Node,
     While,
+    FunctionCall,
 )
 from ...ir.formats import byte_map_levels, fiber_ftype, with_fill
 from ...ir.semirings import SEMIRINGS
@@ -152,7 +152,6 @@ from ..core_analyze.reusable_copies import ReusableCopies, ReusableCopiesAnalysi
 from ..utils import (
     clone,
     create_like,
-    define_extent,
     expression_accesses,
     nested_statements,
 )
@@ -205,8 +204,8 @@ def _prev(arg: Access, reused: Einsum | None) -> Alias:
     return reused.tns
 
 
-def _call(op: Any, *args: Expression) -> Call:
-    return Call(Literal(op), args)
+def _call(op: Any, *args: Expression) -> PointwiseCall:
+    return PointwiseCall(Literal(op), args)
 
 
 def _chain(op: Any, args: list[Expression]) -> Expression:
@@ -220,7 +219,10 @@ def _chain(op: Any, args: list[Expression]) -> Expression:
 def _writes_elsewhere(statement: Einsum, bodies: tuple[Node, ...]) -> bool:
     """Whether a statement of bodies other than statement writes its tensor."""
     return any(
-        isinstance(other, (Einsum, Allocation))
+        (
+            (isinstance(other, FunctionCall) and other.is_allocation)
+            or (isinstance(other, Einsum) and not other.is_store)
+        )
         and other is not statement
         and other.tns == statement.tns
         for other in nested_statements(bodies)
@@ -277,7 +279,7 @@ class ActiveSetPass(Pass[Function]):
                 # as active-set eligible, this is because statements
                 # immediately within an if-else can generate compilcated
                 # cases for peeling that we avoid altogether here.
-                case Einsum() if in_loop:
+                case Einsum() if in_loop and not statement.is_store:
                     marked = self._mark(
                         statement,
                         self.loop_dependence,
@@ -324,7 +326,7 @@ class ActiveSetPass(Pass[Function]):
         accumulator, and rewritten whether its loop writes its tensor
         elsewhere. Outside the fast path, every loop-invariant argument must
         be a tensor whose fill annihilates g."""
-        if statement.is_inplace or not isinstance(statement.arg, Call):
+        if statement.is_inplace or not isinstance(statement.arg, PointwiseCall):
             return None
         semiring = SEMIRINGS.get((statement.op.val, statement.arg.op.val))
         if semiring is None:
@@ -480,6 +482,7 @@ class ActiveSetPass(Pass[Function]):
         if (
             arg.reused is not None
             or not isinstance(fold, Einsum)
+            or fold.is_store
             or not _is_fold_of_into(fold, statement.tns, statement.op)
         ):
             return None
@@ -566,8 +569,9 @@ class ActiveSetPass(Pass[Function]):
         X[k] = where(P(A[k]), A[k], val1), with P reading A only at k and
         otherwise scalars which bodies do not write, and None otherwise."""
         match statement:
-            case Einsum(Literal(op), tns, idxs, Call(Literal(where), (cond, kept, Literal(other)))) if (
+            case Einsum(Literal(op), tns, idxs, PointwiseCall(Literal(where), (cond, kept, Literal(other)))) if (
                 op is ffuncs.overwrite
+                and not statement.is_store
                 and where is ffuncs.where
                 and tns == x
                 and tns != a
@@ -603,8 +607,8 @@ class ActiveSetPass(Pass[Function]):
         byte map levels as its alternate format, so FormatSwapping keeps it
         in whichever suits its density. The creation of an active set is
         kept, as a later iteration or the buffer FormatSwapping creates
-        reads it, so its extents are scalars, which its lowering takes. When
-        source is a scalar, so is tns, which needs no creation."""
+        reads it. When source is a scalar, so is tns, which needs no
+        creation."""
         fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
@@ -621,15 +625,7 @@ class ActiveSetPass(Pass[Function]):
         self.formats[tns] = fmt
         if fmt.ndim == 0:
             return []
-        if not active:
-            return [create_like(tns, source, fmt.ndim)]
-        statements: list[Node] = []
-        extents: list[Access] = []
-        for k in range(fmt.ndim):
-            definition, extent = define_extent(source, k, self.formats)
-            statements.append(definition)
-            extents.append(extent)
-        return [*statements, Allocation(tns, tuple(extents))]
+        return create_like(tns, source, self.formats)
 
     def _create_active_set(
         self, arg: LoopDependentArg, marked: MarkedStatement
@@ -722,11 +718,11 @@ class ActiveSetPass(Pass[Function]):
         """The statement with its single loop-dependent argument replaced by
         its active set, which holds its changed entries and val1 elsewhere."""
         call = statement.arg
-        assert isinstance(call, Call)
+        assert isinstance(call, PointwiseCall)
         (arg,) = marked.dependent_args
         args = list(call.args)
         args[arg.position] = Access(arg.active, arg.access.idxs)
-        return replace(statement, arg=Call(call.op, tuple(args)))
+        return replace(statement, arg=PointwiseCall(call.op, tuple(args)))
 
     def _nonfill_masks(
         self, statement: Einsum, marked: MarkedStatement
@@ -735,7 +731,7 @@ class ActiveSetPass(Pass[Function]):
         statement, which mark the entries they store, and the accesses of the
         masks."""
         call = statement.arg
-        assert isinstance(call, Call)
+        assert isinstance(call, PointwiseCall)
         dependent = {arg.position for arg in marked.dependent_args}
         statements: list[Node] = []
         masks: list[Access] = []
@@ -763,7 +759,7 @@ class ActiveSetPass(Pass[Function]):
         its arguments reach where the masks nonfill hold, which active_result
         marks."""
         call = statement.arg
-        assert isinstance(call, Call)
+        assert isinstance(call, PointwiseCall)
         f_op, g_op = statement.op, call.op
         val1, val2 = Literal(marked.val1), Literal(marked.val2)
         changed = [Access(arg.active, arg.access.idxs) for arg in marked.dependent_args]
@@ -781,6 +777,6 @@ class ActiveSetPass(Pass[Function]):
         merge = _call(ffuncs.where, is_output_active, Access(new, out), Access(last, out))
         return (
             mark,
-            Einsum(f_op, new, out, Call(g_op, (mask, *call.args))),
+            Einsum(f_op, new, out, PointwiseCall(g_op, (mask, *call.args))),
             Einsum(Literal(ffuncs.overwrite), merged, out, merge),
         )

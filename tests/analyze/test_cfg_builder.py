@@ -4,13 +4,12 @@ from glam.ir.core_nodes import (
     Alias,
     Body,
     Break,
-    Call,
+    PointwiseCall,
     Einsum,
     FixpointLoop,
     Function,
-    IndexAssign,
-    Allocation,
     Return,
+    FunctionCall,
 )
 
 
@@ -57,7 +56,7 @@ def test_cfg_builder_models_control_flow():
     condition_blocks = [
         block
         for block in cfg.blocks.values()
-        if any(isinstance(statement, Call) for statement in block.statements)
+        if any(isinstance(statement, PointwiseCall) for statement in block.statements)
     ]
     assert condition_blocks
     assert all(len(block.statements) == 1 for block in condition_blocks)
@@ -67,9 +66,10 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
     function, formats = GlamParser().parse_glam(
         """
         function f(A)
-            before = Tensor(size(A, 0))
+            nA0 = size(A, 0)
+            before = Tensor(nA0[])
             before[i] = A[i]
-            after = Tensor(size(A, 0))
+            after = Tensor(nA0[])
             after[0] = 1.0
             after[i] = before[i] + after[i]
             return after
@@ -78,6 +78,7 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         A: Tensor(Dense(Element(0.0)))
         before: Tensor(Dense(Element(0.0)))
         after: Tensor(Dense(Element(0.0)))
+        nA0: Scalar(0)
         """
     )
 
@@ -85,7 +86,10 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
     isolated = [
         block
         for block in cfg.blocks.values()
-        if any(isinstance(statement, Allocation) for statement in block.statements)
+        if any(
+            isinstance(statement, FunctionCall) and statement.is_allocation
+            for statement in block.statements
+        )
     ]
 
     assert len(isolated) == 2
@@ -95,16 +99,18 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         assert block.successors
         assert not cfg.is_kernel_block(block)
 
-    # The index assignment joins the Einsum after it in one kernel block.
+    # The store joins the Einsum after it in one kernel block.
     (assign_block,) = [
         block
         for block in cfg.blocks.values()
-        if any(isinstance(statement, IndexAssign) for statement in block.statements)
+        if any(
+            isinstance(statement, Einsum) and statement.is_store
+            for statement in block.statements
+        )
     ]
-    assert [type(statement) for statement in assign_block.statements] == [
-        IndexAssign,
-        Einsum,
-    ]
+    assert [
+        (type(statement), statement.is_store) for statement in assign_block.statements
+    ] == [(Einsum, True), (Einsum, False)]
     assert cfg.is_kernel_block(assign_block)
 
 
@@ -122,8 +128,10 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
     function, formats = GlamParser().parse_glam(
         """
         function f(A, G)
-            C = Tensor(size(A, 0))
-            D = Tensor(size(G, 1))
+            nA0 = size(A, 0)
+            nG1 = size(G, 1)
+            C = Tensor(nA0[])
+            D = Tensor(nG1[])
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D
@@ -133,6 +141,8 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
         G: Tensor(Dense(Dense(Element(0.0))))
         C: Tensor(Dense(Element(0.0)))
         D: Tensor(Dense(Element(Inf)))
+        nA0: Scalar(0)
+        nG1: Scalar(0)
         """
     )
 
@@ -144,13 +154,15 @@ def test_initializations_are_not_in_kernel_blocks():
     function, formats = GlamParser().parse_glam(
         """
         function f(A)
-            result = Tensor(size(A, 0))
+            nA0 = size(A, 0)
+            result = Tensor(nA0[])
             result[i] = A[i]
             return result
         end
 
         A: Tensor(Dense(Element(0.0)))
         result: Tensor(Dense(Element(0.0)))
+        nA0: Scalar(0)
         """
     )
 

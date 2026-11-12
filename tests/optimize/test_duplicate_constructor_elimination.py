@@ -2,7 +2,13 @@ import re
 
 from glam.executor import CORE_STATIC_WITH_OPT_PIPELINE
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.core_nodes import Alias, CustomConstructor, Einsum, IfElse, While
+from glam.ir.core_nodes import (
+    Alias,
+    Einsum,
+    IfElse,
+    While,
+    FunctionCall,
+)
 from glam.passes.core_analyze.liveness_analysis import get_variables_in_expr
 from glam.passes.core_analyze.duplicate_constructors import (
     DuplicateConstructorAnalysisPass,
@@ -59,7 +65,7 @@ def _constructors(function, name):
     return [
         body.tns
         for body in _flatten(function.body.bodies)
-        if isinstance(body, CustomConstructor) and body.name.val == name
+        if isinstance(body, FunctionCall) and body.name.val == name
     ]
 
 
@@ -76,9 +82,11 @@ def test_second_transpose_is_removed_and_its_reads_read_the_first():
         """
         G_T1 = transpose(G)
         G_T2 = transpose(G)
-        X = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        X = Tensor(nG0[])
         X[j] min= A[i] + G_T1[j, i]
-        Y = Tensor(size(G_T2, 0))
+        nG_T20 = size(G_T2, 0)
+        Y = Tensor(nG_T20[])
         Y[j] min= A[i] + G_T2[j, i]
         return X, Y
         """
@@ -93,9 +101,11 @@ def test_duplicate_stored_count_is_removed():
         """
         d1 = stored(G, 1)
         d2 = stored(G, 1)
-        X = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        X = Tensor(nG0[])
         X[i] = A[i] + d1[]
-        Y = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        Y = Tensor(nG0[])
         Y[i] = A[i] + d2[]
         return X, Y
         """
@@ -121,7 +131,8 @@ def test_constructor_of_a_redefined_argument_stays():
         G_T1 = transpose(G)
         G[i, j] = G_T1[j, i]
         G_T2 = transpose(G)
-        X = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        X = Tensor(nG0[])
         X[j] min= A[i] + G_T2[j, i]
         return X
         """
@@ -134,11 +145,13 @@ def test_constructors_in_different_branches_stay():
         """
         if c[]
             G_T1 = transpose(G)
-            X = Tensor(size(G, 0))
+            nG0 = size(G, 0)
+            X = Tensor(nG0[])
             X[j] min= A[i] + G_T1[j, i]
         else
             G_T2 = transpose(G)
-            X = Tensor(size(G, 0))
+            nG0 = size(G, 0)
+            X = Tensor(nG0[])
             X[j] min= A[i] + G_T2[j, i]
         end
         return X
@@ -151,7 +164,8 @@ def test_constructor_in_a_branch_after_one_before_it_is_removed():
     _, eliminated = _eliminate(
         """
         G_T1 = transpose(G)
-        X = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        X = Tensor(nG0[])
         X[j] min= A[i] + G_T1[j, i]
         if c[]
             G_T2 = transpose(G)
@@ -168,7 +182,8 @@ def test_constructors_of_different_formats_stay():
         """
         G_T1 = transpose(G)
         G_T2 = transpose(G)
-        X = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        X = Tensor(nG0[])
         X[j] min= A[i] + G_T1[j, i] + G_T2[j, i]
         return X
         """,
@@ -190,16 +205,17 @@ def test_returned_duplicate_stays():
 
 BELLMAN_FORD = """
 function bellman_ford(G, source)
-    D = Tensor(size(G, 0))
-    P = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
-    D_prev = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
+    P = Tensor(nG0[])
+    D_new = Tensor(nG0[])
+    D_prev = Tensor(nG0[])
 
     D[i] = Inf
     D[source[]] = 0.0
     t[] = 0
     changed[] = true
-    while changed[] and t[] < size(G, 0)
+    while changed[] and t[] < nG0[]
         D_prev[i] = D[i]
         D_new[j] min= D[i] + G[i, j]
         D[i] = min(D_new[i], D[i])
@@ -214,7 +230,7 @@ function bellman_ford(G, source)
     end
 
     # Compute parents
-    I = diagonal(size(G, 0))
+    I = diagonal(nG0[])
     P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
     P[source[]] = -1
     return D, P
@@ -229,6 +245,7 @@ D_new: Tensor(Dense(Element(Inf)))
 D_prev: Tensor(Dense(Element(Inf)))
 P: Tensor(Dense(Element(-1)))
 I: Tensor(Dense(SparseList(Element(false))))
+nG0: Scalar(0)
 """
 
 

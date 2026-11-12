@@ -16,6 +16,8 @@ its kernel takes and returns.
     d = outdegree(G)         G is a matrix, Dense over its rows, whose rows
                              are Dense, SparseList or SparseByteMap, and d is
                              Dense(Element(0.0)) of Float64
+    n = size(X, 0)           X is any tensor, the axis is one of its axes,
+                             and n is Scalar(0) of Int64
 """
 
 from __future__ import annotations
@@ -26,10 +28,15 @@ import numpy as np
 from finch.algebra import TensorFType
 from finch.tensor import FiberTensorFType
 
-from ...ir.core_nodes import Alias, CustomConstructor, Function
+from ...ir.core_nodes import (
+    Alias,
+    Function,
+    FunctionCall,
+    SIZE,
+)
 from ...ir.formats import fiber_ftype, level_names
 from ..passes import GlamPassContext, Pass
-from ..utils import is_permutation, transpose_perm
+from ..utils import SIZE_FORMAT, is_permutation, transpose_perm
 
 
 # The format of the positions per position glam_dimension_size returns.
@@ -52,7 +59,7 @@ OUTDEGREE_ROW_LEVELS = ("Dense", "SparseList", "SparseByteMap")
 
 
 def verify_custom_constructor(
-    call: CustomConstructor, formats: Mapping[Alias, TensorFType]
+    call: FunctionCall, formats: Mapping[Alias, TensorFType]
 ) -> None:
     """Raise a ValueError if call reads or writes a tensor of a format its
     kernel does not take or return."""
@@ -65,6 +72,9 @@ def verify_custom_constructor(
         return
     if name == "outdegree":
         _verify_outdegree(call, formats)
+        return
+    if name == SIZE:
+        _verify_size(call, formats)
         return
     (source,) = call.args
     out = formats[call.tns]
@@ -81,8 +91,24 @@ def verify_custom_constructor(
         )
 
 
+def _verify_size(call: FunctionCall, formats: Mapping[Alias, TensorFType]) -> None:
+    source, axis = call.args
+    out = formats[call.tns]
+    if out != SIZE_FORMAT:
+        raise ValueError(
+            f"{call.tns.name} must be {SIZE_FORMAT} to hold the extent of an"
+            f" axis of {source.name}, but is {out}"
+        )
+    ndim = formats[source].ndim
+    if not 0 <= axis.val < ndim:
+        raise ValueError(
+            f"size takes an axis of {source.name}, {formats[source]}, but got"
+            f" {axis.val}"
+        )
+
+
 def _verify_outdegree(
-    call: CustomConstructor, formats: Mapping[Alias, TensorFType]
+    call: FunctionCall, formats: Mapping[Alias, TensorFType]
 ) -> None:
     (source,) = call.args
     fmt = formats.get(source)
@@ -101,7 +127,7 @@ def _verify_outdegree(
 
 
 def _verify_stored(
-    call: CustomConstructor, formats: Mapping[Alias, TensorFType]
+    call: FunctionCall, formats: Mapping[Alias, TensorFType]
 ) -> None:
     source, *levels = call.args
     out = formats[call.tns]
@@ -119,7 +145,7 @@ def _verify_stored(
 
 
 def _verify_transpose(
-    call: CustomConstructor, formats: Mapping[Alias, TensorFType]
+    call: FunctionCall, formats: Mapping[Alias, TensorFType]
 ) -> None:
     source = call.args[0]
     perm = transpose_perm(call)
@@ -148,13 +174,13 @@ class VerifyCustomConstructors(Pass[Function]):
     def run(self, program: Function, context: GlamPassContext) -> Function:
         for block in context.cfg.blocks.values():
             for statement in block.statements:
-                if isinstance(statement, CustomConstructor):
+                if isinstance(statement, FunctionCall) and not statement.is_allocation:
                     verify_custom_constructor(statement, context.formats)
                     _verify_registered(statement, context)
         return program
 
 
-def _verify_registered(call: CustomConstructor, context: GlamPassContext) -> None:
+def _verify_registered(call: FunctionCall, context: GlamPassContext) -> None:
     """Raise a ValueError if call reads the nnz of a tensor no kernel
     counts."""
     if call.name.val == "nnz" and call.args[0] not in context.dense_nnz:

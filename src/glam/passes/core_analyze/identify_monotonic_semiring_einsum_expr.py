@@ -31,7 +31,7 @@ from ...ir.core_nodes import (
     Access,
     Alias,
     Break,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -59,9 +59,11 @@ def _folded(statement: Node, op: Literal) -> Expression | None:
     """The value e of an update A[out] f= e or A[out] = f(A[out], e) with op
     f, and None for any other statement."""
     match statement:
+        case Einsum() if statement.is_store:
+            return None
         case Einsum(_, _, _, arg) if statement.is_inplace and statement.op == op:
             return arg
-        case Einsum(Literal(overwrite), tns, idxs, Call(call_op, (lhs, rhs))) if (
+        case Einsum(Literal(overwrite), tns, idxs, PointwiseCall(call_op, (lhs, rhs))) if (
             call_op == op and overwrite is ffuncs.overwrite
         ):
             current = Access(tns, idxs)
@@ -147,9 +149,10 @@ def _analyze_loop_body(
     for k, statement in enumerate(bodies):
         if (
             isinstance(statement, Einsum)
+            and not statement.is_store
             and not statement.is_inplace
             and statement.op.val in IDEMPOTENT_OPS
-            and isinstance(statement.arg, Call)
+            and isinstance(statement.arg, PointwiseCall)
             and _fold(bodies, k, program_statements) is not None
         ):
             fixpoint.add(id(statement))

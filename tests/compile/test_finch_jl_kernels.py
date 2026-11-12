@@ -9,7 +9,7 @@ from glam.ir.core_nodes import (
     Access,
     Alias,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Function,
     Index,
@@ -30,7 +30,7 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
                 Literal(ffuncs.overwrite),
                 B,
                 (i,),
-                Call(Literal(ffuncs.add), (Access(A, (i,)), Literal(1.0))),
+                PointwiseCall(Literal(ffuncs.add), (Access(A, (i,)), Literal(1.0))),
             ),
         )
     )

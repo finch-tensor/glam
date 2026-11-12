@@ -8,7 +8,8 @@ cost of a tensor, e.g. the BFS frontier update
 
 becomes
 
-    unvisited = Tensor(size(visited, 0))
+    n = size(visited, 0)
+    unvisited = Tensor(n[])
     unvisited[j] = not visited[j]
     frontier[j] or= frontier[i] and G[i, j] and unvisited[j]
 
@@ -38,9 +39,8 @@ from finch.symbolic import gensym
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -50,6 +50,8 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     While,
+    FunctionCall,
+    TENSOR,
 )
 from ...ir.formats import fiber_ftype
 from ..core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
@@ -70,7 +72,7 @@ def _replace(expression: Expression, old: Expression, new: Expression) -> Expres
     """expression with each occurrence of old replaced by new."""
     if expression == old:
         return new
-    if isinstance(expression, Call):
+    if isinstance(expression, PointwiseCall):
         return replace(
             expression, args=tuple(_replace(arg, old, new) for arg in expression.args)
         )
@@ -96,7 +98,7 @@ def evaluate_at(expression: Expression, access: Access, value: bool) -> Any:
             return val
         case Access() if expression == access:
             return value
-        case Call(Literal(op), args):
+        case PointwiseCall(Literal(op), args):
             vals = [evaluate_at(arg, access, value) for arg in args]
             return None if any(val is None for val in vals) else op(*vals)
         case _:
@@ -117,7 +119,8 @@ def is_einsum_in_loop(statement: Any, loop_dependence) -> bool:
     """Whether statement is an Einsum in a loop of a call of a monoid."""
     return (
         isinstance(statement, Einsum)
-        and isinstance(statement.arg, Call)
+        and not statement.is_store
+        and isinstance(statement.arg, PointwiseCall)
         and is_monoid(statement.arg.op.val)
         and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
     )
@@ -128,9 +131,10 @@ def is_update_in_loop(statement: Any, loop_dependence) -> bool:
     and e a call which is not of a monoid, so it has one operand."""
     return (
         isinstance(statement, Einsum)
+        and not statement.is_store
         and statement.is_inplace
         and is_monoid(statement.op.val)
-        and isinstance(statement.arg, Call)
+        and isinstance(statement.arg, PointwiseCall)
         and not is_monoid(statement.arg.op.val)
         and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
     )
@@ -225,7 +229,8 @@ class NormalizeSemiringEinsums(Pass[Function]):
 
         becomes
 
-            semiring_operand = Tensor(size(frontier, 0))
+            n = size(frontier, 0)
+            semiring_operand = Tensor(n[])
             semiring_operand[i] = not frontier[i]
             unvisited[i] and= semiring_operand[i]
         """
@@ -256,7 +261,7 @@ class NormalizeSemiringEinsums(Pass[Function]):
         """The statements which create tns with the extents of the indices
         operand reads and define it as operand, read by g, e.g.
 
-            #init_arg[] = size(visited, 0)
+            #init_arg = size(visited, 0)
             unvisited = Tensor(#init_arg[])
             unvisited[j] = not visited[j]
         """
@@ -269,7 +274,7 @@ class NormalizeSemiringEinsums(Pass[Function]):
             extent, scalar = define_extent(access.tns, level, self.formats)
             statements.append(extent)
             extents.append(scalar)
-        statements.append(Allocation(tns, tuple(extents)))
+        statements.append(FunctionCall(tns, Literal(TENSOR), tuple(extents)))
         statements.append(
             Einsum(
                 Literal(ffuncs.overwrite),

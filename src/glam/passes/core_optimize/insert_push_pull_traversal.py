@@ -42,7 +42,6 @@ from finch.tensor.fiber_tensor import FiberTensorFType
 from ...ir.core_nodes import (
     Alias,
     Body,
-    CustomConstructor,
     Einsum,
     Expression,
     FixpointLoop,
@@ -52,6 +51,7 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     While,
+    FunctionCall,
 )
 from ...ir.formats import level_names
 from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
@@ -90,7 +90,7 @@ def _is_identity(perm: tuple[int, ...]) -> bool:
 
 def transpose(
     source: Alias, perm: tuple[int, ...], formats: dict[Alias, TensorFType]
-) -> tuple[CustomConstructor, Alias]:
+) -> tuple[FunctionCall, Alias]:
     """The statement which creates the transpose of source by perm, and the
     transpose. The format of the transpose is added to formats, e.g.
 
@@ -133,7 +133,7 @@ def countable_dense_tensors(
     written = {
         statement.tns
         for statement in nested_statements(program.body.bodies)
-        if isinstance(statement, Einsum)
+        if isinstance(statement, Einsum) and not statement.is_store
     }
     countable = set()
     for tns in written - set(program.args) - alternates - hoisted:
@@ -199,9 +199,12 @@ class InsertPushPullTraversal(Pass[Function]):
             frontier_stored = stored(frontier, 0)
             G_T_stored = stored(G_T, 1)
             G_stored = stored(G, 1)
-            push_pull_cost_0[] = max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(size(unvisited, 0), G_stored[]), 1)
-            push_pull_cost_1[] = max(min(size(unvisited, 0), size(G_T, 0)), 1)
+            G_size = size(G, 0)
+            unvisited_size = size(unvisited, 0)
+            push_pull_cost_0[] = max(min(frontier_stored[], G_size[]), 1)
+                * max(min(unvisited_size[], G_stored[]), 1)
+            G_T_size = size(G_T, 0)
+            push_pull_cost_1[] = max(min(unvisited_size[], G_T_size[]), 1)
                 * max(min(frontier_stored[], G_T_stored[]), 1)
             push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
             if push_pull_condition[]

@@ -5,7 +5,7 @@ from finch.algebra import DynamicFill, ffuncs
 from glam.ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     Index,
     Literal,
@@ -31,7 +31,7 @@ FLOAT_OUTPUT = fiber_ftype(("Dense",), np.float64(0.0))
 
 
 def _call(op, *args):
-    return Call(Literal(op), args)
+    return PointwiseCall(Literal(op), args)
 
 
 def _masks(statement, arguments, output):

@@ -102,9 +102,8 @@ from finch.symbolic import gensym
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
@@ -113,6 +112,8 @@ from ...ir.core_nodes import (
     Literal,
     Node,
     While,
+    FunctionCall,
+    TENSOR,
 )
 from ...ir.formats import fiber_ftype
 from ..core_analyze.delta_stepping_analysis import (
@@ -133,8 +134,8 @@ BUCKET_OPS = {
 }
 
 
-def _call(op: Any, *args: Expression) -> Call:
-    return Call(Literal(op), args)
+def _call(op: Any, *args: Expression) -> PointwiseCall:
+    return PointwiseCall(Literal(op), args)
 
 
 def _overwrite(tns: Alias, idxs: tuple, arg: Expression) -> Einsum:
@@ -413,7 +414,7 @@ class DeltaSteppingPass(Pass[Function]):
             definition, extent = define_extent(source, k, self.formats)
             statements.append(definition)
             extents.append(extent)
-        return [*statements, Allocation(tns, tuple(extents))]
+        return [*statements, FunctionCall(tns, Literal(TENSOR), tuple(extents))]
 
     def _split(
         self, weights: Access, heavy: Expression
@@ -452,6 +453,6 @@ class DeltaSteppingPass(Pass[Function]):
         hi: Expression,
         near: Any,
         far: Any,
-    ) -> Call:
+    ) -> PointwiseCall:
         """Whether value is in the bucket between lo and hi."""
         return _call(ffuncs.logical_and, _call(near, value, lo), _call(far, value, hi))

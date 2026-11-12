@@ -2,7 +2,7 @@ import numpy as np
 from finch.algebra import ffuncs
 
 from glam.compile.notation_lowerer.remove_redundant_copies import remove_redundant_copies
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, IndexAssign, Literal
+from glam.ir.core_nodes import Access, Alias, PointwiseCall, Einsum, Index, Literal
 from glam.ir.formats import fiber_ftype
 from glam.passes.core_analyze.einsum_interpreter import Mask
 from glam.passes.core_analyze.identify_masks import MASKS
@@ -23,7 +23,7 @@ def copy(dst, src):
 
 
 def plus_one(src):
-    return Call(Literal(ffuncs.add), (Access(src, (i,)), Literal(1.0)))
+    return PointwiseCall(Literal(ffuncs.add), (Access(src, (i,)), Literal(1.0)))
 
 
 def run(*statements, produces=(D, D_old), ftypes=FTYPES):
@@ -39,7 +39,7 @@ def test_copy_before_a_redefinition_becomes_a_swap_and_trailing_copy_forwards():
         Literal(ffuncs.logical_or),
         c,
         (),
-        Call(Literal(ffuncs.ne), (Access(D, (i,)), Access(D_old, (i,)))),
+        PointwiseCall(Literal(ffuncs.ne), (Access(D, (i,)), Access(D_old, (i,)))),
     )
 
     statements, inits, returns, ftypes, swaps = run(snapshot, relax, write, check)
@@ -50,7 +50,7 @@ def test_copy_before_a_redefinition_becomes_a_swap_and_trailing_copy_forwards():
             Literal(ffuncs.logical_or),
             c,
             (),
-            Call(Literal(ffuncs.ne), (Access(T, (i,)), Access(D_old, (i,)))),
+            PointwiseCall(Literal(ffuncs.ne), (Access(T, (i,)), Access(D_old, (i,)))),
         ),
     )
     assert inits == (None, None)
@@ -121,14 +121,14 @@ def test_copy_of_an_alias_written_through_a_mask_stays():
     masked = overwrite(
         D,
         (i,),
-        Call(Literal(ffuncs.where), (Access(X, (i,)), Literal(1.0), Access(D, (i,)))),
+        PointwiseCall(Literal(ffuncs.where), (Access(X, (i,)), Literal(1.0), Access(D, (i,)))),
     )
 
     assert run(copy(D_old, D), masked)[4] == ()
 
 
 def test_copy_of_an_alias_written_by_index_stays():
-    assign = IndexAssign(D, (Literal(0),), Literal(1.0))
+    assign = Einsum(Literal(ffuncs.overwrite), D, (Literal(0),), Literal(1.0))
 
     assert run(copy(D_old, D), assign)[4] == ()
 

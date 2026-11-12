@@ -14,7 +14,7 @@ from glam.executor import NORMALIZATION_PIPELINE, GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from finch.algebra import ffuncs
 
-from glam.ir.core_nodes import Access, Alias, Body, Call, IfElse, Index, Literal
+from glam.ir.core_nodes import Access, Alias, Body, PointwiseCall, IfElse, Index, Literal
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.delta_stepping_analysis import DeltaSteppingAnalysisPass
 from glam.passes.core_analyze.translation_precondition import (
@@ -25,8 +25,9 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 
 SSSP_BASIC = """
 function sssp_basic(G, source)
-    D = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
+    D_new = Tensor(nG0[])
     D[i] = Inf
     D[source[]] = 0.0
     fixpoint(D)
@@ -40,12 +41,14 @@ G: Tensor(Dense(SparseList(Element(Inf))))
 source: Scalar(0)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
+nG0: Scalar(0)
 """
 
 WIDEST_PATH = """
 function widest(G, source)
-    W = Tensor(size(G, 0))
-    W_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    W = Tensor(nG0[])
+    W_new = Tensor(nG0[])
     W[i] = 0.0
     W[source[]] = 10.0
     fixpoint(W)
@@ -59,6 +62,7 @@ G: Tensor(Dense(Dense(Element(0.0))))
 source: Scalar(0)
 W: Tensor(Dense(Element(0.0)))
 W_new: Tensor(Dense(Element(-Inf)))
+nG0: Scalar(0)
 """
 
 
@@ -66,8 +70,9 @@ def _relaxation(update: str, extra: str = "") -> str:
     """A loop relaxing D with update, followed by the statements extra."""
     return f"""
 function f(G, source)
-    D = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
+    D_new = Tensor(nG0[])
     D[i] = Inf
     D[source[]] = 0.0
     fixpoint(D)
@@ -82,6 +87,7 @@ G: Tensor(Dense(Dense(Element(Inf))))
 source: Scalar(0)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
+nG0: Scalar(0)
 """
 
 
@@ -240,8 +246,9 @@ def test_widest_path_walks_buckets_downwards():
 
 LONGEST_PATH = """
 function longest(G, source)
-    L = Tensor(size(G, 0))
-    L_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    L = Tensor(nG0[])
+    L_new = Tensor(nG0[])
     L[i] = -Inf
     L[source[]] = 0.0
     fixpoint(L)
@@ -255,16 +262,18 @@ G: Tensor(Dense(Dense(Element(-Inf))))
 source: Scalar(0)
 L: Tensor(Dense(Element(-Inf)))
 L_new: Tensor(Dense(Element(-Inf)))
+nG0: Scalar(0)
 """
 
 WHILE_RELAXATION = """
 function f(G, source)
-    D = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
+    D_new = Tensor(nG0[])
     D[i] = Inf
     D[source[]] = 0.0
     t[] = 0
-    while t[] < size(G, 0)
+    while t[] < nG0[]
         D_new[j] min= D[i] + G[i, j]
         D[i] = min(D_new[i], D[i])
         t[] = t[] + 1
@@ -277,6 +286,7 @@ source: Scalar(0)
 t: Scalar(0)
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
+nG0: Scalar(0)
 """
 
 
@@ -304,7 +314,7 @@ def test_longest_path_walks_buckets_downwards_behind_a_guard():
 def test_relaxation_is_a_candidate():
     (candidate,) = _candidates(_relaxation("D[i] + G[i, j]")).values()
     assert str(candidate.precondition) == str(
-        Call(Literal(ffuncs.le), (Literal(0), Access(Alias("G"), (Index("i"), Index("j")))))
+        PointwiseCall(Literal(ffuncs.le), (Literal(0), Access(Alias("G"), (Index("i"), Index("j")))))
     )
 
 
@@ -370,7 +380,7 @@ XS = Access(X, (Index("i"),))
 
 
 def _op(op, *args):
-    return Call(Literal(op), args)
+    return PointwiseCall(Literal(op), args)
 
 
 @pytest.mark.parametrize(

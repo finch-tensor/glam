@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 from finch.algebra import ffuncs
-from finch.compile import size
 from scipy.sparse.csgraph import shortest_path
 
 from glam.algorithms.bfs import bfs_prgm
@@ -14,15 +13,15 @@ from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     FixpointLoop,
     IfElse,
     Index,
     Literal,
     While,
+    FunctionCall,
+    SIZE,
 )
 from glam.ir.formats import scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
@@ -51,10 +50,11 @@ from glam.passes.utils import expression_accesses, nested_statements
 # BFS with a dense frontier, so visited is not counted.
 DENSE_BFS = """
 function bfs(G, source)
-    visited = Tensor(size(G, 0))
-    frontier = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    visited = Tensor(nG0[])
+    frontier = Tensor(nG0[])
     frontier[source[]] = true
-    level = Tensor(size(G, 0))
+    level = Tensor(nG0[])
     level_idx[] = 1
     fnz_count[] = 1
     while fnz_count[] > 0
@@ -74,6 +74,7 @@ level: Tensor(Dense(Element(0)))
 source: Scalar(0)
 level_idx: Scalar(0)
 fnz_count: Scalar(0)
+nG0: Scalar(0)
 """
 
 i, j, k = Index("i"), Index("j"), Index("k")
@@ -115,7 +116,10 @@ def _defining(bodies, prefix: str):
     return [
         body
         for body in bodies
-        if isinstance(body, (Einsum, CustomConstructor))
+        if (
+            isinstance(body, Einsum)
+            or (isinstance(body, FunctionCall) and not body.is_allocation)
+        )
         and body.tns.name.startswith(prefix)
     ]
 
@@ -135,8 +139,9 @@ def _matrix_program(statement: str, loop_dependent: str = "") -> str:
     and H are invariant matrices and X an invariant vector."""
     return f"""
     function f(G, H, L, X, n)
-        B = Tensor(size(G, 0))
-        Y = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        B = Tensor(nG0[])
+        Y = Tensor(nG0[])
         t[] = 0
         while t[] < n[]
             {statement}
@@ -155,19 +160,43 @@ def _matrix_program(statement: str, loop_dependent: str = "") -> str:
     Y: {VECTOR}
     n: Scalar(0)
     t: Scalar(0)
+    nG0: Scalar(0)
     """
 
 
-def _sizes(*args):
-    return Call(Literal(size), args)
+def _sizes(tns, axis):
+    """The size of axis of tns, as _resolved writes it."""
+    return PointwiseCall(Literal(SIZE), (tns, axis))
+
+
+def _resolved(expression, bodies):
+    """expression with each scalar which bodies, nested ones included, bind
+    to a size, or to the cost InlineSemiringBooleanOperands binds a size of
+    an inlined operand to, replaced by what it is bound to."""
+    bound = {}
+    for body in nested_statements(bodies):
+        if isinstance(body, FunctionCall) and body.name == Literal(SIZE):
+            bound[body.tns] = _sizes(*body.args)
+        elif isinstance(body, Einsum) and not body.idxs and "_size" in body.tns.name:
+            bound[body.tns] = body.arg
+    return _substitute_bound(expression, bound)
+
+
+def _substitute_bound(expression, bound):
+    match expression:
+        case Access(tns, ()) if tns in bound:
+            return _substitute_bound(bound[tns], bound)
+        case PointwiseCall(op, args):
+            return PointwiseCall(op, tuple(_substitute_bound(a, bound) for a in args))
+    return expression
 
 
 def _min(a, b):
-    return Call(Literal(ffuncs.min), (a, b))
+    return PointwiseCall(Literal(ffuncs.min), (a, b))
 
 
 def _at_least_one(cost):
-    return Call(Literal(ffuncs.max), (cost, Literal(1)))
+    return PointwiseCall(Literal(ffuncs.max), (cost, Literal(1)))
 
 
 def _transposes(bodies):
@@ -175,7 +204,7 @@ def _transposes(bodies):
     return [
         body.tns
         for body in bodies
-        if isinstance(body, CustomConstructor) and body.name == Literal("transpose")
+        if isinstance(body, FunctionCall) and body.name == Literal("transpose")
     ]
 
 
@@ -185,7 +214,7 @@ def _counts(bodies):
     return {
         (body.args[0], body.args[1].val): Access(body.tns, ())
         for body in bodies
-        if isinstance(body, CustomConstructor) and body.name == Literal("stored")
+        if isinstance(body, FunctionCall) and body.name == Literal("stored")
     }
 
 
@@ -200,7 +229,7 @@ def test_bfs_costs_every_level_by_its_tensors():
     # Pulling visits the fewer of the unvisited vertices and the rows of the
     # transpose of G, then the fewer of the frontier and the entries of the
     # transpose per row.
-    assert pull.arg == Call(
+    assert _resolved(pull.arg, function.body.bodies) == PointwiseCall(
         Literal(ffuncs.mul),
         (
             _at_least_one(_min(unvisited, _sizes(g_t, Literal(0)))),
@@ -209,7 +238,7 @@ def test_bfs_costs_every_level_by_its_tensors():
     )
     # Pushing visits the fewer of the frontier and the rows of G, then the
     # fewer of the unvisited vertices and the entries of G per row.
-    assert push.arg == Call(
+    assert _resolved(push.arg, function.body.bodies) == PointwiseCall(
         Literal(ffuncs.mul),
         (
             _at_least_one(_min(counts[frontier, 0], _sizes(G, Literal(0)))),
@@ -229,7 +258,7 @@ def test_bfs_complement_of_visited_is_inlined():
         alias.name.startswith("#semiring_operand") for alias in context.formats
     )
     (variant, *_) = _leaves(_loop(function).bodies)
-    unvisited = Call(Literal(ffuncs.logical_not), (Access(visited, (j,)),))
+    unvisited = PointwiseCall(Literal(ffuncs.logical_not), (Access(visited, (j,)),))
     assert unvisited in variant.arg.args
 
 
@@ -245,7 +274,7 @@ def test_bfs_branches_to_the_cheaper_variant():
     bodies = _loop(function).bodies
     pull, push = _defining(bodies, "#push_pull_cost")
     (condition,) = _defining(bodies, "#push_pull_condition")
-    assert condition.arg == Call(
+    assert condition.arg == PointwiseCall(
         Literal(ffuncs.le), (Access(pull.tns, ()), Access(push.tns, ()))
     )
     branch = next(body for body in bodies if isinstance(body, IfElse))
@@ -266,10 +295,10 @@ def test_dense_filters_cost_their_extent():
     assert (frontier, 0) not in _counts(bodies)
     assert (visited, 0) not in _counts(bodies)
     _, push = _defining(bodies, "#push_pull_cost")
-    assert push.arg.args[0] == _at_least_one(
+    assert _resolved(push.arg, function.body.bodies).args[0] == _at_least_one(
         _min(_sizes(frontier, Literal(0)), _sizes(G, Literal(0)))
     )
-    assert push.arg.args[1] == _at_least_one(
+    assert _resolved(push.arg, function.body.bodies).args[1] == _at_least_one(
         _min(_sizes(visited, Literal(0)), _counts(bodies)[G, 1])
     )
 
@@ -280,7 +309,7 @@ def test_other_hoisted_operands_stay_materialized():
     function, _ = _rewritten(_matrix_program("Y[i] += (1.0 + B[i]) * G[i, j]"))
     bodies = _loop(function).bodies
     (hoisted,) = [body for body in bodies if body.get_metadata(SEMIRING_OPERAND)]
-    assert hoisted.arg == Call(Literal(ffuncs.add), (Literal(1.0), Access(B, (i,))))
+    assert hoisted.arg == PointwiseCall(Literal(ffuncs.add), (Literal(1.0), Access(B, (i,))))
     assert all(
         Access(hoisted.tns, (i,)) in variant.arg.args
         for variant in _leaves(bodies)
@@ -288,11 +317,11 @@ def test_other_hoisted_operands_stay_materialized():
 
 
 def _add(a, b):
-    return Call(Literal(ffuncs.add), (a, b))
+    return PointwiseCall(Literal(ffuncs.add), (a, b))
 
 
 def _sub(a, b):
-    return Call(Literal(ffuncs.sub), (a, b))
+    return PointwiseCall(Literal(ffuncs.sub), (a, b))
 
 
 def test_union_costs_every_level_by_the_sum_of_its_tensors():
@@ -303,7 +332,7 @@ def test_union_costs_every_level_by_the_sum_of_its_tensors():
     (g_t,) = _transposes(bodies)
     counts = _counts(bodies)
     pull, push = _defining(bodies, "#push_pull_cost")
-    assert pull.arg == Call(
+    assert _resolved(pull.arg, function.body.bodies) == PointwiseCall(
         Literal(ffuncs.mul),
         (
             _at_least_one(_sizes(g_t, Literal(0))),
@@ -312,7 +341,7 @@ def test_union_costs_every_level_by_the_sum_of_its_tensors():
             ),
         ),
     )
-    assert push.arg == Call(
+    assert _resolved(push.arg, function.body.bodies) == PointwiseCall(
         Literal(ffuncs.mul),
         (
             _at_least_one(
@@ -353,7 +382,7 @@ def test_transpose_of_a_matrix_is_a_custom_constructor(level):
     call, fresh = transpose(G, (1, 0), context.formats)
     assert fresh.name.startswith("#G_T")
     assert context.formats[fresh] == context.formats[G]
-    assert call == CustomConstructor(
+    assert call == FunctionCall(
         fresh, Literal("transpose"), (G, Literal(1), Literal(0))
     )
 
@@ -368,7 +397,7 @@ def test_oriented_perm_reads_the_axes_in_the_order_visited(order, perm):
 
 def test_variant_reads_the_transpose_of_tensors_against_storage_order():
     G_T, H_T = Alias("G_T"), Alias("H_T")
-    arg = Call(Literal(ffuncs.mul), (Access(G, (i, j)), Access(H, (j, k))))
+    arg = PointwiseCall(Literal(ffuncs.mul), (Access(G, (i, j)), Access(H, (j, k))))
     statement = Einsum(Literal(ffuncs.add), Alias("Y"), (i,), arg)
     transposes = {(G, (1, 0)): G_T, (H, (1, 0)): H_T}
     variant = einsum_variant_for_order(statement, (j, i, k), transposes)
@@ -415,7 +444,7 @@ def test_undeclared_matrix_is_visited_in_storage_order():
     (transpose,) = [
         body
         for body in bodies
-        if isinstance(body, CustomConstructor) and body.name == Literal("transpose")
+        if isinstance(body, FunctionCall) and body.name == Literal("transpose")
     ]
     assert transpose.args[0] == G
     variants = list(_leaves(bodies))
@@ -431,8 +460,9 @@ def _tensor_program(loop_dependent: str = "") -> str:
     sets B to Y + 1, where T is a 3-D tensor and X an invariant vector."""
     return f"""
     function f(T, X, n)
-        B = Tensor(size(T, 0))
-        Y = Tensor(size(T, 0))
+        nT0 = size(T, 0)
+        B = Tensor(nT0[])
+        Y = Tensor(nT0[])
         t[] = 0
         while t[] < n[]
             Y[i] += B[i] * T[i, j, k] * X[k]
@@ -449,6 +479,7 @@ def _tensor_program(loop_dependent: str = "") -> str:
     Y: {VECTOR}
     n: Scalar(0)
     t: Scalar(0)
+    nT0: Scalar(0)
     """
 
 
@@ -459,7 +490,7 @@ def test_3d_tensor_is_read_through_a_transpose_per_orientation():
     created = [
         body
         for body in bodies
-        if isinstance(body, CustomConstructor) and body.name == Literal("transpose")
+        if isinstance(body, FunctionCall) and body.name == Literal("transpose")
     ]
     perms = {tuple(axis.val for axis in body.args[1:]) for body in created}
     assert perms == {(0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)}
@@ -497,7 +528,7 @@ def test_executor_transposes_once_and_matches_scipy(source):
     lookups = [
         body
         for body in executor.core_program.body.bodies
-        if isinstance(body, CustomConstructor)
+        if isinstance(body, FunctionCall)
         and body.name == Literal("has_transpose")
     ]
     assert len(lookups) == 1

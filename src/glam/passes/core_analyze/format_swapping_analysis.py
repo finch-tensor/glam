@@ -89,7 +89,7 @@ def _swappable(tns: Alias, loop: While | FixpointLoop, defined: set[Alias]) -> b
         return False
     if any(isinstance(s, Return) for s in statements):
         return False
-    return all(isinstance(s, Einsum) for s in writes)
+    return all(isinstance(s, Einsum) and not s.is_store for s in writes)
 
 
 class FormatSwappingAnalysisPass(Pass[Function]):

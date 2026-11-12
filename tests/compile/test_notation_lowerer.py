@@ -9,11 +9,11 @@ from glam.executor import GlamExecutor
 from glam.ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     Index,
-    Allocation,
     Literal,
+    FunctionCall,
 )
 from glam.passes.core_normalize.remove_read_write_overlap import (
     remove_read_write_overlap,
@@ -35,7 +35,7 @@ def _lower(*bodies, produces, ftypes):
         tuple(
             body
             for body in remove_read_write_overlap(bodies, ftypes)
-            if not isinstance(body, Allocation)
+            if not isinstance(body, FunctionCall)
         )
     )
     inits = tuple(reduction_init(body, ftypes) for body in bodies)
@@ -69,7 +69,7 @@ def test_einsum_reading_its_alias_writes_a_fresh_tensor():
         Literal(ffuncs.min),
         D,
         (j,),
-        Call(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
+        PointwiseCall(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
     )
     ftypes, function, alias_slots = _lower(
         relax, produces=(D,), ftypes={D: VECTOR, G: MATRIX}
@@ -92,7 +92,7 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
         Literal(ffuncs.add),
         D,
         (j,),
-        Call(Literal(ffuncs.mul), (Access(D, (j,)), Access(A, (j,)))),
+        PointwiseCall(Literal(ffuncs.mul), (Access(D, (j,)), Access(A, (j,)))),
     )
     ftypes, function, alias_slots = _lower(
         update, produces=(D,), ftypes={D: VECTOR, A: VECTOR}
@@ -146,13 +146,17 @@ def test_executor_transposes_against_the_storage_order():
     executor = GlamExecutor(
         """
         function f(G)
-            B = Tensor(size(G, 1), size(G, 0))
+            nG1 = size(G, 1)
+            nG0 = size(G, 0)
+            B = Tensor(nG1[], nG0[])
             B[j, i] = G[i, j]
             return B
         end
 
         G: Tensor(Dense(Dense(Element(0.0))))
         B: Tensor(Dense(Dense(Element(0.0))))
+        nG1: Scalar(0)
+        nG0: Scalar(0)
         """
     )
     G_arg = finch.asarray(np.array([[1.0, 2.0], [3.0, 4.0]]))
@@ -189,11 +193,11 @@ def test_equality_is_lowered_to_isequal_comparisons():
             Literal(ffuncs.overwrite),
             X,
             (i,),
-            Call(
+            PointwiseCall(
                 Literal(ffuncs.logical_and),
                 (
-                    Call(Literal(ffuncs.ne), (Access(A, (i,)), Literal(np.inf))),
-                    Call(Literal(ffuncs.eq), (Access(A, (i,)), Literal(1.0))),
+                    PointwiseCall(Literal(ffuncs.ne), (Access(A, (i,)), Literal(np.inf))),
+                    PointwiseCall(Literal(ffuncs.eq), (Access(A, (i,)), Literal(1.0))),
                 ),
             ),
         ),
@@ -212,7 +216,8 @@ def test_executor_compares_against_inf_under_fastmath():
     executor = GlamExecutor(
         """
         function f(A)
-            D = Tensor(size(A, 0))
+            nA0 = size(A, 0)
+            D = Tensor(nA0[])
             D[i] = Inf
             D[0] = 1.0
             D[2] = 2.0
@@ -225,6 +230,7 @@ def test_executor_compares_against_inf_under_fastmath():
         D: Tensor(Dense(Element(Inf)))
         finite: Scalar(0)
         infinite: Scalar(0)
+        nA0: Scalar(0)
         """
     )
     finite, infinite = executor({"A": [finch.asarray(np.zeros(4))]})
