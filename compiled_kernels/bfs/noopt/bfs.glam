@@ -24,6 +24,7 @@ function bfs(G, source)
     #G_stored#88 = stored(G, 1)
     while nonempty[]
         if #frontier_in_dense#5[]
+            level[i] or_= mul(#frontier_alt#3[i], level_idx[])
             ##frontier_alt#3_size#20 = size(#frontier_alt#3, 0)
             if #unvisited_in_dense#16[]
                 #unvisited_size#19 = size(unvisited, 0)
@@ -31,7 +32,6 @@ function bfs(G, source)
                 #unvisited_est#22[] overwrite= min(min(#unvisited_stored#21[], max(##frontier_alt#3_size#20[], 1)), #unvisited_size#19[])
                 #unvisited_use_dense#18[] overwrite= gt(#unvisited_est#22[], mul(0.04, #unvisited_size#19[]))
                 if #unvisited_use_dense#18[]
-                    level[i] or_= mul(#frontier_alt#3[i], level_idx[])
                     unvisited[i] logical_and= logical_not(#frontier_alt#3[i])
                     #unvisited_stored#23 = nnz(unvisited, 0)
                     #unvisited_size#24 = size(unvisited, 0)
@@ -41,7 +41,6 @@ function bfs(G, source)
                         #unvisited_alt#14[i0] overwrite= unvisited[i0]
                     end
                 else
-                    level[i] or_= mul(#frontier_alt#3[i], level_idx[])
                     #unvisited_alt#14[i] overwrite= logical_and(unvisited[i], logical_not(#frontier_alt#3[i]))
                 end
             else
@@ -50,7 +49,6 @@ function bfs(G, source)
                 #unvisited_est#28[] overwrite= min(min(##unvisited_alt#14_stored#27[], max(##frontier_alt#3_size#20[], 1)), #unvisited_size#26[])
                 #unvisited_use_dense#18[] overwrite= gt(#unvisited_est#28[], mul(0.04, #unvisited_size#26[]))
                 if #unvisited_use_dense#18[]
-                    level[i] or_= mul(#frontier_alt#3[i], level_idx[])
                     unvisited[i] overwrite= logical_and(#unvisited_alt#14[i], logical_not(#frontier_alt#3[i]))
                     #unvisited_stored#29 = nnz(unvisited, 0)
                     #unvisited_size#30 = size(unvisited, 0)
@@ -60,7 +58,6 @@ function bfs(G, source)
                         #unvisited_alt#14[i0] overwrite= unvisited[i0]
                     end
                 else
-                    level[i] or_= mul(#frontier_alt#3[i], level_idx[])
                     #unvisited_alt#14[i] logical_and= logical_not(#frontier_alt#3[i])
                 end
             end
@@ -107,6 +104,7 @@ function bfs(G, source)
                 ##frontier#0_in_dense#52[] overwrite= ##frontier#0_use_dense#64[]
             end
         else
+            level[i] or_= mul(frontier[i], level_idx[])
             #frontier_size#34 = size(frontier, 0)
             #frontier_stored#35 = stored(frontier, 0)
             if #unvisited_in_dense#16[]
@@ -116,7 +114,6 @@ function bfs(G, source)
                 #unvisited_est#38[] overwrite= min(min(#unvisited_stored#37[], max(#frontier_negated#36[], 1)), #unvisited_size#33[])
                 #unvisited_use_dense#32[] overwrite= gt(#unvisited_est#38[], mul(0.04, #unvisited_size#33[]))
                 if #unvisited_use_dense#32[]
-                    level[i] or_= mul(frontier[i], level_idx[])
                     unvisited[i] logical_and= logical_not(frontier[i])
                     #unvisited_stored#39 = nnz(unvisited, 0)
                     #unvisited_size#40 = size(unvisited, 0)
@@ -126,7 +123,6 @@ function bfs(G, source)
                         #unvisited_alt#14[i0] overwrite= unvisited[i0]
                     end
                 else
-                    level[i] or_= mul(frontier[i], level_idx[])
                     #unvisited_alt#14[i] overwrite= logical_and(unvisited[i], logical_not(frontier[i]))
                 end
             else
@@ -136,7 +132,6 @@ function bfs(G, source)
                 #unvisited_est#45[] overwrite= min(min(##unvisited_alt#14_stored#44[], max(#frontier_negated#43[], 1)), #unvisited_size#42[])
                 #unvisited_use_dense#32[] overwrite= gt(#unvisited_est#45[], mul(0.04, #unvisited_size#42[]))
                 if #unvisited_use_dense#32[]
-                    level[i] or_= mul(frontier[i], level_idx[])
                     unvisited[i] overwrite= logical_and(#unvisited_alt#14[i], logical_not(frontier[i]))
                     #unvisited_stored#46 = nnz(unvisited, 0)
                     #unvisited_size#47 = size(unvisited, 0)
@@ -146,7 +141,6 @@ function bfs(G, source)
                         #unvisited_alt#14[i0] overwrite= unvisited[i0]
                     end
                 else
-                    level[i] or_= mul(frontier[i], level_idx[])
                     #unvisited_alt#14[i] logical_and= logical_not(frontier[i])
                 end
             end

@@ -34,6 +34,7 @@ function betweenness(G, S)
     while nonempty[]
         d[] add= 1
         if #frontier_in_dense#20[]
+            paths[k, i] add= #frontier_alt#17[k, i]
             #init_arg#13[] overwrite= sub(d[], 1)
             H[#init_arg#13[], k, i] = gt(#frontier_alt#17[k, i], 0.0)
             if #unvisited_in_dense#36[]
@@ -44,7 +45,6 @@ function betweenness(G, S)
                 #unvisited_est#43[] overwrite= min(mul(#unvisited_stored#41[], #unvisited_stored#42[]), mul(#unvisited_size#39[], #unvisited_size#40[]))
                 #unvisited_use_dense#38[] overwrite= gt(#unvisited_est#43[], mul(0.04, mul(#unvisited_size#39[], #unvisited_size#40[])))
                 if #unvisited_use_dense#38[]
-                    paths[k, i] add= #frontier_alt#17[k, i]
                     unvisited[k, i] logical_and= eq(#frontier_alt#17[k, i], 0.0)
                     #unvisited_stored#44 = nnz(unvisited, 0)
                     #unvisited_stored#45 = nnz(unvisited, 1)
@@ -56,7 +56,6 @@ function betweenness(G, S)
                         #unvisited_alt#33[i0, i1] overwrite= unvisited[i0, i1]
                     end
                 else
-                    paths[k, i] add= #frontier_alt#17[k, i]
                     #unvisited_alt#33[k, i] overwrite= logical_and(unvisited[k, i], eq(#frontier_alt#17[k, i], 0.0))
                 end
             else
@@ -67,7 +66,6 @@ function betweenness(G, S)
                 #unvisited_est#53[] overwrite= min(mul(##unvisited_alt#33_stored#51[], ##unvisited_alt#33_stored#52[]), mul(#unvisited_size#49[], #unvisited_size#50[]))
                 #unvisited_use_dense#38[] overwrite= gt(#unvisited_est#53[], mul(0.04, mul(#unvisited_size#49[], #unvisited_size#50[])))
                 if #unvisited_use_dense#38[]
-                    paths[k, i] add= #frontier_alt#17[k, i]
                     unvisited[k, i] overwrite= logical_and(#unvisited_alt#33[k, i], eq(#frontier_alt#17[k, i], 0.0))
                     #unvisited_stored#54 = nnz(unvisited, 0)
                     #unvisited_stored#55 = nnz(unvisited, 1)
@@ -79,7 +77,6 @@ function betweenness(G, S)
                         #unvisited_alt#33[i0, i1] overwrite= unvisited[i0, i1]
                     end
                 else
-                    paths[k, i] add= #frontier_alt#17[k, i]
                     #unvisited_alt#33[k, i] logical_and= eq(#frontier_alt#17[k, i], 0.0)
                 end
             end
@@ -136,6 +133,7 @@ function betweenness(G, S)
                 ##frontier#6_in_dense#84[] overwrite= ##frontier#6_use_dense#101[]
             end
         else
+            paths[k, i] add= frontier[k, i]
             #init_arg#13[] overwrite= sub(d[], 1)
             H[#init_arg#13[], k, i] = gt(frontier[k, i], 0.0)
             if #unvisited_in_dense#36[]
@@ -146,7 +144,6 @@ function betweenness(G, S)
                 #unvisited_est#64[] overwrite= min(mul(#unvisited_stored#62[], #unvisited_stored#63[]), mul(#unvisited_size#60[], #unvisited_size#61[]))
                 #unvisited_use_dense#59[] overwrite= gt(#unvisited_est#64[], mul(0.04, mul(#unvisited_size#60[], #unvisited_size#61[])))
                 if #unvisited_use_dense#59[]
-                    paths[k, i] add= frontier[k, i]
                     unvisited[k, i] logical_and= eq(frontier[k, i], 0.0)
                     #unvisited_stored#65 = nnz(unvisited, 0)
                     #unvisited_stored#66 = nnz(unvisited, 1)
@@ -158,7 +155,6 @@ function betweenness(G, S)
                         #unvisited_alt#33[i0, i1] overwrite= unvisited[i0, i1]
                     end
                 else
-                    paths[k, i] add= frontier[k, i]
                     #unvisited_alt#33[k, i] overwrite= logical_and(unvisited[k, i], eq(frontier[k, i], 0.0))
                 end
             else
@@ -169,7 +165,6 @@ function betweenness(G, S)
                 #unvisited_est#74[] overwrite= min(mul(##unvisited_alt#33_stored#72[], ##unvisited_alt#33_stored#73[]), mul(#unvisited_size#70[], #unvisited_size#71[]))
                 #unvisited_use_dense#59[] overwrite= gt(#unvisited_est#74[], mul(0.04, mul(#unvisited_size#70[], #unvisited_size#71[])))
                 if #unvisited_use_dense#59[]
-                    paths[k, i] add= frontier[k, i]
                     unvisited[k, i] overwrite= logical_and(#unvisited_alt#33[k, i], eq(frontier[k, i], 0.0))
                     #unvisited_stored#75 = nnz(unvisited, 0)
                     #unvisited_stored#76 = nnz(unvisited, 1)
@@ -181,7 +176,6 @@ function betweenness(G, S)
                         #unvisited_alt#33[i0, i1] overwrite= unvisited[i0, i1]
                     end
                 else
-                    paths[k, i] add= frontier[k, i]
                     #unvisited_alt#33[k, i] logical_and= eq(frontier[k, i], 0.0)
                 end
             end

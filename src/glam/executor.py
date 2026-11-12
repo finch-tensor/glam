@@ -36,7 +36,6 @@ from .passes.core_optimize.active_set import (
     STRICT,
     ActiveSetPass,
 )
-from .passes.core_optimize.branch_sinking import BranchSinking
 from .passes.core_optimize.copy_propagation import CopyPropagation
 from .passes.core_optimize.delta_stepping import (
     DELTA_STEPPING_DELTA,
@@ -94,7 +93,6 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DeadCodeEliminationPass(),
     SpecializeCountEinsums(),
     UseDenseNnzCounts(),
-    BranchSinking(),
     LoopOrderingPass(),
     IdentifyMasksPass(),
     IdentifyFullOverwritesPass(),
