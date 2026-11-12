@@ -28,7 +28,6 @@ from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
-from glam.passes.utils import PREVIOUS_VALUE
 from glam.passes.core_optimize.active_set import (
     ACTIVE_SET_EQUALITY_MODE,
     ACTIVE_SET_EQUALITY_THRESHOLD,
@@ -468,8 +467,6 @@ def test_active_set_masks_the_input_of_folded_reductions_and_reuses_copies(fold)
     assert formats[write.tns] == SPARSE_INF
     is_changed = PointwiseCall(Literal(ffuncs.ne), (Access(write.tns, (Index("i"),)), inf))
     assert copy.arg == PointwiseCall(Literal(ffuncs.where), (is_changed, D_i, D_old_i))
-    # After the masked copy D_old holds D, which its metadata records.
-    assert copy.get_metadata(PREVIOUS_VALUE) == Alias("D")
 
     # D_new is only folded into D, which already holds the contributions of
     # the unchanged entries of D, so D_new reads the active set in place of D

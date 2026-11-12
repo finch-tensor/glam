@@ -45,9 +45,6 @@ abs(X_prev[idxs] - X[idxs]) > t * abs(X_prev[idxs]). X_prev only takes the
 entries which changed, so smaller moves add up until they exceed t.
 
 The copy is a masked write, so it only visits the entries active stores.
-After it X_prev holds X, which its PREVIOUS_VALUE metadata records, so
-DuplicateCopyElimination can drop the copy of X a lowered fixpoint loop
-makes for the same iteration.
 
 The update then runs on the outputs the active sets reach, which a boolean
 active set, the active result, marks. Every loop-invariant argument L is a tensor
@@ -165,7 +162,6 @@ from ..core_analyze.loop_dependence_analysis import (
 )
 from ..passes import Pass, GlamPassContext
 from ..utils import (
-    PREVIOUS_VALUE,
     SWAPPED_NDIMS,
     clone,
     create_like,
@@ -915,13 +911,7 @@ class ActiveSetPass(Pass[Function]):
         masked_copy = _call(ffuncs.where, is_active, arg.access, Access(arg.prev, idxs))
         return (
             Einsum(overwrite, arg.active, idxs, mask),
-            Einsum(
-                overwrite,
-                arg.prev,
-                idxs,
-                masked_copy,
-                metadata=((PREVIOUS_VALUE, arg.access.tns),),
-            ),
+            Einsum(overwrite, arg.prev, idxs, masked_copy),
         )
 
     def _insert_active_set(

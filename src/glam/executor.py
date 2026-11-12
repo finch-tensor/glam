@@ -43,8 +43,6 @@ from .passes.core_optimize.delta_stepping import (
     DeltaSteppingPass,
 )
 from .passes.core_optimize.dead_code_elimination import DeadCodeEliminationPass
-from .passes.core_optimize.duplicate_copy_elimination import DuplicateCopyElimination
-from .passes.core_optimize.duplicate_mask_elimination import DuplicateMaskElimination
 from .passes.core_optimize.duplicate_constructor_elimination import (
     DuplicateConstructorElimination,
 )
@@ -93,7 +91,6 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     DeadCodeEliminationPass(),
     LowerTransposes(),
     LowerFixpointLoops(),
-    DuplicateCopyElimination(),
     DeadCodeEliminationPass(),
     SpecializeCountEinsums(),
     UseDenseNnzCounts(),
@@ -234,10 +231,6 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             ActiveSetPass(),
-            # The masks of the entries a boolean argument stores are the
-            # argument itself; reading it lets push-pull pull their marks
-            # through its transpose.
-            DuplicateMaskElimination(),
         ]
     if PUSH_PULL in optimizations:
         passes += [

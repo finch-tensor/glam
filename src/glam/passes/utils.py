@@ -3,7 +3,7 @@ of Einsums and their expressions, and helpers for rewriting kernel blocks."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Set
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from typing import Any, TypeVar
 
@@ -404,50 +404,6 @@ def shape_vars(
 Statements = tuple[Einsum, ...]
 
 
-def _accesses(expression: Expression, alias: Alias) -> list[Access]:
-    return [access for access in expression_accesses(expression) if access.tns == alias]
-
-
-def single_reader(bodies: Statements, live_out: Set[Alias], k: int) -> int | None:
-    """The position of the one statement of a kernel block which reads the
-    alias that statement k defines, if the definition can be moved to that
-    read. live_out holds the aliases live at the end of the block.
-
-    The alias must appear only in the definition and in one read of a later
-    statement, which accesses it with the indices it is defined with, and it
-    must not be live out. Nothing in between may overwrite what the
-    definition reads.
-    """
-    definition = bodies[k]
-    alias = definition.tns
-    if not isinstance(definition, Einsum) or definition.is_store or alias in live_out:
-        return None
-    if _accesses(definition.arg, alias):
-        return None
-    uses: list[int] = []
-    for m, body in enumerate(bodies):
-        if m == k:
-            continue
-        if body.is_store:
-            # A store reads only scalars and slices, so nothing is inlined
-            # into it.
-            if alias in statement_reads(body):
-                return None
-            continue
-        uses += [m] * (len(_accesses(body.arg, alias)) + (body.tns == alias))
-    match uses:
-        case [m] if m > k and bodies[m].tns != alias:
-            pass
-        case _:
-            return None
-    if _accesses(bodies[m].arg, alias) != [Access(alias, definition.idxs)]:
-        return None
-    reads = set(expression_reads(definition.arg))
-    if any(body.tns in reads for body in bodies[k + 1 : m]):
-        return None
-    return m
-
-
 def substitute(expression: Expression, access: Access, value: Expression) -> Expression:
     """Replace each access in expression with value. The access an index_of
     reads only gives its position, so it is only replaced by another access."""
@@ -492,10 +448,6 @@ def rename_reads(statement: Node, renames: Mapping[Alias, Alias]) -> Node:
         case _:
             return statement
 
-
-# The metadata key of a statement after which the alias it writes holds the
-# value of the alias the key maps to.
-PREVIOUS_VALUE = "previous_value"
 
 # The dimensions of the tensors which are swapped: vectors and matrices.
 SWAPPED_NDIMS = (1, 2)
