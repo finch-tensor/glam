@@ -16,7 +16,7 @@ from finch.compile_jl.types import (
     _leaf_type_str,
     ftype_to_jl_constructor_str,
 )
-from finch.tensor import ScalarFType, ShortCircuitScalarFType
+from finch.tensor import LocalScalarFType, ScalarFType, ShortCircuitScalarFType
 from finch.tensor.fiber_tensor import FiberTensorFType
 from finch.tensor.level.dense_level import DenseLevelFType
 from finch.tensor.level.element_level import ElementLevelFType
@@ -25,12 +25,12 @@ from finch.tensor.level.sparse_hash_level import SparseHashLevelFType
 from finch.tensor.level.sparse_list_level import SparseListLevelFType
 
 from ...ir.assembly_nodes import (
+    ALLOCATE,
     AssemblyNode,
     Break,
-    CustomConstructor,
+    Construct,
     Function,
     IfElse,
-    Initialize,
     OpaqueFinchKernel,
     Release,
     Return,
@@ -48,87 +48,7 @@ JULIA_HELPERS = """\
 first_arg(x, y...) = x
 # Python modes count from the last Julia axis, starting at 0.
 finch_size(t, mode) = size(t)[length(size(t)) - mode]
-
-# The value of the 0-d tensor t, which a kernel takes as a Finch.Scalar.
-function glam_scalar_value(t)
-    val = t.lvl.val
-    return isempty(val) ? Finch.fill_value(t) : val[1]
-end
-
-# Store the value of the Finch.Scalar s, which a kernel ran on, in the 0-d
-# tensor t it stands for.
-function glam_scalar_store!(t, s)
-    val = t.lvl.val
-    isempty(val) ? push!(val, s.val) : (val[1] = s.val)
-    return t
-end
 """
-
-# The placeholder of a 0-d argument of a Finch kernel, an ElementLevel tensor,
-# with its fill and element type.
-_SCALAR_PLACEHOLDER = re.compile(
-    r"^(?P<indent>\s*)(?P<var>v\d+) = "
-    r"Finch\.Tensor\(Finch\.ElementLevel\((?P<fill>[^,]+), (?P<elem>\w+)\[\]\)\)$"
-)
-
-
-def scalarize_kernel(jl_code: str, func_name: str) -> str:
-    """jl_code, the source of the Finch kernel func_name, with its 0-d tensor
-    arguments taken as Finch.Scalar.
-
-    Finch keeps a Finch.Scalar in a local variable inside the loops of a
-    kernel, but reads and writes the value of a 0-d ElementLevel tensor in
-    memory on every iteration, which keeps a reduction into it, such as a
-    count, from running at the speed of the loop. The kernel is compiled as
-    func_name_scalars, on Finch.Scalar placeholders, and func_name wraps it:
-    it copies each 0-d argument into a Finch.Scalar, calls the kernel, stores
-    the values back, and returns the 0-d tensors in place of the scalars."""
-    lines = jl_code.split("\n")
-    scalars = []
-    for k, line in enumerate(lines):
-        match = _SCALAR_PLACEHOLDER.match(line)
-        if match is None:
-            continue
-        indent, var, fill, elem = match.group("indent", "var", "fill", "elem")
-        scalars.append((var, fill, elem))
-        lines[k] = f"{indent}{var} = Finch.Scalar{{{fill}, {elem}}}({fill})"
-    if not scalars:
-        return jl_code
-    header = re.compile(rf"function {re.escape(func_name)}\((?P<params>[^)]*)\)")
-    inner = f"{func_name}_scalars"
-    params = None
-    for k, line in enumerate(lines):
-        match = header.search(line)
-        if match is not None:
-            params = [param.strip() for param in match.group("params").split(",")]
-            lines[k] = (
-                f"{line[: match.start()]}function {inner}("
-                f"{line[match.start('params'):]}"
-            )
-            break
-    if params is None:
-        return jl_code
-    wrapped = {var: f"glam_s_{var}" for var, _, _ in scalars}
-    call = ", ".join(wrapped.get(param, param) for param in params)
-    unwrap = "x"
-    for var, scalar in wrapped.items():
-        unwrap = f"x === {scalar} ? {var} : {unwrap}"
-    wrapper = [
-        f"function {func_name}({', '.join(params)})",
-        *(
-            f"{TAB}{wrapped[var]} = "
-            f"Finch.Scalar{{{fill}, {elem}}}(glam_scalar_value({var}))"
-            for var, fill, elem in scalars
-        ),
-        f"{TAB}glam_results = {inner}({call})",
-        *(
-            f"{TAB}glam_scalar_store!({var}, {scalar})"
-            for var, scalar in wrapped.items()
-        ),
-        f"{TAB}return map(x -> {unwrap}, glam_results)",
-        "end",
-    ]
-    return "\n".join([*lines, "", *wrapper])
 
 # Names an alias must not shadow in the driver function.
 RESERVED_NAMES = frozenset(
@@ -139,11 +59,10 @@ RESERVED_NAMES = frozenset(
         "module", "quote", "return", "struct", "true", "try", "using",
         "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
         "finch_size", "glam_transpose", "glam_has_transpose",
-        "glam_dimension_size", "glam_child_positions",
+        "glam_dimension_size", "glam_size", "glam_child_positions",
         "glam_diagonal", "glam_arange", "glam_outdegree", "glam_nnz", "glam_count_nnz", "glam_row_lengths!", "glam_pool", "glam_acquire", "glam_args",
         "glam_results", "GLAM_POOLS", "GLAM_POOL_CAPACITY", "glam_call",
         "glam_register_transposes!", "GLAM_TRANSPOSES", "GLAM_PROVIDED",
-        "glam_scalar_value", "glam_scalar_store!",
     }
 )  # fmt: skip
 
@@ -241,7 +160,7 @@ def jl_alloc_str(
             elem_t = _leaf_type_str(ftype.element_type)
             fill = _julia_literal(ftype.fill_value)
             return f"Finch.Tensor(Finch.ElementLevel({fill}, [{elem_t}({fill})]))"
-        case ShortCircuitScalarFType():
+        case LocalScalarFType() | ShortCircuitScalarFType():
             return ftype_to_jl_constructor_str(ftype)
     raise NotImplementedError(
         f"Cannot allocate a {type(ftype).__name__} in a Julia module"
@@ -331,8 +250,9 @@ class JuliaLowerer:
                 )
                 continue
             emitted.add(block.kernel.func_name)
-            jl_code = scalarize_kernel(block.kernel.jl_code, block.kernel.func_name)
-            sections.append(f"{self.kernel_header_comment(k, block)}\n{jl_code}")
+            sections.append(
+                f"{self.kernel_header_comment(k, block)}\n{block.kernel.jl_code}"
+            )
         return "\n\n".join(sections)
 
     @staticmethod
@@ -387,15 +307,23 @@ class JuliaLowerer:
         name = self.assign(release.tns)
         return f"{name} = glam_release!({name}, glam_args)"
 
-    def custom_constructor(self, node: CustomConstructor) -> str:
-        args = [self.get_or_create_julia_name(arg) for arg in node.args]
-        if node.name in ("glam_dimension_size", "glam_nnz"):
-            # A stored count or nnz takes the 0-based level it counts, if any.
-            args.extend(map(str, node.perm))
-        elif node.perm:
-            # A transpose takes its perm as a tuple of the 0-based axes.
-            args.append(f"({', '.join(map(str, node.perm))},)")
-        return f"{self.assign(node.tns)} = {node.name}({', '.join(args)})"
+    def construct(self, node: Construct) -> str:
+        """Bind node.tns to a new tensor of node.ftype filled with its fill,
+        or to the result of the Julia kernel of node."""
+        if node.kernel == ALLOCATE:
+            dims = tuple(self.extent(arg) for arg in node.args)
+            return f"{self.assign(node.tns)} = {jl_alloc_str(node.ftype, dims)}"
+        args = [
+            self.get_or_create_julia_name(arg) for arg in node.args
+            if isinstance(arg, Alias)
+        ]
+        # The 0-based integers: the level a stored count or nnz counts, the
+        # axis a size reads, or the axes of a transpose, which it takes as a
+        # tuple.
+        ints = [str(arg.val) for arg in node.args if isinstance(arg, Literal)]
+        if node.kernel in ("glam_transpose", "glam_has_transpose"):
+            ints = [f"({', '.join(ints)},)"]
+        return f"{self.assign(node.tns)} = {node.kernel}({', '.join(args + ints)})"
 
     def kernel_call(self, block: OpaqueFinchKernel, feed: str) -> list[str]:
         """Release the dead tensors of the arguments block reallocates,
@@ -470,11 +398,8 @@ class JuliaLowerer:
         match node:
             case OpaqueFinchKernel():
                 return self.kernel_call(node, feed)
-            case Initialize(tns, ftype, args):
-                dims = tuple(self.extent(arg) for arg in args)
-                return [f"{feed}{self.assign(tns)} = {jl_alloc_str(ftype, dims)}"]
-            case CustomConstructor():
-                return [f"{feed}{self.custom_constructor(node)}"]
+            case Construct():
+                return [f"{feed}{self.construct(node)}"]
             case Release():
                 return [f"{feed}{self.release(node)}"]
             case While(cond, bodies):

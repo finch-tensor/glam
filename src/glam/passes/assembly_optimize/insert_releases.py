@@ -31,10 +31,9 @@ from finch.symbolic.dataflow import BasicBlock, DataFlowAnalysis
 
 from ...ir.assembly_nodes import (
     AssemblyNode,
-    CustomConstructor,
+    Construct,
     Function,
     IfElse,
-    Initialize,
     OpaqueFinchKernel,
     Release,
     Return,
@@ -126,10 +125,8 @@ def uses(node: AssemblyNode | Alias) -> frozenset[Alias]:
             return frozenset((node,))
         case OpaqueFinchKernel():
             return frozenset(node.live_args)
-        case Initialize(_, _, args):
+        case Construct(_, _, _, args):
             return frozenset(arg for arg in args if isinstance(arg, Alias))
-        case CustomConstructor(_, _, args, _):
-            return frozenset(args)
         case Return(args):
             return frozenset(args)
     return frozenset()
@@ -140,7 +137,7 @@ def definitions(node: AssemblyNode) -> frozenset[Alias]:
         case OpaqueFinchKernel():
             sources = frozenset(src for _, src in node.pre_buffer_swap)
             return frozenset(node.produced) | fresh_args(node) | sources
-        case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
+        case Construct(tns, _, _, _):
             return frozenset((tns,))
     return frozenset()
 
@@ -235,7 +232,7 @@ class AssemblyAvailability(DataFlowAnalysis):
         available = state.copy()
         for statement in stmts:
             match statement:
-                case Initialize(tns, _, _) | CustomConstructor(tns, _, _, _):
+                case Construct(tns, _, _, _):
                     available[tns] = True
                 case OpaqueFinchKernel():
                     self.kernel(statement, available)

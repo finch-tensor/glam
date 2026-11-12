@@ -7,7 +7,8 @@ is then copied back:
 
 becomes
 
-    D' = Tensor(size(D, 0))
+    n = size(D, 0)
+    D' = Tensor(n[])
     D'[j] min= D[i] + G[i, j]
     D[j] = D'[j]
 
@@ -17,7 +18,8 @@ and an in-place update that reads the alias it updates updates a copy:
 
 becomes
 
-    D' = Tensor(size(D, 0))
+    n = size(D, 0)
+    D' = Tensor(n[])
     D'[j] = D[j]
     D'[j] min= D[j] + E[j]
     D[j] = D'[j]
@@ -71,7 +73,9 @@ def remove_read_write_overlap(
     for body in bodies:
         match body:
             case Einsum(op, alias, idxs, arg) if (
-                alias in expression_reads(arg) and masked_write(body) is None
+                not body.is_store
+                and alias in expression_reads(arg)
+                and masked_write(body) is None
             ):
                 fresh = Alias(gensym(alias.name))
                 formats[fresh] = formats[alias]
@@ -79,7 +83,7 @@ def remove_read_write_overlap(
                     alternate_formats[fresh] = alternate_formats[alias]
                 # The fresh alias of a scalar is a scalar, which needs no creation.
                 if formats[alias].ndim > 0:
-                    rewritten.append(create_like(fresh, alias, formats[alias].ndim))
+                    rewritten.extend(create_like(fresh, alias, formats))
                 if body.is_inplace:
                     rewritten.append(_copy(fresh, idxs, alias))
                 rewritten.append(Einsum(op, fresh, idxs, arg))

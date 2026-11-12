@@ -2,14 +2,16 @@
 they do not depend on, e.g. the allocation of the fresh alias of RemoveReadWriteOverlapPass in
 
     while cond
-        D' = Tensor(size(D, 0))
+        n = size(D, 0)
+        D' = Tensor(n[])
         D'[j] min= D[i] + G[i, j]
         D[j] = D'[j]
     end
 
 becomes
 
-    D' = Tensor(size(D, 0))
+    n = size(D, 0)
+    D' = Tensor(n[])
     while cond
         D'[j] min= D[i] + G[i, j]
         D[j] = D'[j]
@@ -30,8 +32,8 @@ this pass.
 An allocation of T in a loop is moved right before the loop when
 
     1. its shape is the same in every iteration. An extent read from a scalar
-       which the loop defines only as the size of a tensor it does not create
-       is, and its definition moves with the allocation,
+       which the loop binds only to the size of a tensor it does not create
+       is, and the size moves with the allocation,
     2. T is not live on entry to the loop, so neither the code after the
        loop nor a later iteration reads a T from before the allocation, and
     3. no later iteration reads the created value: either nothing reads it,
@@ -44,7 +46,8 @@ never read, and storage from an earlier iteration serves as well.
 
 An elementwise map T[idxs] = e(S[...]...), such as a transpose
 T[idxs] = S[permuted idxs] or a mask T[idxs] = S[idxs] != fill, or a custom
-constructor T = f(S...) in a loop is moved right before the loop when
+constructor T = f(S...) other than a size in a loop is moved right before
+the loop when
 
     1. the loop does not define any S,
     2. it is the only statement of the loop which defines T, so T is created
@@ -63,21 +66,19 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from finch.algebra import ffuncs
-from finch.compile import size
 from finch.symbolic.dataflow import BasicBlock
 
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
     Body,
-    Call,
-    CustomConstructor,
     Einsum,
     Expression,
     Function,
     Literal,
     Node,
+    FunctionCall,
+    SIZE,
 )
 from ..core_analyze.liveness_analysis import (
     LivenessAnalysis,
@@ -101,13 +102,16 @@ def _definitions(loop: Loop) -> list[Alias]:
     ]
 
 
-def _is_size_query(arg: Expression, loop: Loop) -> bool:
-    """Whether arg is the size of a tensor which loop does not create."""
-    match arg:
-        case Call(Literal(op), (Alias() as tns, Literal())) if op is size:
+def _is_size_query(statement: Node, loop: Loop) -> bool:
+    """Whether statement binds the size of a tensor which loop does not
+    create."""
+    match statement:
+        case FunctionCall(_, Literal(name), (Alias() as tns, _)) if name == SIZE:
             return not any(
-                isinstance(statement, Allocation) and statement.tns == tns
-                for statement in _statements(loop)
+                isinstance(other, FunctionCall)
+                and other.is_allocation
+                and other.tns == tns
+                for other in _statements(loop)
             )
         case _:
             return False
@@ -115,19 +119,17 @@ def _is_size_query(arg: Expression, loop: Loop) -> bool:
 
 def _is_invariant(arg: Expression, loop: Loop) -> bool:
     """Whether the extent arg is the same in every iteration of loop."""
-    return _is_size_query(arg, loop) or not get_variables_in_expr(arg) & set(
-        _definitions(loop)
-    )
+    return not get_variables_in_expr(arg) & set(_definitions(loop))
 
 
 def _extent_definitions(
     args: tuple[Expression, ...], loop: Loop, live_in: Mapping[Alias, bool]
-) -> list[Einsum] | None:
+) -> list[FunctionCall] | None:
     """The definitions in loop of the extents args, which move with their
     allocation, or None if an extent keeps the allocation in loop. An extent
     which is not invariant moves when it is a scalar whose only definition in
     loop is a size query."""
-    definitions: list[Einsum] = []
+    definitions: list[FunctionCall] = []
     for arg in args:
         if _is_invariant(arg, loop):
             continue
@@ -141,9 +143,7 @@ def _extent_definitions(
             case _:
                 return None
         match writes:
-            case [Einsum(Literal(op), _, (), query) as definition] if (
-                op is ffuncs.overwrite and _is_size_query(query, loop)
-            ):
+            case [definition] if _is_size_query(definition, loop):
                 definitions.append(definition)
             case _:
                 return None
@@ -155,6 +155,8 @@ def _is_elementwise_map(statement: Node) -> bool:
     other tensors at the same indices, reducing over none. Copies in storage
     order are not, and stay where they are."""
     match statement:
+        case Einsum() if statement.is_store:
+            return False
         case Einsum(Literal(op), tns, idxs, Access(_, source_idxs)) if (
             source_idxs == idxs
         ):
@@ -173,11 +175,14 @@ def _is_elementwise_map(statement: Node) -> bool:
 
 def _invariant_sources(statement: Node) -> tuple[Alias, ...] | None:
     """The tensors an elementwise map or custom constructor reads, or None
-    for the other statements."""
+    for the other statements. A size moves only with the allocation it
+    shapes."""
     match statement:
         case Einsum(_, _, _, arg) if _is_elementwise_map(statement):
             return tuple(get_variables_in_expr(arg))
-        case CustomConstructor(_, _, args):
+        case FunctionCall(_, Literal(name), args) if (
+            not statement.is_allocation and name != SIZE
+        ):
             return tuple(
                 dict.fromkeys(
                     variable for arg in args for variable in get_variables_in_expr(arg)
@@ -247,7 +252,7 @@ class LoopInvariantCodeMotion(Pass[Function]):
                 live_in = liveness.output_states.get(loop.header.id, {})
                 definitions = _definitions(loop)
                 match statement:
-                    case Allocation(tns, args) if (
+                    case FunctionCall(tns, _, args) if statement.is_allocation and (
                         tns not in live_in or tns in swap_buffers
                     ):
                         if (
@@ -264,7 +269,7 @@ class LoopInvariantCodeMotion(Pass[Function]):
                         hoisted.setdefault(_preheader(loop).id, []).extend(
                             (*moved, statement)
                         )
-                    case Einsum(_, tns, _, _) | CustomConstructor(tns, _, _) if (
+                    case Einsum(_, tns, _, _) | FunctionCall(tns, _, _) if (
                         sources := _invariant_sources(statement)
                     ) is not None:
                         if (

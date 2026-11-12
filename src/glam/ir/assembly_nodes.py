@@ -1,5 +1,5 @@
 """Glam Assembly: control flow around compiled Finch kernels and tensor
-initializations, which the interpreter evaluates.
+initializations, which is lowered to a Julia module.
 """
 
 from __future__ import annotations
@@ -77,22 +77,18 @@ class OpaqueFinchKernel(AssemblyNode):
     reallocated: tuple[Alias, ...] = ()
 
 
-@dataclass(frozen=True)
-class Initialize(AssemblyNode):
-    """Bind tns to a new tensor of ftype filled with its fill, whose
-    dimensions have the extents args."""
+# The kernel of a Construct which allocates a new tensor filled with its fill,
+# rather than calling a Julia kernel.
+ALLOCATE = "glam_allocate"
 
-    tns: Alias
-    ftype: TensorFType
-    args: tuple[Scalar, ...]
-
-
-# The Julia kernels run outside of Finch kernels.
+# The kernels a Construct runs outside of Finch kernels.
 CUSTOM_KERNELS = frozenset(
     {
+        ALLOCATE,
         "glam_transpose",
         "glam_has_transpose",
         "glam_dimension_size",
+        "glam_size",
         "glam_diagonal",
         "glam_arange",
         "glam_outdegree",
@@ -103,21 +99,22 @@ CUSTOM_KERNELS = frozenset(
 
 
 @dataclass(frozen=True)
-class CustomConstructor(AssemblyNode):
-    """Bind tns, of format ftype, to the result of the custom kernel name
-    called on args, which allocates the result. A transpose also takes the
-    perm of its axes, and a stored count or nnz the level it counts, if
-    any."""
+class Construct(AssemblyNode):
+    """Bind tns, of format ftype, to a new tensor built by kernel on args.
+    ALLOCATE allocates a tensor of ftype filled with its fill, args being the
+    extents of its dimensions. Any other kernel is a Julia kernel which
+    allocates its result: its Alias args are tensors and its Literal args
+    integers, such as the perm of a transpose, the axis of a size or the
+    level a stored count or nnz counts."""
 
     tns: Alias
-    name: str
-    args: tuple[Alias, ...]
     ftype: TensorFType
-    perm: tuple[int, ...] = ()
+    kernel: str
+    args: tuple[Scalar, ...]
 
     def __post_init__(self):
-        if self.name not in CUSTOM_KERNELS:
-            raise ValueError(f"Unknown custom kernel {self.name}")
+        if self.kernel not in CUSTOM_KERNELS:
+            raise ValueError(f"Unknown custom kernel {self.kernel}")
 
 
 @dataclass(frozen=True)
@@ -282,12 +279,9 @@ class AssemblyPrinterContext:
                     f"{kernel.func_name}({self._names(arguments)})"
                 )
                 return None
-            case Initialize(tns, ftype, args):
-                self.exec(f"{feed}{self(tns)} = {ftype}({self._names(args)})")
-                return None
-            case CustomConstructor(tns, name, args, _, perm):
-                perm_str = f", {perm}" if perm else ""
-                self.exec(f"{feed}{self(tns)} = {name}({self._names(args)}{perm_str})")
+            case Construct(tns, ftype, kernel, args):
+                head = ftype if kernel == ALLOCATE else kernel
+                self.exec(f"{feed}{self(tns)} = {head}({self._names(args)})")
                 return None
             case Release(tns):
                 self.exec(f"{feed}release({self(tns)})")

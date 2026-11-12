@@ -5,16 +5,14 @@ from finch.symbolic.dataflow import DataFlowAnalysis
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
     Function,
-    IndexAssign,
-    Allocation,
     Node,
     Return,
+    FunctionCall,
 )
 from ..passes import Pass, GlamPassContext
 
@@ -26,7 +24,7 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
             return {tns} | {
                 variable for index in idxs for variable in get_variables_in_expr(index)
             }
-        case Call(_, args):
+        case PointwiseCall(_, args):
             return {
                 variable for arg in args for variable in get_variables_in_expr(arg)
             }
@@ -39,24 +37,22 @@ def get_variables_in_expr(expression: Expression) -> set[Alias]:
 def get_variables_in_stmt(statement: Node) -> set[Alias]:
     """Return the tensor aliases read by a CFG statement."""
     match statement:
+        case Einsum(_, tns, idxs, arg) if statement.is_store:
+            return {tns} | {
+                variable for val in (*idxs, arg) for variable in get_variables_in_expr(val)
+            }
         case Einsum(_, tns, _, arg) if statement.is_inplace or statement.is_tensor_value_init:
             return {tns} | get_variables_in_expr(arg)
         case Einsum(_, _, _, arg):
             return get_variables_in_expr(arg)
-        case Allocation(_, args):
+        case FunctionCall(_, _, args):
             return {variable for arg in args for variable in get_variables_in_expr(arg)}
-        case IndexAssign(tns, idxs, val):
-            return {tns} | {
-                variable for arg in (*idxs, val) for variable in get_variables_in_expr(arg)
-            }
         case Return(args):
             return set(args)
         # A fixpoint loop compares its tensors on entry and after each
         # iteration, both at its header.
         case FixpointLoop(tnss, _):
             return set(tnss)
-        case CustomConstructor(_, _, args):
-            return {variable for arg in args for variable in get_variables_in_expr(arg)}
         case Expression():
             return get_variables_in_expr(statement)
         case _:
@@ -68,9 +64,7 @@ def get_definitions_in_stmt(statement: Node) -> set[Alias]:
     match statement:
         case (
             Einsum(_, tns, _, _)
-            | Allocation(tns, _)
-            | IndexAssign(tns, _, _)
-            | CustomConstructor(tns, _, _)
+            | FunctionCall(tns, _, _)
         ):
             return {tns}
         case _:

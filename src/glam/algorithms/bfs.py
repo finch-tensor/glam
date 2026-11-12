@@ -1,8 +1,9 @@
 bfs_prgm = """
 function bfs(G, source)
-    frontier = Tensor(size(G, 0))
-    level = Tensor(size(G, 0))
-    unvisited = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    frontier = Tensor(nG0[])
+    level = Tensor(nG0[])
+    unvisited = Tensor(nG0[])
 
     frontier[source[]] = true
     unvisited[i] = true
@@ -26,4 +27,5 @@ unvisited: Tensor(Dense(Element(false))) | Tensor(SparseByteMap(Element(false)))
 source: Scalar(0)
 level_idx: Scalar(0)
 nonempty: Scalar(false)
+nG0: Scalar(0)
 """

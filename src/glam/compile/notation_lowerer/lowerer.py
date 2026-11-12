@@ -22,12 +22,11 @@ from finch.tensor import DenseLevelFType, ElementLevelFType, FiberTensorFType
 from ...ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     Expression,
     Function,
     Index,
-    IndexAssign,
     Literal,
 )
 from ...ir.formats import byte_map_levels, fiber_ftype, level_names, with_fill
@@ -58,6 +57,7 @@ from .short_circuit import (
     short_circuit_ftype,
     split_loop_order,
 )
+from .local_scalars import accessed_in_loop, local_scalar_ftype, localize
 from .remove_redundant_copies import remove_redundant_copies
 
 # The name of the function each kernel block is lowered to.
@@ -192,10 +192,10 @@ class NotationLowerer:
         self, ex: Expression, loops: dict[Index, ntn.Variable]
     ) -> ntn.NotationExpression:
         match ex:
-            case Call(Literal(op), (Access(_, (idx, *_)),)) if op is index_of:
+            case PointwiseCall(Literal(op), (Access(_, (idx, *_)),)) if op is index_of:
                 # The first index of the access, as a value.
                 return loops[idx]
-            case Call(Literal(op), args):
+            case PointwiseCall(Literal(op), args):
                 return ntn.Call(
                     ntn.Literal(_FASTMATH_SAFE_OPS.get(op, op)),
                     tuple(self._pointwise(arg, loops) for arg in args),
@@ -213,9 +213,6 @@ class NotationLowerer:
                 return loops[ex]
             case Literal(val):
                 return ntn.Literal(val)
-            case Alias():
-                # A tensor passed whole to a call, such as size.
-                return self.slots[ex]
             case _:
                 raise NotImplementedError(
                     f"Cannot lower {type(ex).__name__} to a pointwise expression"
@@ -381,9 +378,7 @@ class NotationLowerer:
         )
         return ntn.If(changed, write)
 
-    def _lower_index_assign(
-        self, statement: IndexAssign
-    ) -> tuple[ntn.NotationStatement, ...]:
+    def _lower_store(self, statement: Einsum) -> tuple[ntn.NotationStatement, ...]:
         """Store into the tensor at the positions of statement, looping over
         its loop indices. The other entries are kept, so the tensor is thawed,
         unless statement has no positions and so writes every entry.
@@ -412,7 +407,7 @@ class NotationLowerer:
         else:
             op = ntn.Literal(ffuncs.overwrite)
             prepare = self._thaw(alias, op)
-        dims = self._index_dims(statement.val, Access(alias, statement.idxs))
+        dims = self._index_dims(statement.arg, Access(alias, statement.idxs))
         loops = {
             idx: ntn.Variable(gensym(idx.name), dims[idx].result_type) for idx in order
         }
@@ -421,7 +416,7 @@ class NotationLowerer:
             ntn.Update(op),
             tuple(self._pointwise(idx, loops) for idx in statement.idxs),
         )
-        write = self._write(alias, op, out, self._pointwise(statement.val, loops))
+        write = self._write(alias, op, out, self._pointwise(statement.arg, loops))
         return (*freezes, *prepare, self._loops(order, loops, dims, write, {}))
 
     def _argmin_ftype(self, statement: Einsum) -> FiberTensorFType:
@@ -455,7 +450,7 @@ class NotationLowerer:
             Literal(ffuncs.overwrite),
             statement.tns,
             statement.idxs,
-            Call(Literal(ffuncs.last), (Access(temp, statement.idxs),)),
+            PointwiseCall(Literal(ffuncs.last), (Access(temp, statement.idxs),)),
             metadata=((LOOP_ORDER, order),),
         )
         return (
@@ -466,10 +461,10 @@ class NotationLowerer:
         )
 
     def _lower_statement(
-        self, statement: Einsum | IndexAssign, init: Any
+        self, statement: Einsum, init: Any
     ) -> tuple[ntn.NotationStatement, ...]:
-        if isinstance(statement, IndexAssign):
-            return self._lower_index_assign(statement)
+        if statement.is_store:
+            return self._lower_store(statement)
         if statement.op.val is argmin:
             return self._lower_argmin(statement)
         alias = statement.tns
@@ -556,6 +551,34 @@ class NotationLowerer:
                 if name is not None:
                     self.extents[dim] = representatives.setdefault(name, dim)
 
+    def _localize_scalars(
+        self,
+        stmts: tuple[ntn.NotationStatement, ...],
+        args: dict[Alias, ntn.Variable],
+        prologue: list[ntn.NotationStatement],
+        produces: tuple[Alias, ...],
+    ) -> list[ntn.NotationStatement]:
+        """stmts with each 0-d tensor they access inside a loop kept in a
+        local scalar, a new argument of the kernel which args, prologue and
+        self.ftypes take. See local_scalars."""
+        copies_in: list[ntn.NotationStatement] = []
+        copies_out: list[ntn.NotationStatement] = []
+        for alias, tns_ftype in list(self.ftypes.items()):
+            local_ftype = local_scalar_ftype(tns_ftype)
+            outer = self.slots[alias]
+            if local_ftype is None or not accessed_in_loop(outer, stmts):
+                continue
+            local = Alias(gensym(f"{alias.name}_local"))
+            self.ftypes[local] = local_ftype
+            args[local] = ntn.Variable(gensym(local.name), local_ftype)
+            self.slots[local] = ntn.Slot(gensym(f"_{local.name}"), local_ftype)
+            prologue.append(ntn.Unpack(self.slots[local], args[local]))
+            localized = localize(outer, self.slots[local], stmts, alias in produces)
+            stmts = localized.stmts
+            copies_in.extend(localized.prologue)
+            copies_out.extend(localized.epilogue)
+        return [*copies_in, *stmts, *copies_out]
+
     def lower_block(
         self,
         block: Statements,
@@ -630,6 +653,7 @@ class NotationLowerer:
             )
         )
         stmts.extend(stmt for alias in self.ftypes for stmt in self._freeze(alias))
+        stmts = self._localize_scalars(tuple(stmts), args, prologue, produces)
         stmts.extend(
             ntn.Repack(self.slots[alias], args[alias]) for alias in self.ftypes
         )
@@ -703,8 +727,8 @@ class NotationLowerer:
             )
             for alias in inline:
                 dims.setdefault(alias, ())
-            # Short-circuit scalars and argmin and staged temps are kernel
-            # arguments the block never reads. The temps are shaped like
+            # Short-circuit and local scalars and argmin and staged temps are
+            # kernel arguments the block never reads. The temps are shaped like
             # their tensor.
             for alias in self.ftypes.keys() - block_ftypes.keys():
                 output = self.temp_outputs.get(alias)

@@ -4,15 +4,12 @@ from glam.executor import NORMALIZATION_PIPELINE
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import Alias, FixpointLoop, While
 from glam.ir.formats import level_names
-from glam.passes.core_analyze.format_swapping_analysis import (
-    FormatSwappingAnalysisPass,
-)
+from glam.passes.core_optimize.format_swapping import find_swaps
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import nested_statements
 
-# Normalization then the analysis, so the swaps it finds are of the loops of
-# the function it returns.
-BEFORE_SWAPPING = (*NORMALIZATION_PIPELINE, FormatSwappingAnalysisPass())
+# Normalization, after which the swaps are found in the function it returns.
+BEFORE_SWAPPING = NORMALIZATION_PIPELINE
 
 X = Alias("X")
 DENSE = "Tensor(Dense(Dense(Element(0.0))))"
@@ -21,7 +18,9 @@ BYTE_MAP = "Tensor(Dense(SparseByteMap(Element(0.0))))"
 
 DECAY = """
 function decay(A)
-    X = Tensor(size(A, 0), size(A, 1))
+    nA0 = size(A, 0)
+    nA1 = size(A, 1)
+    X = Tensor(nA0[], nA1[])
     X[k, j] = A[k, j]
     count[] = 51
     %s
@@ -31,6 +30,8 @@ end
 A: Tensor(Dense(Dense(Element(0.0))))
 X: %s
 count: Scalar(0)
+nA0: Scalar(0)
+nA1: Scalar(0)
 """
 
 WHILE = """
@@ -51,7 +52,7 @@ def _analyzed(loop: str, formats: str, source: str = DECAY):
     )
     passes = BEFORE_SWAPPING
     function = run_pipeline(passes, function, context)
-    return function, context.get_result(FormatSwappingAnalysisPass)
+    return function, find_swaps(function, context.alternate_formats)
 
 
 def _swapped(swaps):
@@ -139,7 +140,8 @@ def test_only_the_innermost_loop_writing_a_tensor_swaps_it():
 
 VECTOR_DECAY = """
 function decay(a)
-    x = Tensor(size(a, 0))
+    na0 = size(a, 0)
+    x = Tensor(na0[])
     x[j] = a[j]
     count[] = 51
     while count[] > 50
@@ -152,6 +154,7 @@ end
 a: Tensor(Dense(Element(0.0)))
 x: %s
 count: Scalar(0)
+na0: Scalar(0)
 """
 
 
@@ -163,7 +166,7 @@ def _analyzed_vector(formats: str):
     )
     passes = BEFORE_SWAPPING
     function = run_pipeline(passes, function, context)
-    return function, context.get_result(FormatSwappingAnalysisPass)
+    return function, find_swaps(function, context.alternate_formats)
 
 
 @pytest.mark.parametrize("sparse", ("SparseList", "SparseByteMap"))

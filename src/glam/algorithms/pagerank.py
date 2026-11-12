@@ -3,15 +3,16 @@
 # until the L1 change is at most tolerance or after max_iter iterations.
 pagerank_prgm = """
 function pagerank(G, damping, tolerance, max_iter)
-    rank = Tensor(size(G, 0))
-    weight = Tensor(size(G, 0))
-    new_rank = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    rank = Tensor(nG0[])
+    weight = Tensor(nG0[])
+    new_rank = Tensor(nG0[])
 
     degree = outdegree(G)
     degree[i] = max(degree[i], 1) / damping[]
-    teleport[] = (1.0 - damping[]) / size(G, 0)
+    teleport[] = (1.0 - damping[]) / nG0[]
     rank[i] = 1.0
-    rank[i] = rank[i] / size(G, 0)
+    rank[i] = rank[i] / nG0[]
 
     rank_diff[] = 1.0
     iter[] = 0
@@ -37,4 +38,5 @@ new_rank: Tensor(Dense(Element(0.0)))
 teleport: Scalar(0.0)
 rank_diff: Scalar(0.0)
 iter: Scalar(0)
+nG0: Scalar(0)
 """

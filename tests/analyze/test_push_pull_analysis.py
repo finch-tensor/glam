@@ -7,7 +7,7 @@ from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Access,
     Alias,
-    Call,
+    PointwiseCall,
     Einsum,
     FixpointLoop,
     Index,
@@ -18,8 +18,8 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
 )
-from glam.passes.core_analyze.push_pull_analysis import (
-    PushPullAnalysisPass,
+from glam.passes.core_optimize.insert_push_pull_traversal import (
+    find_push_pull,
     valid_orders,
 )
 from glam.passes.core_normalize.normalize_semiring_einsums import (
@@ -45,10 +45,9 @@ def _analyzed(source: str):
         NormalizeSemiringEinsums(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        PushPullAnalysisPass(),
     )
     function = run_pipeline(passes, function, context)
-    return function, context.get_result(PushPullAnalysisPass)
+    return function, find_push_pull(context)
 
 
 def _loop(function):
@@ -72,8 +71,9 @@ def _in_loop(statement: str, L: str = MATRIX, G: str = MATRIX) -> str:
     where G and H are invariant matrices and X an invariant vector."""
     return f"""
     function f(G, H, L, X, n)
-        B = Tensor(size(G, 0))
-        Y = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        B = Tensor(nG0[])
+        Y = Tensor(nG0[])
         t[] = 0
         while t[] < n[]
             {statement}
@@ -92,6 +92,7 @@ def _in_loop(statement: str, L: str = MATRIX, G: str = MATRIX) -> str:
     Y: {VECTOR}
     n: Scalar(0)
     t: Scalar(0)
+    nG0: Scalar(0)
     """
 
 
@@ -122,7 +123,7 @@ def test_bfs_frontier_update_hoists_the_complement_of_visited():
     (complement,) = [
         body for body in bodies if body.get_metadata(SEMIRING_OPERAND)
     ]
-    assert complement.arg == Call(
+    assert complement.arg == PointwiseCall(
         Literal(ffuncs.logical_not), (Access(Alias("visited"), (j,)),)
     )
     # not false is true, the identity of and, so the complement is a union,
@@ -220,7 +221,10 @@ def test_valid_orders_visit_each_fixed_tensor_in_storage_order():
 def test_written_tensor_is_visited_in_storage_order():
     source = f"""
     function f(G, H, X, n)
-        Y = Tensor(size(G, 0), size(H, 1), size(X, 0))
+        nG0 = size(G, 0)
+        nH1 = size(H, 1)
+        nX0 = size(X, 0)
+        Y = Tensor(nG0[], nH1[], nX0[])
         t[] = 0
         while t[] < n[]
             Y[i, j, k] += G[i, l] * H[l, j] * X[k]
@@ -235,6 +239,9 @@ def test_written_tensor_is_visited_in_storage_order():
     Y: Tensor(Dense(Dense(Dense(Element(0.0)))))
     n: Scalar(0)
     t: Scalar(0)
+    nG0: Scalar(0)
+    nH1: Scalar(0)
+    nX0: Scalar(0)
     """
     function, info = _analyzed(source)
     (statement,) = [
@@ -254,8 +261,9 @@ def _tensor_program(statement: str, loop_dependent: str = "") -> str:
     G and the vector X."""
     return f"""
     function f(T, G, X, n)
-        B = Tensor(size(T, 0))
-        Y = Tensor(size(T, 0))
+        nT0 = size(T, 0)
+        B = Tensor(nT0[])
+        Y = Tensor(nT0[])
         t[] = 0
         while t[] < n[]
             {statement}
@@ -273,6 +281,7 @@ def _tensor_program(statement: str, loop_dependent: str = "") -> str:
     Y: {VECTOR}
     n: Scalar(0)
     t: Scalar(0)
+    nT0: Scalar(0)
     """
 
 

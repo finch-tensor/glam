@@ -9,11 +9,6 @@ INF = np.inf
 BIG = np.iinfo(np.int64).max
 
 
-@pytest.fixture(params=(True, False), ids=("interpreter", "julia_module"))
-def use_interpreter(request):
-    return request.param
-
-
 def _csr(dense, dtype):
     mat = sp.csr_matrix(np.asarray(dense, dtype=dtype))
     mat.indices = mat.indices.astype(np.int64)
@@ -29,7 +24,8 @@ X = np.array([5, 0, 7])
 
 MIN_SECOND = """
 function f(G, x)
-    y = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    y = Tensor(nG0[])
     y[i] min= second(G[i, j], x[j])
     return y
 end
@@ -37,11 +33,12 @@ end
 G: Tensor(Dense(SparseList(Element(false))))
 x: Tensor(Dense(Element(0)))
 y: Tensor(Dense(Element(9223372036854775807)))
+nG0: Scalar(0)
 """
 
 
-def test_min_second_skips_entries_either_operand_does_not_store(use_interpreter):
-    executor = GlamExecutor(MIN_SECOND, use_interpreter=use_interpreter)
+def test_min_second_skips_entries_either_operand_does_not_store():
+    executor = GlamExecutor(MIN_SECOND)
     y = executor({"G": [_csr(G, bool)], "x": [finch.asarray(X)]})
     # x[1] is the fill, so it is not stored, and row 2 reduces nothing.
     assert finch.to_numpy(y).tolist() == [5, 7, BIG]
@@ -49,7 +46,8 @@ def test_min_second_skips_entries_either_operand_does_not_store(use_interpreter)
 
 MAX_FIRST = """
 function f(x, G)
-    y = Tensor(size(G, 1))
+    nG1 = size(G, 1)
+    y = Tensor(nG1[])
     y[j] max= first(x[i], G[i, j])
     return y
 end
@@ -57,11 +55,12 @@ end
 G: Tensor(Dense(SparseList(Element(false))))
 x: Tensor(Dense(Element(0.0)))
 y: Tensor(Dense(Element(-Inf)))
+nG1: Scalar(0)
 """
 
 
-def test_max_first_reduces_the_rows_of_stored_entries(use_interpreter):
-    executor = GlamExecutor(MAX_FIRST, use_interpreter=use_interpreter)
+def test_max_first_reduces_the_rows_of_stored_entries():
+    executor = GlamExecutor(MAX_FIRST)
     x = np.array([1.0, 3.0, 9.0])
     y = executor({"x": [finch.asarray(x)], "G": [_csr(G, bool)]})
     # Column j takes the max of x over the rows storing it; row 2 is empty.
@@ -70,7 +69,8 @@ def test_max_first_reduces_the_rows_of_stored_entries(use_interpreter):
 
 MIN_SECONDI = """
 function f(G, x)
-    y = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    y = Tensor(nG0[])
     y[i] min= secondi(G[i, j], x[j])
     return y
 end
@@ -78,11 +78,12 @@ end
 G: Tensor(Dense(SparseList(Element(false))))
 x: Tensor(Dense(Element(0)))
 y: Tensor(Dense(Element(9223372036854775807)))
+nG0: Scalar(0)
 """
 
 
-def test_min_secondi_is_the_least_index_of_a_stored_pair(use_interpreter):
-    executor = GlamExecutor(MIN_SECONDI, use_interpreter=use_interpreter)
+def test_min_secondi_is_the_least_index_of_a_stored_pair():
+    executor = GlamExecutor(MIN_SECONDI)
     y = executor({"G": [_csr(G, bool)], "x": [finch.asarray(X)]})
     # Row 0 stores columns 0 and 1, but x[1] is not stored.
     assert finch.to_numpy(y).tolist() == [0, 2, BIG]
@@ -90,7 +91,8 @@ def test_min_secondi_is_the_least_index_of_a_stored_pair(use_interpreter):
 
 VXM_SECONDI = """
 function f(x, G)
-    y = Tensor(size(G, 1))
+    nG1 = size(G, 1)
+    y = Tensor(nG1[])
     y[j] min= secondi(x[i], G[i, j])
     return y
 end
@@ -98,11 +100,12 @@ end
 G: Tensor(Dense(SparseList(Element(false))))
 x: Tensor(Dense(Element(false)))
 y: Tensor(Dense(Element(9223372036854775807)))
+nG1: Scalar(0)
 """
 
 
-def test_vxm_secondi_is_the_least_row_storing_the_column(use_interpreter):
-    executor = GlamExecutor(VXM_SECONDI, use_interpreter=use_interpreter)
+def test_vxm_secondi_is_the_least_row_storing_the_column():
+    executor = GlamExecutor(VXM_SECONDI)
     x = np.array([False, True, True])
     y = executor({"x": [finch.asarray(x)], "G": [_csr(G, bool)]})
     assert finch.to_numpy(y).tolist() == [BIG, 1, 1]
@@ -110,7 +113,9 @@ def test_vxm_secondi_is_the_least_row_storing_the_column(use_interpreter):
 
 OVERWRITE_SECOND = """
 function f(G, x)
-    M = Tensor(size(G, 0), size(G, 1))
+    nG0 = size(G, 0)
+    nG1 = size(G, 1)
+    M = Tensor(nG0[], nG1[])
     M[i, j] = second(G[i, j], x[j])
     return M
 end
@@ -118,18 +123,21 @@ end
 G: Tensor(Dense(SparseList(Element(false))))
 x: Tensor(Dense(Element(0)))
 M: Tensor(Dense(Dense(Element(-1))))
+nG0: Scalar(0)
+nG1: Scalar(0)
 """
 
 
-def test_overwrite_second_takes_the_fill_where_not_stored(use_interpreter):
-    executor = GlamExecutor(OVERWRITE_SECOND, use_interpreter=use_interpreter)
+def test_overwrite_second_takes_the_fill_where_not_stored():
+    executor = GlamExecutor(OVERWRITE_SECOND)
     M = executor({"G": [_csr(G, bool)], "x": [finch.asarray(X)]})
     assert finch.to_numpy(M).tolist() == [[5, -1, -1], [-1, -1, 7], [-1, -1, -1]]
 
 
 ELEMENTWISE_MAX = """
 function f(a, b)
-    c = Tensor(size(a, 0))
+    na0 = size(a, 0)
+    c = Tensor(na0[])
     c[i] = max(a[i], b[i])
     return c
 end
@@ -137,11 +145,12 @@ end
 a: Tensor(Dense(Element(0.0)))
 b: Tensor(Dense(Element(0.0)))
 c: Tensor(Dense(Element(0.0)))
+na0: Scalar(0)
 """
 
 
-def test_elementwise_max(use_interpreter):
-    executor = GlamExecutor(ELEMENTWISE_MAX, use_interpreter=use_interpreter)
+def test_elementwise_max():
+    executor = GlamExecutor(ELEMENTWISE_MAX)
     c = executor(
         {"a": [finch.asarray(np.array([1.0, 5.0]))], "b": [finch.asarray(np.array([2.0, 3.0]))]}
     )

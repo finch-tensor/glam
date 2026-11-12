@@ -4,40 +4,32 @@ import pytest
 import scipy.sparse as sp
 from finch.compile_jl.julia import jl
 
-import glam.executor as executor_module
 from glam.ir import assembly_nodes as asm
 from glam.ir.core_nodes import (
     Access,
     Alias,
     Einsum,
-    IndexAssign,
-    Allocation,
+    Literal,
     Return,
     While,
+    FunctionCall,
 )
 from glam.executor import (
     ACTIVE_SET,
     DELTA_STEP,
     PUSH_PULL,
     GlamExecutor,
-    GlamJuliaExecutor,
     parse_optimizations,
 )
-from glam.backend.interpreter import GlamInterpreter
 from glam.ir.formats import fiber_ftype, level_names, scalar
 
 INF = np.inf
 
 
-@pytest.fixture(params=(True, False), ids=("interpreter", "julia_module"))
-def use_interpreter(request):
-    """Run the test on both backends of GlamExecutor."""
-    return request.param
-
-
 BELLMAN_FORD = """
     function bellman_ford(G, source, max_iter)
-        D = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        D = Tensor(nG0[])
         D[source[]] = 0.0
         t[] = 0
         while t[] < max_iter[]
@@ -52,6 +44,7 @@ BELLMAN_FORD = """
     max_iter: Scalar(0)
     D: Tensor(Dense(Element(Inf)))
     t: Scalar(0)
+    nG0: Scalar(0)
     """
 
 
@@ -61,52 +54,30 @@ def _graph():
     )
 
 
-def test_executor_groups_bellman_ford_into_kernel_blocks(monkeypatch):
-    expected = object()
-    received = {}
-
-    class Interpreter(GlamInterpreter):
-        def __call__(self, compiled, *args, transposes):
-            received["program"] = compiled
-            received["args"] = args
-            return expected
-
-    monkeypatch.setattr(executor_module, "GlamInterpreter", Interpreter)
+def test_executor_groups_bellman_ford_into_kernel_blocks():
     executor = GlamExecutor(BELLMAN_FORD)
-    arguments = (_graph(), scalar(0), scalar(3))
-
-    assert (
-        executor(
-            {"G": [arguments[0]], "source": [arguments[1]], "max_iter": [arguments[2]]}
-        )
-        is expected
-    )
-    assert received["args"] == arguments
 
     *initialization, loop, return_ = executor.core_program.body.bodies
     assert isinstance(initialization[0], Einsum)
-    assert isinstance(initialization[1], Allocation)
-    assert isinstance(initialization[2], IndexAssign)
+    assert initialization[1].is_allocation
+    assert initialization[2].is_store
     assert isinstance(loop, While)
     assert isinstance(loop.cond, Access)
     assert isinstance(return_, Return)
-    # Initializations are interpreted, while the index assignment and the
-    # Einsums after it are compiled to one kernel, as are those in the loop.
-    # The size the first initialization takes is computed by a kernel.
-    before, init, assign, assembly_loop, assembly_return = received[
-        "program"
-    ].bodies
+    # Initializations stay outside of kernels, while the index assignment and
+    # the Einsums after it are compiled to one kernel, as are those in the
+    # loop. The size the first initialization takes is computed by a kernel.
+    before, init, assign, assembly_loop, assembly_return = executor.compiled.bodies
     assert isinstance(before, asm.OpaqueFinchKernel)
-    assert isinstance(init, asm.Initialize)
+    assert isinstance(init, asm.Construct) and init.kernel == asm.ALLOCATE
     assert isinstance(assign, asm.OpaqueFinchKernel)
     assert assembly_loop.cond == loop.cond.tns
     assert any(isinstance(body, asm.OpaqueFinchKernel) for body in assembly_loop.bodies)
     assert assembly_return == asm.Return(return_.args)
 
 
-def test_executor_initializes_tensors_with_their_format(use_interpreter):
+def test_executor_initializes_tensors_with_their_format():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(n)
@@ -125,13 +96,13 @@ def test_executor_initializes_tensors_with_their_format(use_interpreter):
     assert result.ftype.fill_value.value == 2.0
 
 
-def test_executor_assigns_at_computed_positions(use_interpreter):
+def test_executor_assigns_at_computed_positions():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(A, k)
-            B = Tensor(size(A, 0))
+            nA0 = size(A, 0)
+            B = Tensor(nA0[])
             B[i] = A[i] + 1.0
             B[k[] + 1] = k[] * 10.0
             return B
@@ -140,6 +111,7 @@ def test_executor_assigns_at_computed_positions(use_interpreter):
         A: Tensor(Dense(Element(0.0)))
         k: Scalar(0)
         B: Tensor(Dense(Element(0.0)))
+        nA0: Scalar(0)
         """
     )
 
@@ -147,9 +119,8 @@ def test_executor_assigns_at_computed_positions(use_interpreter):
     assert finch.to_numpy(result).tolist() == [2.0, 0.0, 4.0]
 
 
-def test_executor_leaves_assigned_arguments_unchanged(use_interpreter):
+def test_executor_leaves_assigned_arguments_unchanged():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(A)
@@ -167,9 +138,8 @@ def test_executor_leaves_assigned_arguments_unchanged(use_interpreter):
     assert finch.to_numpy(argument).tolist() == [0.0, 0.0, 0.0]
 
 
-def test_executor_compiles_the_program_once(use_interpreter):
+def test_executor_compiles_the_program_once():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(A, B)
@@ -197,9 +167,8 @@ def test_executor_compiles_the_program_once(use_interpreter):
 @pytest.mark.parametrize(
     "source, expected", ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0]))
 )
-def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expected, use_interpreter):
+def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expected):
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=BELLMAN_FORD, optimize=optimize)
 
     result = executor(
@@ -210,7 +179,8 @@ def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expec
 
 ARGMIN = """
     function argmin(G, D)
-        P = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        P = Tensor(nG0[])
         P[j] argmin= G[i, j] + D[i]
         return P
     end
@@ -218,13 +188,14 @@ ARGMIN = """
     G: Tensor(Dense(Dense(Element(0.0))))
     D: Tensor(Dense(Element(0.0)))
     P: Tensor(Dense(Element(-1)))
+    nG0: Scalar(0)
     """
 
 
-def test_executor_runs_argmin(use_interpreter):
+def test_executor_runs_argmin():
     G = np.array([[1.0, 3.0, INF], [0.0, 0.0, INF], [2.0, INF, INF]])
     D = np.array([0.0, 1.0, 0.0])
-    executor = GlamExecutor(ARGMIN, use_interpreter=use_interpreter)
+    executor = GlamExecutor(ARGMIN)
 
     result = executor({"G": [finch.asarray(G)], "D": [finch.asarray(D)]})
     # Ties take the first index, and columns with no finite value keep the fill.
@@ -233,17 +204,19 @@ def test_executor_runs_argmin(use_interpreter):
 
 DIAGONAL = """
     function f(G)
-        I = diagonal(size(G, 0))
+        nG0 = size(G, 0)
+        I = diagonal(nG0[])
         return I
     end
 
     G: Tensor(Dense(Dense(Element(0.0))))
     I: Tensor(Dense(SparseList(Element(false))))
+    nG0: Scalar(0)
     """
 
 
-def test_executor_runs_diagonal(use_interpreter):
-    executor = GlamExecutor(DIAGONAL, use_interpreter=use_interpreter)
+def test_executor_runs_diagonal():
+    executor = GlamExecutor(DIAGONAL)
 
     for n in (3, 5):
         result = executor({"G": [finch.asarray(np.zeros((n, n)))]})
@@ -261,7 +234,7 @@ OUTDEGREE = """
     """
 
 
-def test_executor_runs_outdegree(use_interpreter):
+def test_executor_runs_outdegree():
     # Row 1 stores nothing, so its out-degree is 0.
     dense = np.array(
         [[False, True, True, False], [False] * 4, [True] * 4, [False, False, True, False]]
@@ -269,7 +242,7 @@ def test_executor_runs_outdegree(use_interpreter):
     mat = sp.csr_matrix(dense)
     mat.indices = mat.indices.astype(np.int64)
     mat.indptr = mat.indptr.astype(np.int64)
-    executor = GlamExecutor(OUTDEGREE, use_interpreter=use_interpreter)
+    executor = GlamExecutor(OUTDEGREE)
 
     result = executor({"G": [finch.FiberTensor.from_scipy_csr(mat)]})
     assert finch.to_numpy(result).tolist() == [2.0, 0.0, 4.0, 1.0]
@@ -277,8 +250,9 @@ def test_executor_runs_outdegree(use_interpreter):
 
 MASKED_ARGMIN = """
     function argmin(G, D)
-        I = diagonal(size(G, 0))
-        P = Tensor(size(G, 0))
+        nG0 = size(G, 0)
+        I = diagonal(nG0[])
+        P = Tensor(nG0[])
         P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
         return P
     end
@@ -287,14 +261,15 @@ MASKED_ARGMIN = """
     D: Tensor(Dense(Element(0.0)))
     I: Tensor(Dense(SparseList(Element(false))))
     P: Tensor(Dense(Element(-1)))
+    nG0: Scalar(0)
     """
 
 
-def test_executor_runs_argmin_masked_by_a_diagonal(use_interpreter):
+def test_executor_runs_argmin_masked_by_a_diagonal():
     # Each node ties with itself through the zero diagonal, which the mask skips.
     G = np.array([[0.0, 1.0, INF], [INF, 0.0, 2.0], [INF, INF, 0.0]])
     D = np.array([0.0, 1.0, 3.0])
-    executor = GlamExecutor(MASKED_ARGMIN, use_interpreter=use_interpreter)
+    executor = GlamExecutor(MASKED_ARGMIN)
 
     result = executor({"G": [finch.asarray(G)], "D": [finch.asarray(D)]})
     assert finch.to_numpy(result).tolist() == [-1, 0, 1]
@@ -339,13 +314,13 @@ def test_executor_rejects_scalars_of_other_formats():
         )
 
 
-def test_executor_runs_in_place_updates(use_interpreter):
+def test_executor_runs_in_place_updates():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(D, G)
-            relaxed = Tensor(size(G, 1))
+            nG1 = size(G, 1)
+            relaxed = Tensor(nG1[])
             relaxed[j] min= D[i] + G[i, j]
             D[j] min= relaxed[j]
             return D
@@ -354,6 +329,7 @@ def test_executor_runs_in_place_updates(use_interpreter):
         D: Tensor(Dense(Element(0.0)))
         G: Tensor(Dense(Dense(Element(0.0))))
         relaxed: Tensor(Dense(Element(Inf)))
+        nG1: Scalar(0)
         """
     )
     D = finch.asarray(np.array([0.0, INF, INF]))
@@ -366,9 +342,8 @@ def test_executor_runs_in_place_updates(use_interpreter):
     assert finch.to_numpy(D).tolist() == [0.0, INF, INF]
 
 
-def test_executor_reduces_from_the_identity_of_the_op(use_interpreter):
+def test_executor_reduces_from_the_identity_of_the_op():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(A)
@@ -387,7 +362,8 @@ def test_executor_reduces_from_the_identity_of_the_op(use_interpreter):
 
 REACHABLE = """
 function reachable(G, steps)
-    reached = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    reached = Tensor(nG0[])
     reached[0] = true
     t[] = 0
     while t[] < steps[]
@@ -400,14 +376,14 @@ end
 G: Tensor(Dense(Dense(Element(false))))
 steps: Scalar(0)
 t: Scalar(0)
+nG0: Scalar(0)
 """
 
 
 @pytest.mark.parametrize("level", ("Dense", "SparseByteMap"))
-def test_executor_runs_a_program_under_different_formats(level, use_interpreter):
+def test_executor_runs_a_program_under_different_formats(level):
     # Only the declaration of reached changes.
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=f"{REACHABLE}reached: Tensor({level}(Element(false)))\n")
     G = finch.asarray(np.array([[False, True, False], [False, False, True], [False] * 3]))
 
@@ -417,9 +393,8 @@ def test_executor_runs_a_program_under_different_formats(level, use_interpreter)
     assert level_names(executor.formats[Alias("reached")]) == (level,)
 
 
-def test_executor_assigns_scalar_expressions_at_scalar_positions(use_interpreter):
+def test_executor_assigns_scalar_expressions_at_scalar_positions():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(n, v)
@@ -439,19 +414,22 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions(use_interpreter
     assert finch.to_numpy(result).tolist() == [1.5, 0.0, 3.0]
 
 
-def test_executor_reads_sizes_as_values_in_kernels(use_interpreter):
+def test_executor_reads_sizes_as_values_in_kernels():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(A)
-            B = Tensor(size(A, 0), size(A, 1))
-            B[i, j] = A[i, j] * size(A, 1) + size(A, 0)
+            nA0 = size(A, 0)
+            nA1 = size(A, 1)
+            B = Tensor(nA0[], nA1[])
+            B[i, j] = A[i, j] * nA1[] + nA0[]
             return B
         end
 
         A: Tensor(Dense(Dense(Element(0.0))))
         B: Tensor(Dense(Dense(Element(0.0))))
+        nA0: Scalar(0)
+        nA1: Scalar(0)
         """
     )
     # A is not square, so sizes read from the wrong mode give other values.
@@ -460,18 +438,21 @@ def test_executor_reads_sizes_as_values_in_kernels(use_interpreter):
     assert finch.to_numpy(executor({"A": [finch.asarray(A)]})).tolist() == (A * 4 + 3).tolist()
 
 
-def test_executor_assigns_sizes_to_scalars(use_interpreter):
+def test_executor_assigns_sizes_to_scalars():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(A)
-            s[] = size(A, 0) * 10 + size(A, 1)
+            nA0 = size(A, 0)
+            nA1 = size(A, 1)
+            s[] = nA0[] * 10 + nA1[]
             return s
         end
 
         A: Tensor(Dense(Dense(Element(0.0))))
         s: Scalar(0)
+        nA0: Scalar(0)
+        nA1: Scalar(0)
         """
     )
 
@@ -487,19 +468,20 @@ def test_executor_assigns_sizes_to_scalars(use_interpreter):
     ),
 )
 def test_executor_runs_tensor_value_inits_over_the_shape_of_the_tensor(
-    statement, expected, use_interpreter
+    statement, expected
 ):
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=f"""
         function f(A)
-            C = Tensor(size(A, 0), 3)
+            nA0 = size(A, 0)
+            C = Tensor(nA0[], 3)
             {statement}
             return C
         end
 
         A: Tensor(Dense(Element(0.0)))
         C: Tensor(Dense(Dense(Element(0.0))))
+        nA0: Scalar(0)
         """,
     )
     A = np.array([1.0, 2.0])
@@ -525,9 +507,8 @@ NON_SQUARE = np.array(
 )
 
 
-def test_executor_transposes_outside_of_kernels(use_interpreter):
+def test_executor_transposes_outside_of_kernels():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(G)
@@ -543,23 +524,25 @@ def test_executor_transposes_outside_of_kernels(use_interpreter):
     # The provided transpose is looked up outside of kernels, and otherwise
     # copied in a kernel.
     (lookup, branch, _) = executor.compiled.bodies
-    assert lookup == asm.CustomConstructor(
-        lookup.tns, "glam_has_transpose", (Alias("G"),), lookup.ftype, (1, 0)
+    perm = (Literal(1), Literal(0))
+    assert lookup == asm.Construct(
+        lookup.tns, lookup.ftype, "glam_has_transpose", (Alias("G"), *perm)
     )
     (transpose,) = branch.if_bodies
-    assert transpose == asm.CustomConstructor(
-        Alias("G_T"), "glam_transpose", (Alias("G"),), transpose.ftype, (1, 0)
+    assert transpose == asm.Construct(
+        Alias("G_T"), transpose.ftype, "glam_transpose", (Alias("G"), *perm)
     )
     np.testing.assert_array_equal(_from_julia(executor({"G": [_csr(NON_SQUARE)]})), NON_SQUARE.T)
 
 
-def test_executor_hoists_transposes_out_of_loops(use_interpreter):
+def test_executor_hoists_transposes_out_of_loops():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(G, n)
-            H = Tensor(size(G, 1), size(G, 0))
+            nG1 = size(G, 1)
+            nG0 = size(G, 0)
+            H = Tensor(nG1[], nG0[])
             t[] = 0
             while t[] < n[]
                 G_T = transpose(G)
@@ -574,32 +557,37 @@ def test_executor_hoists_transposes_out_of_loops(use_interpreter):
         H: Tensor(Dense(Dense(Element(0.0))))
         n: Scalar(0)
         t: Scalar(0)
+        nG1: Scalar(0)
+        nG0: Scalar(0)
         """
     )
 
     calls = [
         body
         for body in executor.compiled.bodies
-        if isinstance(body, asm.CustomConstructor)
+        if isinstance(body, asm.Construct) and body.kernel != asm.ALLOCATE
     ]
-    assert [call.name for call in calls] == ["glam_has_transpose"]
+    assert [call.kernel for call in calls] == ["glam_has_transpose"]
     result = executor({"G": [_csr(NON_SQUARE)], "n": [scalar(3)]})
     np.testing.assert_array_equal(finch.to_numpy(result), 3.0 * NON_SQUARE.T)
 
 
-def test_executor_transposes_dense_matrices_in_kernels(use_interpreter):
+def test_executor_transposes_dense_matrices_in_kernels():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(G)
-            G_T = Tensor(size(G, 1), size(G, 0))
+            nG1 = size(G, 1)
+            nG0 = size(G, 0)
+            G_T = Tensor(nG1[], nG0[])
             G_T[i, j] = G[j, i]
             return G_T
         end
 
         G: Tensor(Dense(Dense(Element(0.0))))
         G_T: Tensor(Dense(Dense(Element(0.0))))
+        nG1: Scalar(0)
+        nG0: Scalar(0)
         """
     )
 
@@ -608,19 +596,22 @@ def test_executor_transposes_dense_matrices_in_kernels(use_interpreter):
     np.testing.assert_array_equal(finch.to_numpy(result), NON_SQUARE.T)
 
 
-def test_executor_stages_a_transposing_write_into_a_sparse_list(use_interpreter):
+def test_executor_stages_a_transposing_write_into_a_sparse_list():
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(G)
-            G_T = Tensor(size(G, 1), size(G, 0))
+            nG1 = size(G, 1)
+            nG0 = size(G, 0)
+            G_T = Tensor(nG1[], nG0[])
             G_T[i, j] = G[j, i]
             return G_T
         end
 
         G: Tensor(Dense(SparseList(Element(0.0))))
         G_T: Tensor(Dense(SparseList(Element(0.0))))
+        nG1: Scalar(0)
+        nG0: Scalar(0)
         """
     )
 
@@ -628,18 +619,19 @@ def test_executor_stages_a_transposing_write_into_a_sparse_list(use_interpreter)
     np.testing.assert_array_equal(_from_julia(result), NON_SQUARE.T)
 
 
-def test_executor_counts_dimension_sizes_outside_of_kernels(use_interpreter):
+def test_executor_counts_dimension_sizes_outside_of_kernels():
     # NON_SQUARE stores 5 entries in G, 5 / 3 per each of its 3 rows. F
     # stores the 4 columns of G, each of which has an entry, and the dense D
     # stores all 3 of its entries.
     executor = GlamExecutor(
-        use_interpreter=use_interpreter,
         program=
         """
         function f(G)
-            F = Tensor(size(G, 1))
+            nG1 = size(G, 1)
+            nG0 = size(G, 0)
+            F = Tensor(nG1[])
             F[j] or= G[i, j]
-            D = Tensor(size(G, 0))
+            D = Tensor(nG0[])
             stored_G = stored(G)
             stored_F = stored(F)
             stored_D = stored(D)
@@ -656,15 +648,17 @@ def test_executor_counts_dimension_sizes_outside_of_kernels(use_interpreter):
         stored_D: Scalar(0.0)
         rows_G: Scalar(0.0)
         total: Scalar(0.0)
+        nG1: Scalar(0)
+        nG0: Scalar(0)
         """
     )
 
     calls = [
         body
         for body in executor.compiled.bodies
-        if isinstance(body, asm.CustomConstructor)
+        if isinstance(body, asm.Construct) and body.kernel != asm.ALLOCATE
     ]
-    assert {call.name for call in calls} == {"glam_dimension_size"}
+    assert {call.kernel for call in calls} == {"glam_dimension_size"}
     total = 5 / 3 + 10 * 4 + 100 * 3 + 1000 * 3
     assert _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})) == pytest.approx(total)
 
@@ -681,20 +675,20 @@ def test_executor_counts_dimension_sizes_outside_of_kernels(use_interpreter):
         # stored counts one of the levels of its tensor.
         ("c = stored(G, 2)", "c: Scalar(0.0)"),
         # transpose takes a matrix, not a scalar.
-        ("G_T = transpose(size(G, 0))", ""),
+        ("n = size(G, 0)\n            G_T = transpose(n)", ""),
         # diagonal takes a scalar, not a matrix.
         ("I = diagonal(G)", "I: Tensor(Dense(SparseList(Element(false))))"),
         # diagonal writes a Dense(SparseList) matrix of Bool with fill false.
-        ("I = diagonal(size(G, 0))", "I: Tensor(Dense(SparseList(Element(0.0))))"),
-        ("I = diagonal(size(G, 0))", "I: Tensor(Dense(Dense(Element(false))))"),
+        ("n = size(G, 0)\n            I = diagonal(n[])", "I: Tensor(Dense(SparseList(Element(0.0))))"),
+        ("n = size(G, 0)\n            I = diagonal(n[])", "I: Tensor(Dense(Dense(Element(false))))"),
         # outdegree takes a matrix, not a scalar.
-        ("d = outdegree(size(G, 0))", "d: Tensor(Dense(Element(0.0)))"),
+        ("n = size(G, 0)\n            d = outdegree(n[])", "d: Tensor(Dense(Element(0.0)))"),
         # outdegree writes a Dense vector of Float64 with fill 0.0.
         ("d = outdegree(G)", "d: Tensor(Dense(Element(0)))"),
     ],
 )
 def test_executor_rejects_custom_constructors_of_other_formats(call, formats):
-    out = call.split(" = ")[0]
+    out = call.split("\n")[-1].split(" = ")[0].strip()
     program = f"""
         function f(G, D)
             {call}
@@ -713,17 +707,18 @@ def test_executor_rejects_custom_constructors_of_other_formats(call, formats):
 
 def test_julia_module_leaves_returned_storage_to_the_gc():
     executor = GlamExecutor(
-        use_interpreter=False,
         program=
         """
         function f(A)
-            B = Tensor(size(A, 0))
+            nA0 = size(A, 0)
+            B = Tensor(nA0[])
             B[i] = A[i] + 1.0
             return B
         end
 
         A: Tensor(Dense(Element(0.0)))
         B: Tensor(Dense(Element(0.0)))
+        nA0: Scalar(0)
         """
     )
     module = jl.seval(executor.julia_module.module_name)
@@ -764,9 +759,14 @@ def test_unknown_optimizations_are_rejected():
 
 BATCHED_BELLMAN_FORD = """
     function bellman_ford(W, D0, max_iter)
-        G = Tensor(size(W, 0), size(W, 1), size(W, 2))
+        nW0 = size(W, 0)
+        nW1 = size(W, 1)
+        nW2 = size(W, 2)
+        nD00 = size(D0, 0)
+        nD01 = size(D0, 1)
+        G = Tensor(nW0[], nW1[], nW2[])
         G[b, i, j] = W[b, i, j]
-        D = Tensor(size(D0, 0), size(D0, 1))
+        D = Tensor(nD00[], nD01[])
         D[b, i] = D0[b, i]
         t[] = 0
         while t[] < max_iter[]
@@ -782,11 +782,16 @@ BATCHED_BELLMAN_FORD = """
     D: Tensor(Dense(Dense(Element(Inf))))
     max_iter: Scalar(0)
     t: Scalar(0)
+    nW0: Scalar(0)
+    nW1: Scalar(0)
+    nW2: Scalar(0)
+    nD00: Scalar(0)
+    nD01: Scalar(0)
     """
 
 
 @pytest.mark.parametrize("optimize", ("", "all"))
-def test_executor_runs_bellman_ford_on_a_batch_of_graphs(use_interpreter, optimize):
+def test_executor_runs_bellman_ford_on_a_batch_of_graphs(optimize):
     rng = np.random.default_rng(0)
     weights = np.where(rng.random((3, 6, 6)) < 0.3, rng.random((3, 6, 6)), INF)
     # The reduction overwrites D, so each vertex keeps its distance through
@@ -795,7 +800,7 @@ def test_executor_runs_bellman_ford_on_a_batch_of_graphs(use_interpreter, optimi
     initial = np.full((3, 6), INF)
     initial[:, 0] = 0.0
     executor = GlamExecutor(
-        BATCHED_BELLMAN_FORD, optimize=optimize, use_interpreter=use_interpreter
+        BATCHED_BELLMAN_FORD, optimize=optimize
     )
     result = executor(
         {
@@ -812,7 +817,8 @@ def test_executor_runs_bellman_ford_on_a_batch_of_graphs(use_interpreter, optimi
 
 XORSHIFT64 = """
     function f(x, n)
-        y = Tensor(size(x, 0))
+        nx0 = size(x, 0)
+        y = Tensor(nx0[])
         y[i] = x[i]
         t[] = 0
         while t[] < n[]
@@ -826,6 +832,7 @@ XORSHIFT64 = """
     n: Scalar(0)
     y: Tensor(Dense(Element(0)))
     t: Scalar(0)
+    nx0: Scalar(0)
     """
 
 
@@ -840,20 +847,21 @@ def _xorshift64(states, n):
 
 
 @pytest.mark.parametrize("n", (0, 1, 5))
-def test_executor_runs_xorshift64(n, use_interpreter):
+def test_executor_runs_xorshift64(n):
     # Negative states have their top bit set, which >> shifts out unsigned.
     x = np.array([1, 42, -5, 2**62 + 12345, -(2**63), 0], dtype=np.int64)
-    executor = GlamExecutor(XORSHIFT64, use_interpreter=use_interpreter)
+    executor = GlamExecutor(XORSHIFT64)
 
     result = executor({"x": [finch.asarray(x)], "n": [scalar(n)]})
-    got = finch.to_numpy(result) if use_interpreter else _from_julia(result)
+    got = _from_julia(result)
     assert np.array_equal(np.asarray(got, dtype=np.int64), _xorshift64(x, n))
 
 
 SEED_AND_SCORE = """
     function f(x, d)
-        s = Tensor(size(x, 0))
-        score = Tensor(size(x, 0))
+        nx0 = size(x, 0)
+        s = Tensor(nx0[])
+        score = Tensor(nx0[])
         s[i] = splitmix64(x[i] + 1)
         score[i] = udiv(s[i], d[i])
         return s, score
@@ -863,6 +871,7 @@ SEED_AND_SCORE = """
     d: Tensor(Dense(Element(0.0)))
     s: Tensor(Dense(Element(0)))
     score: Tensor(Dense(Element(0.0)))
+    nx0: Scalar(0)
     """
 
 
@@ -874,13 +883,13 @@ def _splitmix64(states):
     return z ^ (z >> np.uint64(31))
 
 
-def test_executor_seeds_and_scores_unsigned_states(use_interpreter):
+def test_executor_seeds_and_scores_unsigned_states():
     x = np.arange(-3, 5, dtype=np.int64)
     d = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
-    executor = GlamExecutor(SEED_AND_SCORE, use_interpreter=use_interpreter)
+    executor = GlamExecutor(SEED_AND_SCORE)
 
     s, score = executor({"x": [finch.asarray(x)], "d": [finch.asarray(d)]})
-    read = finch.to_numpy if use_interpreter else _from_julia
+    read = _from_julia
     expected = _splitmix64(x + 1)
     assert np.array_equal(np.asarray(read(s), dtype=np.int64).view(np.uint64), expected)
     # Half the states have their top bit set, so they would score negative as Int64.
@@ -888,15 +897,16 @@ def test_executor_seeds_and_scores_unsigned_states(use_interpreter):
 
 
 def _julia_executor(program, path, **kwargs):
-    """A GlamJuliaExecutor of the module program is dumped to at path."""
-    return GlamJuliaExecutor(GlamExecutor(program, **kwargs).dump_kernels(path))
+    """An executor of the module program is dumped to at path."""
+    path = GlamExecutor(program, **kwargs).dump_kernels(path)
+    return GlamExecutor.from_julia_file(path)
 
 
 @pytest.mark.parametrize("optimize", ("", "all"))
 def test_julia_executor_runs_a_dumped_module(optimize, tmp_path):
-    compiled = GlamExecutor(BELLMAN_FORD, optimize=optimize, use_interpreter=False)
+    compiled = GlamExecutor(BELLMAN_FORD, optimize=optimize)
     path = tmp_path / "bellman_ford.jl"
-    executor = GlamJuliaExecutor(compiled.dump_kernels(path))
+    executor = GlamExecutor.from_julia_file(compiled.dump_kernels(path))
     for source, expected in ((0, [0.0, 1.0, 3.0]), (1, [INF, 0.0, 2.0])):
         args = {"G": [_graph()], "source": [scalar(source)], "max_iter": [scalar(3)]}
         result = executor(args)

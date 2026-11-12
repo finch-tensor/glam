@@ -6,10 +6,10 @@ from glam.compile.julia_lowerer import JuliaLowerer, jl_alloc_str
 from glam.executor import GlamExecutor
 from glam.ir.assembly_nodes import (
     Break,
-    CustomConstructor,
+    ALLOCATE,
+    Construct,
     Function,
     IfElse,
-    Initialize,
     OpaqueFinchKernel,
     Release,
     Return,
@@ -52,11 +52,13 @@ def test_generator_translates_control_flow():
         Literal("f"),
         (G, cond),
         (
-            Initialize(done, flag, ()),
+            Construct(done, flag, ALLOCATE, ()),
             While(
                 cond,
                 (
-                    CustomConstructor(t, "glam_transpose", (G,), ftype, (1, 0)),
+                    Construct(
+                        t, ftype, "glam_transpose", (G, Literal(1), Literal(0))
+                    ),
                     IfElse(done, (Break(),), ()),
                 ),
             ),
@@ -184,7 +186,7 @@ def test_kernels_release_reallocated_arguments_before_allocating_them():
         reallocated=(x,),
     )
     function = Function(
-        Literal("f"), (A,), (Initialize(x, vector, (Literal(4),)), block, Return((x,)))
+        Literal("f"), (A,), (Construct(x, vector, ALLOCATE, (Literal(4),)), block, Return((x,)))
     )
 
     source = JuliaLowerer()(function, "M")
@@ -277,7 +279,6 @@ def test_executor_dumps_the_module_it_runs():
         A: Tensor(Dense(Element(0)))
         s: Scalar(0)
         """,
-        use_interpreter=False,
     )
 
     source = executor.julia_module.source

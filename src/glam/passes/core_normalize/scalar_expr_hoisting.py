@@ -10,20 +10,19 @@ from ...ir.core_nodes import (
     Alias,
     Body,
     Break,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     Expression,
     FixpointLoop,
     Function,
     IfElse,
     Index,
-    IndexAssign,
-    Allocation,
     Literal,
     Node,
     Return,
     While,
+    FunctionCall,
+    SIZE,
 )
 from ..passes import Pass, GlamPassContext
 from ..utils import INIT_ARG_ALIAS_PREFIX, scalar_format
@@ -33,15 +32,15 @@ class ScalarExprHoisting(Pass[Function]):
     """The pass assigns expressions that must be scalars to new aliases.
     There exist two kinds of such expressions
 
-       1. Conditions for control flow nodes, which the interpreter reads
-       2. Arguments of Allocation and the positions of IndexAssign, and of
+       1. Conditions for control flow nodes, which the Julia driver reads
+       2. Arguments of Tensor(...) and the positions of a store, and of
           the slices it reads, which are not literals or scalars, as the
-          interpreter reads the former and Finch.jl kernels only index with
+          Julia driver reads the former and Finch.jl kernels only index with
           literals or scalars
-       3. Arguments of CustomConstructor which are not tensors, as custom
+       3. Arguments of the other FunctionCalls which are not tensors, as custom
           kernels are called on tensors, so even a literal becomes a scalar.
-          The axes of a transpose stay literals, as they are fixed when
-          compiling.
+          The axes of a transpose or size, and the level of stored, stay
+          literals, as they are fixed when compiling.
 
     The new aliases are scalars, which their assignments define, and their
     formats are added to the formats of the context.
@@ -83,8 +82,8 @@ class ScalarExprHoisting(Pass[Function]):
                 return Access(
                     tns, tuple(self._hoist_position(idx, statements) for idx in idxs)
                 )
-            case Call(op, args):
-                return Call(
+            case PointwiseCall(op, args):
+                return PointwiseCall(
                     op, tuple(self._hoist_positions(arg, statements) for arg in args)
                 )
             case _:
@@ -103,31 +102,32 @@ class ScalarExprHoisting(Pass[Function]):
         return alias
 
     def _hoist_init_args(
-        self, statement: Allocation | IndexAssign | CustomConstructor
+        self, statement: FunctionCall | Einsum
     ) -> list[Node]:
         statements: list[Node] = []
         match statement:
-            case Allocation(tns, args):
+            case FunctionCall(tns, name, args) if statement.is_allocation:
                 args = tuple(self._hoist(arg, statements) for arg in args)
-                statements.append(Allocation(tns, args))
-            case IndexAssign(tns, idxs, val):
+                statements.append(FunctionCall(tns, name, args))
+            case Einsum(_, _, idxs, arg):
                 idxs = tuple(self._hoist_position(idx, statements) for idx in idxs)
-                if val.get_idxs():
-                    val = self._hoist_positions(val, statements)
+                if arg.get_idxs():
+                    arg = self._hoist_positions(arg, statements)
                 else:
-                    val = self._hoist(val, statements)
-                statements.append(IndexAssign(tns, idxs, val))
-            case CustomConstructor(tns, Literal(name), (source, *axes)) if name in (
+                    arg = self._hoist(arg, statements)
+                statements.append(replace(statement, idxs=idxs, arg=arg))
+            case FunctionCall(tns, Literal(name), (source, *axes)) if name in (
                 "transpose",
                 "stored",
+                SIZE,
             ):
                 source = self._hoist_custom_kernel_arg(source, statements)
                 statements.append(replace(statement, args=(source, *axes)))
-            case CustomConstructor(tns, name, args):
+            case FunctionCall(tns, name, args):
                 args = tuple(
                     self._hoist_custom_kernel_arg(arg, statements) for arg in args
                 )
-                statements.append(CustomConstructor(tns, name, args))
+                statements.append(FunctionCall(tns, name, args))
         return statements
 
     def _rewrite(self, bodies: tuple[Node, ...]) -> tuple[tuple[Node, ...], bool]:
@@ -167,7 +167,10 @@ class ScalarExprHoisting(Pass[Function]):
                     statements.append(statement)
                     falls_through = False
 
-                case Allocation() | IndexAssign() | CustomConstructor():
+                case Einsum() if statement.is_store:
+                    statements.extend(self._hoist_init_args(statement))
+
+                case FunctionCall():
                     statements.extend(self._hoist_init_args(statement))
 
                 case Einsum():

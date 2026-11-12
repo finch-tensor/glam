@@ -7,7 +7,6 @@ from glam.passes.core_normalize.remove_read_write_overlap import (
     remove_read_write_overlap,
 )
 from glam.passes.passes import GlamPassContext
-from finch.compile import size
 
 i, j = glm.Index("i"), glm.Index("j")
 A, D, X = glm.Alias("A"), glm.Alias("D"), glm.Alias("X")
@@ -34,12 +33,20 @@ def _function(statements: str):
 
 def test_einsum_reading_its_alias_writes_a_fresh_alias():
     (relax,), formats = _block("D[j] min= D[i] + G[i, j]")
-    create, renamed_relax, copy_back = remove_read_write_overlap((relax,), formats)
+    extent, create, renamed_relax, copy_back = remove_read_write_overlap(
+        (relax,), formats
+    )
 
     fresh = renamed_relax.tns
     assert fresh != D
-    # The fresh alias is created in the format of D right above its write.
-    assert create == glm.Allocation(fresh, (glm.Call(glm.Literal(size), (D, glm.Literal(0))),))
+    # The fresh alias is created in the format of D, with its shape, right
+    # above its write.
+    assert extent == glm.FunctionCall(
+        extent.tns, glm.Literal(glm.SIZE), (D, glm.Literal(0))
+    )
+    assert create == glm.FunctionCall(
+        fresh, glm.Literal(glm.TENSOR), (glm.Access(extent.tns, ()),)
+    )
     assert formats[fresh] == formats[D]
     assert renamed_relax == glm.Einsum(relax.op, fresh, (j,), relax.arg)
     assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))
@@ -50,7 +57,7 @@ def test_in_place_update_reading_its_alias_updates_a_copy():
         glm.Literal(ffuncs.add), D, (i,), glm.Access(D, (i,))
     )
     _, formats = _block("")
-    create, copy, renamed_update, copy_back = remove_read_write_overlap(
+    _, create, copy, renamed_update, copy_back = remove_read_write_overlap(
         (update,), formats
     )
 
@@ -73,12 +80,12 @@ def test_statements_not_reading_their_alias_are_unchanged():
 
 def test_masked_write_is_unchanged():
     """D[i] = where(A[i] != 0, X[i], D[i]) reads D only where it doesn't write."""
-    changed = glm.Call(glm.Literal(ffuncs.ne), (glm.Access(A, (i,)), glm.Literal(0.0)))
+    changed = glm.PointwiseCall(glm.Literal(ffuncs.ne), (glm.Access(A, (i,)), glm.Literal(0.0)))
     masked = glm.Einsum(
         OVERWRITE,
         D,
         (i,),
-        glm.Call(
+        glm.PointwiseCall(
             glm.Literal(ffuncs.where),
             (changed, glm.Access(X, (i,)), glm.Access(D, (i,))),
         ),
@@ -89,20 +96,20 @@ def test_masked_write_is_unchanged():
 
 def test_write_masked_by_a_scalar_writes_a_fresh_alias():
     """D[i] = where(t[] > 0, X[i], D[i]) has no index to mask a loop with."""
-    positive = glm.Call(
+    positive = glm.PointwiseCall(
         glm.Literal(ffuncs.gt), (glm.Access(glm.Alias("t"), ()), glm.Literal(0))
     )
     update = glm.Einsum(
         OVERWRITE,
         D,
         (i,),
-        glm.Call(
+        glm.PointwiseCall(
             glm.Literal(ffuncs.where),
             (positive, glm.Access(X, (i,)), glm.Access(D, (i,))),
         ),
     )
     _, formats = _block("")
-    _, renamed_update, copy_back = remove_read_write_overlap((update,), formats)
+    _, _, renamed_update, copy_back = remove_read_write_overlap((update,), formats)
     assert renamed_update.tns != D
     assert copy_back == glm.Einsum(OVERWRITE, D, (i,), glm.Access(renamed_update.tns, (i,)))
 
@@ -112,9 +119,11 @@ def test_pass_creates_fresh_aliases_right_above_their_writes():
     context = GlamPassContext(function, formats)
     rewritten = RemoveReadWriteOverlapPass().run(function, context)
 
-    initialize, relax, copy_back, _ = rewritten.body.bodies
+    extent, initialize, relax, copy_back, _ = rewritten.body.bodies
     fresh = relax.tns
-    assert initialize == glm.Allocation(fresh, (glm.Call(glm.Literal(size), (D, glm.Literal(0))),))
+    assert initialize == glm.FunctionCall(
+        fresh, glm.Literal(glm.TENSOR), (glm.Access(extent.tns, ()),)
+    )
     # The fresh alias has the format of the alias it replaces.
     assert context.formats[fresh] == context.formats[D]
     assert copy_back == glm.Einsum(OVERWRITE, D, (j,), glm.Access(fresh, (j,)))
@@ -128,8 +137,8 @@ def test_pass_creates_fresh_aliases_inside_loops():
     rewritten = RemoveReadWriteOverlapPass().run(function, context)
 
     loop = next(b for b in rewritten.body.bodies if isinstance(b, glm.While))
-    initialize, relax, *_ = loop.bodies
-    assert isinstance(initialize, glm.Allocation) and initialize.tns == relax.tns
+    _, initialize, relax, *_ = loop.bodies
+    assert initialize.is_allocation and initialize.tns == relax.tns
 
 
 def test_fresh_aliases_have_the_alternate_formats_of_the_aliases_they_replace():

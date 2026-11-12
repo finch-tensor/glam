@@ -143,7 +143,7 @@ class Access(Expression, Tree):
 
 
 @dataclass(eq=True, frozen=True)
-class Call(Expression, Tree, CallTerm):
+class PointwiseCall(Expression, Tree, CallTerm):
     """An operator or function application over expressions."""
 
     op: Literal
@@ -153,7 +153,7 @@ class Call(Expression, Tree, CallTerm):
     def from_children(cls, *children: Term) -> Self:
         # First child is op, rest are args
         if len(children) < 2:
-            raise ValueError("Call expects at least 2 children (op + 1 arg)")
+            raise ValueError("PointwiseCall expects at least 2 children (op + 1 arg)")
         op = cast(Literal, children[0])
         args = cast(tuple[Expression, ...], children[1:])
         return cls(op, tuple(args))
@@ -258,11 +258,17 @@ class Einsum(Tree):
     With op overwrite, tns[idxs] = arg. Otherwise, when arg has exactly the
     indices idxs, the einsum is in place: tns[idxs] = op(tns[idxs], arg). Any
     other einsum reduces arg with op over the indices of arg that idxs lacks.
+
+    A store is an overwrite at positions, 0-based scalar expressions, either
+    among idxs or in the access arg reads. With loop indices among idxs, arg
+    is stored into the slice of tns at the positions, and the other entries
+    of tns are kept. Without them, the scalar arg is stored at one entry. A
+    store whose arg is a slice of another tensor copies that slice.
     """
 
     op: Literal
     tns: Alias
-    idxs: tuple[Index, ...]
+    idxs: tuple[Index | Expression, ...]
     arg: Expression
 
     @classmethod
@@ -271,13 +277,24 @@ class Einsum(Tree):
             raise ValueError(f"Einsum expects 4 children, got {len(children)}")
         op = cast(Literal, children[0])
         tns = cast(Alias, children[1])
-        idxs = cast(tuple[Index, ...], children[2])
+        idxs = cast(tuple[Index | Expression, ...], children[2])
         arg = cast(Expression, children[3])
         return cls(op, tns, idxs, arg)
 
     @property
     def children(self):
         return [self.op, self.tns, self.idxs, self.arg]
+
+    @property
+    def is_store(self) -> bool:
+        """Whether this stores at positions, among idxs or in the access arg
+        reads."""
+        match self.arg:
+            case Access(_, arg_idxs):
+                positions = (*self.idxs, *arg_idxs)
+            case _:
+                positions = self.idxs
+        return any(not isinstance(idx, Index) for idx in positions)
 
     @property
     def is_inplace(self) -> bool:
@@ -294,32 +311,25 @@ class Einsum(Tree):
             self.op.val is ffuncs.overwrite
             and not self.arg.get_idxs()
             and len(self.idxs) > 0
+            and not self.is_store
         )
 
 
-@dataclass(eq=True, frozen=True)
-class Allocation(Tree):
-    """Create tns, filled with the fill of its format. args are the extents
-    of its dimensions, one per level."""
+# The function a FunctionCall creating a tensor calls.
+TENSOR = "Tensor"
 
-    tns: Alias
-    args: tuple[Expression, ...]
+# The function a FunctionCall reading the extent of an axis of a tensor calls.
+SIZE = "size"
 
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        tns = cast(Alias, children[0])
-        args = cast(tuple[Expression, ...], children[1:])
-        return cls(tns, tuple(args))
-
-    @property
-    def children(self):
-        return [self.tns, *self.args]
 
 @dataclass(eq=True, frozen=True)
-class CustomConstructor(Tree):
-    """Bind tns to the result of the custom kernel name called on args, which
-    runs outside of Finch kernels. args are tensors or scalar expressions,
-    which ScalarExprHoisting turns into scalars."""
+class FunctionCall(Tree):
+    """Bind tns to the result of the function name called on args, which runs
+    outside of Finch kernels. Tensor(args) creates tns, filled with the fill
+    of its format, with args the extents of its dimensions, one per level.
+    Any other function is a custom kernel, whose args are tensors or scalar
+    expressions, which ScalarExprHoisting turns into scalars. size(X, k)
+    binds the scalar tns to the extent of axis k of X."""
 
     tns: Alias
     name: Literal
@@ -336,29 +346,10 @@ class CustomConstructor(Tree):
     def children(self):
         return [self.tns, self.name, *self.args]
 
-
-@dataclass(eq=True, frozen=True)
-class IndexAssign(Tree):
-    """Store val into tns at idxs. Each of idxs is a loop index or a 0-based
-    position, a scalar expression. With loop indices, val is stored into the
-    slice of tns at the positions, looping over the indices val reads, and
-    val may read slices of other tensors at positions. Without them, the
-    scalar val is stored at a single entry."""
-
-    tns: Alias
-    idxs: tuple[Index | Expression, ...]
-    val: Expression
-
-    @classmethod
-    def from_children(cls, *children: Term) -> Self:
-        tns = cast(Alias, children[0])
-        idxs = cast(tuple[Expression, ...], children[1:-1])
-        val = cast(Expression, children[-1])
-        return cls(tns, tuple(idxs), val)
-
     @property
-    def children(self):
-        return [self.tns, *self.idxs, self.val]
+    def is_allocation(self) -> bool:
+        """Whether this creates tns, filled with its fill."""
+        return self.name.val == TENSOR
 
 
 @dataclass(eq=True, frozen=True)
@@ -417,32 +408,21 @@ class CorePrinterContext:
                 return str(name)
             case Access(tns, idxs):
                 return f"{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
-            case Call(fn, args):
+            case PointwiseCall(fn, args):
                 args_e = tuple(self(arg) for arg in args)
                 return f"{self(fn)}({', '.join(args_e)})"
             case Einsum(op, tns, idxs, arg):
-                op_str = f"{op.val}="
+                op_str = "=" if prgm.is_store else f"{op.val}="
                 self.exec(
                     f"{self.feed}{self(tns)}["
                     f"{', '.join(self(idx) for idx in idxs)}] "
                     f"{op_str} {self(arg)}"
                 )
                 return None
-            case Allocation(tns, args):
-                self.exec(
-                    f"{feed}{self(tns)} = Tensor({', '.join(self(arg) for arg in args)})"
-                )
-                return None
-            case CustomConstructor(tns, name, args):
+            case FunctionCall(tns, name, args):
                 self.exec(
                     f"{feed}{self(tns)} = {name.val}"
                     f"({', '.join(self(arg) for arg in args)})"
-                )
-                return None
-            case IndexAssign(tns, idxs, val):
-                self.exec(
-                    f"{feed}{self(tns)}[{', '.join(self(idx) for idx in idxs)}]"
-                    f" = {self(val)}"
                 )
                 return None
             case Body(bodies):

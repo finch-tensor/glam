@@ -18,12 +18,10 @@ from collections.abc import Set
 from ...ir.core_nodes import (
     Alias,
     Body,
-    CustomConstructor,
     Einsum,
     Function,
-    IndexAssign,
-    Allocation,
     Node,
+    FunctionCall,
 )
 from ..core_analyze.liveness_analysis import (
     LivenessAnalysis,
@@ -40,7 +38,7 @@ def remove_dead_statements(statements: list[Node], live_out: Set[Alias]) -> list
     kept = []
     for statement in reversed(statements):
         if (
-            isinstance(statement, Einsum | IndexAssign | Allocation | CustomConstructor)
+            isinstance(statement, Einsum | FunctionCall)
             and statement.tns not in live
         ):
             continue

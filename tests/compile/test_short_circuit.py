@@ -8,7 +8,15 @@ from finch.tensor import ShortCircuitScalarFType
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Allocation, Literal
+from glam.ir.core_nodes import (
+    Access,
+    Alias,
+    PointwiseCall,
+    Einsum,
+    Index,
+    Literal,
+    FunctionCall,
+)
 from glam.ir.formats import fiber_ftype
 from glam.passes.core_normalize.remove_read_write_overlap import remove_read_write_overlap
 from glam.passes.core_optimize.loop_ordering import order_loops
@@ -27,7 +35,7 @@ def _lower(*bodies, produces, ftypes):
         tuple(
             body
             for body in remove_read_write_overlap(bodies, ftypes)
-            if not isinstance(body, Allocation)
+            if not isinstance(body, FunctionCall)
         )
     )
     inits = tuple(reduction_init(body, ftypes) for body in bodies)
@@ -40,7 +48,7 @@ def _reduce(*idxs):
         Literal(ffuncs.logical_or),
         Y,
         (j,),
-        Call(Literal(ffuncs.logical_and), (Access(X, (i,)), Access(A, idxs))),
+        PointwiseCall(Literal(ffuncs.logical_and), (Access(X, (i,)), Access(A, idxs))),
     )
 
 
@@ -125,7 +133,8 @@ def test_short_circuited_pull_step_matches_numpy():
     executor = GlamExecutor(
         """
         function f(X, A, V)
-            Y = Tensor(size(X, 0))
+            nX0 = size(X, 0)
+            Y = Tensor(nX0[])
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end
@@ -134,6 +143,7 @@ def test_short_circuited_pull_step_matches_numpy():
         A: Tensor(Dense(SparseList(Element(false))))
         V: Tensor(Dense(Element(false)))
         Y: Tensor(Dense(Element(false)))
+        nX0: Scalar(0)
         """
     )
     rng = np.random.default_rng(0)

@@ -33,6 +33,13 @@ def returns(node: AssemblyNode) -> Iterator[Return]:
                 yield from returns(body)
 
 
+def julia_source(function: Function, module_name: str) -> str:
+    """The Julia module module_name of the Glam Assembly function, with its
+    releases inserted."""
+    released = InsertReleases().run(function, PassContext())
+    return JuliaLowerer()(released, module_name)
+
+
 class GlamJuliaModule:
     """A Glam Assembly function compiled to a Julia module, called without
     returning to Python until the function returns.
@@ -61,7 +68,7 @@ class GlamJuliaModule:
         if not jl.isdefined(self.module, jl.Symbol("GLAM_ARG_NAMES")):
             raise ValueError(
                 "The Julia module does not define GLAM_ARG_NAMES, regenerate it"
-                " with glam.utils.dump_kernels"
+                " with GlamExecutor.dump_kernels"
             )
         self.arg_names = tuple(str(name) for name in self.module.GLAM_ARG_NAMES)
         self.return_ftypes = return_ftypes
@@ -73,13 +80,12 @@ class GlamJuliaModule:
     ) -> GlamJuliaModule:
         """The module of the Glam Assembly function, whose aliases have the
         formats ftypes."""
-        released = InsertReleases().run(function, PassContext())
-        source = JuliaLowerer()(released, "GlamModule")
+        source = julia_source(function, "GlamModule")
         return cls(source, cls._return_ftypes(function, ftypes))
 
     @classmethod
     def from_file(cls, path: str | Path) -> GlamJuliaModule:
-        """The module in the Julia file path, as glam.utils.dump_kernels
+        """The module in the Julia file path, as GlamExecutor.dump_kernels
         writes it."""
         return cls(Path(path).read_text(), None)
 

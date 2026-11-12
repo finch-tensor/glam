@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from finch.algebra import ffuncs, init_value
 
-from ...ir.core_nodes import Access, Body, Call, Einsum, Expression, Function, Literal
+from ...ir.core_nodes import Access, Body, PointwiseCall, Einsum, Expression, Function, Literal
 from ...ir.operators import argmin, first, index_of, second, secondi
 from ..passes import GlamPassContext, Pass
 from ..utils import element_type
@@ -43,7 +43,7 @@ class LowerStructuralOps(Pass[Function]):
         return program
 
     def _statement(self, statement):
-        if not isinstance(statement, Einsum):
+        if not isinstance(statement, Einsum) or statement.is_store:
             return statement
         arg = self._expression(statement.arg, statement)
         if arg is statement.arg:
@@ -55,7 +55,7 @@ class LowerStructuralOps(Pass[Function]):
         if not isinstance(ex, Access) or not ex.idxs:
             return None
         fill = self.formats[ex.tns].fill_value.value
-        return Call(Literal(ffuncs.not_same), (ex, Literal(fill)))
+        return PointwiseCall(Literal(ffuncs.not_same), (ex, Literal(fill)))
 
     def _identity(self, payload: Expression, statement: Einsum):
         op = statement.op.val
@@ -69,14 +69,14 @@ class LowerStructuralOps(Pass[Function]):
         return init_value(op.ftype, fmt.element_type)
 
     def _expression(self, ex: Expression, statement: Einsum) -> Expression:
-        if not isinstance(ex, Call):
+        if not isinstance(ex, PointwiseCall):
             return ex
         args = tuple(self._expression(arg, statement) for arg in ex.args)
         op = ex.op.val
         if not any(op is structural for structural in STRUCTURAL_OPS):
             if all(new is old for new, old in zip(args, ex.args)):
                 return ex
-            return Call(ex.op, args)
+            return PointwiseCall(ex.op, args)
         a, b = args
         if op is first:
             payload = a
@@ -85,12 +85,12 @@ class LowerStructuralOps(Pass[Function]):
         else:
             if not isinstance(b, Access) or not b.idxs:
                 raise ValueError(f"secondi needs an indexed access second, not {b}")
-            payload = Call(Literal(index_of), (b,))
+            payload = PointwiseCall(Literal(index_of), (b,))
         conds = [cond for cond in (self._stored(a), self._stored(b)) if cond is not None]
         if not conds:
             return payload
         cond = conds[0]
         if len(conds) == 2:
-            cond = Call(Literal(ffuncs.logical_and), tuple(conds))
+            cond = PointwiseCall(Literal(ffuncs.logical_and), tuple(conds))
         identity = Literal(self._identity(payload, statement))
-        return Call(Literal(ffuncs.where), (cond, payload, identity))
+        return PointwiseCall(Literal(ffuncs.where), (cond, payload, identity))

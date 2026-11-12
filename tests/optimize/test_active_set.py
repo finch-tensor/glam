@@ -7,46 +7,37 @@ import scipy.sparse as sp
 from finch.algebra import ffuncs
 from scipy.sparse.csgraph import shortest_path
 
-from glam.algorithms import pagerank_prgm
 from glam.executor import GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Access,
     Alias,
     Break,
-    Call,
+    PointwiseCall,
     Einsum,
     FixpointLoop,
     IfElse,
+    FunctionCall,
     Index,
-    Allocation,
     Literal,
+    SIZE,
     While,
 )
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_analyze.identify_monotonic_semiring_einsum_expr import (
-    IdentifyMonotonicSemiringEinsumExpr,
-)
-from glam.passes.core_analyze.reusable_copies import ReusableCopiesAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
-from glam.passes.core_analyze.duplicate_copies import PREVIOUS_VALUE
-from glam.passes.core_optimize.active_set import (
-    ACTIVE_SET_EQUALITY_MODE,
-    ACTIVE_SET_EQUALITY_THRESHOLD,
-    ActiveSetPass,
-)
+from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.core_optimize.loop_invariant_code_motion import (
     LoopInvariantCodeMotion,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
-from glam.passes.utils import masked_write
-from finch.compile import size
+from glam.passes.utils import masked_write, nested_statements
 
 BELLMAN_FORD = """
 function bellman_ford_standard(G, max_iter)
-    D = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
     D[0] = 0.0
     t[] = 0
     while t[] < max_iter[]
@@ -60,6 +51,7 @@ G: Tensor(Dense(Dense(Element(Inf))))
 D: Tensor(Dense(Element(Inf)))
 max_iter: Scalar(0)
 t: Scalar(0)
+nG0: Scalar(0)
 """
 
 DENSE_INF = fiber_ftype(("Dense",), np.float64(math.inf))
@@ -89,8 +81,6 @@ def _active_set(source: str, hoist: bool = True, metadata=None):
     passes = (
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
-        ReusableCopiesAnalysisPass(),
-        IdentifyMonotonicSemiringEinsumExpr(),
         ActiveSetPass(),
     )
     if hoist:
@@ -120,8 +110,33 @@ SPARSE_INF = fiber_ftype(("SparseByteMap",), np.float64(math.inf))
 SPARSE_BOOL = fiber_ftype(("SparseByteMap",), np.False_)
 
 
-def _sizes(alias, ndim):
-    return tuple(Call(Literal(size), (alias, Literal(k))) for k in range(ndim))
+def _is_size(statement):
+    return isinstance(statement, FunctionCall) and statement.name == Literal(SIZE)
+
+
+def _sizes(bodies):
+    """The tensor and axis each size of bodies, nested ones included, binds,
+    by the scalar it binds."""
+    return {
+        statement.tns: (statement.args[0], statement.args[1].val)
+        for statement in nested_statements(bodies)
+        if _is_size(statement)
+    }
+
+
+def _without_sizes(bodies):
+    return [statement for statement in bodies if not _is_size(statement)]
+
+
+def _shape(create, sizes):
+    """The tensor and axis whose size each extent of create reads."""
+    assert create.is_allocation
+    return tuple(sizes[arg.tns] for arg in create.args)
+
+
+def _like(alias, ndim):
+    """The shape of a tensor created like alias, which has ndim axes."""
+    return tuple((alias, k) for k in range(ndim))
 
 
 def test_active_set_masks_bellman_ford():
@@ -138,16 +153,16 @@ def test_active_set_masks_bellman_ford():
     # extent right before the unchanged statement. The other aliases of the
     # rewrite are initialized after it, as their creations are moved out of
     # the loop, and so is the mask of the entries G stores.
-    size_D = _sizes(Alias("D"), 1)
-    initialize_prev, copy_before, extent, init_active, *rest = peeled
+    sizes = _sizes(rewritten.body.bodies)
+    shape_D = _like(Alias("D"), 1)
+    initialize_prev, copy_before, init_active, *rest = _without_sizes(peeled)
     prev = copy_before.tns
     assert prev.name.startswith("#D_prev")
-    assert initialize_prev == Allocation(prev, size_D)
+    assert initialize_prev.tns == prev and _shape(initialize_prev, sizes) == shape_D
     assert formats[prev] == DENSE_INF
     assert copy_before == Einsum(overwrite, prev, (Index("i"),), D_i)
-    assert extent == Einsum(overwrite, extent.tns, (), size_D[0])
     active = init_active.tns
-    assert init_active == Allocation(active, (Access(extent.tns, ()),))
+    assert _shape(init_active, sizes) == shape_D
     assert formats[active] == SPARSE_BOOL
     *statements, init_new, init_merged, init_nonfill, init_result, nonfill = rest
     assert tuple(statements) == original.bodies
@@ -156,16 +171,16 @@ def test_active_set_masks_bellman_ford():
     # of its other entries restricts the active result.
     G_nonfill = init_nonfill.tns
     assert G_nonfill.name.startswith("#G_nonfill")
-    assert init_nonfill == Allocation(G_nonfill, _sizes(Alias("G"), 2))
+    assert _shape(init_nonfill, sizes) == _like(Alias("G"), 2)
     assert formats[G_nonfill] == fiber_ftype(("Dense", "Dense"), np.False_)
     assert nonfill == Einsum(
         overwrite,
         G_nonfill,
         (Index("i"), Index("j")),
-        Call(Literal(ffuncs.ne), (G_ij, inf)),
+        PointwiseCall(Literal(ffuncs.ne), (G_ij, inf)),
     )
 
-    assert not any(isinstance(body, Allocation) for body in loop.bodies)
+    assert not any(isinstance(body, FunctionCall) for body in loop.bodies)
     write, copy, active_result, masked, merge, copy_back, *_ = loop.bodies
 
     # The active set marks the entries of D which changed, and D is copied
@@ -175,18 +190,18 @@ def test_active_set_masks_bellman_ford():
         overwrite,
         active,
         (Index("i"),),
-        Call(Literal(ffuncs.ne), (Access(prev, (Index("i"),)), D_i)),
+        PointwiseCall(Literal(ffuncs.ne), (Access(prev, (Index("i"),)), D_i)),
     )
     assert copy == Einsum(
         overwrite,
         prev,
         (Index("i"),),
-        Call(Literal(ffuncs.where), (active_i, D_i, Access(prev, (Index("i"),)))),
+        PointwiseCall(Literal(ffuncs.where), (active_i, D_i, Access(prev, (Index("i"),)))),
     )
     assert masked_write(copy) is not None
 
     for initialize in (init_result, init_new, init_merged):
-        assert initialize == Allocation(initialize.tns, size_D)
+        assert _shape(initialize, sizes) == shape_D
     assert formats[init_result.tns] == SPARSE_BOOL
     for initialize in (init_new, init_merged):
         assert formats[initialize.tns] == DENSE_INF
@@ -199,7 +214,7 @@ def test_active_set_masks_bellman_ford():
         Literal(ffuncs.logical_or),
         result,
         (Index("j"),),
-        Call(
+        PointwiseCall(
             Literal(ffuncs.logical_and),
             (active_i, Access(G_nonfill, (Index("i"), Index("j")))),
         ),
@@ -209,16 +224,16 @@ def test_active_set_masks_bellman_ford():
         Literal(ffuncs.min),
         new,
         (Index("j"),),
-        Call(
+        PointwiseCall(
             Literal(ffuncs.add),
-            (Call(Literal(ffuncs.where), (is_active, zero, inf)), D_i, G_ij),
+            (PointwiseCall(Literal(ffuncs.where), (is_active, zero, inf)), D_i, G_ij),
         ),
     )
     assert merge == Einsum(
         overwrite,
         merged,
         (Index("j"),),
-        Call(Literal(ffuncs.where), (is_active, Access(new, (Index("j"),)), D_j)),
+        PointwiseCall(Literal(ffuncs.where), (is_active, Access(new, (Index("j"),)), D_j)),
     )
     assert copy_back == Einsum(
         overwrite, Alias("D"), (Index("j"),), Access(merged, (Index("j"),))
@@ -273,7 +288,7 @@ def test_active_set_masks_every_loop_dependent_operand():
 
     # The output is active when either X or Y changes.
     assert active_result.op == Literal(ffuncs.logical_or)
-    assert active_result.arg == Call(
+    assert active_result.arg == PointwiseCall(
         Literal(ffuncs.logical_or),
         (Access(write_x.tns, (Index("i"),)), Access(write_y.tns, (Index("i"),))),
     )
@@ -287,8 +302,12 @@ def test_active_set_masks_matrix_operands():
     function, rewritten, formats = _active_set(
         _program(
             """
-            X = Tensor(size(G, 0), size(G, 1))
-            W = Tensor(size(G, 0), size(G, 1))
+            nG0 = size(G, 0)
+            nG1 = size(G, 1)
+            X = Tensor(nG0[], nG1[])
+            nG0 = size(G, 0)
+            nG1 = size(G, 1)
+            W = Tensor(nG0[], nG1[])
             Z = Tensor(n[])
             X[i, j] = G[i, j]
             W[i, j] = G[i, j]
@@ -306,10 +325,11 @@ def test_active_set_masks_matrix_operands():
         ),
     )
     peeled, loop = _peeled(rewritten.body.bodies)
-    initialize, copy, _, _, init_active = peeled[:5]
+    initialize, copy, init_active = _without_sizes(peeled)[:3]
     assert copy.idxs == (Index("i"), Index("j"))
     assert copy.arg == Access(Alias("X"), (Index("i"), Index("j")))
-    assert initialize == Allocation(copy.tns, _sizes(Alias("X"), 2))
+    assert initialize.tns == copy.tns
+    assert _shape(initialize, _sizes(rewritten.body.bodies)) == _like(Alias("X"), 2)
     assert formats[copy.tns] == fiber_ftype(("Dense", "Dense"), np.float64(0.0))
     assert formats[init_active.tns] == fiber_ftype(
         ("Dense", "SparseByteMap"), np.False_
@@ -322,7 +342,7 @@ def test_active_set_masks_matrix_operands():
     # active result only marks the entries it stores.
     ij = (Index("i"), Index("j"))
     (nonfill,) = [alias for alias in formats if alias.name.startswith("#W_nonfill")]
-    assert active_result.arg == Call(
+    assert active_result.arg == PointwiseCall(
         Literal(ffuncs.logical_and),
         (Access(init_active.tns, ij), Access(nonfill, ij)),
     )
@@ -332,8 +352,11 @@ def test_active_set_of_a_cube_is_dense_but_for_its_last_level():
     _, rewritten, formats = _active_set(
         """
         function f(C, iters)
-            X = Tensor(size(C, 0), size(C, 1), size(C, 2))
-            Z = Tensor(size(C, 0))
+            nC0 = size(C, 0)
+            nC1 = size(C, 1)
+            nC2 = size(C, 2)
+            X = Tensor(nC0[], nC1[], nC2[])
+            Z = Tensor(nC0[])
             X[b, i, j] = C[b, i, j]
             t[] = 0
             while t[] < iters[]
@@ -349,13 +372,17 @@ def test_active_set_of_a_cube_is_dense_but_for_its_last_level():
         Z: Tensor(Dense(Element(0.0)))
         iters: Scalar(0)
         t: Scalar(0)
+        nC0: Scalar(0)
+        nC1: Scalar(0)
+        nC2: Scalar(0)
         """
     )
     peeled, _ = _peeled(rewritten.body.bodies)
     (active,) = [
         statement.tns
         for statement in peeled
-        if isinstance(statement, Allocation)
+        if isinstance(statement, FunctionCall)
+        and statement.is_allocation
         and statement.tns.name.startswith("#active#")
     ]
     assert formats[active] == fiber_ftype(
@@ -366,7 +393,11 @@ def test_active_set_of_a_cube_is_dense_but_for_its_last_level():
 def test_active_set_creates_aliases_above_the_statements_writing_them():
     _, rewritten, _ = _active_set(BELLMAN_FORD, hoist=False)
     _, loop = _peeled(rewritten.body.bodies)
-    allocations = [body for body in loop.bodies if isinstance(body, Allocation)]
+    allocations = [
+        body
+        for body in loop.bodies
+        if isinstance(body, FunctionCall) and body.is_allocation
+    ]
     assert [body.tns.name.split("#")[1] for body in allocations] == [
         "D_new",
         "D_merged",
@@ -426,13 +457,11 @@ def test_active_set_masks_the_input_of_folded_reductions_and_reuses_copies(fold)
 
     # The active set holds the changed entries of D, and Inf elsewhere.
     D_old_i = Access(Alias("D_old"), (Index("i"),))
-    changed = Call(Literal(ffuncs.ne), (D_old_i, D_i))
-    assert write.arg == Call(Literal(ffuncs.where), (changed, D_i, inf))
+    changed = PointwiseCall(Literal(ffuncs.ne), (D_old_i, D_i))
+    assert write.arg == PointwiseCall(Literal(ffuncs.where), (changed, D_i, inf))
     assert formats[write.tns] == SPARSE_INF
-    is_changed = Call(Literal(ffuncs.ne), (Access(write.tns, (Index("i"),)), inf))
-    assert copy.arg == Call(Literal(ffuncs.where), (is_changed, D_i, D_old_i))
-    # After the masked copy D_old holds D, which its metadata records.
-    assert copy.get_metadata(PREVIOUS_VALUE) == Alias("D")
+    is_changed = PointwiseCall(Literal(ffuncs.ne), (Access(write.tns, (Index("i"),)), inf))
+    assert copy.arg == PointwiseCall(Literal(ffuncs.where), (is_changed, D_i, D_old_i))
 
     # D_new is only folded into D, which already holds the contributions of
     # the unchanged entries of D, so D_new reads the active set in place of D
@@ -441,7 +470,7 @@ def test_active_set_masks_the_input_of_folded_reductions_and_reuses_copies(fold)
         Literal(ffuncs.min),
         Alias("D_new"),
         (Index("j"),),
-        Call(Literal(ffuncs.add), (Access(write.tns, (Index("i"),)), G_ij)),
+        PointwiseCall(Literal(ffuncs.add), (Access(write.tns, (Index("i"),)), G_ij)),
     )
     assert folded == original.bodies[2]
     assert not any(
@@ -491,7 +520,9 @@ def test_active_set_masks_the_input_of_idempotent_folds_only():
             X = Tensor(n[])
             Z = Tensor(n[])
             Z_new = Tensor(n[])
-            W = Tensor(size(G, 0), size(G, 1))
+            nG0 = size(G, 0)
+            nG1 = size(G, 1)
+            W = Tensor(nG0[], nG1[])
             W[i, j] = G[i, j]
             t[] = 0
             while t[] < iters[]
@@ -621,14 +652,15 @@ def test_active_set_peels_the_innermost_loop():
     peeled, _ = _peeled(_loop(rewritten).bodies)
     # The creation of D_prev is moved out of the outer loop too.
     assert peeled[0].tns.name.startswith("#D_prev")
-    assert not isinstance(peeled[0], Allocation)
+    assert not isinstance(peeled[0], FunctionCall)
 
 
 BELLMAN_FORD_EARLY_EXIT = """
 function bellman_ford_early_exit(G, n)
-    D = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
     D[0] = 0.0
-    D_old = Tensor(size(G, 0))
+    D_old = Tensor(nG0[])
     t[] = 0
     while t[] < n[] - 1
         D_old[i] = D[i]
@@ -649,6 +681,7 @@ D_old: Tensor(Dense(Element(Inf)))
 n: Scalar(0)
 t: Scalar(0)
 changed: Scalar(false)
+nG0: Scalar(0)
 """
 
 
@@ -664,7 +697,8 @@ def test_active_set_peels_loops_with_break_into_a_loop():
 
 BELLMAN_FORD_FIXPOINT = """
 function bellman_ford_fixpoint(G)
-    D = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
     D[0] = 0.0
     fixpoint(D)
         D[j] min= D[i] + G[i, j]
@@ -674,6 +708,7 @@ end
 
 G: Tensor(Dense(Dense(Element(Inf))))
 D: Tensor(Dense(Element(Inf)))
+nG0: Scalar(0)
 """
 
 
@@ -696,8 +731,7 @@ def _dense_inf(weights):
     return fiber_ftype(("Dense", "Dense"), np.float64(math.inf)).from_numpy(weights)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_fixpoint(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_fixpoint():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
@@ -705,7 +739,7 @@ def test_executor_runs_active_set_bellman_ford_fixpoint(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD_FIXPOINT, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD_FIXPOINT, optimize="all"
     )
     result = executor({"G": [_dense_inf(weights)]})
     assert "active_result" in str(executor.core_program)
@@ -715,8 +749,9 @@ def test_executor_runs_active_set_bellman_ford_fixpoint(use_interpreter):
 
 BELLMAN_FORD_FOLD = """
 function bellman_ford_fold(G)
-    D = Tensor(size(G, 0))
-    D_new = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    D = Tensor(nG0[])
+    D_new = Tensor(nG0[])
     D[0] = 0.0
     fixpoint(D)
         D_new[j] min= D[i] + G[i, j]
@@ -728,18 +763,18 @@ end
 G: Tensor(Dense(Dense(Element(Inf))))
 D: Tensor(Dense(Element(Inf)))
 D_new: Tensor(Dense(Element(Inf)))
+nG0: Scalar(0)
 """
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_fold(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_fold():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
     weights[rng.random((n, n)) < 0.7] = np.inf
 
     executor = GlamExecutor(
-        BELLMAN_FORD_FOLD, optimize="active-set", use_interpreter=use_interpreter
+        BELLMAN_FORD_FOLD, optimize="active-set"
     )
     result = executor({"G": [_dense_inf(weights)]})
     assert "active_result" not in str(executor.core_program)
@@ -747,9 +782,8 @@ def test_executor_runs_active_set_bellman_ford_fold(use_interpreter):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
 @pytest.mark.parametrize("delta", (2.0, 100.0), ids=("split", "unsplit"))
-def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
+def test_executor_runs_active_set_on_delta_step_buckets(delta):
     rng = np.random.default_rng(0)
     n = 30
     weights = rng.uniform(0.1, 5.0, (n, n))
@@ -759,7 +793,6 @@ def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
         BELLMAN_FORD_FOLD,
         optimize="delta-step,active-set",
         metadata={"delta_stepping_delta": delta},
-        use_interpreter=use_interpreter,
     )
     result = executor({"G": [_dense_inf(weights)]})
     # Every relaxation of a bucket takes the changed entries of the bucket,
@@ -771,8 +804,7 @@ def test_executor_runs_active_set_on_delta_step_buckets(use_interpreter, delta):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_with_break():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
@@ -780,7 +812,7 @@ def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD_EARLY_EXIT, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD_EARLY_EXIT, optimize="all"
     )
     result = executor({"G": [_dense_inf(weights)], "n": [scalar(n)]})
     assert "active_result" in str(executor.core_program)
@@ -788,8 +820,7 @@ def test_executor_runs_active_set_bellman_ford_with_break(use_interpreter):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford(use_interpreter):
+def test_executor_runs_active_set_bellman_ford():
     rng = np.random.default_rng(0)
     n = 12
     weights = rng.uniform(1.0, 5.0, (n, n))
@@ -797,7 +828,7 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     np.fill_diagonal(weights, 0.0)
 
     executor = GlamExecutor(
-        BELLMAN_FORD, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD, optimize="all"
     )
     G = _dense_inf(weights)
     result = executor({"G": [G], "max_iter": [scalar(n)]})
@@ -807,8 +838,7 @@ def test_executor_runs_active_set_bellman_ford(use_interpreter):
     np.testing.assert_allclose(finch.to_numpy(result), expected)
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_bellman_ford_on_a_chain(use_interpreter):
+def test_executor_runs_active_set_bellman_ford_on_a_chain():
     # One distance changes per iteration, so the active sets after the first
     # iteration store a single entry.
     n = 300
@@ -817,7 +847,7 @@ def test_executor_runs_active_set_bellman_ford_on_a_chain(use_interpreter):
     weights[np.arange(n - 1), np.arange(1, n)] = 1.0
 
     executor = GlamExecutor(
-        BELLMAN_FORD, optimize="all", use_interpreter=use_interpreter
+        BELLMAN_FORD, optimize="all"
     )
     result = executor({"G": [_dense_inf(weights)], "max_iter": [scalar(n)]})
     np.testing.assert_allclose(finch.to_numpy(result), np.arange(n, dtype=float))
@@ -866,9 +896,11 @@ def test_active_set_peeled_statements_are_distinct():
 
 ONE_OF_TWO_CHANGES = """
 function f(A, B, E, iters)
-    X = Tensor(size(A, 0))
-    Y = Tensor(size(B, 0))
-    Z = Tensor(size(B, 0))
+    nA0 = size(A, 0)
+    nB0 = size(B, 0)
+    X = Tensor(nA0[])
+    Y = Tensor(nB0[])
+    Z = Tensor(nB0[])
     X[i] = A[i]
     Y[j] = B[j]
     t[] = 0
@@ -889,11 +921,12 @@ Y: Tensor(Dense(Element(0.0)))
 Z: Tensor(Dense(Element(0.0)))
 iters: Scalar(0)
 t: Scalar(0)
+nA0: Scalar(0)
+nB0: Scalar(0)
 """
 
 
-@pytest.mark.parametrize("use_interpreter", (True, False))
-def test_executor_runs_active_set_when_one_of_two_operands_changes(use_interpreter):
+def test_executor_runs_active_set_when_one_of_two_operands_changes():
     # Y is written in the loop but never changes, so every change comes from
     # X and must reach the output on its own.
     args = {
@@ -902,9 +935,9 @@ def test_executor_runs_active_set_when_one_of_two_operands_changes(use_interpret
         "E": [finch.asarray(np.array([1.0, 0.0, 0.0]))],
         "iters": [scalar(4)],
     }
-    expected = GlamExecutor(ONE_OF_TWO_CHANGES, use_interpreter=use_interpreter)(args)
+    expected = GlamExecutor(ONE_OF_TWO_CHANGES)(args)
     executor = GlamExecutor(
-        ONE_OF_TWO_CHANGES, optimize="active-set", use_interpreter=use_interpreter
+        ONE_OF_TWO_CHANGES, optimize="active-set"
     )
     result = executor(args)
     assert "active_result" in str(executor.core_program)
@@ -921,119 +954,3 @@ def _active_set_writes(bodies):
     ]
 
 
-@pytest.mark.parametrize(
-    "metadata, changed",
-    (
-        ({}, lambda prev, d: Call(Literal(ffuncs.ne), (prev, d))),
-        (
-            {ACTIVE_SET_EQUALITY_MODE: "strict"},
-            lambda prev, d: Call(Literal(ffuncs.ne), (prev, d)),
-        ),
-        (
-            {
-                ACTIVE_SET_EQUALITY_MODE: "l1_norm_threshold",
-                ACTIVE_SET_EQUALITY_THRESHOLD: 0.5,
-            },
-            lambda prev, d: Call(
-                Literal(ffuncs.gt),
-                (
-                    Call(Literal(ffuncs.abs), (Call(Literal(ffuncs.sub), (prev, d)),)),
-                    Literal(0.5),
-                ),
-            ),
-        ),
-        (
-            {
-                ACTIVE_SET_EQUALITY_MODE: "relative_threshold",
-                ACTIVE_SET_EQUALITY_THRESHOLD: 0.5,
-            },
-            lambda prev, d: Call(
-                Literal(ffuncs.gt),
-                (
-                    Call(Literal(ffuncs.abs), (Call(Literal(ffuncs.sub), (prev, d)),)),
-                    Call(
-                        Literal(ffuncs.mul),
-                        (Literal(0.5), Call(Literal(ffuncs.abs), (prev,))),
-                    ),
-                ),
-            ),
-        ),
-    ),
-)
-def test_active_set_compares_entries_by_the_equality_mode(metadata, changed):
-    _, rewritten, _ = _active_set(BELLMAN_FORD, metadata=metadata)
-    (write,) = _active_set_writes(rewritten.body.bodies)
-    prev = next(
-        statement.tns
-        for statement in _statements(rewritten.body.bodies)
-        if isinstance(statement, Einsum) and statement.tns.name.startswith("#D_prev#")
-    )
-    i = Index("i")
-    assert write == changed(Access(prev, (i,)), Access(Alias("D"), (i,)))
-
-
-@pytest.mark.parametrize(
-    "metadata",
-    (
-        {ACTIVE_SET_EQUALITY_MODE: "approximate"},
-        {ACTIVE_SET_EQUALITY_MODE: "l1_norm_threshold"},
-        {ACTIVE_SET_EQUALITY_MODE: "relative_threshold"},
-        {ACTIVE_SET_EQUALITY_THRESHOLD: 0.5},
-        {ACTIVE_SET_EQUALITY_MODE: "strict", ACTIVE_SET_EQUALITY_THRESHOLD: 0.5},
-        {
-            ACTIVE_SET_EQUALITY_MODE: "relative_threshold",
-            ACTIVE_SET_EQUALITY_THRESHOLD: -0.5,
-        },
-        {
-            ACTIVE_SET_EQUALITY_MODE: "l1_norm_threshold",
-            ACTIVE_SET_EQUALITY_THRESHOLD: True,
-        },
-    ),
-)
-def test_invalid_equality_modes_are_rejected(metadata):
-    with pytest.raises(ValueError):
-        GlamExecutor(BELLMAN_FORD, optimize="active-set", metadata=metadata)
-
-
-def _pagerank_args():
-    rng = np.random.default_rng(0)
-    mat = sp.csr_matrix(rng.random((30, 30)) < 0.2)
-    mat.indices = mat.indices.astype(np.int64)
-    mat.indptr = mat.indptr.astype(np.int64)
-    return {
-        "G": [finch.FiberTensor.from_scipy_csr(mat)],
-        "damping": [scalar(0.85)],
-        "tolerance": [scalar(1e-9)],
-        "max_iter": [scalar(100)],
-    }
-
-
-@pytest.mark.parametrize("use_interpreter", (True, False))
-@pytest.mark.parametrize(
-    "mode, threshold, atol",
-    (
-        ("l1_norm_threshold", 0, 0),
-        ("relative_threshold", 0, 0),
-        ("relative_threshold", 1e-6, 1e-7),
-    ),
-)
-def test_executor_runs_active_set_pagerank_by_threshold(
-    use_interpreter, mode, threshold, atol
-):
-    expected = GlamExecutor(pagerank_prgm, use_interpreter=use_interpreter)(
-        _pagerank_args()
-    )
-    executor = GlamExecutor(
-        pagerank_prgm,
-        optimize="active-set",
-        use_interpreter=use_interpreter,
-        metadata={
-            ACTIVE_SET_EQUALITY_MODE: mode,
-            ACTIVE_SET_EQUALITY_THRESHOLD: threshold,
-        },
-    )
-    result = executor(_pagerank_args())
-    assert "active_result" in str(executor.core_program)
-    np.testing.assert_allclose(
-        finch.to_numpy(result), finch.to_numpy(expected), rtol=0, atol=atol
-    )

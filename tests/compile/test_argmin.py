@@ -6,7 +6,7 @@ from finch.algebra import ffuncs
 from finch.symbolic import PostOrderDFS
 
 from glam.compile.notation_lowerer import NotationLowerer
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Literal
+from glam.ir.core_nodes import Access, Alias, PointwiseCall, Einsum, Index, Literal
 from glam.ir.formats import fiber_ftype
 from glam.ir.operators import argmin
 from glam.passes.core_optimize.loop_ordering import order_loops
@@ -33,7 +33,7 @@ def _parents():
         Literal(argmin),
         P,
         (j,),
-        Call(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
+        PointwiseCall(Literal(ffuncs.add), (Access(D, (i,)), Access(G, (i, j)))),
     )
 
 

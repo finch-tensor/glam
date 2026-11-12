@@ -1,7 +1,7 @@
 from finch.algebra import ffuncs
 
 from glam.frontend.lark.parser import GlamParser
-from glam.ir.core_nodes import Access, Alias, Call, Einsum, Index, Literal
+from glam.ir.core_nodes import Access, Alias, PointwiseCall, Einsum, Index, Literal
 from glam.passes.cfg_builder import CoreCFGBuilder
 from glam.passes.core_optimize.loop_ordering import (
     LOOP_ORDER,
@@ -22,7 +22,7 @@ def test_loops_follow_the_storage_order_of_reads():
                 Literal(ffuncs.add),
                 C,
                 (i, j),
-                Call(
+                PointwiseCall(
                     Literal(ffuncs.mul),
                     (Access(A, (k, i)), Access(B, (k, j))),
                 ),
@@ -46,8 +46,10 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
     function, formats = GlamParser().parse_glam(
         """
         function f(A, G)
-            C = Tensor(size(A, 0))
-            D = Tensor(size(G, 1))
+            nA0 = size(A, 0)
+            nG1 = size(G, 1)
+            C = Tensor(nA0[])
+            D = Tensor(nG1[])
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D
@@ -57,6 +59,8 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
         G: Tensor(Dense(Dense(Element(0.0))))
         C: Tensor(Dense(Element(0.0)))
         D: Tensor(Dense(Element(Inf)))
+        nA0: Scalar(0)
+        nG1: Scalar(0)
         """
     )
     context = GlamPassContext(function, formats)

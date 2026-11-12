@@ -21,7 +21,7 @@ from typing import Any
 from finch.algebra import FType, StaticFill, ffuncs
 from finch.tensor import ShortCircuitScalarFType
 
-from ...ir.core_nodes import Call, Einsum, Index
+from ...ir.core_nodes import PointwiseCall, Einsum, Index
 from ...ir.semirings import SEMIRINGS
 from ...passes.utils import reduced_idxs
 
@@ -41,7 +41,7 @@ def is_short_circuit_eligible(
     """Whether statement is a semiring reduction that can short-circuit. Its
     reduced indices must be the innermost loops of order."""
     match statement:
-        case Einsum(op, _, _, Call(g, _)):
+        case Einsum(op, _, _, PointwiseCall(g, _)):
             reduced = reduced_idxs(statement)
             return (
                 init is not None

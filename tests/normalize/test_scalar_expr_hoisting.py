@@ -7,8 +7,9 @@ from glam.ir.core_nodes import (
     Access,
     Alias,
     Break,
-    Call,
-    CustomConstructor,
+    PointwiseCall,
+    FunctionCall,
+    SIZE,
     Einsum,
     IfElse,
     Literal,
@@ -16,7 +17,6 @@ from glam.ir.core_nodes import (
 )
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
 from glam.passes.passes import GlamPassContext
-from finch.compile import size
 
 
 def _hoist(program: str):
@@ -103,7 +103,7 @@ def test_scalar_expr_hoisting_assigns_expression_shape_args_to_scalars():
     arg = assign_arg.tns
     assert assign_arg.op.val is ffuncs.overwrite
     assert assign_arg.idxs == ()
-    assert isinstance(assign_arg.arg, Call)
+    assert isinstance(assign_arg.arg, PointwiseCall)
     assert initialize.tns == Alias("values")
     assert initialize.args == (Access(arg, ()),)
 
@@ -126,22 +126,25 @@ def test_scalar_expr_hoisting_keeps_literal_and_scalar_args():
     assert formats == GlamParser().parse_glam(program)[1]
 
 
-def test_scalar_expr_hoisting_assigns_sizes_to_scalars():
+def test_scalar_expr_hoisting_keeps_sizes_and_the_scalars_they_bind():
     hoisted, _ = _hoist(
         """
         function f(G)
-            A = Tensor(size(G, 1))
+            nG1 = size(G, 1)
+            A = Tensor(nG1[])
             return A
         end
 
         G: Tensor(Dense(Dense(Element(0.0))))
         A: Tensor(Dense(Element(0)))
+        nG1: Scalar(0)
         """
     )
 
-    assign_arg, initialize, _ = hoisted.body.bodies
-    assert assign_arg.arg == Call(Literal(size), (Alias("G"), Literal(1)))
-    assert initialize.args == (Access(assign_arg.tns, ()),)
+    # A size binds a scalar already, which the creation reads as is.
+    bind, initialize, _ = hoisted.body.bodies
+    assert bind == FunctionCall(Alias("nG1"), Literal(SIZE), (Alias("G"), Literal(1)))
+    assert initialize.args == (Access(Alias("nG1"), ()),)
 
 
 def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
@@ -170,7 +173,8 @@ def test_scalar_expr_hoisting_passes_custom_kernel_arguments_as_scalars():
     hoisted, formats = _hoist(
         """
         function f(G, n)
-            I = diagonal(size(G, 0))
+            nG0 = size(G, 0)
+            I = diagonal(nG0[])
             J = diagonal(n[])
             return I
         end
@@ -179,20 +183,16 @@ def test_scalar_expr_hoisting_passes_custom_kernel_arguments_as_scalars():
         n: Scalar(0)
         I: Tensor(Dense(SparseList(Element(false))))
         J: Tensor(Dense(SparseList(Element(false))))
+        nG0: Scalar(0)
         """
     )
 
-    define, diagonal, scalar_diagonal, _ = hoisted.body.bodies
+    bind, diagonal, scalar_diagonal, _ = hoisted.body.bodies
     (arg,) = diagonal.args
-    assert define == Einsum(
-        Literal(ffuncs.overwrite),
-        arg,
-        (),
-        Call(Literal(size), (Alias("G"), Literal(0))),
-    )
+    assert bind == FunctionCall(arg, Literal(SIZE), (Alias("G"), Literal(0)))
     assert formats[arg].ndim == 0
-    assert diagonal == CustomConstructor(Alias("I"), Literal("diagonal"), (arg,))
+    assert diagonal == FunctionCall(Alias("I"), Literal("diagonal"), (arg,))
     # A scalar is passed as is.
-    assert scalar_diagonal == CustomConstructor(
+    assert scalar_diagonal == FunctionCall(
         Alias("J"), Literal("diagonal"), (Alias("n"),)
     )

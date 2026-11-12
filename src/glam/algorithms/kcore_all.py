@@ -1,10 +1,11 @@
 kcore_all_prgm = """
 function kcore_all(G)
-    degree = Tensor(size(G, 0))
-    remaining = Tensor(size(G, 0))
-    frontier = Tensor(size(G, 0))
-    delta = Tensor(size(G, 0))
-    decomp = Tensor(size(G, 0))
+    nG0 = size(G, 0)
+    degree = Tensor(nG0[])
+    remaining = Tensor(nG0[])
+    frontier = Tensor(nG0[])
+    delta = Tensor(nG0[])
+    decomp = Tensor(nG0[])
 
     degree[i] += G[i, j]
     remaining[i] = degree[i] > 0
@@ -38,4 +39,5 @@ decomp: Tensor(Dense(Element(0)))
 remaining_count: Scalar(0)
 frontier_count: Scalar(0)
 k: Scalar(0)
+nG0: Scalar(0)
 """

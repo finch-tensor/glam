@@ -18,9 +18,8 @@ from ...passes.core_analyze.liveness_analysis import (
     get_variables_in_expr,
     get_variables_in_stmt,
 )
-from ...passes.utils import is_permutation, make_transpose, nested_statements
+from ...passes.utils import SIZE_FORMAT, is_permutation, make_transpose, nested_statements
 from finch.algebra import ffuncs
-from finch.compile import size
 from finch.symbolic import gensym
 from finch.finch_einsum.parser import nary_ops, reduction_ops, unary_ops
 from finch.tensor import FiberTensorFType
@@ -57,17 +56,13 @@ call_operators = {
 # which its expression is least.
 update_operators = {**reduction_ops, "argmin": argmin}
 
-# Attribute getters read an attribute of the tensor passed as their first
-# argument, the only place a tensor may appear without being indexed.
-attribute_getters = {
-    "size": size,
-}
-
-# Custom constructors bind a whole tensor built from the tensor or scalar
+# Function calls bind a whole tensor built from the tensor or scalar
 # expression passed to them, which a custom kernel computes outside of Finch
-# kernels. VerifyCustomConstructors checks the argument each one takes.
+# kernels, size(X, k) the scalar extent of axis k of X. They are the only
+# place a tensor may appear without being indexed. VerifyCustomConstructors
+# checks the argument each one takes.
 custom_constructors = frozenset(
-    {"transpose", "stored", "diagonal", "outdegree", "arange"}
+    {"transpose", "stored", "diagonal", "outdegree", "arange", glm.SIZE}
 )
 
 lark_parser = Lark(
@@ -267,7 +262,7 @@ class GlamParser:
         tensor it writes or reading a variable it writes, or all of them when
         it is not a single write."""
         match node:
-            case glm.Einsum() | glm.Allocation() | glm.CustomConstructor() | glm.IndexAssign():
+            case glm.Einsum() | glm.FunctionCall():
                 written = node.tns.name
                 self.slice_cache = {
                     key: entry
@@ -347,13 +342,18 @@ class GlamParser:
         self.formats[temp] = fiber_ftype(levels, fmt.fill_value.value)
         self.defined.add(temp)
         shape = tuple(
-            glm.Call(glm.Literal(size), (glm.Alias(tns.value), glm.Literal(axis)))
+            self._slice_extent(tns.value, axis)
             for axis, idx in enumerate(parsed)
             if isinstance(idx, glm.Index)
         )
-        self.slice_copies.append(glm.Allocation(glm.Alias(temp), shape))
-        copy = glm.IndexAssign(
-            glm.Alias(temp), loop, glm.Access(glm.Alias(tns.value), parsed)
+        self.slice_copies.append(
+            glm.FunctionCall(glm.Alias(temp), glm.Literal(glm.TENSOR), shape)
+        )
+        copy = glm.Einsum(
+            glm.Literal(ffuncs.overwrite),
+            glm.Alias(temp),
+            loop,
+            glm.Access(glm.Alias(tns.value), parsed),
         )
         self.slice_copies.append(copy)
         reads = frozenset(
@@ -365,9 +365,24 @@ class GlamParser:
         self.slice_cache[key] = (temp, reads | {tns.value})
         return glm.Access(glm.Alias(temp), loop)
 
+    def _slice_extent(self, tns: str, axis: int) -> glm.Access:
+        """A fresh scalar holding the extent of axis of tns, bound before the
+        statement reading the slice."""
+        extent = gensym(f"{tns}_size")
+        self.formats[extent] = SIZE_FORMAT
+        self.defined.add(extent)
+        self.slice_copies.append(
+            glm.FunctionCall(
+                glm.Alias(extent),
+                glm.Literal(glm.SIZE),
+                (glm.Alias(tns), glm.Literal(axis)),
+            )
+        )
+        return glm.Access(glm.Alias(extent), ())
+
     def _parse_slice_store(
         self, tns: Token, idxs: list[Token | Tree], expr_node: Tree
-    ) -> glm.IndexAssign:
+    ) -> glm.Einsum:
         """tns[idxs] = expr_node, which stores into the slice of tns at the
         positions of idxs, or at a single entry when idxs are all positions.
         Positions may index Dense, SparseByteMap or SparseHash levels, and
@@ -376,7 +391,8 @@ class GlamParser:
             raise SemanticError(f"Undefined variable {tns.value} in index assignment")
         if not any(isinstance(idx, Token) for idx in idxs):
             self._check_arity(tns, idxs, "index assignment")
-            return glm.IndexAssign(
+            return glm.Einsum(
+                glm.Literal(ffuncs.overwrite),
                 glm.Alias(tns.value),
                 tuple(self._parse_scalar_expr(idx) for idx in idxs),
                 self._parse_scalar_expr(expr_node),
@@ -403,7 +419,9 @@ class GlamParser:
             raise SemanticError(
                 f"A slice store to {tns.value} may not read {tns.value}"
             )
-        return glm.IndexAssign(glm.Alias(tns.value), parsed, val)
+        return glm.Einsum(
+            glm.Literal(ffuncs.overwrite), glm.Alias(tns.value), parsed, val
+        )
 
     def _parse_loop_block(self, statements: list[Tree]) -> tuple[glm.Node, ...]:
         self.loop_depth += 1
@@ -546,23 +564,6 @@ class GlamParser:
                 raise SemanticError(f"{tns.value} lists a format twice")
             self.alternate_formats[tns.value] = fmts
 
-    def _parse_attribute_getter(self, function: Token, args: list) -> glm.Call:
-        """getter(tns, ...), an attribute of the tensor tns."""
-        match args:
-            case [Token("TNS", _) as tns, *rest] if not any(
-                isinstance(arg, Token) for arg in rest
-            ):
-                params = tuple(self._parse_einsum_expr(arg) for arg in rest)
-            case _:
-                raise SemanticError(
-                    f"{function.value} takes a tensor, then indexed expressions"
-                )
-        self.get_ndim(tns, function.value)
-        return glm.Call(
-            glm.Literal(attribute_getters[function.value]),
-            (glm.Alias(tns.value), *params),
-        )
-
     def _parse_custom_constructor_arg(
         self, function: Token, arg: Token | Tree
     ) -> glm.Alias | glm.Expression:
@@ -577,7 +578,7 @@ class GlamParser:
 
     def _parse_transpose(
         self, tns: Token, source: glm.Alias | glm.Expression, axes: list
-    ) -> glm.CustomConstructor:
+    ) -> glm.FunctionCall:
         """tns = transpose(source, axes...), where axis d of tns is axis
         axes[d] of source. Without axes, the axes of source are reversed."""
         if not isinstance(source, glm.Alias):
@@ -598,7 +599,7 @@ class GlamParser:
 
     def _parse_stored(
         self, tns: Token, source: glm.Alias | glm.Expression, axes: list
-    ) -> glm.CustomConstructor:
+    ) -> glm.FunctionCall:
         """tns = stored(source) or stored(source, level), the positions level
         of source stores, its innermost level by default."""
         if len(axes) > 1:
@@ -609,8 +610,31 @@ class GlamParser:
             for level in levels
         ):
             raise SemanticError("The level of stored must be an integer literal")
-        return glm.CustomConstructor(
+        return glm.FunctionCall(
             glm.Alias(tns.value), glm.Literal("stored"), (source, *levels)
+        )
+
+    def _parse_size(
+        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+    ) -> glm.FunctionCall:
+        """tns = size(source, axis), the extent of axis of source, which tns,
+        a scalar, holds."""
+        if not isinstance(source, glm.Alias):
+            raise SemanticError("size takes a tensor")
+        if self.formats[tns.value].ndim != 0:
+            raise SemanticError(f"{tns.value} holds a size, so it must be a scalar")
+        ndim = self.formats[source.name].ndim
+        parsed = tuple(self._parse_scalar_expr(axis) for axis in axes)
+        match parsed:
+            case (glm.Literal(axis),) if type(axis) is int and 0 <= axis < ndim:
+                pass
+            case _:
+                raise SemanticError(
+                    f"size takes {source.name} and one of its {ndim} axes, an"
+                    " integer literal"
+                )
+        return glm.FunctionCall(
+            glm.Alias(tns.value), glm.Literal(glm.SIZE), (source, *parsed)
         )
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
@@ -661,26 +685,26 @@ class GlamParser:
                 for i in range(1, len(args), 2):
                     arg = self._parse_einsum_expr(args[i + 1])
                     op = self._make_operator(nary_ops, args[i])
-                    expr = glm.Call(op, (expr, arg))
+                    expr = glm.PointwiseCall(op, (expr, arg))
                 return expr
             case Tree("comparison_expr", args) if len(args) > 1:
                 # Handle Python's comparison chaining: a < b < c becomes (a < b) and (b < c)
                 left = self._parse_einsum_expr(args[0])
                 right = self._parse_einsum_expr(args[2])
                 op = self._make_operator(nary_ops, args[1])
-                expr = glm.Call(op, (left, right))
+                expr = glm.PointwiseCall(op, (left, right))
                 for i in range(2, len(args) - 2, 2):
                     left = self._parse_einsum_expr(args[i])
                     right = self._parse_einsum_expr(args[i + 2])
                     and_ = self._make_operator(nary_ops, Token("AND", "and"))
                     op = self._make_operator(nary_ops, args[i + 1])
-                    expr = glm.Call(and_, (expr, glm.Call(op, (left, right))))
+                    expr = glm.PointwiseCall(and_, (expr, glm.PointwiseCall(op, (left, right))))
                 return expr
             case Tree("power_expr", args) if len(args) > 1:
                 left = self._parse_einsum_expr(args[0])
                 right = self._parse_einsum_expr(args[2])
                 op = self._make_operator(nary_ops, args[1])
-                return glm.Call(op, (left, right))
+                return glm.PointwiseCall(op, (left, right))
             case Tree("unary_expr" | "not_expr", [op, arg]):
                 arg = self._parse_einsum_expr(arg)
                 # A negated number is a literal, so -1 may init a tensor.
@@ -691,7 +715,7 @@ class GlamParser:
                 ):
                     return glm.Literal(-arg.val)
                 op = self._make_operator(unary_ops, op)
-                return glm.Call(op, (arg,))
+                return glm.PointwiseCall(op, (arg,))
             case Tree("access", [tns, *idxs]) if _is_slice(idxs):
                 return self._parse_slice_read(tns, idxs)
             case Tree("access", [tns, *idxs]):
@@ -702,16 +726,20 @@ class GlamParser:
                     tuple(glm.Index(idx.value) for idx in idxs),
                 )
             case Tree("call", [function, *call_args]):
-                # Each call_arg holds an expression or a bare tensor, which only
-                # the first argument of an attribute getter may be.
+                # Each call_arg holds an expression or a bare tensor, which
+                # only a function call statement, such as n = size(X, 0),
+                # may take.
                 args = [arg.children[0] for arg in call_args]
-                if function.value in attribute_getters:
-                    return self._parse_attribute_getter(function, args)
+                if function.value in custom_constructors:
+                    raise SemanticError(
+                        f"{function.value} binds a tensor in a statement of its"
+                        f" own, such as n = {function.value}(...), so it may not"
+                        " appear in an expression"
+                    )
                 for arg in args:
                     if isinstance(arg, Token):
                         raise SemanticError(
-                            f"{arg.value} must be indexed in {function.value},"
-                            " which is not an attribute getter"
+                            f"{arg.value} must be indexed in {function.value}"
                         )
                 # Names of operators, such as not in not (a or b), which
                 # lexes as a call, are their operators too.
@@ -720,7 +748,7 @@ class GlamParser:
                     function.value, fallback.get(function.value, function.value)
                 )
                 parsed_args = tuple(self._parse_einsum_expr(arg) for arg in args)
-                return glm.Call(
+                return glm.PointwiseCall(
                     glm.Literal(operator),
                     parsed_args,
                 )
@@ -871,11 +899,16 @@ class GlamParser:
                     )
                 shape = tuple(self._parse_scalar_expr(arg) for arg in args)
                 self.defined.add(tns.value)
-                return glm.Allocation(glm.Alias(tns.value), shape)
+                return glm.FunctionCall(
+                    glm.Alias(tns.value), glm.Literal(glm.TENSOR), shape
+                )
 
             case Tree("custom_constructor", [tns, function, *call_args]):
                 if tns.value in self.arguments:
                     raise SemanticError(f"Cannot recreate argument {tns.value}")
+                # A size is always an Int64 scalar, so it need not be declared.
+                if function.value == glm.SIZE:
+                    self.formats.setdefault(tns.value, SIZE_FORMAT)
                 if tns.value not in self.formats:
                     raise SemanticError(f"{tns.value} has no format")
                 arg, *axes = (call_arg.children[0] for call_arg in call_args)
@@ -885,9 +918,11 @@ class GlamParser:
                     return self._parse_transpose(tns, parsed, axes)
                 if function.value == "stored":
                     return self._parse_stored(tns, parsed, axes)
+                if function.value == glm.SIZE:
+                    return self._parse_size(tns, parsed, axes)
                 if axes:
                     raise SemanticError(f"{function.value} takes one argument")
-                return glm.CustomConstructor(
+                return glm.FunctionCall(
                     glm.Alias(tns.value), glm.Literal(function.value), (parsed,)
                 )
 

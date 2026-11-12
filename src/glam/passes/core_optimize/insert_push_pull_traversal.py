@@ -1,16 +1,28 @@
-"""Choose the loop order of a reduction in a loop at runtime.
+"""Choose the loop order of a semiring reduction in a loop at runtime.
 
-A statement A[out] f= g(operands...) in a loop, whose operands have fill 1_S
-or 0_S of the semiring of f and g, may read
+A statement A[out] f= g(operands...) in a loop, where f and g form a
+semiring and whose operands have fill 1_S or 0_S of it, may read
 
     1. a loop invariant tensor and loop dependent vectors, as BFS does,
     2. several loop invariant tensors and vectors, or
     3. those and loop dependent tensors too.
 
 A loop invariant tensor with a transpose may be read in any orientation, so
-the cheapest loop order may differ on each iteration. PushPullAnalysisPass
-finds the loop orders which visit each tensor that is only read in storage
-order in that order. This pass then
+the cheapest loop order may differ on each iteration.
+
+Such a statement is a candidate when each operand which reads an index is an access of distinct indices, or the
+negation of one of a boolean when g is and, whose fill is either 1_S, the
+identity of g, or 0_S, the annihilator of g which is the identity of f. The
+operands with fill 1_S are merged by union and those with fill 0_S by
+intersection.
+
+A tensor of several dimensions is fixed when it is only visited in storage
+order: it is loop dependent, is the tensor the statement writes, or is not
+named by push_pull_transposes when the user gives it. The other tensors are
+free, as each is read either directly or through a transpose. The
+statements have few indices, so every loop order of their indices is tried,
+and those which visit a fixed tensor against its storage order are
+rejected. The pass then
 
     1. computes the cost of each of those loop orders, and
     2. dispatches to the variant of the statement in the cheapest one, which
@@ -18,13 +30,14 @@ order in that order. This pass then
        the order it visits the indices of the tensor in.
 
 The cost of a loop order is that of SemiringCost, the product of the costs
-of its levels, each costed from the tensors which read its index. This is an
-approximation. Dense tensors the program does not write, such as its
-arguments, cost their extent, which overestimates the entries they let
-through. The dense tensors of one format which the program writes, such as
-the unvisited mask of BFS, are registered in the DenseNnzRegistry instead, so
-their kernels count their entries and the costs read those counts, as they
-do for the dense buffers FormatSwapping registers.
+of its indices, each max(min(sum(union costs) + min(intersection costs),
+extent), 1) over the levels of the tensors which read it, each level costing
+stored(tensor, level), or its size for a dense level of the innermost loop
+index, which filters nothing. This is an approximation. A dense level costs
+its extent, which overestimates the entries it lets through, unless it is the
+innermost level of a dense tensor of one format which the program writes. Those are registered in the
+DenseNnzRegistry instead, so their kernels count their entries and the costs
+read those counts, as they do for the dense buffers FormatSwapping registers.
 
 The aliases the rewrite introduces are created right above the statements
 which write them. LoopInvariantCodeMotion moves the transposes and counts
@@ -33,34 +46,45 @@ out of loops.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from collections.abc import Mapping, Set
+from dataclasses import dataclass, replace
+from itertools import permutations
+from typing import Any
 
 from finch.algebra import TensorFType, ffuncs
 from finch.symbolic import gensym
 from finch.tensor.fiber_tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
+    Access,
     Alias,
     Body,
-    CustomConstructor,
+    PointwiseCall,
     Einsum,
     Expression,
-    FixpointLoop,
     Function,
     IfElse,
     Index,
     Literal,
     Node,
     While,
+    FunctionCall,
 )
 from ...ir.formats import level_names
-from ..core_analyze.push_pull_analysis import PushPullAnalysisPass
-from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
+from ...ir.semirings import SEMIRINGS
+from ..core_analyze.loop_dependence_analysis import (
+    LoopDependenceAnalysisPass,
+    LoopDependenceInfo,
+)
 from ..passes import Pass, GlamPassContext
 from ..utils import (
+    PUSH_PULL_TRANSPOSES,
     expression_accesses,
+    expression_idxs,
+    flatten_operands,
     make_transpose,
     nested_statements,
+    operand_groups,
     scalar_format,
     substitute,
 )
@@ -74,6 +98,154 @@ from .semiring_cost import (
     oriented_perm,
     scalar,
 )
+
+# Candidates with more loop orders than this, or more indices than are cheap
+# to enumerate the orders of, are left to the static loop order.
+MAX_VARIANTS = 24
+MAX_INDICES = 5
+
+
+def _is_tensor(operand: Expression) -> bool:
+    """Whether operand reads a tensor of several dimensions."""
+    return isinstance(operand, Access) and len(operand.idxs) > 1
+
+
+def _tensors(
+    statement: Einsum,
+    loop_dependent: Set[Alias],
+    candidates: Set[str] | None,
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]:
+    """The free tensors of statement, and the indices of each fixed tensor in
+    storage order. Only tensors named by candidates are free, unless it is
+    None."""
+    free: list[Access] = []
+    fixed: list[tuple[Index, ...]] = []
+    for operand in flatten_operands(statement.arg):
+        if not _is_tensor(operand):
+            continue
+        if operand.tns in loop_dependent or (
+            candidates is not None and operand.tns.name not in candidates
+        ):
+            fixed.append(operand.idxs)
+        else:
+            free.append(operand)
+    fixed.append(statement.idxs)
+    return tuple(free), tuple(fixed)
+
+
+def _respects(order: tuple[Index, ...], fixed: tuple[tuple[Index, ...], ...]) -> bool:
+    """Whether order visits the indices of each fixed tensor in storage
+    order."""
+    for idxs in fixed:
+        positions = [order.index(idx) for idx in idxs]
+        if positions != sorted(positions):
+            return False
+    return True
+
+
+def valid_orders(
+    nodes: tuple[Index, ...], fixed: tuple[tuple[Index, ...], ...]
+) -> tuple[tuple[Index, ...], ...]:
+    """The loop orders of nodes which visit the indices of each fixed tensor
+    in storage order, in the order of permutations of nodes."""
+    return tuple(order for order in permutations(nodes) if _respects(order, fixed))
+
+
+def statement_orders(
+    statement: Einsum,
+    loop_dependent: Set[Alias],
+    formats: Mapping[Alias, TensorFType],
+    candidates: Set[str] | None = None,
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], frozenset[Access]] | None:
+    """The tensors statement, a reduction in a loop reading the loop
+    dependent aliases, reads in any orientation, the loop orders it may run
+    in, the order its arg reads its indices in first, and its operands with
+    fill 1_S, or None if it
+    is not a candidate. Only tensors named by candidates are read through a
+    transpose, unless it is None."""
+    ones = operand_groups(statement, formats)
+    if ones is None:
+        return None
+    nodes = tuple(
+        dict.fromkeys((*expression_idxs(statement.arg), *statement.idxs))
+    )
+    if (
+        len(set(statement.idxs)) != len(statement.idxs)
+        or len(nodes) != len(expression_idxs(statement.arg))
+        or len(nodes) > MAX_INDICES
+    ):
+        return None
+    free, fixed = _tensors(statement, loop_dependent, candidates)
+    orders = valid_orders(nodes, fixed)
+    if not 1 < len(orders) <= MAX_VARIANTS:
+        return None
+    return free, orders, ones
+
+
+def is_reduction_in_loop(statement: Any, loop_dependence: LoopDependenceInfo) -> bool:
+    """Whether statement is a semiring einsum reduction in a loop."""
+    return (
+        isinstance(statement, Einsum)
+        and isinstance(statement.arg, PointwiseCall)
+        and (statement.op.val, statement.arg.op.val) in SEMIRINGS
+        and loop_dependence.loop_info.get_loop_for_stmt(statement) is not None
+    )
+
+
+def push_pull_orders(
+    statement: Any,
+    loop_dependence: LoopDependenceInfo,
+    formats: Mapping[Alias, TensorFType],
+    candidates: Set[str] | None = None,
+) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...], frozenset[Access]] | None:
+    """statement_orders of statement, or None if it is not a reduction in a
+    loop."""
+    if not is_reduction_in_loop(statement, loop_dependence):
+        return None
+    loop_dependent = loop_dependence.get_loop_dependent_args(statement)
+    return statement_orders(statement, loop_dependent, formats, candidates)
+
+
+@dataclass
+class PushPullInfo:
+    """The free tensors and loop orders of each candidate, and its operands
+    with fill 1_S."""
+
+    orders: dict[int, tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]]]
+    ones: dict[int, frozenset[Access]]
+
+    def get_orders(
+        self, statement: Einsum
+    ) -> tuple[tuple[Access, ...], tuple[tuple[Index, ...], ...]] | None:
+        """The free tensors and loop orders of statement, if it is a
+        candidate."""
+        return self.orders.get(id(statement))
+
+    def get_ones(self, statement: Einsum) -> frozenset[Access]:
+        """The operands of statement with fill 1_S, merged by union. Its
+        other operands have fill 0_S, and are merged by intersection."""
+        return self.ones.get(id(statement), frozenset())
+
+
+def find_push_pull(context: GlamPassContext) -> PushPullInfo:
+    """The free tensors, loop orders and operands with fill 1_S of each
+    candidate of the program of context."""
+    loop_dependence = context.get_result(LoopDependenceAnalysisPass)
+    names = context.metadata.get(PUSH_PULL_TRANSPOSES)
+    candidates = None if names is None else frozenset(names)
+    orders = {}
+    ones = {}
+    for block in context.cfg.blocks.values():
+        for statement in block.statements:
+            found = push_pull_orders(
+                statement, loop_dependence, context.formats, candidates
+            )
+            if found is not None:
+                free, loop_orders, statement_ones = found
+                orders[id(statement)] = (free, loop_orders)
+                ones[id(statement)] = statement_ones
+    return PushPullInfo(orders, ones)
+
 
 
 def _with_loop_order(statement: Einsum, order: tuple[Index, ...]) -> Einsum:
@@ -90,7 +262,7 @@ def _is_identity(perm: tuple[int, ...]) -> bool:
 
 def transpose(
     source: Alias, perm: tuple[int, ...], formats: dict[Alias, TensorFType]
-) -> tuple[CustomConstructor, Alias]:
+) -> tuple[FunctionCall, Alias]:
     """The statement which creates the transpose of source by perm, and the
     transpose. The format of the transpose is added to formats, e.g.
 
@@ -121,22 +293,19 @@ def countable_dense_tensors(
     program: Function,
     formats: dict[Alias, TensorFType],
     alternates: set[Alias],
-    hoisted: set[Alias],
 ) -> frozenset[Alias]:
     """The tensors whose kernels can count their entries which are not fill
     for the costs: those of one format with only dense levels which an einsum
     of program writes. The arguments of program are excluded, as no kernel
     sets their counts, and so are the tensors of two formats, which
-    FormatSwapping registers, and the operands NormalizeSemiringEinsums
-    hoisted, whose sizes InlineSemiringBooleanOperands costs from the
-    tensors they read."""
+    FormatSwapping registers."""
     written = {
         statement.tns
         for statement in nested_statements(program.body.bodies)
-        if isinstance(statement, Einsum)
+        if isinstance(statement, Einsum) and not statement.is_store
     }
     countable = set()
-    for tns in written - set(program.args) - alternates - hoisted:
+    for tns in written - set(program.args) - alternates:
         fmt = formats.get(tns)
         if isinstance(fmt, FiberTensorFType) and fmt.ndim > 0:
             if all(name == "Dense" for name in level_names(fmt)):
@@ -148,18 +317,12 @@ class InsertPushPullTraversal(Pass[Function]):
     """Pass that picks the loop order of reductions in loops at runtime."""
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
-        self.push_pull = context.get_result(PushPullAnalysisPass)
+        self.push_pull = find_push_pull(context)
         self.formats = context.formats
         self.alternates = set(context.alternate_formats)
-        self.hoisted = {
-            statement.tns
-            for statement in nested_statements(program.body.bodies)
-            if isinstance(statement, Einsum)
-            and statement.get_metadata(SEMIRING_OPERAND)
-        }
         self.registry = context.dense_nnz
         self.countable = countable_dense_tensors(
-            program, self.formats, self.alternates, self.hoisted
+            program, self.formats, self.alternates
         )
         self.changed = False
         bodies = self._rewrite(program.body.bodies)
@@ -173,7 +336,7 @@ class InsertPushPullTraversal(Pass[Function]):
         statements: list[Node] = []
         for statement in bodies:
             match statement:
-                case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
+                case While(_, loop_bodies):
                     rewritten = self._rewrite(loop_bodies)
                     statements.append(replace(statement, bodies=rewritten))
                 case IfElse(_, if_bodies, else_bodies):
@@ -197,21 +360,21 @@ class InsertPushPullTraversal(Pass[Function]):
 
             G_T = transpose(G, 1, 0)
             frontier_stored = stored(frontier, 0)
-            G_T_stored = stored(G_T, 1)
-            G_stored = stored(G, 1)
-            push_pull_cost_0[] = max(min(frontier_stored[], size(G, 0)), 1)
-                * max(min(size(unvisited, 0), G_stored[]), 1)
-            push_pull_cost_1[] = max(min(size(unvisited, 0), size(G_T, 0)), 1)
-                * max(min(frontier_stored[], G_T_stored[]), 1)
+            G_stored = stored(G, 0)
+            G_stored_1 = stored(G, 1)
+            unvisited_stored = stored(unvisited, 0)
+            push_pull_cost_0[] = max(min(frontier_stored[], G_stored[]), 1)
+                * max(min(G_stored_1[], unvisited_stored[]), 1)
+            G_T_stored = stored(G_T, 0)
+            G_T_stored_1 = stored(G_T, 1)
+            push_pull_cost_1[] = max(min(G_T_stored[], unvisited_stored[]), 1)
+                * max(min(frontier_stored[], G_T_stored_1[]), 1)
             push_pull_condition[] = push_pull_cost_0[] <= push_pull_cost_1[]
             if push_pull_condition[]
                 frontier[j] or= frontier[i] and G[i, j] and unvisited[j]
             else
                 frontier[j] or= frontier[i] and G_T[j, i] and unvisited[j]
             end
-
-        where unvisited[j] = not visited[j] is hoisted by
-        NormalizeSemiringEinsums.
         """
         free, orders = self.push_pull.get_orders(statement)
         self.statement = statement
@@ -229,7 +392,6 @@ class InsertPushPullTraversal(Pass[Function]):
             self.push_pull.get_ones(statement),
             self.formats,
             self.transposes,
-            self.hoisted,
             self.alternates,
             {},
             self.countable,

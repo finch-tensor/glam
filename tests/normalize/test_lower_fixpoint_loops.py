@@ -5,8 +5,10 @@ from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Access,
     Alias,
-    Allocation,
-    Call,
+    FunctionCall,
+    SIZE,
+    TENSOR,
+    PointwiseCall,
     Einsum,
     Index,
     Literal,
@@ -44,8 +46,9 @@ def test_lower_fixpoint_loops_compares_a_vector_to_its_last_value():
     extent, create, init, loop, return_ = lowered.body.bodies
     D, i0 = Alias("D"), Index("i0")
 
+    assert extent == FunctionCall(extent.tns, Literal(SIZE), (D, Literal(0)))
     prev = create.tns
-    assert create == Allocation(prev, (Access(extent.tns, ()),))
+    assert create == FunctionCall(prev, Literal(TENSOR), (Access(extent.tns, ()),))
     assert formats[prev] == formats[D]
     changed = init.tns
     assert init == Einsum(Literal(ffuncs.overwrite), changed, (), Literal(True))
@@ -62,7 +65,7 @@ def test_lower_fixpoint_loops_compares_a_vector_to_its_last_value():
         Literal(ffuncs.logical_or),
         changed,
         (),
-        Call(Literal(ffuncs.ne), (Access(D, (i0,)), Access(prev, (i0,)))),
+        PointwiseCall(Literal(ffuncs.ne), (Access(D, (i0,)), Access(prev, (i0,)))),
     )
     assert return_ == Return((D,))
 
@@ -97,14 +100,14 @@ def test_lower_fixpoint_loops_ors_the_changes_of_each_tensor():
         Literal(ffuncs.overwrite),
         compare_t.tns,
         (),
-        Call(Literal(ffuncs.ne), (Access(t, ()), Access(t_prev, ()))),
+        PointwiseCall(Literal(ffuncs.ne), (Access(t, ()), Access(t_prev, ()))),
     )
     assert formats[compare_D.tns] == formats[compare_t.tns] == FLAG
     assert combine == Einsum(
         Literal(ffuncs.overwrite),
         changed,
         (),
-        Call(
+        PointwiseCall(
             Literal(ffuncs.logical_or),
             (Access(compare_D.tns, ()), Access(compare_t.tns, ())),
         ),

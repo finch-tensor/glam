@@ -32,6 +32,7 @@ JULIA_CUSTOM_KERNELS = {
     "transpose": "glam_transpose",
     "has_transpose": "glam_has_transpose",
     "stored": "glam_dimension_size",
+    glm.SIZE: "glam_size",
     "diagonal": "glam_diagonal",
     "arange": "glam_arange",
     "outdegree": "glam_outdegree",
@@ -81,47 +82,39 @@ class AssemblyLowerer:
         self, block: BasicBlock, statement: glm.Node
     ) -> tuple[asm.AssemblyNode, ...]:
         match statement:
-            case glm.Allocation(alias, _) if alias not in self.live_out[block.id]:
+            case glm.FunctionCall(alias, _, _) if (
+                statement.is_allocation and alias not in self.live_out[block.id]
+            ):
                 # Nothing reads the initial value, so the kernel which writes
                 # the alias allocates its storage.
                 return ()
-            case glm.Allocation(alias, args):
-                initialize = asm.Initialize(
+            case glm.FunctionCall(alias, _, args) if statement.is_allocation:
+                initialize = asm.Construct(
                     alias,
                     self.ftypes[alias],
+                    asm.ALLOCATE,
                     tuple(self._lower_scalar(arg) for arg in args),
                 )
                 count = self.registry.count(alias)
                 if count is None:
                     return (initialize,)
                 # A new tensor holds only its fill.
-                return (initialize, asm.Initialize(count, NNZ_COUNT_FORMAT, ()))
-            case glm.CustomConstructor(alias, Literal("nnz"), (source, level)):
                 return (
-                    asm.CustomConstructor(
-                        alias,
-                        JULIA_CUSTOM_KERNELS["nnz"],
-                        (source, self.registry.count(source)),
-                        self.ftypes[alias],
-                        (level.val,),
+                    initialize,
+                    asm.Construct(count, NNZ_COUNT_FORMAT, asm.ALLOCATE, ()),
+                )
+            case glm.FunctionCall(alias, Literal("nnz"), (source, level)):
+                # nnz also reads the hidden count of source.
+                args = (source, self.registry.count(source), level)
+                return (
+                    asm.Construct(
+                        alias, self.ftypes[alias], JULIA_CUSTOM_KERNELS["nnz"], args
                     ),
                 )
-            case glm.CustomConstructor(alias, Literal(name), (source, *axes)) if (
-                name in ("transpose", "has_transpose", "stored")
-            ):
+            case glm.FunctionCall(alias, Literal(name), args):
                 return (
-                    asm.CustomConstructor(
-                        alias,
-                        JULIA_CUSTOM_KERNELS[name],
-                        (source,),
-                        self.ftypes[alias],
-                        tuple(axis.val for axis in axes),
-                    ),
-                )
-            case glm.CustomConstructor(alias, Literal(name), args):
-                return (
-                    asm.CustomConstructor(
-                        alias, JULIA_CUSTOM_KERNELS[name], args, self.ftypes[alias]
+                    asm.Construct(
+                        alias, self.ftypes[alias], JULIA_CUSTOM_KERNELS[name], args
                     ),
                 )
             case glm.Break():
@@ -211,8 +204,8 @@ class AssemblyLowerer:
         """The counts of the registered arguments of program, which are
         counted once on entry."""
         return tuple(
-            asm.CustomConstructor(
-                self.registry.count(arg), COUNT_NNZ_KERNEL, (arg,), NNZ_COUNT_FORMAT
+            asm.Construct(
+                self.registry.count(arg), NNZ_COUNT_FORMAT, COUNT_NNZ_KERNEL, (arg,)
             )
             for arg in program.args
             if arg in self.registry
