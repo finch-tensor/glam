@@ -201,6 +201,7 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             ActiveSetPass(),
+            CopyPropagation(),
         ]
     if PUSH_PULL in optimizations:
         passes += [

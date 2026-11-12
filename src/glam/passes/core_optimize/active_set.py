@@ -12,13 +12,13 @@ set of each loop-dependent argument X, and the remaining iterations mask the
 reduction. With several loop-dependent arguments each active set is a
 boolean mask, and their union selects the entries g reads:
     active_X[idxs] = X_prev[idxs] != X[idxs]
-    X_prev[idxs] = where(active_X[idxs], X[idxs], X_prev[idxs])
+    X_prev[idxs] = X[idxs]
     T[out] f= g(where(active_X[idxs] or active_Y[idxs] ..., val2, val1), args...)
 
 With a single loop-dependent argument its active set holds the changed
 entries themselves and val1 elsewhere, and replaces X in g:
     active[idxs] = where(X_prev[idxs] != X[idxs], X[idxs], val1)
-    X_prev[idxs] = where(active[idxs] != val1, X[idxs], X_prev[idxs])
+    X_prev[idxs] = X[idxs]
     T[out] f= g(active[idxs], other args...)
 
 Active sets are dense with byte map levels as their alternate format, so
@@ -390,23 +390,17 @@ class ActiveSetPass(Pass[Function]):
     def _write_active_set(
         self, arg: LoopDependentArg, marked: MarkedStatement
     ) -> tuple[Einsum, Einsum]:
-        """Write the active set of arg, and copy the entries it marks to the
-        prev alias of arg. With a single loop-dependent argument the active
-        set holds the changed entries of arg, and otherwise whether they
-        changed."""
+        """Write the active set of arg, then copy arg to its prev alias. With
+        a single loop-dependent argument the active set holds the changed
+        entries of arg, and otherwise whether they changed. The copy is plain,
+        so CopyPropagation sees that prev holds arg."""
         idxs = arg.access.idxs
-        val1 = Literal(marked.val1)
         changed = _call(ffuncs.ne, Access(arg.prev, idxs), arg.access)
         if marked.single:
-            mask: Expression = _call(ffuncs.where, changed, arg.access, val1)
-            is_active: Expression = _call(ffuncs.ne, Access(arg.active, idxs), val1)
-        else:
-            mask = changed
-            is_active = Access(arg.active, idxs)
-        masked_copy = _call(ffuncs.where, is_active, arg.access, Access(arg.prev, idxs))
+            changed = _call(ffuncs.where, changed, arg.access, Literal(marked.val1))
         return (
-            _overwrite(arg.active, idxs, mask),
-            _overwrite(arg.prev, idxs, masked_copy),
+            _overwrite(arg.active, idxs, changed),
+            _overwrite(arg.prev, idxs, arg.access),
         )
 
     def _insert_active_set(
