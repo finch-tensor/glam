@@ -7,7 +7,6 @@ import scipy.sparse as sp
 from finch.algebra import ffuncs
 from scipy.sparse.csgraph import shortest_path
 
-from glam.algorithms import pagerank_prgm
 from glam.executor import GlamExecutor
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
@@ -28,11 +27,7 @@ from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from glam.passes.core_normalize.scalar_expr_hoisting import ScalarExprHoisting
-from glam.passes.core_optimize.active_set import (
-    ACTIVE_SET_EQUALITY_MODE,
-    ACTIVE_SET_EQUALITY_THRESHOLD,
-    ActiveSetPass,
-)
+from glam.passes.core_optimize.active_set import ActiveSetPass
 from glam.passes.core_optimize.loop_invariant_code_motion import (
     LoopInvariantCodeMotion,
 )
@@ -959,117 +954,3 @@ def _active_set_writes(bodies):
     ]
 
 
-@pytest.mark.parametrize(
-    "metadata, changed",
-    (
-        ({}, lambda prev, d: PointwiseCall(Literal(ffuncs.ne), (prev, d))),
-        (
-            {ACTIVE_SET_EQUALITY_MODE: "strict"},
-            lambda prev, d: PointwiseCall(Literal(ffuncs.ne), (prev, d)),
-        ),
-        (
-            {
-                ACTIVE_SET_EQUALITY_MODE: "l1_norm_threshold",
-                ACTIVE_SET_EQUALITY_THRESHOLD: 0.5,
-            },
-            lambda prev, d: PointwiseCall(
-                Literal(ffuncs.gt),
-                (
-                    PointwiseCall(Literal(ffuncs.abs), (PointwiseCall(Literal(ffuncs.sub), (prev, d)),)),
-                    Literal(0.5),
-                ),
-            ),
-        ),
-        (
-            {
-                ACTIVE_SET_EQUALITY_MODE: "relative_threshold",
-                ACTIVE_SET_EQUALITY_THRESHOLD: 0.5,
-            },
-            lambda prev, d: PointwiseCall(
-                Literal(ffuncs.gt),
-                (
-                    PointwiseCall(Literal(ffuncs.abs), (PointwiseCall(Literal(ffuncs.sub), (prev, d)),)),
-                    PointwiseCall(
-                        Literal(ffuncs.mul),
-                        (Literal(0.5), PointwiseCall(Literal(ffuncs.abs), (prev,))),
-                    ),
-                ),
-            ),
-        ),
-    ),
-)
-def test_active_set_compares_entries_by_the_equality_mode(metadata, changed):
-    _, rewritten, _ = _active_set(BELLMAN_FORD, metadata=metadata)
-    (write,) = _active_set_writes(rewritten.body.bodies)
-    prev = next(
-        statement.tns
-        for statement in _statements(rewritten.body.bodies)
-        if isinstance(statement, Einsum) and statement.tns.name.startswith("#D_prev#")
-    )
-    i = Index("i")
-    assert write == changed(Access(prev, (i,)), Access(Alias("D"), (i,)))
-
-
-@pytest.mark.parametrize(
-    "metadata",
-    (
-        {ACTIVE_SET_EQUALITY_MODE: "approximate"},
-        {ACTIVE_SET_EQUALITY_MODE: "l1_norm_threshold"},
-        {ACTIVE_SET_EQUALITY_MODE: "relative_threshold"},
-        {ACTIVE_SET_EQUALITY_THRESHOLD: 0.5},
-        {ACTIVE_SET_EQUALITY_MODE: "strict", ACTIVE_SET_EQUALITY_THRESHOLD: 0.5},
-        {
-            ACTIVE_SET_EQUALITY_MODE: "relative_threshold",
-            ACTIVE_SET_EQUALITY_THRESHOLD: -0.5,
-        },
-        {
-            ACTIVE_SET_EQUALITY_MODE: "l1_norm_threshold",
-            ACTIVE_SET_EQUALITY_THRESHOLD: True,
-        },
-    ),
-)
-def test_invalid_equality_modes_are_rejected(metadata):
-    with pytest.raises(ValueError):
-        GlamExecutor(BELLMAN_FORD, optimize="active-set", metadata=metadata)
-
-
-def _pagerank_args():
-    rng = np.random.default_rng(0)
-    mat = sp.csr_matrix(rng.random((30, 30)) < 0.2)
-    mat.indices = mat.indices.astype(np.int64)
-    mat.indptr = mat.indptr.astype(np.int64)
-    return {
-        "G": [finch.FiberTensor.from_scipy_csr(mat)],
-        "damping": [scalar(0.85)],
-        "tolerance": [scalar(1e-9)],
-        "max_iter": [scalar(100)],
-    }
-
-
-@pytest.mark.parametrize(
-    "mode, threshold, atol",
-    (
-        ("l1_norm_threshold", 0, 0),
-        ("relative_threshold", 0, 0),
-        ("relative_threshold", 1e-6, 1e-7),
-    ),
-)
-def test_executor_runs_active_set_pagerank_by_threshold(
-    mode, threshold, atol
-):
-    expected = GlamExecutor(pagerank_prgm)(
-        _pagerank_args()
-    )
-    executor = GlamExecutor(
-        pagerank_prgm,
-        optimize="active-set",
-        metadata={
-            ACTIVE_SET_EQUALITY_MODE: mode,
-            ACTIVE_SET_EQUALITY_THRESHOLD: threshold,
-        },
-    )
-    result = executor(_pagerank_args())
-    assert "active_result" in str(executor.core_program)
-    np.testing.assert_allclose(
-        finch.to_numpy(result), finch.to_numpy(expected), rtol=0, atol=atol
-    )

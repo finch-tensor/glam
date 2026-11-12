@@ -224,11 +224,9 @@ function bfs(G, source)
         #frontier_in_dense#5[] overwrite= #frontier_use_dense#7[]
         level_idx[] add= 1
         if #frontier_use_dense#7[]
-            ##frontier_alt#3_stored#94 = nnz(#frontier_alt#3, 0)
-            nonempty[] overwrite= gt(##frontier_alt#3_stored#94[], 0.0)
+            nonempty[] logical_or= #frontier_alt#3[i]
         else
-            #frontier_stored#95 = stored(frontier, 0)
-            nonempty[] overwrite= gt(#frontier_stored#95[], 0.0)
+            nonempty[] logical_or= frontier[i]
         end
     end
     if #frontier_in_dense#5[]
@@ -278,7 +276,6 @@ end
 ##frontier_alt#3_size#66: Scalar(0)
 ##frontier_alt#3_size#8: Scalar(0)
 ##frontier_alt#3_stored#11: Scalar(0.0)
-##frontier_alt#3_stored#94: Scalar(0.0)
 ##unvisited_alt#14_stored#27: Scalar(0.0)
 ##unvisited_alt#14_stored#44: Scalar(0.0)
 ##unvisited_alt#14_stored#69: Scalar(0.0)
@@ -301,7 +298,6 @@ end
 #frontier_stored#35: Scalar(0.0)
 #frontier_stored#76: Scalar(0.0)
 #frontier_stored#86: Scalar(0.0)
-#frontier_stored#95: Scalar(0.0)
 #frontier_to_sparse#13: Scalar(false)
 #frontier_use_dense#7: Scalar(false)
 #init_arg#15: Scalar(0)
