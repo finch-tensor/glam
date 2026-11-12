@@ -13,8 +13,8 @@ becomes
 which reads the innermost level as the entries of X which are not fill per
 position above it, and any other level as stored does. The product of the
 counts of every level is then the nnz of X. The pass runs once the counts the
-passes read are final, so it covers the costs of push-pull, the estimates of
-format swapping and the reads of SpecializeCountEinsums alike.
+passes read are final, so it covers the costs of push-pull and the estimates
+of format swapping alike.
 """
 
 from __future__ import annotations
