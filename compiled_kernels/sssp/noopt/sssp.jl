@@ -226,7 +226,7 @@ eval(let
         v1 = Finch.Tensor(Finch.ElementLevel(0, Int64[]))
         v2 = Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel(Finch.ElementLevel(Inf, Float64[]), 1, Finch.PlusOneVector(Int64[]), Finch.PlusOneVector(Int64[])), 1))
         v3 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
-    Finch.@finch_kernel function kernel_a28ca00f19b14c3e9d0129c3d8a3faf0(v0,v1,v2,v3)
+    Finch.@finch_kernel function kernel_dc6f1df27c6341139c6ca4a9074eec44(v0,v1,v2,v3)
         v0 .= Inf
         v0[identity(v1[] + 1)] <<Finch.initwrite(Inf)>>= 0.0
         v3[] := true
@@ -245,7 +245,7 @@ eval(let
         v4 = Finch.Tensor(Finch.ElementLevel(false, Bool[]))
         v5 = Finch.Scalar{false, Bool}(false)
         v6 = 1
-    Finch.@finch_kernel function kernel_ea60d65e47bc4ec799374efd47f3a42a(v0,v1,v2,v3,v4,v5,v6)
+    Finch.@finch_kernel function kernel_332dc08c5d6e42c894a0f2387c3f138e(v0,v1,v2,v3,v4,v5,v6)
         v2 .= Inf
         v3 .= Inf
         for v11 = 1:v6
@@ -283,14 +283,14 @@ function sssp(G, source)
     D = Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(Inf, fill(Float64(Inf), Int(nG0[]))), Int(nG0[])))
     nG0 = glam_release!(nG0, glam_args)
     _changed_12619 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
-    (_changed_12619, D, G, ) = kernel_a28ca00f19b14c3e9d0129c3d8a3faf0(D, source, G, _changed_12619)
+    (_changed_12619, D, G, ) = kernel_dc6f1df27c6341139c6ca4a9074eec44(D, source, G, _changed_12619)
     while _changed_12619[]
         _changed_12619 = glam_release!(_changed_12619, glam_args)
         _D_prev_12620 = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(D, 0), ))
         D_new = glam_acquire(glam_alloc_2, GLAM_POOL_2, (finch_size(D, 0), ))
         _changed_12619 = glam_acquire(glam_alloc_1, GLAM_POOL_1, ())
         __changed_12619_local_12653 = Finch.Scalar{false, Bool}(false)
-        (_changed_12619, D, G, ) = kernel_ea60d65e47bc4ec799374efd47f3a42a(D, G, _D_prev_12620, D_new, _changed_12619, __changed_12619_local_12653, finch_size(D, 0))
+        (_changed_12619, D, G, ) = kernel_332dc08c5d6e42c894a0f2387c3f138e(D, G, _D_prev_12620, D_new, _changed_12619, __changed_12619_local_12653, finch_size(D, 0))
         __changed_12619_local_12653 = glam_release!(__changed_12619_local_12653, glam_args)
         _D_prev_12620 = glam_release!(_D_prev_12620, glam_args)
         D_new = glam_release!(D_new, glam_args)

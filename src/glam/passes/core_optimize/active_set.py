@@ -18,8 +18,9 @@ changed, and their union selects the entries g reads:
 The copy to X_prev is plain, so CopyPropagation sees that X_prev holds X,
 and MaskCopies then narrows it to the entries active_X marks.
 
-Active sets are dense with byte map levels as their alternate format, so
-FormatSwapping keeps them sparse while few entries change.
+Active sets, and the results of the reductions they mask, take byte map
+levels, which only store the entries that changed, so each iteration only
+visits those.
 
 The pass runs after LowerFixpointLoops, so it only sees while loops.
 """
@@ -32,6 +33,7 @@ from typing import Any
 import numpy as np
 from finch.algebra import ffuncs
 from finch.symbolic import gensym
+from finch.tensor import FiberTensorFType
 
 from ...ir.core_nodes import (
     Access,
@@ -58,7 +60,6 @@ from ..core_analyze.liveness_analysis import (
 from ..core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
 from ..passes import Pass, GlamPassContext
 from ..utils import (
-    SWAPPED_NDIMS,
     clone,
     create_like,
     nested_statements,
@@ -245,7 +246,6 @@ class ActiveSetPass(Pass[Function]):
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
         self.inplace_semiring_reductions = find_folded_reductions(program)
         self.formats = context.formats
-        self.alternate_formats = context.alternate_formats
         self.marked: dict[int, MarkedStatement] = {}
         self._mark_active_set_eligible_stmt(program.body.bodies, in_loop=False)
         if not self.marked:
@@ -293,6 +293,9 @@ class ActiveSetPass(Pass[Function]):
         ]
         if not dependent_args:
             return None
+        # The result only holds the contributions of the entries the active
+        # sets mark, so it takes their formats too.
+        self._set_active_format(statement.tns, self.formats[statement.tns])
         val1, val2 = semiring
         return MarkedStatement(val1, val2, dependent_args)
 
@@ -348,26 +351,30 @@ class ActiveSetPass(Pass[Function]):
         fill: Any = None,
         active: bool = False,
     ) -> list[Node]:
-        """The creation of tns in the format of source, with fill if given.
-        An active set takes byte map levels instead, which only store the
-        entries that changed. An active vector or matrix is dense, with the
-        byte map levels as its alternate format, so FormatSwapping keeps it
-        in whichever suits its density. When source is a scalar, so is tns,
-        which needs no creation."""
+        """The creation of tns in the format of source, with fill if given,
+        or the format of an active set when active. When source is a scalar,
+        so is tns, which needs no creation."""
         fmt = self.formats[source]
         if fill is not None:
             fmt = with_fill(fmt, np.asarray(fill)[()])
-        if active and fmt.ndim > 0:
-            fill_value = fmt.fill_value.value
-            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fill_value)
-            if fmt.ndim in SWAPPED_NDIMS:
-                dense = fiber_ftype(("Dense",) * fmt.ndim, fill_value)
-                self.alternate_formats[tns] = (dense, fmt)
-                fmt = dense
-        self.formats[tns] = fmt
+        if active:
+            fmt = self._set_active_format(tns, fmt)
+        else:
+            self.formats[tns] = fmt
         if fmt.ndim == 0:
             return []
         return create_like(tns, source, self.formats)
+
+    def _set_active_format(
+        self, tns: Alias, fmt: FiberTensorFType
+    ) -> FiberTensorFType:
+        """Give tns the format of an active set with the fill of fmt, and
+        return it. An active set takes byte map levels, which only store the
+        entries that changed, so the statements reading it only visit those."""
+        if fmt.ndim > 0:
+            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fmt.fill_value.value)
+        self.formats[tns] = fmt
+        return fmt
 
     def _create_active_set(self, arg: LoopDependentArg) -> list[Node]:
         """The creation of the active set of arg."""
