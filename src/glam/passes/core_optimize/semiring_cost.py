@@ -17,6 +17,16 @@ A tensor of two formats is counted as sparse, as stored gives the extent of
 a dense level, so the cost holds for whichever format FormatSwapping holds
 it in.
 
+An operand not B[idxs] of a boolean B costs, at a level of B, its extent
+when it is dense, and otherwise its extent less the positions it stores, the
+positions where B is false, e.g. for the BFS unvisited update
+
+    unvisited[i] and= not frontier[i]
+
+    frontier_size = size(frontier, 0)
+    frontier_stored = stored(frontier, 0)
+    frontier_negated[] = frontier_size[] - frontier_stored[]
+
 The innermost level of a dense tensor of one format which the program writes,
 such as the unvisited mask of BFS, is counted too: it is registered in the
 DenseNnzRegistry, whose kernels count its entries which are not fill, and
@@ -61,9 +71,10 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import level_names
 from ...ir.semirings import SEMIRINGS
+from ..core_analyze.push_pull_analysis import flatten_operands, negated_access
 from ..core_analyze.verify_custom_constructors import STORED_FORMAT
 from ..dense_nnz import DenseNnzRegistry
-from ..utils import define_extent, expression_accesses, reduced_idxs
+from ..utils import define_extent, expression_idxs, reduced_idxs, scalar_format
 
 # The perm of the axes of a tensor and the tensor it reads, by its source.
 Transposes = Mapping[tuple[Alias, tuple[int, ...]], Alias]
@@ -126,11 +137,13 @@ def stored_count(
 class SemiringCost:
     """The costs of the loop orders of a semiring einsum, reading each tensor
     through the transpose of transposes its order visits in storage order.
-    hoisted holds the tensors NormalizeSemiringEinsums hoisted, and
-    alternates those of two formats. The counts the costs read are kept in
-    stored, so each is counted once. countable holds the dense tensors of one
-    format which kernels of the program write, whose innermost level is
-    costed from the count of the registry rather than its extent."""
+    alternates holds the tensors of two formats. The counts the costs read
+    are kept in stored, so each is counted once. countable holds the dense
+    tensors of one format which kernels of the program write, whose innermost
+    level is costed from the count of the registry rather than its extent.
+    The sizes and counts of the booleans of negated operands are appended to
+    outer and kept in outer_counts when given, so a caller costing a
+    statement in several branches can count them once before the branches."""
 
     def __init__(
         self,
@@ -138,21 +151,23 @@ class SemiringCost:
         ones: Set[Access],
         formats: dict[Alias, TensorFType],
         transposes: Transposes,
-        hoisted: Set[Alias],
         alternates: Set[Alias],
         stored: dict[tuple[Alias, int], Access],
         countable: Set[Alias] = frozenset(),
         registry: DenseNnzRegistry | None = None,
+        outer: list[Node] | None = None,
+        outer_counts: dict[tuple[str, Alias, int], Access] | None = None,
     ):
         self.statement = statement
         self.ones = ones
         self.formats = formats
         self.transposes = transposes
-        self.hoisted = hoisted
         self.alternates = alternates
         self.countable = countable
         self.registry = registry
         self.stored = stored
+        self.outer = outer
+        self.outer_counts = {} if outer_counts is None else outer_counts
         # The scalar bound to each extent the costs read, by tensor and axis.
         self.sizes: dict[tuple[Alias, int], Access] = {}
 
@@ -170,13 +185,13 @@ class SemiringCost:
 
         with G_size = size(G, 0) and unvisited_size = size(unvisited, 0)
         """
-        accesses = [
-            a for a in dict.fromkeys(expression_accesses(self.statement.arg)) if a.idxs
-        ]
+        operands = self._operands()
         stops_early = self._stops_early(order)
         cost_per_level: list[Expression] = []
         for idx in order:
-            reads = [access for access in accesses if idx in access.idxs]
+            reads = [
+                operand for operand in operands if idx in expression_idxs(operand)
+            ]
             ones = [read for read in reads if read in self.ones]
             zeros = [read for read in reads if read not in self.ones]
             costs = [self._read_cost(read, order, idx, statements) for read in zeros]
@@ -202,6 +217,18 @@ class SemiringCost:
             cost_per_level.append(call(ffuncs.max, level_cost, Literal(1)))
         return fold(ffuncs.mul, cost_per_level)
 
+    def _operands(self) -> list[Expression]:
+        """The distinct operands of the statement which read an index: its arg
+        when it is an access or a negation, and else the args of its call."""
+        arg = self.statement.arg
+        if isinstance(arg, Access) or negated_access(arg, self.formats):
+            operands: tuple[Expression, ...] = (arg,)
+        else:
+            operands = flatten_operands(arg)
+        return [
+            operand for operand in dict.fromkeys(operands) if expression_idxs(operand)
+        ]
+
     def _stops_early(self, order: tuple[Index, ...]) -> set[Index]:
         """The reduced indices of the statement, when order visits them
         innermost and the statement is a semiring reduction, which stops at
@@ -218,27 +245,72 @@ class SemiringCost:
 
     def _read_cost(
         self,
-        access: Access,
+        operand: Expression,
         order: tuple[Index, ...],
         idx: Index,
         statements: list[Node],
     ) -> Expression:
-        """The cost of the level of access which idx reads, in the
+        """The cost of the level of operand which idx reads, in the
         orientation order reads it."""
-        read = oriented(access, order, self.transposes)
+        negated = negated_access(operand, self.formats)
+        if negated is not None:
+            read = oriented(negated, order, self.transposes)
+            return self._negated_cost(read, idx, statements)
+        read = oriented(operand, order, self.transposes)
         return self._level_cost(read, idx, statements)
+
+    def _negated_cost(
+        self, access: Access, idx: Index, statements: list[Node]
+    ) -> Expression:
+        """The cost of the level of not B[idxs], for access B[idxs], which idx
+        reads: its extent when it is dense, and otherwise its extent less the
+        positions it stores. The size and count of B go to outer, e.g.
+
+            frontier_negated[] = frontier_size[] - frontier_stored[]
+        """
+        tns = access.tns
+        level = access.idxs.index(idx)
+        outer = statements if self.outer is None else self.outer
+        extent = self._outer_count("size", tns, level, outer)
+        if level_names(self.formats[tns])[level] == "Dense":
+            return extent
+        count = self._outer_count("stored", tns, level, outer)
+        difference = call(ffuncs.sub, extent, count)
+        negated = Alias(gensym(f"{tns.name}_negated"))
+        self.formats[negated] = scalar_format(difference, self.formats)
+        statements.append(Einsum(Literal(ffuncs.overwrite), negated, (), difference))
+        return scalar(negated)
+
+    def _outer_count(
+        self, kind: str, tns: Alias, level: int, outer: list[Node]
+    ) -> Access:
+        """The extent of level of tns, or the positions it stores when kind is
+        stored, bound to a fresh scalar once, appended to outer."""
+        key = (kind, tns, level)
+        if key not in self.outer_counts:
+            if kind == "size":
+                definition, count = define_extent(
+                    tns, level, self.formats, f"{tns.name}_size"
+                )
+            else:
+                definition, count = stored_count(tns, level, self.formats)
+            outer.append(definition)
+            self.outer_counts[key] = count
+        return self.outer_counts[key]
 
     def _extent(
         self,
-        accesses: list[Access],
+        operands: list[Expression],
         order: tuple[Index, ...],
         idx: Index,
         statements: list[Node],
     ) -> Access:
-        """The extent of idx, read from the first of accesses which
-        NormalizeSemiringEinsums did not hoist, if any, as
-        InlineSemiringBooleanOperands rewrites the sizes of those."""
-        access = next((a for a in accesses if a.tns not in self.hoisted), accesses[0])
+        """The extent of idx, read from the first of operands which is an
+        access, if any, and else from the boolean the first negates."""
+        access = next(
+            (operand for operand in operands if isinstance(operand, Access)),
+            None,
+        ) or negated_access(operands[0], self.formats)
         read = oriented(access, order, self.transposes)
         return self._size(read.tns, read.idxs.index(idx), statements)
 

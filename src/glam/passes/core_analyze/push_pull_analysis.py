@@ -2,11 +2,11 @@
 orders each may run in.
 
 A statement A[out] f= g(operands...) in a loop is a candidate when each
-operand which reads an index is an access of distinct indices whose fill is
-either 1_S, the identity of g, or 0_S, the annihilator of g which is the
-identity of f. NormalizeSemiringEinsums first hoists the other operands into
-tensors of their own. The tensors with fill 1_S are merged by union and those
-with fill 0_S by intersection.
+operand which reads an index is an access of distinct indices, or the
+negation of one of a boolean when g is and, whose fill is either 1_S, the
+identity of g, or 0_S, the annihilator of g which is the identity of f. The
+operands with fill 1_S are merged by union and those with fill 0_S by
+intersection.
 
 A tensor of several dimensions is fixed when it is only visited in storage
 order: it is loop dependent, is the tensor the statement writes, or is not
@@ -24,12 +24,14 @@ from dataclasses import dataclass
 from itertools import permutations
 from typing import Any
 
+import numpy as np
 from finch.algebra import (
     TensorFType,
     ffuncs,
     is_annihilator,
     is_dynamic,
     is_identity,
+    np_dtype,
 )
 
 from ...ir.core_nodes import (
@@ -96,12 +98,28 @@ def _is_distinct_access(operand: Expression) -> bool:
     return isinstance(operand, Access) and len(set(operand.idxs)) == len(operand.idxs)
 
 
+def negated_access(
+    operand: Expression, formats: Mapping[Alias, TensorFType]
+) -> Access | None:
+    """The access B[idxs] of a boolean B of distinct indices which operand,
+    not B[idxs], negates, or None."""
+    match operand:
+        case PointwiseCall(Literal(op), (Access(tns, _) as access,)) if (
+            op is ffuncs.logical_not
+            and _is_distinct_access(access)
+            and np_dtype(formats[tns].element_type) == np.bool_
+        ):
+            return access
+    return None
+
+
 def operand_groups(
     statement: Einsum, formats: Mapping[Alias, TensorFType]
 ) -> frozenset[Access] | None:
     """The operands of statement which read an index and have fill 1_S, or
     None unless each other operand which reads an index has fill 0_S. Each
-    must be an access of distinct indices. 1_S is checked first, so an
+    must be an access of distinct indices, or the negation of one of a
+    boolean when g is and. 1_S is checked first, so an
     operand whose fill is both, as 0.0 for += of +, is merged by union. An
     overwrite has no f, so 0_S is only the annihilator of g."""
     f = statement.op.val
@@ -110,7 +128,9 @@ def operand_groups(
     for operand in flatten_operands(statement.arg):
         if not expression_idxs(operand):
             continue
-        if not _is_distinct_access(operand):
+        if not _is_distinct_access(operand) and not (
+            g is ffuncs.logical_and and negated_access(operand, formats)
+        ):
             return None
         fill = operand_fill(operand, formats)
         if fill is None:

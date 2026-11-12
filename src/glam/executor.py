@@ -39,9 +39,6 @@ from .passes.core_normalize.infer_inplace_ops import InferInplaceOps
 from .passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from .passes.core_normalize.lower_structural_ops import LowerStructuralOps
 from .passes.core_normalize.lower_transposes import LowerTransposes
-from .passes.core_normalize.normalize_semiring_einsums import (
-    NormalizeSemiringEinsums,
-)
 from .passes.core_normalize.remove_read_write_overlap import (
     RemoveReadWriteOverlapPass,
 )
@@ -72,9 +69,6 @@ from .passes.core_optimize.format_swapping import (
     FORMAT_SWAP_DENSITY,
     FormatSwapping,
 )
-from .passes.core_optimize.inline_semiring_boolean_operands import (
-    InlineSemiringBooleanOperands,
-)
 from .passes.core_optimize.insert_push_pull_traversal import InsertPushPullTraversal
 from .passes.core_optimize.loop_invariant_code_motion import LoopInvariantCodeMotion
 from .passes.core_optimize.loop_ordering import LoopOrderingPass
@@ -100,7 +94,6 @@ NORMALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     ScalarExprHoisting(),
     LoopAnalysisPass(),
     LoopDependenceAnalysisPass(),
-    NormalizeSemiringEinsums(),
 )
 
 FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
@@ -111,7 +104,6 @@ FINALIZATION_PIPELINE: tuple[Pass[glm.Function], ...] = (
     FormatSwappingAnalysisPass(),
     FormatSwapping(),
     LoopInvariantCodeMotion(),
-    InlineSemiringBooleanOperands(),
     CopyPropagation(),
     DeadCodeEliminationPass(),
     LowerTransposes(),
@@ -268,12 +260,6 @@ def core_pipeline(optimizations: frozenset[str]) -> tuple[Pass[glm.Function], ..
         ]
     if PUSH_PULL in optimizations:
         passes += [
-            LoopAnalysisPass(),
-            LoopDependenceAnalysisPass(),
-            # Each candidate reads its operands as tensors, so their costs are
-            # those of tensors, including those of the einsums ActiveSetPass
-            # adds.
-            NormalizeSemiringEinsums(),
             LoopAnalysisPass(),
             LoopDependenceAnalysisPass(),
             PushPullAnalysisPass(),

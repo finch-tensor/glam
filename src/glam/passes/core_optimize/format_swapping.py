@@ -96,8 +96,7 @@ from ...ir.core_nodes import (
 )
 from ...ir.formats import fiber_ftype
 from ..core_analyze.format_swapping_analysis import FormatSwappingAnalysisPass
-from ..core_analyze.push_pull_analysis import operand_groups
-from ..core_normalize.normalize_semiring_einsums import SEMIRING_OPERAND
+from ..core_analyze.push_pull_analysis import negated_access, operand_groups
 from ..core_analyze.liveness_analysis import (
     get_definitions_in_stmt,
     get_variables_in_expr,
@@ -233,15 +232,6 @@ class FormatSwapping(Pass[Function]):
         self.dense_nnz = context.dense_nnz
         self.swap_buffers = context.swap_buffers
         self.alternates = set(context.alternate_formats)
-        # The operands hoisted from each tensor, by the tensor they read.
-        self.derived: dict[Alias, set[Alias]] = {}
-        for statement in nested_statements(program.body.bodies):
-            if isinstance(statement, Einsum) and statement.get_metadata(
-                SEMIRING_OPERAND
-            ):
-                for alias in get_variables_in_stmt(statement) - {statement.tns}:
-                    self.derived.setdefault(alias, set()).add(statement.tns)
-        self.hoisted = set().union(*self.derived.values())
         self.recomputed = context.recomputed
         self.density = context.metadata.get(
             FORMAT_SWAP_DENSITY, DEFAULT_FORMAT_SWAP_DENSITY
@@ -348,12 +338,9 @@ class FormatSwapping(Pass[Function]):
 
     def _read_holder(self, statements: list[Node], swap: Swap) -> list[Node]:
         """statements, those from the first to the last reading the tensor
-        of swap in one branch on the flag reading the buffer holding it. A
-        statement reading an operand hoisted from the tensor reads it too,
-        as InlineSemiringBooleanOperands inlines the operand into it."""
+        of swap in one branch on the flag reading the buffer holding it."""
         tns, dense, sparse, flag = swap
-        aliases = {tns, *self.derived.get(tns, ())}
-        before, readers, after = _reader_span(statements, aliases)
+        before, readers, after = _reader_span(statements, {tns})
         if not readers:
             return before
         branch = IfElse(
@@ -365,23 +352,26 @@ class FormatSwapping(Pass[Function]):
 
     def _swap_write(self, statement: Einsum, swap: Swap) -> list[Node]:
         """statement writing the buffer its estimate suits, from the buffer
-        holding its tensor, and the flag of the buffer holding it."""
+        holding its tensor, and the flag of the buffer holding it. The sizes
+        and counts of the booleans its estimates negate are counted once,
+        before the estimates."""
         tns, dense, sparse, flag = swap
         use_dense = Alias(gensym(f"{tns.name}_use_dense"))
         self.formats[use_dense] = FLAG_FORMAT
         set_flag = _overwrite(flag, (), _scalar(use_dense))
+        self.outer: list[Node] = []
+        self.outer_counts: dict[tuple[str, Alias, int], Access] = {}
         # A statement which does not read its tensor writes it alike from
         # either buffer.
         if tns not in get_variables_in_stmt(statement):
-            return [*self._estimated_write(statement, swap, sparse, use_dense), set_flag]
-        return [
-            IfElse(
-                _scalar(flag),
-                self._estimated_write(statement, swap, dense, use_dense),
-                self._estimated_write(statement, swap, sparse, use_dense),
-            ),
-            set_flag,
-        ]
+            write = self._estimated_write(statement, swap, sparse, use_dense)
+            return [*self.outer, *write, set_flag]
+        branch = IfElse(
+            _scalar(flag),
+            self._estimated_write(statement, swap, dense, use_dense),
+            self._estimated_write(statement, swap, sparse, use_dense),
+        )
+        return [*self.outer, branch, set_flag]
 
     def _estimated_write(
         self, statement: Einsum, swap: Swap, holder: Alias, use_dense: Alias
@@ -468,7 +458,7 @@ class FormatSwapping(Pass[Function]):
         f = statement.op.val
         fill = self.formats[holder].fill_value
         update = Einsum(Literal(ffuncs.overwrite), holder, statement.idxs, statement.arg)
-        cost = self._cost(update, statements)
+        cost = self._cost(update, statements, f)
         annihilates = is_annihilator(f.ftype, fill)
         if cost is None and not annihilates:
             return self._size(holder, statements)
@@ -554,15 +544,21 @@ class FormatSwapping(Pass[Function]):
             counts.append(count)
         return fold(ffuncs.mul, counts)
 
-    def _cost(self, statement: Einsum, statements: list[Node]) -> Expression | None:
+    def _cost(
+        self, statement: Einsum, statements: list[Node], op: Any = None
+    ) -> Expression | None:
         """The SemiringCost of the loop order of statement, which is not in
-        place, or None unless it is a semiring einsum reading a tensor.
-        Appends the counts the cost reads to statements."""
+        place, or None unless it is a semiring einsum reading a tensor, or the
+        negation of a boolean when op, the f of the update statement is the e
+        of, is and. Appends the counts the cost reads to statements, and the sizes
+        and counts of the negated booleans to self.outer."""
         if not any(access.idxs for access in expression_accesses(statement.arg)):
             return None
         match statement.arg:
             case Access():
                 ones = frozenset()
+            case PointwiseCall() if negated_access(statement.arg, self.formats):
+                ones = frozenset() if op is ffuncs.logical_and else None
             case PointwiseCall():
                 ones = operand_groups(statement, self.formats)
             case _:
@@ -570,7 +566,14 @@ class FormatSwapping(Pass[Function]):
         if ones is None:
             return None
         cost = SemiringCost(
-            statement, ones, self.formats, {}, self.hoisted, self.alternates, {}
+            statement,
+            ones,
+            self.formats,
+            {},
+            self.alternates,
+            {},
+            outer=self.outer,
+            outer_counts=self.outer_counts,
         )
         return cost.order_cost(loop_order(statement), statements)
 
