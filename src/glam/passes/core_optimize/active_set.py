@@ -23,11 +23,6 @@ entries themselves and val1 elsewhere, and replaces X in g:
 
 Active sets are dense with byte map levels as their alternate format, so
 FormatSwapping keeps them sparse while few entries change.
-
-A statement is left unmasked when a loop nested before it in its loop body
-already gives one of its loop-dependent arguments an active set, as in the
-buckets of delta-stepping, where the argument changes almost everywhere
-between iterations of the outer loop.
 """
 
 from __future__ import annotations
@@ -246,7 +241,7 @@ class ActiveSetPass(Pass[Function]):
 
     def run(self, program: Function, context: GlamPassContext) -> Function:
         self.loop_dependence = context.get_result(LoopDependenceAnalysisPass)
-        self.fixpoint = find_folded_reductions(program)
+        self.inplace_semiring_reductions = find_folded_reductions(program)
         self.formats = context.formats
         self.alternate_formats = context.alternate_formats
         self.recomputed = context.recomputed
@@ -261,38 +256,23 @@ class ActiveSetPass(Pass[Function]):
     def _mark_active_set_eligible_stmt(
         self, bodies: tuple[Node, ...], in_loop: bool
     ) -> None:
-        # The tensors given an active set in a loop nested earlier in bodies.
-        nested_active: set[Alias] = set()
         for statement in bodies:
             match statement:
                 # We only mark statements immediately within a loop
                 # as active-set eligible, this is because statements
                 # immediately within an if-else can generate compilcated
                 # cases for peeling that we avoid altogether here.
-                case Einsum() if in_loop and id(statement) in self.fixpoint:
+                case Einsum() if (
+                    in_loop and id(statement) in self.inplace_semiring_reductions
+                ):
                     marked = self._mark(statement)
-                    if marked is not None and not any(
-                        arg.access.tns in nested_active
-                        for arg in marked.dependent_args
-                    ):
+                    if marked is not None:
                         self.marked[id(statement)] = marked
                 case While(_, loop_bodies) | FixpointLoop(_, loop_bodies):
                     self._mark_active_set_eligible_stmt(loop_bodies, in_loop=True)
-                    if in_loop:
-                        nested_active |= self._active_tensors(loop_bodies)
                 case IfElse(_, if_bodies, else_bodies):
                     self._mark_active_set_eligible_stmt(if_bodies, in_loop=False)
                     self._mark_active_set_eligible_stmt(else_bodies, in_loop=False)
-
-    def _active_tensors(self, bodies: tuple[Node, ...]) -> set[Alias]:
-        """The loop-dependent arguments given an active set by the statements
-        marked in bodies, nested ones included."""
-        return {
-            arg.access.tns
-            for statement in nested_statements(bodies)
-            if id(statement) in self.marked
-            for arg in self.marked[id(statement)].dependent_args
-        }
 
     def _mark(self, statement: Einsum) -> MarkedStatement | None:
         """Return how to mask statement, a folded reduction, or None if it is
