@@ -53,10 +53,8 @@ Einsum statements form the corner stone of the language, allowing users to speci
 | Kind | Form | Indices |
 | --- | --- | --- |
 | Elementwise | `active[i] = D[i] != D_new[i]` | statements evaluate at every index of the tensor |
-| Reduction | `D_new[j] min= D[i] + G[i, j]` | statements reduce expression with operation over the indices that
-   appear only on the right-hand side. |
-| In-place | `A[idxs] op= expr` | statements use the same syntax as reductions but reduce
-   over no indices. They fold `expr` into the current value of `A`. |
+| Reduction | `D_new[j] min= D[i] + G[i, j]` | statements reduce expression with operation over the indices that appear only on the right-hand side. |
+| In-place | `A[idxs] op= expr` | statements use the same syntax as reductions but reduce over no indices. They fold `expr` into the current value of `A`. |
 
 ## Running programs
 
