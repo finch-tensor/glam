@@ -325,21 +325,22 @@ SIZE = "size"
 @dataclass(eq=True, frozen=True)
 class FunctionCall(Tree):
     """Bind tns to the result of the function name called on args, which runs
-    outside of Finch kernels. Tensor(args) creates tns, filled with the fill
-    of its format, with args the extents of its dimensions, one per level.
-    Any other function is a custom kernel, whose args are tensors or scalar
-    expressions, which ScalarExprHoisting turns into scalars. size(X, k)
-    binds the scalar tns to the extent of axis k of X."""
+    outside of Finch kernels. Each arg is an alias or a literal. Tensor(args)
+    creates tns, filled with the fill of its format, with args the extents of
+    its dimensions, one per level, scalars or integer literals. Any other
+    function is a custom kernel, whose args are tensors, and whose literal
+    args ScalarExprHoisting turns into scalars. size(X, k) binds the scalar
+    tns to the extent of axis k of X."""
 
     tns: Alias
     name: Literal
-    args: tuple[Alias | Expression, ...]
+    args: tuple[Alias | Literal, ...]
 
     @classmethod
     def from_children(cls, *children: Term) -> Self:
         tns = cast(Alias, children[0])
         name = cast(Literal, children[1])
-        args = cast(tuple[Alias | Expression, ...], children[2:])
+        args = cast(tuple[Alias | Literal, ...], children[2:])
         return cls(tns, name, tuple(args))
 
     @property

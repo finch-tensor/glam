@@ -48,7 +48,7 @@ def test_lower_fixpoint_loops_compares_a_vector_to_its_last_value():
 
     assert extent == FunctionCall(extent.tns, Literal(SIZE), (D, Literal(0)))
     prev = create.tns
-    assert create == FunctionCall(prev, Literal(TENSOR), (Access(extent.tns, ()),))
+    assert create == FunctionCall(prev, Literal(TENSOR), (extent.tns,))
     assert formats[prev] == formats[D]
     changed = init.tns
     assert init == Einsum(Literal(ffuncs.overwrite), changed, (), Literal(True))

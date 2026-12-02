@@ -26,8 +26,8 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 SSSP_BASIC = """
 function sssp_basic(G, source)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
-    D_new = Tensor(nG0[])
+    D = Tensor(nG0)
+    D_new = Tensor(nG0)
     D[i] = Inf
     D[source[]] = 0.0
     fixpoint(D)
@@ -47,8 +47,8 @@ nG0: Scalar(0)
 WIDEST_PATH = """
 function widest(G, source)
     nG0 = size(G, 0)
-    W = Tensor(nG0[])
-    W_new = Tensor(nG0[])
+    W = Tensor(nG0)
+    W_new = Tensor(nG0)
     W[i] = 0.0
     W[source[]] = 10.0
     fixpoint(W)
@@ -71,8 +71,8 @@ def _relaxation(update: str, extra: str = "") -> str:
     return f"""
 function f(G, source)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
-    D_new = Tensor(nG0[])
+    D = Tensor(nG0)
+    D_new = Tensor(nG0)
     D[i] = Inf
     D[source[]] = 0.0
     fixpoint(D)
@@ -246,8 +246,8 @@ def test_widest_path_walks_buckets_downwards():
 LONGEST_PATH = """
 function longest(G, source)
     nG0 = size(G, 0)
-    L = Tensor(nG0[])
-    L_new = Tensor(nG0[])
+    L = Tensor(nG0)
+    L_new = Tensor(nG0)
     L[i] = -Inf
     L[source[]] = 0.0
     fixpoint(L)
@@ -267,8 +267,8 @@ nG0: Scalar(0)
 WHILE_RELAXATION = """
 function f(G, source)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
-    D_new = Tensor(nG0[])
+    D = Tensor(nG0)
+    D_new = Tensor(nG0)
     D[i] = Inf
     D[source[]] = 0.0
     t[] = 0

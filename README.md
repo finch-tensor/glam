@@ -9,8 +9,8 @@ A GLAM program consists of two blocks: a function block and a format block. The 
 ```
 function sssp(G, source)
     n = size(G, 0)
-    D = Tensor(n[])
-    D_new = Tensor(n[])
+    D = Tensor(n)
+    D_new = Tensor(n)
 
     D[i] = Inf
     D[source[]] = 0.0

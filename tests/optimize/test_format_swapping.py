@@ -33,7 +33,7 @@ DECAY = """
 function decay(A)
     nA0 = size(A, 0)
     nA1 = size(A, 1)
-    X = Tensor(nA0[], nA1[])
+    X = Tensor(nA0, nA1)
     X[k, j] = A[k, j]
     count[] = 51
     while count[] > 50
@@ -73,7 +73,7 @@ MASK = """
 function mask(A, B)
     nA0 = size(A, 0)
     nA1 = size(A, 1)
-    X = Tensor(nA0[], nA1[])
+    X = Tensor(nA0, nA1)
     X[k, j] = A[k, j]
     t[] = 0
     while t[] < 3
@@ -221,7 +221,7 @@ def test_dense_in_place_unions_stay_dense():
 GROW = """
 function grow(B, n)
     nB0 = size(B, 0)
-    X = Tensor(nB0[])
+    X = Tensor(nB0)
     t[] = 0
     while t[] < n[]
         X[i] or= B[i]

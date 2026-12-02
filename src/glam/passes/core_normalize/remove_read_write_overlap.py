@@ -8,7 +8,7 @@ is then copied back:
 becomes
 
     n = size(D, 0)
-    D' = Tensor(n[])
+    D' = Tensor(n)
     D'[j] min= D[i] + G[i, j]
     D[j] = D'[j]
 
@@ -19,7 +19,7 @@ and an in-place update that reads the alias it updates updates a copy:
 becomes
 
     n = size(D, 0)
-    D' = Tensor(n[])
+    D' = Tensor(n)
     D'[j] = D[j]
     D'[j] min= D[j] + E[j]
     D[j] = D'[j]

@@ -67,9 +67,9 @@ def test_cfg_builder_isolates_initializations_but_not_index_assignments():
         """
         function f(A)
             nA0 = size(A, 0)
-            before = Tensor(nA0[])
+            before = Tensor(nA0)
             before[i] = A[i]
-            after = Tensor(nA0[])
+            after = Tensor(nA0)
             after[0] = 1.0
             after[i] = before[i] + after[i]
             return after
@@ -130,8 +130,8 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
         function f(A, G)
             nA0 = size(A, 0)
             nG1 = size(G, 1)
-            C = Tensor(nA0[])
-            D = Tensor(nG1[])
+            C = Tensor(nA0)
+            D = Tensor(nG1)
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D
@@ -155,7 +155,7 @@ def test_initializations_are_not_in_kernel_blocks():
         """
         function f(A)
             nA0 = size(A, 0)
-            result = Tensor(nA0[])
+            result = Tensor(nA0)
             result[i] = A[i]
             return result
         end
@@ -212,7 +212,7 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
                     break
                 end
             end
-            values = Tensor(n[])
+            values = Tensor(n)
             values[0] = 1
             return t
         end

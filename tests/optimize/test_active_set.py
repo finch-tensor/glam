@@ -37,7 +37,7 @@ from glam.passes.utils import masked_write, nested_statements
 BELLMAN_FORD = """
 function bellman_ford_standard(G, max_iter)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
+    D = Tensor(nG0)
     D[0] = 0.0
     t[] = 0
     while t[] < max_iter[]
@@ -254,8 +254,8 @@ def test_active_set_masks_every_loop_dependent_operand():
     function, rewritten, formats = _active_set(
         """
         function f(n, iters)
-            X = Tensor(n[])
-            Y = Tensor(n[])
+            X = Tensor(n)
+            Y = Tensor(n)
             Z[] = 0.0
             t[] = 0
             while t[] < iters[]
@@ -304,11 +304,11 @@ def test_active_set_masks_matrix_operands():
             """
             nG0 = size(G, 0)
             nG1 = size(G, 1)
-            X = Tensor(nG0[], nG1[])
+            X = Tensor(nG0, nG1)
             nG0 = size(G, 0)
             nG1 = size(G, 1)
-            W = Tensor(nG0[], nG1[])
-            Z = Tensor(n[])
+            W = Tensor(nG0, nG1)
+            Z = Tensor(n)
             X[i, j] = G[i, j]
             W[i, j] = G[i, j]
             t[] = 0
@@ -355,8 +355,8 @@ def test_active_set_of_a_cube_is_dense_but_for_its_last_level():
             nC0 = size(C, 0)
             nC1 = size(C, 1)
             nC2 = size(C, 2)
-            X = Tensor(nC0[], nC1[], nC2[])
-            Z = Tensor(nC0[])
+            X = Tensor(nC0, nC1, nC2)
+            Z = Tensor(nC0)
             X[b, i, j] = C[b, i, j]
             t[] = 0
             while t[] < iters[]
@@ -417,9 +417,9 @@ def _fold_program(fold: str, extra: str = "", returned: str = "D") -> str:
     after which extra runs."""
     return _program(
         f"""
-        D = Tensor(n[])
-        D_old = Tensor(n[])
-        D_new = Tensor(n[])
+        D = Tensor(n)
+        D_old = Tensor(n)
+        D_new = Tensor(n)
         D[0] = 0.0
         changed[] = false
         t[] = 0
@@ -517,12 +517,12 @@ def test_active_set_masks_the_input_of_idempotent_folds_only():
     _, _, formats = _active_set(
         _program(
             """
-            X = Tensor(n[])
-            Z = Tensor(n[])
-            Z_new = Tensor(n[])
+            X = Tensor(n)
+            Z = Tensor(n)
+            Z_new = Tensor(n)
             nG0 = size(G, 0)
             nG1 = size(G, 1)
-            W = Tensor(nG0[], nG1[])
+            W = Tensor(nG0, nG1)
             W[i, j] = G[i, j]
             t[] = 0
             while t[] < iters[]
@@ -546,10 +546,10 @@ def test_active_set_masks_the_input_of_folds_with_one_loop_dependent_argument():
     _, _, formats = _active_set(
         _program(
             """
-            X = Tensor(n[])
-            Y = Tensor(n[])
-            Z = Tensor(n[])
-            Z_new = Tensor(n[])
+            X = Tensor(n)
+            Y = Tensor(n)
+            Z = Tensor(n)
+            Z_new = Tensor(n)
             t[] = 0
             while t[] < iters[]
                 Z_new[j] min= X[i] + Y[j]
@@ -572,8 +572,8 @@ def test_active_set_masks_the_input_of_folds_with_one_loop_dependent_argument():
 def test_active_set_skips_non_semirings_and_statements_outside_loops():
     source = _program(
         """
-        D = Tensor(n[])
-        E = Tensor(n[])
+        D = Tensor(n)
+        E = Tensor(n)
         E[j] min= D[i] + G[i, j]
         t[] = 0
         while t[] < iters[]
@@ -592,8 +592,8 @@ def test_active_set_skips_non_semirings_and_statements_outside_loops():
 def test_active_set_skips_in_place_updates():
     source = _program(
         """
-        D = Tensor(n[])
-        E = Tensor(n[])
+        D = Tensor(n)
+        E = Tensor(n)
         t[] = 0
         while t[] < iters[]
             D[i] min= D[i] + E[i]
@@ -611,7 +611,7 @@ def test_active_set_skips_in_place_updates():
 def test_active_set_skips_statements_under_if_else():
     source = _program(
         """
-        D = Tensor(n[])
+        D = Tensor(n)
         t[] = 0
         while t[] < iters[]
             if t[] > 0
@@ -631,7 +631,7 @@ def test_active_set_peels_the_innermost_loop():
     function, rewritten, _ = _active_set(
         _program(
             """
-            D = Tensor(n[])
+            D = Tensor(n)
             s[] = 0
             while s[] < iters[]
                 t[] = 0
@@ -658,9 +658,9 @@ def test_active_set_peels_the_innermost_loop():
 BELLMAN_FORD_EARLY_EXIT = """
 function bellman_ford_early_exit(G, n)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
+    D = Tensor(nG0)
     D[0] = 0.0
-    D_old = Tensor(nG0[])
+    D_old = Tensor(nG0)
     t[] = 0
     while t[] < n[] - 1
         D_old[i] = D[i]
@@ -698,7 +698,7 @@ def test_active_set_peels_loops_with_break_into_a_loop():
 BELLMAN_FORD_FIXPOINT = """
 function bellman_ford_fixpoint(G)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
+    D = Tensor(nG0)
     D[0] = 0.0
     fixpoint(D)
         D[j] min= D[i] + G[i, j]
@@ -750,8 +750,8 @@ def test_executor_runs_active_set_bellman_ford_fixpoint():
 BELLMAN_FORD_FOLD = """
 function bellman_ford_fold(G)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
-    D_new = Tensor(nG0[])
+    D = Tensor(nG0)
+    D_new = Tensor(nG0)
     D[0] = 0.0
     fixpoint(D)
         D_new[j] min= D[i] + G[i, j]
@@ -868,8 +868,8 @@ def test_active_set_peeled_statements_are_distinct():
     _, rewritten, _ = _active_set(
         _program(
             """
-            D = Tensor(n[])
-            E = Tensor(n[])
+            D = Tensor(n)
+            E = Tensor(n)
             s[] = 0
             t[] = 0
             while s[] < iters[]
@@ -898,9 +898,9 @@ ONE_OF_TWO_CHANGES = """
 function f(A, B, E, iters)
     nA0 = size(A, 0)
     nB0 = size(B, 0)
-    X = Tensor(nA0[])
-    Y = Tensor(nB0[])
-    Z = Tensor(nB0[])
+    X = Tensor(nA0)
+    Y = Tensor(nB0)
+    Z = Tensor(nB0)
     X[i] = A[i]
     Y[j] = B[j]
     t[] = 0

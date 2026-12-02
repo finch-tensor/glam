@@ -33,14 +33,16 @@ class ScalarExprHoisting(Pass[Function]):
     There exist two kinds of such expressions
 
        1. Conditions for control flow nodes, which the Julia driver reads
-       2. Arguments of Tensor(...) and the positions of a store, and of
-          the slices it reads, which are not literals or scalars, as the
-          Julia driver reads the former and Finch.jl kernels only index with
+       2. The positions of a store, and of the slices it reads, which are
+          not literals or scalars, as Finch.jl kernels only index with
           literals or scalars
-       3. Arguments of the other FunctionCalls which are not tensors, as custom
-          kernels are called on tensors, so even a literal becomes a scalar.
-          The axes of a transpose or size, and the level of stored, stay
-          literals, as they are fixed when compiling.
+       3. Literal arguments of custom kernels, as custom kernels are called
+          on tensors, so a literal becomes a scalar. The axes of a transpose
+          or size, and the level of stored, stay literals, as they are fixed
+          when compiling.
+
+    The arguments of a FunctionCall are aliases or literals, so the extents
+    of Tensor(...) need no hoisting.
 
     The new aliases are scalars, which their assignments define, and their
     formats are added to the formats of the context.
@@ -90,13 +92,10 @@ class ScalarExprHoisting(Pass[Function]):
                 return expression
 
     def _hoist_custom_kernel_arg(
-        self, argument: Alias | Expression, statements: list[Node]
+        self, argument: Alias | Literal, statements: list[Node]
     ) -> Alias:
-        match argument:
-            case Alias():
-                return argument
-            case Access(alias, ()):
-                return alias
+        if isinstance(argument, Alias):
+            return argument
         alias = Alias(gensym(INIT_ARG_ALIAS_PREFIX))
         statements.append(self._define(alias, argument))
         return alias
@@ -106,9 +105,8 @@ class ScalarExprHoisting(Pass[Function]):
     ) -> list[Node]:
         statements: list[Node] = []
         match statement:
-            case FunctionCall(tns, name, args) if statement.is_allocation:
-                args = tuple(self._hoist(arg, statements) for arg in args)
-                statements.append(FunctionCall(tns, name, args))
+            case FunctionCall() if statement.is_allocation:
+                statements.append(statement)
             case Einsum(_, _, idxs, arg):
                 idxs = tuple(self._hoist_position(idx, statements) for idx in idxs)
                 if arg.get_idxs():

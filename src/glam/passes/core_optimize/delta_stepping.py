@@ -698,7 +698,7 @@ class DeltaSteppingPass(Pass[Function]):
     def _allocate(self, tns: Alias, source: Alias) -> list[Node]:
         """The statements which allocate tns with the shape of source."""
         statements: list[Node] = []
-        extents: list[Access] = []
+        extents: list[Alias] = []
         for k in range(self.formats[source].ndim):
             definition, extent = define_extent(source, k, self.formats)
             statements.append(definition)

@@ -267,9 +267,10 @@ class SemiringCost:
         key = (kind, tns, level)
         if key not in self.outer_counts:
             if kind == "size":
-                definition, count = define_extent(
+                definition, extent = define_extent(
                     tns, level, self.formats, f"{tns.name}_size"
                 )
+                count = Access(extent, ())
             else:
                 definition, count = stored_count(tns, level, self.formats)
             outer.append(definition)
@@ -303,7 +304,7 @@ class SemiringCost:
                 tns, axis, self.formats, f"{tns.name}_size"
             )
             statements.append(definition)
-            self.sizes[tns, axis] = extent
+            self.sizes[tns, axis] = Access(extent, ())
         return self.sizes[tns, axis]
 
     def _level_cost(

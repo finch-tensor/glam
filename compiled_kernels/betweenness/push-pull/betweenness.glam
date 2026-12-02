@@ -1,12 +1,12 @@
 function betweenness(G, S)
     nS0 = size(S, 0)
     nG0 = size(G, 0)
-    paths = Tensor(nS0[], nG0[])
-    H = Tensor(nG0[], nS0[], nG0[])
-    unvisited = Tensor(nS0[], nG0[])
-    bc_update = Tensor(nS0[], nG0[])
-    W = Tensor(nS0[], nG0[])
-    upd = Tensor(nS0[], nG0[])
+    paths = Tensor(nS0, nG0)
+    H = Tensor(nG0, nS0, nG0)
+    unvisited = Tensor(nS0, nG0)
+    bc_update = Tensor(nS0, nG0)
+    W = Tensor(nS0, nG0)
+    upd = Tensor(nS0, nG0)
     frontier[k, j] overwrite= where(S[k, j], 1.0, 0.0)
     paths[k, i] overwrite= 0.0
     unvisited[k, i] overwrite= True
@@ -14,7 +14,7 @@ function betweenness(G, S)
     nonempty[] overwrite= True
     #init_arg#24430 = size(frontier, 0)
     #init_arg#24431 = size(frontier, 1)
-    #frontier#24429 = Tensor(#init_arg#24430[], #init_arg#24431[])
+    #frontier#24429 = Tensor(#init_arg#24430, #init_arg#24431)
     #G_T#24440 = transpose(G, 1, 0)
     #G_stored#24444 = stored(G, 0)
     #G_stored#24445 = stored(G, 1)
@@ -22,15 +22,15 @@ function betweenness(G, S)
     ##G_T#24440_stored#24448 = stored(#G_T#24440, 1)
     #init_arg#24453 = size(frontier, 0)
     #init_arg#24454 = size(frontier, 1)
-    #frontier_alt#24452 = Tensor(#init_arg#24453[], #init_arg#24454[])
+    #frontier_alt#24452 = Tensor(#init_arg#24453, #init_arg#24454)
     #frontier_in_dense#24455[] overwrite= False
     #init_arg#24469 = size(unvisited, 0)
     #init_arg#24470 = size(unvisited, 1)
-    #unvisited_alt#24468 = Tensor(#init_arg#24469[], #init_arg#24470[])
+    #unvisited_alt#24468 = Tensor(#init_arg#24469, #init_arg#24470)
     #unvisited_in_dense#24471[] overwrite= True
     #init_arg#24517 = size(#frontier#24429, 0)
     #init_arg#24518 = size(#frontier#24429, 1)
-    ##frontier#24429_alt#24516 = Tensor(#init_arg#24517[], #init_arg#24518[])
+    ##frontier#24429_alt#24516 = Tensor(#init_arg#24517, #init_arg#24518)
     ##frontier#24429_in_dense#24519[] overwrite= False
     #G_stored#24527 = stored(G, 0)
     #G_stored#24528 = stored(G, 1)
@@ -437,16 +437,16 @@ function betweenness(G, S)
     #condition#24437[] overwrite= gt(d[], 2)
     #init_arg#24642 = size(W, 0)
     #init_arg#24643 = size(W, 1)
-    #W_alt#24641 = Tensor(#init_arg#24642[], #init_arg#24643[])
+    #W_alt#24641 = Tensor(#init_arg#24642, #init_arg#24643)
     #W_in_dense#24644[] overwrite= False
     #init_arg#24658 = size(upd, 0)
     #init_arg#24659 = size(upd, 1)
-    #upd_alt#24657 = Tensor(#init_arg#24658[], #init_arg#24659[])
+    #upd_alt#24657 = Tensor(#init_arg#24658, #init_arg#24659)
     #upd_in_dense#24660[] overwrite= False
     while #condition#24437[]
         #H_size#24424 = size(H, 1)
         #H_size#24425 = size(H, 2)
-        #H_slice#24423 = Tensor(#H_size#24424[], #H_size#24425[])
+        #H_slice#24423 = Tensor(#H_size#24424, #H_size#24425)
         #init_arg#24438[] overwrite= sub(d[], 1)
         #H_slice#24423[k, j] = H[#init_arg#24438[], k, j]
         ##W_alt#24641_size#24647 = size(#W_alt#24641, 0)
@@ -470,7 +470,7 @@ function betweenness(G, S)
             W[k, j] overwrite= where(#H_slice#24423[k, j], truediv(bc_update[k, j], paths[k, j]), 0.0)
         end
         #W_in_dense#24644[] overwrite= #W_use_dense#24646[]
-        #H_slice#24426 = Tensor(#H_size#24424[], #H_size#24425[])
+        #H_slice#24426 = Tensor(#H_size#24424, #H_size#24425)
         #init_arg#24439[] overwrite= sub(d[], 2)
         #H_slice#24426[k, i] = H[#init_arg#24439[], k, i]
         if #W_use_dense#24646[]

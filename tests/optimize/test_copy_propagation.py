@@ -15,9 +15,9 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 
 
 # Creations of the vectors X, Y, and E of length n.
-X_ = "X = Tensor(n[])"
-Y_ = "Y = Tensor(n[])"
-E_ = "E = Tensor(n[])"
+X_ = "X = Tensor(n)"
+Y_ = "Y = Tensor(n)"
+E_ = "E = Tensor(n)"
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(Dense(Element(0.0))))"
 
@@ -135,8 +135,8 @@ def test_does_not_propagate_past_a_redefined_source():
 
 def test_does_not_propagate_a_transpose():
     statements = """
-        X = Tensor(n[], n[])
-        E = Tensor(n[], n[])
+        X = Tensor(n, n)
+        E = Tensor(n, n)
         X[i, j] = A[j, i]
         E[i, j] = X[i, j]
         return E
@@ -212,8 +212,8 @@ def test_does_not_make_a_statement_read_its_alias():
 
 def test_does_not_propagate_a_copy_between_formats():
     statements = """
-        S = Tensor(n[])
-        E = Tensor(n[])
+        S = Tensor(n)
+        E = Tensor(n)
         S[j] = D[j]
         E[j] = S[j] + 1.0
         return E

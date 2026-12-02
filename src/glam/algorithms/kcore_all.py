@@ -1,11 +1,11 @@
 kcore_all_prgm = """
 function kcore_all(G)
     nG0 = size(G, 0)
-    degree = Tensor(nG0[])
-    remaining = Tensor(nG0[])
-    frontier = Tensor(nG0[])
-    delta = Tensor(nG0[])
-    decomp = Tensor(nG0[])
+    degree = Tensor(nG0)
+    remaining = Tensor(nG0)
+    frontier = Tensor(nG0)
+    delta = Tensor(nG0)
+    decomp = Tensor(nG0)
 
     degree[i] += G[i, j]
     remaining[i] = degree[i] > 0

@@ -72,8 +72,8 @@ def _in_loop(statement: str, L: str = MATRIX, G: str = MATRIX) -> str:
     return f"""
     function f(G, H, L, X, n)
         nG0 = size(G, 0)
-        B = Tensor(nG0[])
-        Y = Tensor(nG0[])
+        B = Tensor(nG0)
+        Y = Tensor(nG0)
         t[] = 0
         while t[] < n[]
             {statement}
@@ -224,7 +224,7 @@ def test_written_tensor_is_visited_in_storage_order():
         nG0 = size(G, 0)
         nH1 = size(H, 1)
         nX0 = size(X, 0)
-        Y = Tensor(nG0[], nH1[], nX0[])
+        Y = Tensor(nG0, nH1, nX0)
         t[] = 0
         while t[] < n[]
             Y[i, j, k] += G[i, l] * H[l, j] * X[k]
@@ -262,8 +262,8 @@ def _tensor_program(statement: str, loop_dependent: str = "") -> str:
     return f"""
     function f(T, G, X, n)
         nT0 = size(T, 0)
-        B = Tensor(nT0[])
-        Y = Tensor(nT0[])
+        B = Tensor(nT0)
+        Y = Tensor(nT0)
         t[] = 0
         while t[] < n[]
             {statement}

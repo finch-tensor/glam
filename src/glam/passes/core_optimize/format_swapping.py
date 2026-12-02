@@ -397,7 +397,7 @@ class FormatSwapping(Pass[Function]):
 
             n0 = size(X, 0)
             n1 = size(X, 1)
-            X_alt = Tensor(n0[], n1[])
+            X_alt = Tensor(n0, n1)
             X_in_dense[] = true
         """
         primary_dense = self.formats[tns] == dense_format
@@ -405,7 +405,7 @@ class FormatSwapping(Pass[Function]):
         self.formats[alt] = sparse_format if primary_dense else dense_format
         self.swap_buffers.add(alt)
         statements: list[Node] = []
-        extents: list[Expression] = []
+        extents: list[Alias] = []
         for k in range(self.formats[tns].ndim):
             definition, extent = define_extent(tns, k, self.formats)
             statements.append(definition)
@@ -540,7 +540,7 @@ class FormatSwapping(Pass[Function]):
                 tns, k, self.formats, f"{tns.name}_size"
             )
             statements.append(definition)
-            extents.append(extent)
+            extents.append(Access(extent, ()))
         return fold(ffuncs.mul, extents)
 
     def _estimate(

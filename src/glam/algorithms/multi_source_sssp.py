@@ -2,8 +2,8 @@ multi_source_sssp_prgm = """
 function multi_source_sssp(G, S)
     nS0 = size(S, 0)
     nG0 = size(G, 0)
-    D = Tensor(nS0[], nG0[])
-    D_new = Tensor(nS0[], nG0[])
+    D = Tensor(nS0, nG0)
+    D_new = Tensor(nS0, nG0)
 
     D[k, j] = where(S[k, j], 0.0, Inf)
     fixpoint(D)

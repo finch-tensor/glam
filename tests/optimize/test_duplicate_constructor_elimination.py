@@ -80,10 +80,10 @@ def test_second_transpose_is_removed_and_its_reads_read_the_first():
         G_T1 = transpose(G)
         G_T2 = transpose(G)
         nG0 = size(G, 0)
-        X = Tensor(nG0[])
+        X = Tensor(nG0)
         X[j] min= A[i] + G_T1[j, i]
         nG_T20 = size(G_T2, 0)
-        Y = Tensor(nG_T20[])
+        Y = Tensor(nG_T20)
         Y[j] min= A[i] + G_T2[j, i]
         return X, Y
         """
@@ -99,10 +99,10 @@ def test_duplicate_stored_count_is_removed():
         d1 = stored(G, 1)
         d2 = stored(G, 1)
         nG0 = size(G, 0)
-        X = Tensor(nG0[])
+        X = Tensor(nG0)
         X[i] = A[i] + d1[]
         nG0 = size(G, 0)
-        Y = Tensor(nG0[])
+        Y = Tensor(nG0)
         Y[i] = A[i] + d2[]
         return X, Y
         """
@@ -129,7 +129,7 @@ def test_constructor_of_a_redefined_argument_stays():
         G[i, j] = G_T1[j, i]
         G_T2 = transpose(G)
         nG0 = size(G, 0)
-        X = Tensor(nG0[])
+        X = Tensor(nG0)
         X[j] min= A[i] + G_T2[j, i]
         return X
         """
@@ -143,12 +143,12 @@ def test_constructors_in_different_branches_stay():
         if c[]
             G_T1 = transpose(G)
             nG0 = size(G, 0)
-            X = Tensor(nG0[])
+            X = Tensor(nG0)
             X[j] min= A[i] + G_T1[j, i]
         else
             G_T2 = transpose(G)
             nG0 = size(G, 0)
-            X = Tensor(nG0[])
+            X = Tensor(nG0)
             X[j] min= A[i] + G_T2[j, i]
         end
         return X
@@ -162,7 +162,7 @@ def test_constructor_in_a_branch_after_one_before_it_is_removed():
         """
         G_T1 = transpose(G)
         nG0 = size(G, 0)
-        X = Tensor(nG0[])
+        X = Tensor(nG0)
         X[j] min= A[i] + G_T1[j, i]
         if c[]
             G_T2 = transpose(G)
@@ -180,7 +180,7 @@ def test_constructors_of_different_formats_stay():
         G_T1 = transpose(G)
         G_T2 = transpose(G)
         nG0 = size(G, 0)
-        X = Tensor(nG0[])
+        X = Tensor(nG0)
         X[j] min= A[i] + G_T1[j, i] + G_T2[j, i]
         return X
         """,
@@ -203,10 +203,10 @@ def test_returned_duplicate_stays():
 BELLMAN_FORD = """
 function bellman_ford(G, source)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
-    P = Tensor(nG0[])
-    D_new = Tensor(nG0[])
-    D_prev = Tensor(nG0[])
+    D = Tensor(nG0)
+    P = Tensor(nG0)
+    D_new = Tensor(nG0)
+    D_prev = Tensor(nG0)
 
     D[i] = Inf
     D[source[]] = 0.0
@@ -227,7 +227,7 @@ function bellman_ford(G, source)
     end
 
     # Compute parents
-    I = diagonal(nG0[])
+    I = diagonal(nG0)
     P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
     P[source[]] = -1
     return D, P

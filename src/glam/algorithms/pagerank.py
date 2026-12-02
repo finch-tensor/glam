@@ -4,9 +4,9 @@
 pagerank_prgm = """
 function pagerank(G, damping, tolerance, max_iter)
     nG0 = size(G, 0)
-    rank = Tensor(nG0[])
-    weight = Tensor(nG0[])
-    new_rank = Tensor(nG0[])
+    rank = Tensor(nG0)
+    weight = Tensor(nG0)
+    new_rank = Tensor(nG0)
 
     degree = outdegree(G)
     degree[i] = max(degree[i], 1) / damping[]

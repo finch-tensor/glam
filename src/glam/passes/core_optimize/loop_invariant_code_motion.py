@@ -3,7 +3,7 @@ they do not depend on, e.g. the allocation of the fresh alias of RemoveReadWrite
 
     while cond
         n = size(D, 0)
-        D' = Tensor(n[])
+        D' = Tensor(n)
         D'[j] min= D[i] + G[i, j]
         D[j] = D'[j]
     end
@@ -11,7 +11,7 @@ they do not depend on, e.g. the allocation of the fresh alias of RemoveReadWrite
 becomes
 
     n = size(D, 0)
-    D' = Tensor(n[])
+    D' = Tensor(n)
     while cond
         D'[j] min= D[i] + G[i, j]
         D[j] = D'[j]
@@ -73,7 +73,6 @@ from ...ir.core_nodes import (
     Alias,
     Body,
     Einsum,
-    Expression,
     Function,
     Literal,
     Node,
@@ -117,13 +116,13 @@ def _is_size_query(statement: Node, loop: Loop) -> bool:
             return False
 
 
-def _is_invariant(arg: Expression, loop: Loop) -> bool:
+def _is_invariant(arg: Alias | Literal, loop: Loop) -> bool:
     """Whether the extent arg is the same in every iteration of loop."""
     return not get_variables_in_expr(arg) & set(_definitions(loop))
 
 
 def _extent_definitions(
-    args: tuple[Expression, ...], loop: Loop, live_in: Mapping[Alias, bool]
+    args: tuple[Alias | Literal, ...], loop: Loop, live_in: Mapping[Alias, bool]
 ) -> list[FunctionCall] | None:
     """The definitions in loop of the extents args, which move with their
     allocation, or None if an extent keeps the allocation in loop. An extent
@@ -134,7 +133,7 @@ def _extent_definitions(
         if _is_invariant(arg, loop):
             continue
         match arg:
-            case Access(Alias() as alias, ()) if alias not in live_in:
+            case Alias() as alias if alias not in live_in:
                 writes = [
                     statement
                     for statement in _statements(loop)

@@ -1,8 +1,8 @@
 sssp_prgm = """
 function sssp(G, source)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
-    D_new = Tensor(nG0[])
+    D = Tensor(nG0)
+    D_new = Tensor(nG0)
 
     D[i] = Inf
     D[source[]] = 0.0

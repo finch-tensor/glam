@@ -51,10 +51,10 @@ from glam.passes.utils import (
 DENSE_BFS = """
 function bfs(G, source)
     nG0 = size(G, 0)
-    visited = Tensor(nG0[])
-    frontier = Tensor(nG0[])
+    visited = Tensor(nG0)
+    frontier = Tensor(nG0)
     frontier[source[]] = true
-    level = Tensor(nG0[])
+    level = Tensor(nG0)
     level_idx[] = 1
     fnz_count[] = 1
     while fnz_count[] > 0
@@ -139,8 +139,8 @@ def _matrix_program(statement: str, loop_dependent: str = "") -> str:
     return f"""
     function f(G, H, L, X, n)
         nG0 = size(G, 0)
-        B = Tensor(nG0[])
-        Y = Tensor(nG0[])
+        B = Tensor(nG0)
+        Y = Tensor(nG0)
         t[] = 0
         while t[] < n[]
             {statement}
@@ -460,8 +460,8 @@ def _tensor_program(loop_dependent: str = "") -> str:
     return f"""
     function f(T, X, n)
         nT0 = size(T, 0)
-        B = Tensor(nT0[])
-        Y = Tensor(nT0[])
+        B = Tensor(nT0)
+        Y = Tensor(nT0)
         t[] = 0
         while t[] < n[]
             Y[i] += B[i] * T[i, j, k] * X[k]

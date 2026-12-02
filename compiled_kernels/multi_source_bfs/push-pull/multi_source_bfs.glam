@@ -1,15 +1,15 @@
 function multi_source_bfs(G, S)
     nS0 = size(S, 0)
     nG0 = size(G, 0)
-    level = Tensor(nS0[], nG0[])
-    unvisited = Tensor(nS0[], nG0[])
+    level = Tensor(nS0, nG0)
+    unvisited = Tensor(nS0, nG0)
     frontier[k, j] overwrite= S[k, j]
     unvisited[k, i] overwrite= True
     level_idx[] overwrite= 1
     nonempty[] overwrite= True
     #init_arg#12457 = size(frontier, 0)
     #init_arg#12458 = size(frontier, 1)
-    #frontier#12456 = Tensor(#init_arg#12457[], #init_arg#12458[])
+    #frontier#12456 = Tensor(#init_arg#12457, #init_arg#12458)
     #G_T#12460 = transpose(G, 1, 0)
     #G_stored#12464 = stored(G, 0)
     #G_stored#12465 = stored(G, 1)
@@ -17,11 +17,11 @@ function multi_source_bfs(G, S)
     ##G_T#12460_stored#12470 = stored(#G_T#12460, 1)
     #init_arg#12475 = size(frontier, 0)
     #init_arg#12476 = size(frontier, 1)
-    #frontier_alt#12474 = Tensor(#init_arg#12475[], #init_arg#12476[])
+    #frontier_alt#12474 = Tensor(#init_arg#12475, #init_arg#12476)
     #frontier_in_dense#12477[] overwrite= False
     #init_arg#12491 = size(#frontier#12456, 0)
     #init_arg#12492 = size(#frontier#12456, 1)
-    ##frontier#12456_alt#12490 = Tensor(#init_arg#12491[], #init_arg#12492[])
+    ##frontier#12456_alt#12490 = Tensor(#init_arg#12491, #init_arg#12492)
     ##frontier#12456_in_dense#12493[] overwrite= False
     #G_stored#12501 = stored(G, 0)
     #G_stored#12502 = stored(G, 1)

@@ -10,7 +10,7 @@ only name it. E.g.
 becomes
 
     n = size(D, 0)
-    D_prev = Tensor(n[])
+    D_prev = Tensor(n)
     changed[] = true
     while changed[]
         D_prev[i0] = D[i0]
@@ -208,7 +208,7 @@ class LowerFixpointLoops(Pass[Function]):
         if fmt.ndim == 0:
             return prev, []
         statements: list[Node] = []
-        extents: list[Expression] = []
+        extents: list[Alias] = []
         for k in range(fmt.ndim):
             definition, extent = define_extent(tns, k, self.formats)
             statements.append(definition)

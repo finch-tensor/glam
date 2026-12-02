@@ -53,11 +53,11 @@ G_T = Alias("G_T")
 def test_allocation_whose_value_is_not_read_moves_out_of_the_loop():
     _, moved = _move(
         """
-        B = Tensor(n[])
+        B = Tensor(n)
         t[] = 0
         while t[] < n[]
             nA0 = size(A, 0)
-            X = Tensor(nA0[])
+            X = Tensor(nA0)
             X[i] = A[i]
             B[i] = X[i]
             t[] = t[] + 1
@@ -75,12 +75,12 @@ def test_allocation_whose_value_is_not_read_moves_out_of_the_loop():
 def test_allocation_moves_out_of_nested_loops():
     _, moved = _move(
         """
-        B = Tensor(n[])
+        B = Tensor(n)
         s[] = 0
         while s[] < n[]
             t[] = 0
             while t[] < n[]
-                X = Tensor(n[])
+                X = Tensor(n)
                 X[i] = A[i]
                 B[i] = X[i]
                 t[] = t[] + 1
@@ -100,10 +100,10 @@ def test_allocation_moves_out_of_nested_loops():
 def test_allocation_read_by_the_loop_alone_moves_out_of_the_loop():
     _, moved = _move(
         """
-        B = Tensor(n[])
+        B = Tensor(n)
         t[] = 0
         while t[] < n[]
-            X = Tensor(n[])
+            X = Tensor(n)
             B[i] = X[i]
             t[] = t[] + 1
         end
@@ -116,11 +116,11 @@ def test_allocation_read_by_the_loop_alone_moves_out_of_the_loop():
 def test_allocation_with_extents_written_in_the_loop_stays():
     function, moved = _move(
         """
-        B = Tensor(n[])
+        B = Tensor(n)
         m[] = 1
         t[] = 0
         while t[] < n[]
-            X = Tensor(m[])
+            X = Tensor(m)
             X[i] = A[i]
             B[i] = X[i]
             m[] = m[] + 1
@@ -137,10 +137,10 @@ def test_allocation_sized_by_a_tensor_allocated_in_the_loop_stays():
         """
         t[] = 0
         while t[] < n[]
-            B = Tensor(n[])
+            B = Tensor(n)
             B[i] += A[i]
             nB0 = size(B, 0)
-            X = Tensor(nB0[])
+            X = Tensor(nB0)
             X[i] = B[i]
             t[] = t[] + 1
         end
@@ -155,11 +155,11 @@ def test_allocation_live_entering_the_loop_stays():
     # runs no iteration.
     function, moved = _move(
         """
-        X = Tensor(n[])
+        X = Tensor(n)
         X[i] = A[i]
         t[] = 0
         while t[] < n[]
-            X = Tensor(n[])
+            X = Tensor(n)
             X[i] = A[i]
             t[] = t[] + 1
         end
@@ -172,10 +172,10 @@ def test_allocation_live_entering_the_loop_stays():
 def test_allocation_whose_value_is_updated_in_the_loop_stays():
     function, moved = _move(
         """
-        B = Tensor(n[])
+        B = Tensor(n)
         t[] = 0
         while t[] < n[]
-            X = Tensor(n[])
+            X = Tensor(n)
             X[i] += A[i]
             B[i] = X[i]
             t[] = t[] + 1
@@ -195,10 +195,10 @@ def test_transpose_in_a_branch_moves_out_of_the_loop():
             if c[]
                 nG1 = size(G, 1)
                 nG0 = size(G, 0)
-                G_T = Tensor(nG1[], nG0[])
+                G_T = Tensor(nG1, nG0)
                 G_T[j, i] = G[i, j]
                 nG0 = size(G, 0)
-                X = Tensor(nG0[])
+                X = Tensor(nG0)
                 X[j] += A[i] * G_T[j, i]
             end
             t[] = t[] + 1
@@ -219,9 +219,9 @@ def test_extents_defined_by_size_queries_move_with_the_allocation():
         while t[] < n[]
             m[] = size(G, 1)
             s[] = size(G, 0)
-            G_T = Tensor(m[], s[])
+            G_T = Tensor(m, s)
             G_T[j, i] = G[i, j]
-            X = Tensor(s[])
+            X = Tensor(s)
             X[j] += A[i] * G_T[j, i]
             t[] = t[] + 1
         end
@@ -248,10 +248,10 @@ def test_copy_in_storage_order_stays():
         while t[] < n[]
             nG0 = size(G, 0)
             nG1 = size(G, 1)
-            G_T = Tensor(nG0[], nG1[])
+            G_T = Tensor(nG0, nG1)
             G_T[i, j] = G[i, j]
             nG0 = size(G, 0)
-            X = Tensor(nG0[])
+            X = Tensor(nG0)
             X[j] += A[i] * G_T[i, j]
             t[] = t[] + 1
         end
@@ -264,15 +264,15 @@ def test_transpose_of_what_the_loop_defines_stays():
     _, moved = _move(
         """
         nA0 = size(A, 0)
-        Y = Tensor(nA0[])
+        Y = Tensor(nA0)
         t[] = 0
         while t[] < n[]
             nA0 = size(A, 0)
-            X = Tensor(nA0[])
+            X = Tensor(nA0)
             X[i] = Y[i]
             nG1 = size(G, 1)
             nG0 = size(G, 0)
-            G_T = Tensor(nG1[], nG0[])
+            G_T = Tensor(nG1, nG0)
             G_T[j, i] = G[i, j]
             G[i, j] = G_T[j, i]
             Y[j] += A[i] * G[i, j]
@@ -288,12 +288,12 @@ def test_transpose_whose_alias_the_loop_redefines_stays():
         """
         nG1 = size(G, 1)
         nG0 = size(G, 0)
-        G_T = Tensor(nG1[], nG0[])
+        G_T = Tensor(nG1, nG0)
         t[] = 0
         while t[] < n[]
             G_T[j, i] = G[i, j]
             nA0 = size(A, 0)
-            X = Tensor(nA0[])
+            X = Tensor(nA0)
             X[j] += A[i] * G_T[j, i]
             G_T[j, i] = G_T[j, i] * 2.0
             t[] = t[] + 1
@@ -310,10 +310,10 @@ def test_elementwise_map_of_invariants_moves_out_of_the_loop():
         while t[] < n[]
             nG0 = size(G, 0)
             nG1 = size(G, 1)
-            G_T = Tensor(nG0[], nG1[])
+            G_T = Tensor(nG0, nG1)
             G_T[i, j] = G[i, j] != 0.0
             nG0 = size(G, 0)
-            X = Tensor(nG0[])
+            X = Tensor(nG0)
             X[j] += A[i] * G_T[i, j]
             t[] = t[] + 1
         end
@@ -328,11 +328,11 @@ def test_elementwise_map_of_what_the_loop_defines_stays():
     _, moved = _move(
         """
         nA0 = size(A, 0)
-        Y = Tensor(nA0[])
+        Y = Tensor(nA0)
         t[] = 0
         while t[] < n[]
             nA0 = size(A, 0)
-            X = Tensor(nA0[])
+            X = Tensor(nA0)
             X[i] = Y[i] != 0.0
             Y[i] += X[i]
             t[] = t[] + 1

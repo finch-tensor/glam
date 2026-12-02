@@ -25,7 +25,7 @@ X = np.array([5, 0, 7])
 MIN_SECOND = """
 function f(G, x)
     nG0 = size(G, 0)
-    y = Tensor(nG0[])
+    y = Tensor(nG0)
     y[i] min= second(G[i, j], x[j])
     return y
 end
@@ -47,7 +47,7 @@ def test_min_second_skips_entries_either_operand_does_not_store():
 MAX_FIRST = """
 function f(x, G)
     nG1 = size(G, 1)
-    y = Tensor(nG1[])
+    y = Tensor(nG1)
     y[j] max= first(x[i], G[i, j])
     return y
 end
@@ -70,7 +70,7 @@ def test_max_first_reduces_the_rows_of_stored_entries():
 MIN_SECONDI = """
 function f(G, x)
     nG0 = size(G, 0)
-    y = Tensor(nG0[])
+    y = Tensor(nG0)
     y[i] min= secondi(G[i, j], x[j])
     return y
 end
@@ -92,7 +92,7 @@ def test_min_secondi_is_the_least_index_of_a_stored_pair():
 VXM_SECONDI = """
 function f(x, G)
     nG1 = size(G, 1)
-    y = Tensor(nG1[])
+    y = Tensor(nG1)
     y[j] min= secondi(x[i], G[i, j])
     return y
 end
@@ -115,7 +115,7 @@ OVERWRITE_SECOND = """
 function f(G, x)
     nG0 = size(G, 0)
     nG1 = size(G, 1)
-    M = Tensor(nG0[], nG1[])
+    M = Tensor(nG0, nG1)
     M[i, j] = second(G[i, j], x[j])
     return M
 end
@@ -137,7 +137,7 @@ def test_overwrite_second_takes_the_fill_where_not_stored():
 ELEMENTWISE_MAX = """
 function f(a, b)
     na0 = size(a, 0)
-    c = Tensor(na0[])
+    c = Tensor(na0)
     c[i] = max(a[i], b[i])
     return c
 end

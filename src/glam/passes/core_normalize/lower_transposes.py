@@ -11,7 +11,7 @@ becomes
     else
         n1 = size(G, 1)
         n0 = size(G, 0)
-        P = Tensor(n1[], n0[])
+        P = Tensor(n1, n0)
         P[i1, i0] = G[i0, i1]
     end
 
@@ -97,7 +97,7 @@ class LowerTransposes(Pass[Function]):
         source = transpose.args[0]
         perm = transpose_perm(transpose)
         statements: list[Node] = []
-        extents: list[Access] = []
+        extents: list[Alias] = []
         for axis in perm:
             definition, extent = define_extent(source, axis, self.formats)
             statements.append(definition)

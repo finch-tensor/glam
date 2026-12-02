@@ -33,9 +33,9 @@ function f(G)
     nG1 = size(G, 1)
     nG0 = size(G, 0)
     G_T = transpose(G)
-    R = Tensor(nG1[])
+    R = Tensor(nG1)
     R[i] += G_T[i, j]
-    H = Tensor(nG0[], nG1[])
+    H = Tensor(nG0, nG1)
     H[i, j] = G[i, j] * 2.0
     S[] += H[i, j]
     T[] += R[i]
@@ -256,7 +256,7 @@ function f(X)
     nX0 = size(X, 0)
     nX1 = size(X, 1)
     nX2 = size(X, 2)
-    S = Tensor(nX0[], nX1[], nX2[])
+    S = Tensor(nX0, nX1, nX2)
     S[a, b, c] = X[a, b, c]
     P = transpose(S, 2, 0, 1)
     return P

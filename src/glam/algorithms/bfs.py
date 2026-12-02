@@ -1,9 +1,9 @@
 bfs_prgm = """
 function bfs(G, source)
     nG0 = size(G, 0)
-    frontier = Tensor(nG0[])
-    level = Tensor(nG0[])
-    unvisited = Tensor(nG0[])
+    frontier = Tensor(nG0)
+    level = Tensor(nG0)
+    unvisited = Tensor(nG0)
 
     frontier[source[]] = true
     unvisited[i] = true

@@ -7,7 +7,6 @@ from glam.ir.core_nodes import (
     Access,
     Alias,
     Break,
-    PointwiseCall,
     FunctionCall,
     SIZE,
     Einsum,
@@ -85,33 +84,10 @@ def test_scalar_expr_hoisting_refreshes_while_condition_on_back_edges():
     assert recompute is not initial_condition
 
 
-def test_scalar_expr_hoisting_assigns_expression_shape_args_to_scalars():
-    hoisted, formats = _hoist(
-        """
-        function f(n, step)
-            values = Tensor(n[] + step[])
-            return values
-        end
-
-        n: Scalar(0)
-        step: Scalar(0)
-        values: Tensor(Dense(Element(0)))
-        """
-    )
-
-    assign_arg, initialize, _ = hoisted.body.bodies
-    arg = assign_arg.tns
-    assert assign_arg.op.val is ffuncs.overwrite
-    assert assign_arg.idxs == ()
-    assert isinstance(assign_arg.arg, PointwiseCall)
-    assert initialize.tns == Alias("values")
-    assert initialize.args == (Access(arg, ()),)
-
-
 def test_scalar_expr_hoisting_keeps_literal_and_scalar_args():
     program = """
         function f(n)
-            A = Tensor(3, n[])
+            A = Tensor(3, n)
             return A
         end
 
@@ -121,7 +97,7 @@ def test_scalar_expr_hoisting_keeps_literal_and_scalar_args():
     hoisted, formats = _hoist(program)
 
     initialize, _ = hoisted.body.bodies
-    assert initialize.args == (Literal(3), Access(Alias("n"), ()))
+    assert initialize.args == (Literal(3), Alias("n"))
     # No aliases were added.
     assert formats == GlamParser().parse_glam(program)[1]
 
@@ -131,7 +107,7 @@ def test_scalar_expr_hoisting_keeps_sizes_and_the_scalars_they_bind():
         """
         function f(G)
             nG1 = size(G, 1)
-            A = Tensor(nG1[])
+            A = Tensor(nG1)
             return A
         end
 
@@ -144,14 +120,15 @@ def test_scalar_expr_hoisting_keeps_sizes_and_the_scalars_they_bind():
     # A size binds a scalar already, which the creation reads as is.
     bind, initialize, _ = hoisted.body.bodies
     assert bind == FunctionCall(Alias("nG1"), Literal(SIZE), (Alias("G"), Literal(1)))
-    assert initialize.args == (Access(Alias("nG1"), ()),)
+    assert initialize.args == (Alias("nG1"),)
 
 
 def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
     hoisted, formats = _hoist(
         """
         function f(n, x)
-            values = Tensor(n[] + 1)
+            values = Tensor(n)
+            r = arange(3)
             if x[] < 0.5
                 values[0] = 1
             end
@@ -161,10 +138,11 @@ def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
         n: Scalar(0)
         x: Scalar(0.0)
         values: Tensor(Dense(Element(0)))
+        r: Tensor(Dense(Element(0)))
         """
     )
 
-    assign_arg, _, assign_condition, _, _ = hoisted.body.bodies
+    _, assign_arg, _, assign_condition, _, _ = hoisted.body.bodies
     assert formats[assign_arg.tns] == fiber_ftype((), np.int64(0))
     assert formats[assign_condition.tns] == fiber_ftype((), np.bool_(False))
 
@@ -174,8 +152,8 @@ def test_scalar_expr_hoisting_passes_custom_kernel_arguments_as_scalars():
         """
         function f(G, n)
             nG0 = size(G, 0)
-            I = diagonal(nG0[])
-            J = diagonal(n[])
+            I = diagonal(nG0)
+            J = diagonal(n)
             return I
         end
 

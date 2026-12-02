@@ -93,7 +93,7 @@ class AssemblyLowerer:
                     alias,
                     self.ftypes[alias],
                     asm.ALLOCATE,
-                    tuple(self._lower_scalar(arg) for arg in args),
+                    args,
                 )
                 count = self.registry.count(alias)
                 if count is None:

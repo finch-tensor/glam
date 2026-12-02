@@ -237,12 +237,12 @@ def reduction_init(
 
 def define_extent(
     source: Alias, k: int, formats: dict[Alias, TensorFType], prefix: str = INIT_ARG_ALIAS_PREFIX
-) -> tuple[FunctionCall, Access]:
+) -> tuple[FunctionCall, Alias]:
     """The statement binding a fresh scalar to the extent of dimension k of
     source, and the scalar. Its format is added to formats."""
     alias = Alias(gensym(prefix))
     formats[alias] = SIZE_FORMAT
-    return FunctionCall(alias, Literal(SIZE), (source, Literal(k))), Access(alias, ())
+    return FunctionCall(alias, Literal(SIZE), (source, Literal(k))), alias
 
 
 def create_like(

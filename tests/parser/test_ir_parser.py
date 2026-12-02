@@ -69,7 +69,7 @@ def test_parser_builds_control_flow_nodes():
 FIXPOINT_RELAX = """
 function relax(G, D)
     nG0 = size(G, 0)
-    D_new = Tensor(nG0[])
+    D_new = Tensor(nG0)
     t[] = 0
     fixpoint(%s)
         D_new[j] min= D[i] + G[i, j]
@@ -121,7 +121,7 @@ def test_parser_rejects_fixpoint_tensors_created_in_the_loop():
             function f(D)
                 nD0 = size(D, 0)
                 fixpoint(E)
-                    E = Tensor(nD0[])
+                    E = Tensor(nD0)
                     E[i] = D[i]
                 end
                 return D
@@ -137,7 +137,7 @@ def test_parser_rejects_fixpoint_without_loop_carried_tensors():
             """
             function f(D)
                 nD0 = size(D, 0)
-                E = Tensor(nD0[])
+                E = Tensor(nD0)
                 fixpoint()
                     E[i] = D[i]
                 end
@@ -168,7 +168,7 @@ def test_parser_builds_bellman_ford_ir():
         """
         function bellman_ford(G, source, max_iter)
             nG0 = size(G, 0)
-            D = Tensor(nG0[])
+            D = Tensor(nG0)
             D[source[]] = 0.0
             t[] = 0
             while t[] < max_iter[]
@@ -200,9 +200,7 @@ def test_parser_builds_bellman_ford_ir():
     }
     size_g, create_d, seed_d, define_t, while_loop, return_ = program.body.bodies
     assert size_g == FunctionCall(Alias("nG0"), Literal(SIZE), (G, Literal(0)))
-    assert create_d == FunctionCall(
-        D, Literal(TENSOR), (Access(Alias("nG0"), ()),)
-    )
+    assert create_d == FunctionCall(D, Literal(TENSOR), (Alias("nG0"),))
     assert seed_d == Einsum(
         Literal(ffuncs.overwrite), D, (Access(source, ()),), Literal(0.0)
     )
@@ -223,7 +221,7 @@ def test_formats_are_declared_apart_from_the_program():
     program = """
     function f(A)
         nA0 = size(A, 0)
-        B = Tensor(nA0[])
+        B = Tensor(nA0)
         B[i] = A[i]
         return B
     end
@@ -242,9 +240,9 @@ def test_parser_types_fills_by_their_literals():
     program, formats = _parse(
         """
         function f(n)
-            a = Tensor(n[])
-            b = Tensor(n[])
-            c = Tensor(n[] + 1)
+            a = Tensor(n)
+            b = Tensor(n)
+            c = Tensor(n)
             return a
         end
         """,
@@ -259,15 +257,13 @@ def test_parser_types_fills_by_their_literals():
     fills = [formats[Alias(name)].fill_value.value for name in ("a", "b", "c")]
     assert [type(fill) for fill in fills] == [np.bool_, np.int64, np.float64]
     assert fills == [False, 1, -np.inf]
-    (shape,) = program.body.bodies[2].args
-    assert isinstance(shape, PointwiseCall)
 
 
-def test_parser_reads_scalar_accesses_and_literals_as_extents():
+def test_parser_reads_scalars_and_literals_as_extents():
     program, _ = _parse(
         """
         function f(n)
-            D = Tensor(n[], 3)
+            D = Tensor(n, 3)
             return D
         end
         """,
@@ -275,7 +271,7 @@ def test_parser_reads_scalar_accesses_and_literals_as_extents():
     )
 
     create, _ = program.body.bodies
-    assert create.args == (Access(Alias("n"), ()), Literal(3))
+    assert create.args == (Alias("n"), Literal(3))
 
 
 def test_parser_uses_finch_operators_for_equal_and_where_calls():
@@ -283,7 +279,7 @@ def test_parser_uses_finch_operators_for_equal_and_where_calls():
         """
         function select(A, B)
             nA0 = size(A, 0)
-            C = Tensor(nA0[])
+            C = Tensor(nA0)
             C[i] = where(equal(A[i], B[i]), A[i], B[i])
             return C
         end
@@ -305,7 +301,7 @@ def test_parser_reads_true_and_false():
         """
         function f(A)
             nA0 = size(A, 0)
-            C = Tensor(nA0[])
+            C = Tensor(nA0)
             C[i] = where(A[i] > 0.0, true, false)
             return C
         end
@@ -326,7 +322,7 @@ def test_parser_ignores_comments():
         function f(A)
             nA0 = size(A, 0)
             # Allocate the copy.
-            C = Tensor(nA0[])
+            C = Tensor(nA0)
             C[i] = A[i]
             return C
         end
@@ -342,7 +338,7 @@ def test_parser_reads_names_that_start_with_keywords():
         """
         function f(not_seen, order, android, end_idx)
             nnot_seen0 = size(not_seen, 0)
-            C = Tensor(nnot_seen0[])
+            C = Tensor(nnot_seen0)
             C[i] = not_seen[i] or order[i] and android[i] and not end_idx[i]
             return C
         end
@@ -500,8 +496,8 @@ def test_parser_allows_creating_a_variable_again():
         """
         function f(E)
             nE0 = size(E, 0)
-            D = Tensor(nE0[])
-            D = Tensor(nE0[])
+            D = Tensor(nE0)
+            D = Tensor(nE0)
             return D
         end
         """,
@@ -530,7 +526,7 @@ def test_parser_binds_sizes_in_statements_of_their_own():
         """
         function f(E)
             nE0 = size(E, 0)
-            D = Tensor(nE0[] + 1)
+            D = Tensor(nE0)
             s = size(E, 0)
             return D
         end
@@ -541,12 +537,7 @@ def test_parser_binds_sizes_in_statements_of_their_own():
     E = Alias("E")
     size_e, create_d, define_s, _ = program.body.bodies
     assert size_e == FunctionCall(Alias("nE0"), Literal(SIZE), (E, Literal(0)))
-    extent = Access(Alias("nE0"), ())
-    assert create_d == FunctionCall(
-        Alias("D"),
-        Literal(TENSOR),
-        (PointwiseCall(Literal(ffuncs.add), (extent, Literal(1))),),
-    )
+    assert create_d == FunctionCall(Alias("D"), Literal(TENSOR), (Alias("nE0"),))
     assert define_s == FunctionCall(Alias("s"), Literal(SIZE), (E, Literal(0)))
 
 
@@ -557,22 +548,28 @@ def test_parser_binds_sizes_in_statements_of_their_own():
         ("D[i] = E[i]", {"D": VECTOR}),
         ("D[i] min= E[i]", {"D": VECTOR}),
         ("D[0] = 1.0", {"D": VECTOR}),
-        ("n = size(F, 0)\nD = Tensor(n[])", {"D": VECTOR}),
+        ("n = size(F, 0)\nD = Tensor(n)", {"D": VECTOR}),
         # Arguments are not created.
-        ("n = size(E, 0)\nE = Tensor(n[])", {}),
+        ("n = size(E, 0)\nE = Tensor(n)", {}),
         # Every created variable has a format.
-        ("n = size(E, 0)\nD = Tensor(n[])", {}),
+        ("n = size(E, 0)\nD = Tensor(n)", {}),
         # One extent per level.
         ("D = Tensor()", {"D": VECTOR}),
-        ("n = size(E, 0)\nD = Tensor(n[], n[])", {"D": VECTOR}),
+        ("n = size(E, 0)\nD = Tensor(n, n)", {"D": VECTOR}),
+        # Extents are scalars or integer literals, not expressions.
+        ("n = size(E, 0)\nD = Tensor(n[] + 1)", {"D": VECTOR}),
+        ("n = size(E, 0)\nD = Tensor(n[])", {"D": VECTOR}),
+        ("D = Tensor(E)", {"D": VECTOR}),
+        ("D = Tensor(1.5)", {"D": VECTOR}),
+        ("n = size(E, 0)\nI = diagonal(n[])", {"I": MATRIX}),
         # One index per dimension.
-        ("n = size(E, 0)\nD = Tensor(n[])\nD[0, 1] = 1.0", {"D": VECTOR}),
+        ("n = size(E, 0)\nD = Tensor(n)\nD[0, 1] = 1.0", {"D": VECTOR}),
         ("s[] = E[]", {"s": FLOAT}),
         ("s[] += E[i, j]", {"s": FLOAT}),
         ("s[] = 0.0\ns[0] = 1.0", {"s": FLOAT}),
         # Index assignments take scalar positions and values.
-        ("n = size(E, 0)\nD = Tensor(n[])\nD[0] = E[i]", {"D": VECTOR}),
-        ("m = size(E, 0)\nD = Tensor(m[])\nD[n[]] = 1.0", {"D": VECTOR}),
+        ("n = size(E, 0)\nD = Tensor(n)\nD[0] = E[i]", {"D": VECTOR}),
+        ("m = size(E, 0)\nD = Tensor(m)\nD[n[]] = 1.0", {"D": VECTOR}),
         # Every written variable has a format.
         ("s[] = 1.0", {}),
         ("s[i] = E[i]", {}),
@@ -595,7 +592,7 @@ def test_parser_binds_sizes_in_statements_of_their_own():
     ],
 )
 def test_parser_rejects_invalid_creations(statements, formats):
-    with pytest.raises(SemanticError):
+    with pytest.raises((SemanticError, UnexpectedInput)):
         _parse(
             f"""
             function f(E)
@@ -671,7 +668,7 @@ def test_index_assignments_take_scalar_expressions():
         """
         function f(A, n, v)
             nA0 = size(A, 0)
-            D = Tensor(nA0[])
+            D = Tensor(nA0)
             D[n[] - 1] = v[] * 2.0
             return D
         end
@@ -812,7 +809,7 @@ def test_parser_reads_diagonal_of_a_scalar_expression():
         f"""
         function f(G)
             nG0 = size(G, 0)
-            I = diagonal(nG0[])
+            I = diagonal(nG0)
             return I
         end
 
@@ -862,7 +859,7 @@ SWAPPED = """
 function copy(A)
     nA0 = size(A, 0)
     nA1 = size(A, 1)
-    X = Tensor(nA0[], nA1[])
+    X = Tensor(nA0, nA1)
     X[i, j] = A[i, j]
     return X
 end

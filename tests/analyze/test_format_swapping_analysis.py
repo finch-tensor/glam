@@ -20,7 +20,7 @@ DECAY = """
 function decay(A)
     nA0 = size(A, 0)
     nA1 = size(A, 1)
-    X = Tensor(nA0[], nA1[])
+    X = Tensor(nA0, nA1)
     X[k, j] = A[k, j]
     count[] = 51
     %s
@@ -141,7 +141,7 @@ def test_only_the_innermost_loop_writing_a_tensor_swaps_it():
 VECTOR_DECAY = """
 function decay(a)
     na0 = size(a, 0)
-    x = Tensor(na0[])
+    x = Tensor(na0)
     x[j] = a[j]
     count[] = 51
     while count[] > 50

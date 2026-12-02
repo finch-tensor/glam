@@ -1,6 +1,6 @@
 function sssp(G, source)
     nG0 = size(G, 0)
-    D = Tensor(nG0[])
+    D = Tensor(nG0)
     D[i] overwrite= inf
     D[source[]] = 0.0
     #ok#16023[] logical_and= le(0, G[i, j])

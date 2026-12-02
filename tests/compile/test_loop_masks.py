@@ -239,7 +239,7 @@ def test_masked_push_step_matches_numpy():
         """
         function f(X, A)
             nA1 = size(A, 1)
-            Y = Tensor(nA1[])
+            Y = Tensor(nA1)
             Y[j] or= X[i] and A[i, j]
             return Y
         end
@@ -264,7 +264,7 @@ def test_masked_pull_step_matches_numpy():
         """
         function f(X, A, V)
             nA0 = size(A, 0)
-            Y = Tensor(nA0[])
+            Y = Tensor(nA0)
             Y[j] or= X[i] and A[j, i] and not V[j]
             return Y
         end

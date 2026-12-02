@@ -13,9 +13,9 @@ from glam.passes.core_optimize.dead_code_elimination import DeadCodeEliminationP
 from glam.passes.passes import GlamPassContext
 
 # Creations of the vectors X, Y, and E of length n.
-X_ = "X = Tensor(n[])"
-Y_ = "Y = Tensor(n[])"
-E_ = "E = Tensor(n[])"
+X_ = "X = Tensor(n)"
+Y_ = "Y = Tensor(n)"
+E_ = "E = Tensor(n)"
 
 
 def _parse(statements: str):

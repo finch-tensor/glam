@@ -6,7 +6,7 @@ Ref: https://github.com/finch-tensor/finch-tensor/blob/main/src/finch/finch_eins
 import math
 import warnings
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from lark import Lark, Tree, Token
@@ -56,11 +56,12 @@ call_operators = {
 # which its expression is least.
 update_operators = {**reduction_ops, "argmin": argmin}
 
-# Function calls bind a whole tensor built from the tensor or scalar
-# expression passed to them, which a custom kernel computes outside of Finch
-# kernels, size(X, k) the scalar extent of axis k of X. They are the only
-# place a tensor may appear without being indexed. VerifyCustomConstructors
-# checks the argument each one takes.
+# Function calls bind a whole tensor built from the tensor or scalar passed
+# to them, which a custom kernel computes outside of Finch kernels,
+# size(X, k) the scalar extent of axis k of X. Their arguments, and those of
+# Tensor, are bare names or literals, the only place a name may appear
+# without being indexed. VerifyCustomConstructors checks the argument each
+# one takes.
 custom_constructors = frozenset(
     {"transpose", "stored", "diagonal", "outdegree", "arange", glm.SIZE}
 )
@@ -88,8 +89,10 @@ lark_parser = Lark(
     if_else: IF "(" expr ")" block (ELSE block)? END
     break: BREAK
     return: RETURN TNS ("," TNS)*
-    create: TNS "=" TENSOR "(" (expr ("," expr)*)? ")"
-    custom_constructor: TNS "=" FUNC_NAME "(" call_arg ("," call_arg)* ")"
+    create: TNS "=" TENSOR "(" (ctor_arg ("," ctor_arg)*)? ")"
+    custom_constructor: TNS "=" FUNC_NAME "(" ctor_arg ("," ctor_arg)* ")"
+    // The arguments of a function call statement are bare names or literals.
+    ctor_arg: TNS | literal
     einsum: increment | assign
     increment: access (OP | FUNC_NAME) "=" expr
     assign: access "=" expr
@@ -365,7 +368,7 @@ class GlamParser:
         self.slice_cache[key] = (temp, reads | {tns.value})
         return glm.Access(glm.Alias(temp), loop)
 
-    def _slice_extent(self, tns: str, axis: int) -> glm.Access:
+    def _slice_extent(self, tns: str, axis: int) -> glm.Alias:
         """A fresh scalar holding the extent of axis of tns, bound before the
         statement reading the slice."""
         extent = gensym(f"{tns}_size")
@@ -378,7 +381,7 @@ class GlamParser:
                 (glm.Alias(tns), glm.Literal(axis)),
             )
         )
-        return glm.Access(glm.Alias(extent), ())
+        return glm.Alias(extent)
 
     def _parse_slice_store(
         self, tns: Token, idxs: list[Token | Tree], expr_node: Tree
@@ -564,27 +567,36 @@ class GlamParser:
                 raise SemanticError(f"{tns.value} lists a format twice")
             self.alternate_formats[tns.value] = fmts
 
-    def _parse_custom_constructor_arg(
-        self, function: Token, arg: Token | Tree
-    ) -> glm.Alias | glm.Expression:
-        """The argument of a custom constructor: a bare tensor or a
-        scalar expression."""
-        if function.value not in custom_constructors:
-            raise SemanticError(f"{function.value} is not a custom constructor")
-        if isinstance(arg, Token):
-            self.get_ndim(arg, function.value)
-            return glm.Alias(arg.value)
-        return self._parse_scalar_expr(arg)
+    def _parse_ctor_arg(self, arg: Tree, where: str) -> glm.Alias | glm.Literal:
+        """The argument of a function call statement: a bare name, which
+        must be defined, or a literal."""
+        (child,) = arg.children
+        if isinstance(child, Token):
+            self.get_ndim(child, where)
+            return glm.Alias(child.value)
+        return cast(glm.Literal, self._parse_einsum_expr(child))
+
+    def _parse_extent(self, arg: Tree, tns: Token) -> glm.Alias | glm.Literal:
+        """An extent of Tensor creating tns: a scalar or an integer literal."""
+        extent = self._parse_ctor_arg(arg, f"the creation of {tns.value}")
+        match extent:
+            case glm.Alias(name) if self.formats[name].ndim == 0:
+                return extent
+            case glm.Literal(val) if type(val) is int:
+                return extent
+        raise SemanticError(
+            f"The extents of {tns.value} must be scalars or integer literals,"
+            f" got {extent}"
+        )
 
     def _parse_transpose(
-        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+        self, tns: Token, source: glm.Alias | glm.Literal, perm: tuple
     ) -> glm.FunctionCall:
-        """tns = transpose(source, axes...), where axis d of tns is axis
-        axes[d] of source. Without axes, the axes of source are reversed."""
+        """tns = transpose(source, perm...), where axis d of tns is axis
+        perm[d] of source. Without perm, the axes of source are reversed."""
         if not isinstance(source, glm.Alias):
             raise SemanticError("transpose takes a tensor")
         ndim = self.formats[source.name].ndim
-        perm = tuple(self._parse_scalar_expr(axis) for axis in axes)
         if not all(
             isinstance(axis, glm.Literal) and type(axis.val) is int for axis in perm
         ):
@@ -598,13 +610,12 @@ class GlamParser:
         return make_transpose(glm.Alias(tns.value), source, perm)
 
     def _parse_stored(
-        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+        self, tns: Token, source: glm.Alias | glm.Literal, levels: tuple
     ) -> glm.FunctionCall:
         """tns = stored(source) or stored(source, level), the positions level
         of source stores, its innermost level by default."""
-        if len(axes) > 1:
+        if len(levels) > 1:
             raise SemanticError("stored takes a tensor and at most one level")
-        levels = tuple(self._parse_scalar_expr(axis) for axis in axes)
         if not all(
             isinstance(level, glm.Literal) and type(level.val) is int
             for level in levels
@@ -615,7 +626,7 @@ class GlamParser:
         )
 
     def _parse_size(
-        self, tns: Token, source: glm.Alias | glm.Expression, axes: list
+        self, tns: Token, source: glm.Alias | glm.Literal, axes: tuple
     ) -> glm.FunctionCall:
         """tns = size(source, axis), the extent of axis of source, which tns,
         a scalar, holds."""
@@ -624,8 +635,7 @@ class GlamParser:
         if self.formats[tns.value].ndim != 0:
             raise SemanticError(f"{tns.value} holds a size, so it must be a scalar")
         ndim = self.formats[source.name].ndim
-        parsed = tuple(self._parse_scalar_expr(axis) for axis in axes)
-        match parsed:
+        match axes:
             case (glm.Literal(axis),) if type(axis) is int and 0 <= axis < ndim:
                 pass
             case _:
@@ -634,7 +644,7 @@ class GlamParser:
                     " integer literal"
                 )
         return glm.FunctionCall(
-            glm.Alias(tns.value), glm.Literal(glm.SIZE), (source, *parsed)
+            glm.Alias(tns.value), glm.Literal(glm.SIZE), (source, *axes)
         )
 
     def _parse_scalar_expr(self, tree: Tree) -> glm.Expression:
@@ -897,7 +907,7 @@ class GlamParser:
                         f"{tns.value} has {fmt.ndim} dimensions but is created"
                         f" with {len(args)}"
                     )
-                shape = tuple(self._parse_scalar_expr(arg) for arg in args)
+                shape = tuple(self._parse_extent(arg, tns) for arg in args)
                 self.defined.add(tns.value)
                 return glm.FunctionCall(
                     glm.Alias(tns.value), glm.Literal(glm.TENSOR), shape
@@ -911,8 +921,14 @@ class GlamParser:
                     self.formats.setdefault(tns.value, SIZE_FORMAT)
                 if tns.value not in self.formats:
                     raise SemanticError(f"{tns.value} has no format")
-                arg, *axes = (call_arg.children[0] for call_arg in call_args)
-                parsed = self._parse_custom_constructor_arg(function, arg)
+                if function.value not in custom_constructors:
+                    raise SemanticError(
+                        f"{function.value} is not a custom constructor"
+                    )
+                parsed, *axes = (
+                    self._parse_ctor_arg(arg, function.value) for arg in call_args
+                )
+                axes = tuple(axes)
                 self.defined.add(tns.value)
                 if function.value == "transpose":
                     return self._parse_transpose(tns, parsed, axes)

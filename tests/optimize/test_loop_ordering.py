@@ -48,8 +48,8 @@ def test_pass_annotates_every_einsum_of_kernel_blocks():
         function f(A, G)
             nA0 = size(A, 0)
             nG1 = size(G, 1)
-            C = Tensor(nA0[])
-            D = Tensor(nG1[])
+            C = Tensor(nA0)
+            D = Tensor(nG1)
             C[i] = A[i]
             D[j] min= C[i] + G[i, j]
             return D

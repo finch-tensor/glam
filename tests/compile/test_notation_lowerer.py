@@ -148,7 +148,7 @@ def test_executor_transposes_against_the_storage_order():
         function f(G)
             nG1 = size(G, 1)
             nG0 = size(G, 0)
-            B = Tensor(nG1[], nG0[])
+            B = Tensor(nG1, nG0)
             B[j, i] = G[i, j]
             return B
         end
@@ -217,7 +217,7 @@ def test_executor_compares_against_inf_under_fastmath():
         """
         function f(A)
             nA0 = size(A, 0)
-            D = Tensor(nA0[])
+            D = Tensor(nA0)
             D[i] = Inf
             D[0] = 1.0
             D[2] = 2.0

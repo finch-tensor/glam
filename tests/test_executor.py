@@ -29,7 +29,7 @@ INF = np.inf
 BELLMAN_FORD = """
     function bellman_ford(G, source, max_iter)
         nG0 = size(G, 0)
-        D = Tensor(nG0[])
+        D = Tensor(nG0)
         D[source[]] = 0.0
         t[] = 0
         while t[] < max_iter[]
@@ -81,12 +81,14 @@ def test_executor_initializes_tensors_with_their_format():
         program=
         """
         function f(n)
-            values = Tensor(n[] + 1)
+            m[] = n[] + 1
+            values = Tensor(m)
             values[0] = 1.0
             return values
         end
 
         n: Scalar(0)
+        m: Scalar(0)
         values: Tensor(Dense(Element(2.0)))
         """
     )
@@ -102,7 +104,7 @@ def test_executor_assigns_at_computed_positions():
         """
         function f(A, k)
             nA0 = size(A, 0)
-            B = Tensor(nA0[])
+            B = Tensor(nA0)
             B[i] = A[i] + 1.0
             B[k[] + 1] = k[] * 10.0
             return B
@@ -180,7 +182,7 @@ def test_executor_runs_bellman_ford_with_compiled_blocks(optimize, source, expec
 ARGMIN = """
     function argmin(G, D)
         nG0 = size(G, 0)
-        P = Tensor(nG0[])
+        P = Tensor(nG0)
         P[j] argmin= G[i, j] + D[i]
         return P
     end
@@ -205,7 +207,7 @@ def test_executor_runs_argmin():
 DIAGONAL = """
     function f(G)
         nG0 = size(G, 0)
-        I = diagonal(nG0[])
+        I = diagonal(nG0)
         return I
     end
 
@@ -251,8 +253,8 @@ def test_executor_runs_outdegree():
 MASKED_ARGMIN = """
     function argmin(G, D)
         nG0 = size(G, 0)
-        I = diagonal(nG0[])
-        P = Tensor(nG0[])
+        I = diagonal(nG0)
+        P = Tensor(nG0)
         P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
         return P
     end
@@ -320,7 +322,7 @@ def test_executor_runs_in_place_updates():
         """
         function f(D, G)
             nG1 = size(G, 1)
-            relaxed = Tensor(nG1[])
+            relaxed = Tensor(nG1)
             relaxed[j] min= D[i] + G[i, j]
             D[j] min= relaxed[j]
             return D
@@ -363,7 +365,7 @@ def test_executor_reduces_from_the_identity_of_the_op():
 REACHABLE = """
 function reachable(G, steps)
     nG0 = size(G, 0)
-    reached = Tensor(nG0[])
+    reached = Tensor(nG0)
     reached[0] = true
     t[] = 0
     while t[] < steps[]
@@ -398,7 +400,7 @@ def test_executor_assigns_scalar_expressions_at_scalar_positions():
         program=
         """
         function f(n, v)
-            values = Tensor(n[])
+            values = Tensor(n)
             values[n[] - 1] = v[] * 2.0
             values[0] = v[]
             return values
@@ -421,7 +423,7 @@ def test_executor_reads_sizes_as_values_in_kernels():
         function f(A)
             nA0 = size(A, 0)
             nA1 = size(A, 1)
-            B = Tensor(nA0[], nA1[])
+            B = Tensor(nA0, nA1)
             B[i, j] = A[i, j] * nA1[] + nA0[]
             return B
         end
@@ -474,7 +476,7 @@ def test_executor_runs_tensor_value_inits_over_the_shape_of_the_tensor(
         program=f"""
         function f(A)
             nA0 = size(A, 0)
-            C = Tensor(nA0[], 3)
+            C = Tensor(nA0, 3)
             {statement}
             return C
         end
@@ -542,7 +544,7 @@ def test_executor_hoists_transposes_out_of_loops():
         function f(G, n)
             nG1 = size(G, 1)
             nG0 = size(G, 0)
-            H = Tensor(nG1[], nG0[])
+            H = Tensor(nG1, nG0)
             t[] = 0
             while t[] < n[]
                 G_T = transpose(G)
@@ -579,7 +581,7 @@ def test_executor_transposes_dense_matrices_in_kernels():
         function f(G)
             nG1 = size(G, 1)
             nG0 = size(G, 0)
-            G_T = Tensor(nG1[], nG0[])
+            G_T = Tensor(nG1, nG0)
             G_T[i, j] = G[j, i]
             return G_T
         end
@@ -603,7 +605,7 @@ def test_executor_stages_a_transposing_write_into_a_sparse_list():
         function f(G)
             nG1 = size(G, 1)
             nG0 = size(G, 0)
-            G_T = Tensor(nG1[], nG0[])
+            G_T = Tensor(nG1, nG0)
             G_T[i, j] = G[j, i]
             return G_T
         end
@@ -629,9 +631,9 @@ def test_executor_counts_dimension_sizes_outside_of_kernels():
         function f(G)
             nG1 = size(G, 1)
             nG0 = size(G, 0)
-            F = Tensor(nG1[])
+            F = Tensor(nG1)
             F[j] or= G[i, j]
-            D = Tensor(nG0[])
+            D = Tensor(nG0)
             stored_G = stored(G)
             stored_F = stored(F)
             stored_D = stored(D)
@@ -679,10 +681,10 @@ def test_executor_counts_dimension_sizes_outside_of_kernels():
         # diagonal takes a scalar, not a matrix.
         ("I = diagonal(G)", "I: Tensor(Dense(SparseList(Element(false))))"),
         # diagonal writes a Dense(SparseList) matrix of Bool with fill false.
-        ("n = size(G, 0)\n            I = diagonal(n[])", "I: Tensor(Dense(SparseList(Element(0.0))))"),
-        ("n = size(G, 0)\n            I = diagonal(n[])", "I: Tensor(Dense(Dense(Element(false))))"),
+        ("n = size(G, 0)\n            I = diagonal(n)", "I: Tensor(Dense(SparseList(Element(0.0))))"),
+        ("n = size(G, 0)\n            I = diagonal(n)", "I: Tensor(Dense(Dense(Element(false))))"),
         # outdegree takes a matrix, not a scalar.
-        ("n = size(G, 0)\n            d = outdegree(n[])", "d: Tensor(Dense(Element(0.0)))"),
+        ("n = size(G, 0)\n            d = outdegree(n)", "d: Tensor(Dense(Element(0.0)))"),
         # outdegree writes a Dense vector of Float64 with fill 0.0.
         ("d = outdegree(G)", "d: Tensor(Dense(Element(0)))"),
     ],
@@ -711,7 +713,7 @@ def test_julia_module_leaves_returned_storage_to_the_gc():
         """
         function f(A)
             nA0 = size(A, 0)
-            B = Tensor(nA0[])
+            B = Tensor(nA0)
             B[i] = A[i] + 1.0
             return B
         end
@@ -764,9 +766,9 @@ BATCHED_BELLMAN_FORD = """
         nW2 = size(W, 2)
         nD00 = size(D0, 0)
         nD01 = size(D0, 1)
-        G = Tensor(nW0[], nW1[], nW2[])
+        G = Tensor(nW0, nW1, nW2)
         G[b, i, j] = W[b, i, j]
-        D = Tensor(nD00[], nD01[])
+        D = Tensor(nD00, nD01)
         D[b, i] = D0[b, i]
         t[] = 0
         while t[] < max_iter[]
@@ -818,7 +820,7 @@ def test_executor_runs_bellman_ford_on_a_batch_of_graphs(optimize):
 XORSHIFT64 = """
     function f(x, n)
         nx0 = size(x, 0)
-        y = Tensor(nx0[])
+        y = Tensor(nx0)
         y[i] = x[i]
         t[] = 0
         while t[] < n[]
@@ -860,8 +862,8 @@ def test_executor_runs_xorshift64(n):
 SEED_AND_SCORE = """
     function f(x, d)
         nx0 = size(x, 0)
-        s = Tensor(nx0[])
-        score = Tensor(nx0[])
+        s = Tensor(nx0)
+        score = Tensor(nx0)
         s[i] = splitmix64(x[i] + 1)
         score[i] = udiv(s[i], d[i])
         return s, score
