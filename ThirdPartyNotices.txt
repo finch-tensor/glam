@@ -20,7 +20,6 @@ source code is included. Each program follows the LAGraph file listed beside it:
     multi_source_sssp.py         src/algorithm/LAGr_SingleSourceShortestPath.c
     pagerank.py                  src/algorithm/LAGr_PageRankGAP.c
     betweenness.py               src/algorithm/LAGr_Betweenness.c
-    connected_components.py      src/algorithm/LAGr_ConnectedComponents.c
     scc.py                       experimental/algorithm/LAGraph_scc.c
     kcore.py                     experimental/algorithm/LAGraph_KCore.c
     ktruss.py                    experimental/algorithm/LAGraph_KTruss.c
