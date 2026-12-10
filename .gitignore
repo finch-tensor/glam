@@ -178,3 +178,6 @@ cython_debug/
 # airspeed velocity
 .asv
 
+
+# Graphs downloaded by tests/algorithms
+tests/algorithms/.graph_cache/
