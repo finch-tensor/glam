@@ -15,3 +15,4 @@ def test_kcore_matches_networkx(karate):
     expected = np.zeros(karate.shape[0], dtype=np.int64)
     expected[list(core)] = K
     np.testing.assert_array_equal(dense(decomp), expected)
+

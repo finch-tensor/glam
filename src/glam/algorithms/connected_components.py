@@ -1,17 +1,3 @@
-# Connected components of an undirected (symmetric) graph, labelled as LAGraph's
-# LAGr_ConnectedComponents (FastSV6/7, Boruvka, LACC, FastSV5) label them: every
-# node gets the least node of its component.
-#
-# FastSV, Boruvka and LACC all hook and shortcut a parent vector, which reads
-# f[f[i]], a gather glam cannot express (a tensor is only indexed by indices,
-# not by the values of another tensor). The labels are instead found by min-label
-# propagation: each node starts labelled by itself and takes the least label of
-# its neighbours until no label changes. This takes up to diameter + 1 rounds,
-# where FastSV takes O(log n), but each round is the min-plus product of
-# Bellman-Ford, the form glam's active-set and push-pull optimize.
-#
-# As in scc, the propagation is written as a min-plus product: W holds 0.0 on
-# every edge and Inf elsewhere, and labels are Float64, exact for node indices.
 connected_components_prgm = """
 function connected_components(G)
     nG0 = size(G, 0)

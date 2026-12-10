@@ -1,22 +1,3 @@
-# Rich club coefficient, as LAGraph_RichClubCoefficient computes it on an
-# undirected graph G with no self edges: for every k in 0 .. maxdeg - 1, with
-# N_k the nodes of degree greater than k and E_k the edges between them,
-#     rcc[k] = 2 E_k / (N_k (N_k - 1)),
-# and 0 where N_k <= 1. LAGraph returns a sparse vector holding rcc only at
-# the degrees which occur (the value of every other k is at the next entry);
-# this returns every k densely, with the same values.
-#
-# LAGraph sorts the edges by the smaller degree of their ends and takes
-# cumulative sums, which glam cannot express (it has no sort, and cannot
-# index a tensor by a value). Instead the rich club is peeled one degree at a
-# time, as in kcore_all: going from k - 1 to k removes the frontier F of the
-# nodes of degree k from the club R, and the directed edge count E2 = 2 E_k
-# loses every edge from F into R, counted from both ends, less those within F,
-# counted twice:
-#     E2 -= 2 * sum F[i] G[i, j] R[j] - sum F[i] G[i, j] F[j].
-# Each step reads G only at the rows of F, the shape of a BFS step. The max
-# reduction into a scalar starts from the least Int64, so that scalar (top)
-# is declared with it as its fill, Finch requires.
 rich_club_coefficient_prgm = """
 function rich_club_coefficient(G)
     nG0 = size(G, 0)

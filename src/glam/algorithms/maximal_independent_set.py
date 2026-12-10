@@ -1,18 +1,3 @@
-# Maximal independent set (Luby), as LAGraph_MaximalIndependentSet computes it
-# on a symmetric graph without self-edges. Nodes of degree 0 join the set at
-# once, and the others are candidates. Each round, every candidate scores its
-# random seed divided by its degree, joins the set if its score beats every
-# candidate neighbor's (neighbor_max = max-times of G with the scores, which
-# are 0 off the candidates), and the new members and their neighbors stop
-# being candidates.
-#
-# glam has no random number generator, so the caller passes the initial seeds
-# (seed, positive Int64 below 2^31), and each round advances them with the
-# LCG seed = (seed * 1103515245 + 12345) % 2^31 rather than LAGraph's
-# xorshift (LAGraph_Random_Next). As in LAGraph, a round in which two adjacent
-# candidates tie selects neither, and the next seeds break the tie. The
-# ignore_node argument of LAGraph is not taken (see coloring_mis.py for the
-# masked form). Returns iset, true on the members of the set.
 maximal_independent_set_prgm = """
 function maximal_independent_set(G, seed)
     nG0 = size(G, 0)

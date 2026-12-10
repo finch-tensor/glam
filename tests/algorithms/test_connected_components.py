@@ -8,8 +8,7 @@ from glam.executor import GlamExecutor
 
 
 def _sparsified(mat: sp.csr_matrix, keep: float, seed: int) -> sp.csr_matrix:
-    """The undirected graph of a random fraction keep of the edges of mat,
-    which splits it into many components."""
+    """Randomly pick 30% of edges so that we have multiple components"""
     upper = sp.triu((mat + mat.T).astype(bool), 1).tocoo()
     kept = np.random.default_rng(seed).random(upper.nnz) < keep
     half = sp.coo_matrix(
