@@ -5,7 +5,7 @@ function ktruss(G, k)
     S = Tensor(nG0, nG1)
     C = Tensor(nG0, nG1)
 
-    S[i, j] = G[i, j] * 1
+    S[i, j] = G[i, j]
     last[] += G[i, j]
     nvals[] = 0
     changed[] = true
