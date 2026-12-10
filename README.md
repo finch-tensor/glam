@@ -1,4 +1,11 @@
-# GLAM
+<p align="center">
+  <img src="assets/glam-logo.svg" alt="GLAM" width="360">
+</p>
+
+<p align="center">
+  <a href="https://arxiv.org/abs/XXXX.XXXXX"><img src="https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg" alt="arXiv"></a>
+</p>
+
 
 GLAM is a domain-specific language for representing graph algorithms using control flow over einsums. Many graph algorithms can be represented concisely in this language. Representing graph algorithms in this format allows us to optimize them more easily. We present three novel graph optimizations as compiler rewrites: active sets, push-pull, and delta-stepping. These generalize optimizations that were previously specific to certain algorithms. The GLAM compiler performs these optimizations and defers to a sparse tensor compiler for lowering to efficient kernels.
 
