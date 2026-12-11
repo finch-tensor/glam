@@ -342,7 +342,7 @@ class GlamParser:
             if isinstance(idx, glm.Index)
         )
         temp = gensym(f"{tns.value}_slice")
-        self.formats[temp] = fiber_ftype(levels, fmt.fill_value.value)
+        self.formats[temp] = fiber_ftype(levels, fmt.fill_type.value)
         self.defined.add(temp)
         shape = tuple(
             self._slice_extent(tns.value, axis)

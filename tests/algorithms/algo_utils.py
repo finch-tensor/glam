@@ -9,6 +9,7 @@ import finch
 import numpy as np
 import scipy.io
 import scipy.sparse as sp
+from finch.algebra import as_fill
 from finch.compile_jl.interop import tensor_to_jl
 from finch.compile_jl.julia import jl
 from finch.compile_jl.runtime import JuliaOwnedTensor
@@ -63,7 +64,7 @@ def csr(mat: sp.spmatrix) -> finch.FiberTensor:
 def csr_inf(mat: sp.spmatrix) -> JuliaOwnedTensor:
     """A Dense(SparseList(Element(Inf))) tensor of the stored entries of mat."""
     tns = finch.FiberTensor.from_scipy_csr(_int64_indices(mat))
-    tns.lvl.lvl.lvl._format = tns.lvl.lvl.lvl._format.with_fill(np.float64(math.inf))
+    tns = tns.with_fill(as_fill(np.float64(math.inf)))
     return JuliaOwnedTensor(tns.ftype, tns.shape, lambda _: None, tensor_to_jl(tns), False)
 
 

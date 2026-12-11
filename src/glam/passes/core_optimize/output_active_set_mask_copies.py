@@ -71,7 +71,7 @@ def _fold(
             and source != tns
             and source_idxs == idxs
             and op.val in IDEMPOTENT_OPS
-            and is_identity(op.val.ftype, formats[source].fill_value)
+            and is_identity(op.val.ftype, formats[source].fill_type)
         ):
             return tns, source
     return None
@@ -165,7 +165,7 @@ def _narrow(
             if not folded:
                 return expression
             stored = [
-                _call(ffuncs.ne, Access(tns, lhs_idxs), Literal(formats[tns].fill_value.value))
+                _call(ffuncs.ne, Access(tns, lhs_idxs), Literal(formats[tns].fill_type.value))
                 for tns in folded
             ]
             cond = stored[0]

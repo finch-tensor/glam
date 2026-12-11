@@ -20,6 +20,11 @@ additional features are:
     GLAM Operators: Operators GLAM adds, such as xorshift64, are Julia
     functions of backend/kernels, loaded into Main before the kernels that
     call them are compiled there.
+
+    Finch Operators: Finch operators finch-tensor has no Julia name for are
+    registered with it. same and not_same are isequal and !isequal, since
+    @finch_kernel runs under @fastmath, which folds == and != as though no
+    value is Inf or NaN.
 """
 
 from __future__ import annotations
@@ -29,7 +34,11 @@ from functools import partial
 from finch import finch_notation as ntn
 from finch.algebra import ffuncs
 from finch.compile_jl import compiler as jl_compiler
-from finch.compile_jl.compiler import FinchJLCompiler, FinchJLGenerator
+from finch.compile_jl.compiler import (
+    FinchJLCompiler,
+    FinchJLGenerator,
+    register_julia_op,
+)
 from finch.symbolic import PostOrderDFS, PostWalk, Rewrite
 from finch.tensor import (
     FiberTensorFType,
@@ -39,6 +48,11 @@ from finch.tensor import (
 
 from ...backend.runtime import load_julia_kernels
 from ...backend.notation_nodes import Let
+
+register_julia_op(ffuncs.same, "isequal")
+register_julia_op(ffuncs.not_same, "!isequal")
+register_julia_op(ffuncs.last, "last")
+register_julia_op(ffuncs.minby, "Finch.minby")
 
 
 def _level_at(access: ntn.Access, idx: ntn.Variable):

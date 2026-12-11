@@ -10,7 +10,7 @@ function glam_outdegree(A)
     n = rows.shape
     deg = Vector{Float64}(undef, n)
     glam_row_lengths!(deg, rows.lvl)
-    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, deg), n))
+    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0.0, glam_buffer(deg)), n))
 end
 
 glam_row_lengths!(deg, lvl::Finch.DenseLevel) = fill!(deg, lvl.shape)

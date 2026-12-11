@@ -1,6 +1,6 @@
 [project]
 name = "glam"
-version = "0.1.0"
+version = "1.0.0"
 description = ""
 authors = [
     {name = "Joel Mathew Cherian", email = "joelmathewcherian@gmail.com"}
@@ -17,7 +17,7 @@ dependencies = [
 packages = [{include = "glam", from = "src"}]
 
 [tool.poetry.dependencies]
-finch-tensor = {path = "../finch-tensor", develop = true}
+finch-tensor = {git = "https://github.com/finch-tensor/finch-tensor.git", rev = "db323b867f53d4ca67026ea73e9d399bcdd39904"}
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

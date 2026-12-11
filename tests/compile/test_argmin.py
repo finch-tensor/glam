@@ -42,7 +42,7 @@ def test_argmin_reduces_value_index_tuples_into_a_temp():
 
     (temp,) = (arg for arg in function.args if "P_argmin" in arg.name)
     # The values start at the identity of min, and the indices at the fill of P.
-    assert temp.type_.fill_value.value == (math.inf, -1)
+    assert temp.type_.fill_type.value == (math.inf, -1)
     (reduce,) = (
         node
         for node in PostOrderDFS(function.body)

@@ -95,7 +95,7 @@ def test_executor_initializes_tensors_with_their_format():
 
     result = executor({"n": [scalar(3)]})
     assert finch.to_numpy(result).tolist() == [1.0, 2.0, 2.0, 2.0]
-    assert result.ftype.fill_value.value == 2.0
+    assert result.ftype.fill_type.value == 2.0
 
 
 def test_executor_assigns_at_computed_positions():

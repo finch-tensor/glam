@@ -301,7 +301,7 @@ def get_op_from_einsum(
         or masked_write(statement) is not None
     ):
         return statement.op.val
-    fill = ftypes[statement.tns].fill_value
+    fill = ftypes[statement.tns].fill_type
     if is_dynamic(fill):
         return ffuncs.overwrite
     return ffuncs.init_write(fill.value)
@@ -496,7 +496,7 @@ def operand_fill(operand: Expression, formats: Mapping[Alias, TensorFType]) -> A
         case Literal(val):
             return val
         case Access(tns, _):
-            fill = formats[tns].fill_value
+            fill = formats[tns].fill_type
             return None if is_dynamic(fill) else fill.value
         case PointwiseCall(Literal(op), args):
             fills = [operand_fill(arg, formats) for arg in args]

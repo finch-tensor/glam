@@ -43,7 +43,7 @@ Masks = dict[Alias, tuple[Alias, Alias]]
 
 
 def _is_boolean_mask(fmt: FiberTensorFType) -> bool:
-    fill = fmt.fill_value.value
+    fill = fmt.fill_type.value
     return isinstance(fill, (bool, np.bool_)) and not fill
 
 

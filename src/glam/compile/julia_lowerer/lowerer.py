@@ -11,12 +11,9 @@ import re
 from typing import Any
 
 from finch.algebra import TensorFType
-from finch.compile_jl.types import (
-    _julia_literal,
-    _leaf_type_str,
-    ftype_to_jl_constructor_str,
-)
-from finch.tensor import LocalScalarFType, ScalarFType, ShortCircuitScalarFType
+from finch.compile_jl.buffer import MinusOneBufferFType
+from finch.compile_jl.types import _julia_literal, _leaf_type_str
+from finch.tensor import ScalarFType, Temp0DFType
 from finch.tensor.fiber_tensor import FiberTensorFType
 from finch.tensor.level.dense_level import DenseLevelFType
 from finch.tensor.level.element_level import ElementLevelFType
@@ -40,10 +37,15 @@ from ...ir.assembly_nodes import (
 )
 from ...ir.core_nodes import Alias, Literal
 from ...backend.runtime import JULIA_KERNELS
+from ...backend.short_circuit_scalar import (
+    ShortCircuitScalarFType,
+    ftype_to_jl_constructor_str,
+)
 
 TAB = "    "
 
-# Helpers finch-tensor defines in Main at startup, which the kernels call.
+# Helpers the kernels and the driver call: first_arg, which finch-tensor
+# also defines in Main, and finch_size.
 JULIA_HELPERS = """\
 first_arg(x, y...) = x
 # Python modes count from the last Julia axis, starting at 0.
@@ -57,7 +59,8 @@ RESERVED_NAMES = frozenset(
         "else", "elseif", "end", "export", "false", "finally", "for",
         "function", "global", "if", "import", "let", "local", "macro",
         "module", "quote", "return", "struct", "true", "try", "using",
-        "while", "Finch", "Int", "error", "fill", "zeros", "first_arg",
+        "while", "Finch", "FinchInterop", "Int", "error", "fill", "zeros",
+        "ones", "first_arg", "glam_buffer", "glam_index_buffer",
         "finch_size", "glam_transpose", "glam_has_transpose",
         "glam_dimension_size", "glam_size", "glam_child_positions",
         "glam_diagonal", "glam_arange", "glam_outdegree", "glam_nnz", "glam_count_nnz", "glam_row_lengths!", "glam_pool", "glam_acquire", "glam_args",
@@ -81,11 +84,23 @@ def _succ(pos: str) -> str:
     return str(int(pos) + 1) if pos.isdigit() else f"{pos} + 1"
 
 
-def _plus_one(elem_t: str, length: str) -> str:
-    """A 0-based index buffer of zeros, as interop passes index buffers."""
+def _buffer(elem_t: str, length: str, init: str = "zeros") -> str:
+    """A buffer of length entries init gives, as interop passes buffers."""
     if length == "0":
-        return f"Finch.PlusOneVector({elem_t}[])"
-    return f"Finch.PlusOneVector(zeros({elem_t}, {length}))"
+        return f"glam_buffer({elem_t}[])"
+    return f"glam_buffer({init}({elem_t}, {length}))"
+
+
+def _index_buffer(buffer_type: Any, length: str) -> str:
+    """A buffer of length 0-based indices of 0, as interop passes index
+    buffers of buffer_type: 0-based in a PlusOneVector, or 1-based if they
+    came from Julia."""
+    elem_t = _leaf_type_str(buffer_type.element_type)
+    if isinstance(buffer_type, MinusOneBufferFType):
+        return _buffer(elem_t, length, "ones")
+    if length == "0":
+        return f"glam_index_buffer({elem_t}[])"
+    return f"glam_index_buffer(zeros({elem_t}, {length}))"
 
 
 def _level_alloc_str(
@@ -96,25 +111,27 @@ def _level_alloc_str(
     match level_ftype:
         case ElementLevelFType():
             elem_t = _leaf_type_str(level_ftype.element_type)
-            fill = _julia_literal(level_ftype.fill_value)
+            fill = _julia_literal(level_ftype.fill_type)
             if undef:
-                return f"Finch.ElementLevel({fill}, Vector{{{elem_t}}}(undef, {pos}))"
-            return f"Finch.ElementLevel({fill}, fill({elem_t}({fill}), {pos}))"
+                values = f"Vector{{{elem_t}}}(undef, {pos})"
+            else:
+                values = f"fill({elem_t}({fill}), {pos})"
+            return f"Finch.ElementLevel({fill}, glam_buffer({values}))"
         case DenseLevelFType():
             child = _level_alloc_str(
                 level_ftype.lvl_t, dims[1:], _mul(pos, dims[0]), undef
             )
             return f"Finch.DenseLevel({child}, {dims[0]})"
         case SparseListLevelFType():
-            pos_t = _leaf_type_str(level_ftype.position_type)
             dim_t = _leaf_type_str(level_ftype.dimension_type)
             child = _level_alloc_str(level_ftype.lvl_t, dims[1:], "0")
             return (
-                f"Finch.SparseListLevel({child}, {dims[0]}, "
-                f"{_plus_one(pos_t, _succ(pos))}, {_plus_one(dim_t, '0')})"
+                f"Finch.SparseListLevel{{{dim_t}}}({child}, {dims[0]}, "
+                f"{_index_buffer(level_ftype.ptr_type, _succ(pos))}, "
+                f"{_index_buffer(level_ftype.idx_type, '0')})"
             )
         case SparseByteMapLevelFType():
-            pos_t = _leaf_type_str(level_ftype.position_type)
+            dim_t = _leaf_type_str(level_ftype.dimension_type)
             child_pos = _mul(pos, dims[0])
             # Never undef: Finch takes the values at positions the byte map
             # does not hold to be its fill already. A declare only resets the
@@ -122,25 +139,34 @@ def _level_alloc_str(
             # so values allocated undef would be folded into as they are.
             child = _level_alloc_str(level_ftype.lvl_t, dims[1:], child_pos)
             return (
-                f"Finch.SparseByteMapLevel({child}, {dims[0]}, "
-                f"{_plus_one(pos_t, _succ(pos))}, zeros(Bool, {child_pos}), "
-                f"{_plus_one(pos_t, '0')})"
+                f"Finch.SparseByteMapLevel{{{dim_t}}}({child}, {dims[0]}, "
+                f"{_index_buffer(level_ftype.ptr_type, _succ(pos))}, "
+                f"{_buffer('Bool', child_pos)}, "
+                f"{_index_buffer(level_ftype.srt_type, '0')})"
             )
         case SparseHashLevelFType():
-            # Finch 1.8's SparseHashLevel{Ti}(lvl, shape, subtables,
-            # pos_multiplier, ptr, tbl_ctrl, tbl, key, perm, tbl_count): one
-            # subtable, Finch's shared multiplier, and an empty table. ptr
-            # holds an empty range per parent, as a frozen level holds it, and
-            # key records are (parent, index, state byte). Finch 1.8 has no
-            # single-writer parameter, so level_ftype.single_writer is unused.
+            # SparseHashLevel{Ti}(lvl, shape, subtables, pos_multiplier, ptr,
+            # tbl_ctrl, tbl, key, perm, tbl_count): one subtable, Finch's
+            # shared multiplier, and an empty table. ptr holds an empty range
+            # per parent, as a frozen level holds it, and key records are
+            # (parent, index, state byte), whose parent and index are 0-based
+            # as interop passes them.
             pos_t = _leaf_type_str(level_ftype.position_type)
             dim_t = _leaf_type_str(level_ftype.dimension_type)
             child = _level_alloc_str(level_ftype.lvl_t, dims[1:], "0")
+            key_t = f"Tuple{{{pos_t},{dim_t},UInt8}}"
+            if isinstance(level_ftype.key_type, MinusOneBufferFType):
+                key = f"glam_buffer({key_t}[])"
+            else:
+                key = f"Finch.PlusOneVector(glam_buffer({key_t}[]), (1, 2))"
             return (
                 f"Finch.SparseHashLevel{{{dim_t}}}({child}, {dims[0]}, 1, "
                 f"Finch.SPARSE_HASH_POS_MULTIPLIER, "
-                f"{_plus_one(pos_t, _succ(pos))}, UInt8[], {pos_t}[], "
-                f"Tuple{{{pos_t},{dim_t},UInt8}}[], {pos_t}[], zeros(Int, 1))"
+                f"{_index_buffer(level_ftype.ptr_type, _succ(pos))}, "
+                f"{_buffer('UInt8', '0')}, "
+                f"{_index_buffer(level_ftype.tbl_type, '0')}, {key}, "
+                f"{_index_buffer(level_ftype.perm_type, '0')}, "
+                f"{_buffer('Int', '1')})"
             )
     raise NotImplementedError(
         f"Cannot allocate a {type(level_ftype).__name__} in a Julia module"
@@ -154,14 +180,15 @@ def jl_alloc_str(
     dims are Julia expressions for the extents. Given undef, the values of
     Dense levels are left uninitialized."""
     match ftype:
+        case Temp0DFType() | ShortCircuitScalarFType():
+            return ftype_to_jl_constructor_str(ftype)
         case FiberTensorFType():
             return f"Finch.Tensor({_level_alloc_str(ftype.lvl_t, dims, '1', undef)})"
         case ScalarFType():
             elem_t = _leaf_type_str(ftype.element_type)
-            fill = _julia_literal(ftype.fill_value)
-            return f"Finch.Tensor(Finch.ElementLevel({fill}, [{elem_t}({fill})]))"
-        case LocalScalarFType() | ShortCircuitScalarFType():
-            return ftype_to_jl_constructor_str(ftype)
+            fill = _julia_literal(ftype.fill_type)
+            values = f"glam_buffer([{elem_t}({fill})])"
+            return f"Finch.Tensor(Finch.ElementLevel({fill}, {values}))"
     raise NotImplementedError(
         f"Cannot allocate a {type(ftype).__name__} in a Julia module"
     )
@@ -169,7 +196,7 @@ def jl_alloc_str(
 
 def pooled(ftype: TensorFType) -> bool:
     """Whether storage of ftype is acquired from a free pool."""
-    return isinstance(ftype, FiberTensorFType)
+    return isinstance(ftype, FiberTensorFType) and not isinstance(ftype, Temp0DFType)
 
 
 class JuliaLowerer:
@@ -242,6 +269,10 @@ class JuliaLowerer:
             if block.kernel.dynamic_args:
                 raise NotImplementedError(
                     "Julia modules cannot run kernels with dynamic fills"
+                )
+            if block.kernel.declares:
+                raise NotImplementedError(
+                    "Julia modules cannot run kernels which declare masks"
                 )
             if block.kernel.func_name in emitted:
                 sections.append(
@@ -371,13 +402,23 @@ class JuliaLowerer:
             lines.append(f"{feed}glam_release!({name}, glam_args)")
         call_args = [self.get_or_create_julia_name(alias) for alias in args]
         call_args += [
-            f"finch_size({self.get_or_create_julia_name(args[pos])}, {axis})"
-            for pos, axis in block.kernel.extents
+            self.kernel_extent(args[pos], axis, casts)
+            for pos, axis, casts in block.kernel.extents
         ]
         call = f"{block.kernel.func_name}({', '.join(call_args)})"
         produced = "".join(f"{self.assign(alias)}, " for alias in block.produced)
         lines.append(f"{feed}({produced}) = {call}")
         return lines
+
+    def kernel_extent(self, alias: Alias, axis: int, casts: tuple) -> str:
+        """The extent of axis of alias a kernel takes, cast like the kernel
+        casts it and passed as an Int, as finch-tensor passes extents."""
+        extent = f"finch_size({self.get_or_create_julia_name(alias)}, {axis})"
+        if not casts:
+            return extent
+        for cast in casts:
+            extent = f"{_leaf_type_str(cast.dtype)}({extent})"
+        return f"Int({extent})"
 
     def live_extent(self, block: OpaqueFinchKernel, live: list[Alias], idx) -> str:
         """The extent idx names, measured on a live argument of block, or 1."""
@@ -486,7 +527,7 @@ class JuliaLowerer:
         driver = self.driver(function, name)
         sections = [
             f"module {module_name}",
-            "using Finch",
+            "using Finch\nimport ..FinchInterop",
             self.arg_names(function),
             JULIA_HELPERS,
             *(kernels_file.read_text() for kernels_file in JULIA_KERNELS),

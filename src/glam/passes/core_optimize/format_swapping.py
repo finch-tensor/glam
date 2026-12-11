@@ -154,7 +154,7 @@ def dense_and_sparse(
     """The dense and sparse formats of fmts when they are the formats of a
     vector or matrix of the same fill, one all Dense and the other Dense
     around an innermost SparseList or SparseByteMap, and None otherwise."""
-    if len(fmts) != 2 or fmts[0].fill_value != fmts[1].fill_value:
+    if len(fmts) != 2 or fmts[0].fill_type != fmts[1].fill_type:
         return None
     ndim = fmts[0].ndim
     if ndim not in SWAPPED_NDIMS:
@@ -488,7 +488,7 @@ class FormatSwapping(Pass[Function]):
         if (
             statement.is_inplace
             and holder == dense
-            and is_identity(statement.op.val.ftype, self.formats[dense].fill_value)
+            and is_identity(statement.op.val.ftype, self.formats[dense].fill_type)
         ):
             return (
                 self._write(statement, tns, dense, dense),
@@ -559,7 +559,7 @@ class FormatSwapping(Pass[Function]):
                 or self._size(holder, statements)
             )
         f = statement.op.val
-        fill = self.formats[holder].fill_value
+        fill = self.formats[holder].fill_type
         update = Einsum(Literal(ffuncs.overwrite), holder, statement.idxs, statement.arg)
         cost = self._cost(update, statements, f)
         annihilates = is_annihilator(f.ftype, fill)
@@ -592,7 +592,7 @@ class FormatSwapping(Pass[Function]):
                 pass
             case _:
                 return None
-        fill = self.formats[holder].fill_value.value
+        fill = self.formats[holder].fill_type.value
         if not np.array_equal(other, fill):
             return None
         bounds: list[Alias] = []
@@ -626,7 +626,7 @@ class FormatSwapping(Pass[Function]):
         return (
             fmt is not None
             and fmt.ndim == len(idxs)
-            and np.array_equal(fmt.fill_value.value, fill)
+            and np.array_equal(fmt.fill_type.value, fill)
         )
 
     @staticmethod

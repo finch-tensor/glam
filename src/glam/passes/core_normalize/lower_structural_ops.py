@@ -54,14 +54,14 @@ class LowerStructuralOps(Pass[Function]):
         """The condition that ex is stored, or None when it always is."""
         if not isinstance(ex, Access) or not ex.idxs:
             return None
-        fill = self.formats[ex.tns].fill_value.value
+        fill = self.formats[ex.tns].fill_type.value
         return PointwiseCall(Literal(ffuncs.not_same), (ex, Literal(fill)))
 
     def _identity(self, payload: Expression, statement: Einsum):
         op = statement.op.val
         fmt = self.formats[statement.tns]
         if op is ffuncs.overwrite:
-            return fmt.fill_value.value
+            return fmt.fill_type.value
         if op is argmin:
             # argmin reduces the values of its expression, not of its tensor.
             types = {alias: fmt.element_type for alias, fmt in self.formats.items()}

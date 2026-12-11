@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from finch.algebra import as_fill
 from finch.tensor import FiberTensor, FiberTensorFType
 from finch.tensor.level.dense_level import DenseLevelFType
 from finch.tensor.level.element_level import ElementLevelFType
@@ -25,7 +26,7 @@ LEVEL_FTYPES = {
 def fiber_ftype(levels: tuple[str, ...], fill: Any) -> FiberTensorFType:
     """The ftype of a tensor with the named levels, outermost first, around
     an Element level holding fill."""
-    lvl = ElementLevelFType(fill_value=fill)
+    lvl = ElementLevelFType(fill_type=as_fill(fill).ftype)
     for level in reversed(levels):
         lvl = LEVEL_FTYPES[level](lvl)
     return FiberTensorFType(lvl)

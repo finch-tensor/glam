@@ -416,7 +416,7 @@ class ActiveSetPass(Pass[Function]):
         return it. An active set takes byte map levels, which only store the
         entries that changed, so the statements reading it only visit those."""
         if fmt.ndim > 0:
-            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fmt.fill_value.value)
+            fmt = fiber_ftype(byte_map_levels(fmt.ndim), fmt.fill_type.value)
         self.formats[tns] = fmt
         return fmt
 

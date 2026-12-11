@@ -4,5 +4,5 @@
 # entry i holds its own 0-based index.
 function glam_arange(n)
     n = Int(n[])
-    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, collect(0:(n - 1))), n))
+    return Finch.Tensor(Finch.DenseLevel(Finch.ElementLevel(0, glam_buffer(collect(0:(n - 1)))), n))
 end

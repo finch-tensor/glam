@@ -8,12 +8,12 @@ function glam_dimension_size(A, level = ndims(A) - 1)
     for _ in 1:level
         lvl = lvl.lvl
     end
-    return Finch.Tensor(Finch.ElementLevel(0.0, Float64[glam_child_positions(lvl)]))
+    return Finch.Tensor(Finch.ElementLevel(0.0, glam_buffer(Float64[glam_child_positions(lvl)])))
 end
 
 # The extent of axis `axis` of A, 0-based, as an Int64 scalar with fill 0.
 function glam_size(A, axis)
-    return Finch.Tensor(Finch.ElementLevel(0, Int64[size(A)[ndims(A) - axis]]))
+    return Finch.Tensor(Finch.ElementLevel(0, glam_buffer(Int64[size(A)[ndims(A) - axis]])))
 end
 
 # The positions lvl stores per position of the level above it.

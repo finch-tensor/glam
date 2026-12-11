@@ -68,7 +68,7 @@ def recount(
     fmt = ftypes[tns]
     idxs = tuple(Index(f"i{k}") for k in range(fmt.ndim))
     non_fill = PointwiseCall(
-        Literal(ffuncs.ne), (Access(tns, idxs), Literal(fmt.fill_value.value))
+        Literal(ffuncs.ne), (Access(tns, idxs), Literal(fmt.fill_type.value))
     )
     return Einsum(
         Literal(ffuncs.add), count, (), non_fill, metadata=((LOOP_ORDER, idxs),)
@@ -113,7 +113,7 @@ def inplace_count_change(
     if not statement.is_inplace:
         return None
     tns = statement.tns
-    fill = ftypes[tns].fill_value.value
+    fill = ftypes[tns].fill_type.value
     if not isinstance(fill, (bool, np.bool_)) or bool(fill):
         return None
     if any(

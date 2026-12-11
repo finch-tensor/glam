@@ -16,7 +16,7 @@ end
 # scalar.
 function glam_has_transpose(A, perm)
     found = haskey(get(GLAM_TRANSPOSES, A, Dict{Any, Any}()), perm)
-    return Finch.Tensor(Finch.ElementLevel(false, Bool[found]))
+    return Finch.Tensor(Finch.ElementLevel(false, glam_buffer(Bool[found])))
 end
 
 # The transpose of A by perm the caller provided.

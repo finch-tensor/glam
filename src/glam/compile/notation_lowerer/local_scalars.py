@@ -4,7 +4,8 @@ Finch reads and writes the value of a 0-d ElementLevel tensor in memory on
 every iteration of a loop, which keeps a reduction into it, such as a count,
 from running at the speed of the loop. A Finch.Scalar is kept in a local
 variable instead. Each such tensor A of a kernel is given a local scalar a,
-a LocalScalarFType argument, and every access of A is redirected to a:
+a Temp0D argument, which Finch.jl gets as a Finch.Scalar, and every access
+of A is redirected to a:
 
     a .= fill; a[] = A[]      (copy in, if the kernel may read A first)
     ... loops on a ...
@@ -16,32 +17,34 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from finch import finch_notation as ntn
-from finch.algebra import TensorFType, as_fill, ffuncs, is_dynamic
+from finch.algebra import TensorFType, ffuncs, is_dynamic
 from finch.symbolic import PostWalk, PreOrderDFS, Rewrite
 from finch.tensor import (
     ElementLevelFType,
     FiberTensorFType,
-    LocalScalarFType,
     ScalarFType,
+    Temp0DFType,
 )
 
 _OVERWRITE = ntn.Literal(ffuncs.overwrite)
 
 
-def local_scalar_ftype(tns_ftype: TensorFType) -> LocalScalarFType | None:
+def local_scalar_ftype(tns_ftype: TensorFType) -> Temp0DFType | None:
     """The type of the local scalar of a 0-d tensor of tns_ftype, or None if
     tns_ftype is not a 0-d tensor with a static fill."""
     match tns_ftype:
+        case Temp0DFType():
+            return None
         case ScalarFType():
             pass
         case FiberTensorFType() if isinstance(tns_ftype.lvl_t, ElementLevelFType):
             pass
         case _:
             return None
-    fill = as_fill(tns_ftype.fill_value)
+    fill = tns_ftype.fill_type
     if is_dynamic(fill):
         return None
-    return LocalScalarFType(fill, tns_ftype.element_type)
+    return Temp0DFType(ElementLevelFType(fill_type=fill))
 
 
 def accessed_in_loop(slot: ntn.Slot, stmts: tuple[ntn.NotationNode, ...]) -> bool:
@@ -118,7 +121,7 @@ def localize(
     """Redirect every access of the 0-d tensor of outer in stmts to the local
     scalar of local. Its value is copied in if stmts may read it first, and
     copied back out if stmts write it and the kernel returns it."""
-    fill = ntn.Literal(local.type.fill_value.value)
+    fill = ntn.Literal(local.type.fill_type.value)
 
     def redirect(node):
         if isinstance(node, ntn.Slot) and node == outer:

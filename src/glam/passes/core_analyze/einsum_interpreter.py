@@ -101,7 +101,7 @@ def einsum_masks(
     """The masks of statement, which writes its tensor with op."""
     masks = []
     for access in dict.fromkeys(expression_accesses(statement.arg)):
-        fill = ftypes[access.tns].fill_value
+        fill = ftypes[access.tns].fill_type
         if access.tns == statement.tns or is_dynamic(fill):
             continue
         fill = fill.value

@@ -254,7 +254,7 @@ def test_parser_types_fills_by_their_literals():
         },
     )
 
-    fills = [formats[Alias(name)].fill_value.value for name in ("a", "b", "c")]
+    fills = [formats[Alias(name)].fill_type.value for name in ("a", "b", "c")]
     assert [type(fill) for fill in fills] == [np.bool_, np.int64, np.float64]
     assert fills == [False, 1, -np.inf]
 

@@ -75,7 +75,7 @@ def fill_literal(fill: Any) -> str:
 
 def format_declaration(fmt: FiberTensorFType) -> str:
     """fmt the way a GLAM program declares it."""
-    fill = fill_literal(fmt.fill_value.value)
+    fill = fill_literal(fmt.fill_type.value)
     if fmt.ndim == 0:
         return f"Scalar({fill})"
     declaration = f"Element({fill})"

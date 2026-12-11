@@ -10,12 +10,12 @@ function glam_nnz(A, count, level = ndims(A) - 1)
     level < ndims(A) - 1 && return glam_dimension_size(A, level)
     # The levels above the innermost are the Julia axes after the first.
     outer = prod(size(A)[2:end]; init = 1)
-    return Finch.Tensor(Finch.ElementLevel(0.0, Float64[count[] / outer]))
+    return Finch.Tensor(Finch.ElementLevel(0.0, glam_buffer(Float64[count[] / outer])))
 end
 
 # The entries of A which are not its fill, as an Int64 scalar with fill 0.
 function glam_count_nnz(A)
     fill = Finch.fill_value(A)
     n = count(x -> !isequal(x, fill), A)
-    return Finch.Tensor(Finch.ElementLevel(0, Int64[n]))
+    return Finch.Tensor(Finch.ElementLevel(0, glam_buffer(Int64[n])))
 end

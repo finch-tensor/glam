@@ -4,7 +4,7 @@ import scipy.sparse as sp
 from finch import finch_notation as ntn
 from finch.algebra import ffuncs
 from finch.symbolic import PostOrderDFS
-from finch.tensor import ShortCircuitScalarFType
+from glam.backend.short_circuit_scalar import ShortCircuitScalarFType
 
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
@@ -66,7 +66,7 @@ def test_reduction_accumulates_in_a_scalar_reset_inside_the_output_loop():
     )
 
     (scalar,) = _scalars(function)
-    assert scalar.type_.fill_value.value == False
+    assert scalar.type_.fill_type.value == False
     (outer,) = (n for n in function.body.bodies if isinstance(n, ntn.Loop))
     assert outer.idx.name.startswith("#j")
     match outer.body:

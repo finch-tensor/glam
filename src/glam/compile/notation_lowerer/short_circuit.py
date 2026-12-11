@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from finch.algebra import FType, StaticFill, ffuncs
-from finch.tensor import ShortCircuitScalarFType
+from finch.algebra import FType, StaticFillFType, ffuncs
 
+from ...backend.short_circuit_scalar import ShortCircuitScalarFType
 from ...ir.core_nodes import PointwiseCall, Einsum, Index
 from ...ir.semirings import SEMIRINGS
 from ...passes.utils import reduced_idxs
@@ -55,4 +55,4 @@ def is_short_circuit_eligible(
 
 def short_circuit_ftype(init: Any, element_type: FType) -> ShortCircuitScalarFType:
     """The type of the scalar an eligible statement reduces through."""
-    return ShortCircuitScalarFType(StaticFill(init), element_type)
+    return ShortCircuitScalarFType(StaticFillFType(element_type(init)), element_type)

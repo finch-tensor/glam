@@ -1,3 +1,9 @@
+# finch-tensor passes tensors to kernels with their storage in
+# FinchInterop.Buffers, and their index storage 0-based in a PlusOneVector
+# around one, so the tensors built in Julia keep their storage in the same.
+glam_buffer(data::Vector) = FinchInterop.Buffer(data)
+glam_index_buffer(data::Vector) = Finch.PlusOneVector(FinchInterop.Buffer(data))
+
 # Free pools of tensors for the GLAM drivers to reuse. A driver acquires the
 # tensors its kernels overwrite from the pool of their type, and releases the
 # tensors nothing reads again to it. Only the types a driver acquires have a

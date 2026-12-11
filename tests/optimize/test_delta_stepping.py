@@ -12,7 +12,7 @@ from scipy.sparse.csgraph import shortest_path
 from glam.algorithms import multi_source_sssp_prgm
 from glam.executor import NORMALIZATION_PIPELINE, GlamExecutor
 from glam.frontend.lark.parser import GlamParser
-from finch.algebra import ffuncs
+from finch.algebra import as_fill, ffuncs
 
 from glam.ir.core_nodes import Access, Alias, Body, PointwiseCall, IfElse, Index, Literal
 from glam.ir.formats import fiber_ftype, scalar
@@ -99,7 +99,7 @@ def _csr_inf(dense):
     mat.indices = mat.indices.astype(np.int64)
     mat.indptr = mat.indptr.astype(np.int64)
     tns = finch.FiberTensor.from_scipy_csr(mat)
-    tns.lvl.lvl.lvl._format = tns.lvl.lvl.lvl._format.with_fill(np.float64(math.inf))
+    tns = tns.with_fill(as_fill(np.float64(math.inf)))
     return JuliaOwnedTensor(tns.ftype, tns.shape, lambda _: None, tensor_to_jl(tns), False)
 
 

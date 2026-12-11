@@ -325,7 +325,7 @@ def _heavy_split(
     if not isinstance(weights, Access) or len(set(weights.idxs)) != len(weights.idxs):
         return None, None
     zero, _ = SEMIRINGS[(f, call.op.val)]
-    if formats[weights.tns].fill_value.value != zero:
+    if formats[weights.tns].fill_type.value != zero:
         return None, None
     heavy = heavy_condition(call, tns, Access(delta, ()), extensive=intensive)
     if heavy is None:
@@ -389,7 +389,7 @@ def _match_loop(
     if not holds:
         return None
     # The buckets step through the values of A by delta, so A is numeric.
-    if np.asarray(formats[tns].fill_value.value).dtype == np.bool_:
+    if np.asarray(formats[tns].fill_type.value).dtype == np.bool_:
         return None
 
     identity = init_value(f.val.ftype, formats[tns].element_type)
@@ -558,7 +558,7 @@ class DeltaSteppingPass(Pass[Function]):
         else:
             weights = call.args[candidate.weight]
             split, light, heavy = self._split(weights, candidate.heavy)
-            fill = Literal(self.formats[weights.tns].fill_value.value)
+            fill = Literal(self.formats[weights.tns].fill_type.value)
             # Every edge is light, so B needs no split.
             check, all_light = self._guard(
                 _call(
@@ -649,7 +649,7 @@ class DeltaSteppingPass(Pass[Function]):
                 )
             ),
         )
-        fill = Literal(fmt.fill_value.value)
+        fill = Literal(fmt.fill_type.value)
         not_past = _call(near, current, bound)
         bucket_body = [
             define_lo,
@@ -711,7 +711,7 @@ class DeltaSteppingPass(Pass[Function]):
         """The statements which split weights into its light edges, which
         don't meet heavy, and its heavy edges, which do, and the two."""
         fmt = self.formats[weights.tns]
-        fill = Literal(fmt.fill_value.value)
+        fill = Literal(fmt.fill_type.value)
         statements: list[Node] = []
         accesses: list[Access] = []
         for suffix, cond in (("L", _call(ffuncs.logical_not, heavy)), ("H", heavy)):

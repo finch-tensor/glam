@@ -104,7 +104,7 @@ def _needs_staging(statement: Einsum, tns_type: TensorFType) -> bool:
 def _sets_fill(statement: Einsum, tns_type: TensorFType) -> bool:
     """Whether statement sets every entry of its tensor, of format tns_type,
     to the static fill of that format."""
-    fill = tns_type.fill_value
+    fill = tns_type.fill_type
     return (
         statement.is_tensor_value_init
         and isinstance(statement.arg, Literal)
@@ -346,7 +346,7 @@ class NotationLowerer:
         """count[] += value != fill, for value written into tns. The value
         is pointwise, so it is computed again rather than bound to a
         variable inside the loop."""
-        fill = ntn.Literal(self.ftypes[tns].fill_value.value)
+        fill = ntn.Literal(self.ftypes[tns].fill_type.value)
         out = ntn.Access(self.slots[count], ntn.Update(ntn.Literal(ffuncs.add)), ())
         return ntn.Increment(
             out, ntn.Call(ntn.Literal(ffuncs.not_same), (value, fill))
@@ -365,7 +365,7 @@ class NotationLowerer:
         uses not_same, since kernels run under @fastmath, where != finds every
         value unequal to an Inf fill."""
         fmt = self.ftypes[tns]
-        fill = fmt.fill_value
+        fill = fmt.fill_type
         write = ntn.Increment(out, value)
         if (
             not _is_sparse(fmt)
@@ -397,7 +397,7 @@ class NotationLowerer:
             for stmt in self._freeze(read)
         )
         order = tuple(idx for idx in statement.idxs if isinstance(idx, Index))
-        fill = self.ftypes[alias].fill_value
+        fill = self.ftypes[alias].fill_type
         if len(order) == len(statement.idxs) and not is_dynamic(fill):
             op = ntn.Literal(ffuncs.init_write(fill.value))
             prepare = self._declare(alias, ntn.Literal(fill.value), op)
@@ -426,7 +426,7 @@ class NotationLowerer:
         types = {alias: fmt.element_type for alias, fmt in self.ftypes.items()}
         key = init_value(ffuncs.min.ftype, element_type(statement.arg, types))
         fmt = self.ftypes[statement.tns]
-        return with_fill(fmt, (key, fmt.fill_value.value))
+        return with_fill(fmt, (key, fmt.fill_type.value))
 
     def _lower_argmin(self, statement: Einsum) -> tuple[ntn.NotationStatement, ...]:
         """Reduce the (value, index) tuples of statement into its temp with
@@ -439,7 +439,7 @@ class NotationLowerer:
             for read in expression_reads(statement.arg)
             for stmt in self._freeze(read)
         )
-        fill = ntn.Literal(self.ftypes[temp].fill_value.value)
+        fill = ntn.Literal(self.ftypes[temp].fill_type.value)
         reduce = self._loop_nest(statement, None, op, None, temp, idx)
         order = tuple(
             loop
@@ -499,7 +499,7 @@ class NotationLowerer:
                 alias if temp is None else temp, ntn.Literal(init), op
             )
         else:
-            fill = self.ftypes[alias].fill_value
+            fill = self.ftypes[alias].fill_type
             if not is_dynamic(fill):
                 fill = fill.value
             prepare = self._declare(
@@ -613,7 +613,7 @@ class NotationLowerer:
                 fmt = self.ftypes[statement.tns]
                 temp = Alias(gensym(f"{statement.tns.name}_staged"))
                 self.ftypes[temp] = fiber_ftype(
-                    byte_map_levels(fmt.ndim), fmt.fill_value.value
+                    byte_map_levels(fmt.ndim), fmt.fill_type.value
                 )
                 self.staged_temps[id(statement)] = temp
                 self.temp_outputs[temp] = statement.tns
