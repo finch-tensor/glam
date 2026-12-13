@@ -17,8 +17,8 @@ def test_cfg_builder_models_control_flow():
     function, formats = GlamParser().parse_glam(
         """
         function relax(A, B, M, N)
-            while M[] < N[]
-                if B[i] < A[i]
+            while (M[] < N[])
+                if (B[i] < A[i])
                     B[i] = A[i]
                 else
                     break
@@ -146,7 +146,7 @@ def test_einsums_of_a_basic_block_form_one_kernel_block():
         """
     )
 
-    _, _, define_c, define_d, _ = function.body.bodies
+    _, _, _, _, define_c, define_d, _ = function.body.bodies
     assert _kernel_blocks(function) == [[define_c, define_d]]
 
 
@@ -166,7 +166,7 @@ def test_initializations_are_not_in_kernel_blocks():
         """
     )
 
-    _, result, _ = function.body.bodies
+    _, _, result, _ = function.body.bodies
     assert _kernel_blocks(function) == [[result]]
 
 
@@ -175,8 +175,8 @@ def test_control_flow_splits_kernel_blocks():
         """
         function f(n, flag)
             t[] = 0
-            while flag[]
-                if flag[]
+            while (flag[])
+                if (flag[])
                     t[] = t[] + 1
                 else
                     break
@@ -202,11 +202,11 @@ def test_rebuilding_the_program_from_its_cfg_gives_the_program():
         """
         function f(n, flag)
             t[] = 0
-            while flag[]
-                if flag[]
+            while (flag[])
+                if (flag[])
                     t[] = t[] + 1
                 else
-                    if flag[]
+                    if (flag[])
                         return t
                     end
                     break
@@ -286,7 +286,7 @@ def test_cfg_builder_rebuilds_fixpoint_loops():
         function f(A, B, N)
             fixpoint(B)
                 B[i] min= A[i]
-                if N[] > 0
+                if (N[] > 0)
                     break
                 end
             end

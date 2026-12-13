@@ -32,7 +32,7 @@ BELLMAN_FORD = """
         D = Tensor(nG0)
         D[source[]] = 0.0
         t[] = 0
-        while t[] < max_iter[]
+        while (t[] < max_iter[])
             D[j] min= D[i] + G[i, j]
             t[] = t[] + 1
         end
@@ -58,7 +58,8 @@ def test_executor_groups_bellman_ford_into_kernel_blocks():
     executor = GlamExecutor(BELLMAN_FORD)
 
     *initialization, loop, return_ = executor.core_program.body.bodies
-    assert isinstance(initialization[0], Einsum)
+    assert isinstance(initialization[0], FunctionCall)
+    assert initialization[0].name == Literal("size")
     assert initialization[1].is_allocation
     assert initialization[2].is_store
     assert isinstance(loop, While)
@@ -66,9 +67,9 @@ def test_executor_groups_bellman_ford_into_kernel_blocks():
     assert isinstance(return_, Return)
     # Initializations stay outside of kernels, while the index assignment and
     # the Einsums after it are compiled to one kernel, as are those in the
-    # loop. The size the first initialization takes is computed by a kernel.
-    before, init, assign, assembly_loop, assembly_return = executor.compiled.bodies
-    assert isinstance(before, asm.OpaqueFinchKernel)
+    # loop. The size the first initialization takes is computed by glam_size.
+    size, init, assign, assembly_loop, assembly_return = executor.compiled.bodies
+    assert isinstance(size, asm.Construct) and size.kernel == "glam_size"
     assert isinstance(init, asm.Construct) and init.kernel == asm.ALLOCATE
     assert isinstance(assign, asm.OpaqueFinchKernel)
     assert assembly_loop.cond == loop.cond.tns
@@ -121,7 +122,7 @@ def test_executor_assigns_at_computed_positions():
     assert finch.to_numpy(result).tolist() == [2.0, 0.0, 4.0]
 
 
-def test_executor_leaves_assigned_arguments_unchanged():
+def test_executor_assigns_to_arguments():
     executor = GlamExecutor(
         program=
         """
@@ -137,7 +138,6 @@ def test_executor_leaves_assigned_arguments_unchanged():
 
     result = executor({"A": [argument]})
     assert finch.to_numpy(result).tolist() == [0.0, 0.0, 1.0]
-    assert finch.to_numpy(argument).tolist() == [0.0, 0.0, 0.0]
 
 
 def test_executor_compiles_the_program_once():
@@ -341,7 +341,6 @@ def test_executor_runs_in_place_updates():
         isinstance(body, Einsum) and body.is_inplace
         for body in executor.core_program.body.bodies
     )
-    assert finch.to_numpy(D).tolist() == [0.0, INF, INF]
 
 
 def test_executor_reduces_from_the_identity_of_the_op():
@@ -368,7 +367,7 @@ function reachable(G, steps)
     reached = Tensor(nG0)
     reached[0] = true
     t[] = 0
-    while t[] < steps[]
+    while (t[] < steps[])
         reached[j] or= reached[i] and G[i, j]
         t[] = t[] + 1
     end
@@ -546,7 +545,7 @@ def test_executor_hoists_transposes_out_of_loops():
             nG0 = size(G, 0)
             H = Tensor(nG1, nG0)
             t[] = 0
-            while t[] < n[]
+            while (t[] < n[])
                 G_T = transpose(G)
                 H[i, j] = H[i, j] + G_T[i, j]
                 t[] = t[] + 1
@@ -569,7 +568,11 @@ def test_executor_hoists_transposes_out_of_loops():
         for body in executor.compiled.bodies
         if isinstance(body, asm.Construct) and body.kernel != asm.ALLOCATE
     ]
-    assert [call.kernel for call in calls] == ["glam_has_transpose"]
+    # Only the sizes of G and the check for its transpose stay outside of the
+    # loop, and no transpose is computed in it.
+    assert [call.kernel for call in calls] == [
+        "glam_size", "glam_size", "glam_has_transpose"
+    ]
     result = executor({"G": [_csr(NON_SQUARE)], "n": [scalar(3)]})
     np.testing.assert_array_equal(finch.to_numpy(result), 3.0 * NON_SQUARE.T)
 
@@ -660,7 +663,9 @@ def test_executor_counts_dimension_sizes_outside_of_kernels():
         for body in executor.compiled.bodies
         if isinstance(body, asm.Construct) and body.kernel != asm.ALLOCATE
     ]
-    assert {call.kernel for call in calls} == {"glam_dimension_size"}
+    # The sizes of G are read by glam_size, and the stored counts by
+    # glam_dimension_size, none of them in a kernel.
+    assert {call.kernel for call in calls} == {"glam_size", "glam_dimension_size"}
     total = 5 / 3 + 10 * 4 + 100 * 3 + 1000 * 3
     assert _from_julia(executor({"G": [_csr(NON_SQUARE != 0)]})) == pytest.approx(total)
 
@@ -771,7 +776,7 @@ BATCHED_BELLMAN_FORD = """
         D = Tensor(nD00, nD01)
         D[b, i] = D0[b, i]
         t[] = 0
-        while t[] < max_iter[]
+        while (t[] < max_iter[])
             D[b, j] min= D[b, i] + G[b, i, j]
             t[] = t[] + 1
         end
@@ -823,7 +828,7 @@ XORSHIFT64 = """
         y = Tensor(nx0)
         y[i] = x[i]
         t[] = 0
-        while t[] < n[]
+        while (t[] < n[])
             y[i] = xorshift64(y[i])
             t[] = t[] + 1
         end

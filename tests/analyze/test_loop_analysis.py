@@ -32,9 +32,9 @@ def test_loop_info_finds_nested_loops():
     function, loop_info = _loop_info(
         """
         function f(A, N)
-            while A[] < N[]
+            while (A[] < N[])
                 A[] = A[] + 1
-                while A[] < N[]
+                while (A[] < N[])
                     A[] = A[] + 2
                 end
             end
@@ -71,8 +71,8 @@ def test_loop_info_tracks_break():
     function, loop_info = _loop_info(
         """
         function f(A, B, M, N)
-            while M[] < N[]
-                if B[i] < A[i]
+            while (M[] < N[])
+                if (B[i] < A[i])
                     B[i] = A[i]
                 else
                     break

@@ -29,8 +29,8 @@ def test_scalar_expr_hoisting_materializes_if_and_while_conditions():
     hoisted, formats = _hoist(
         """
         function f(A, N)
-            while A[] < N[]
-                if A[] < N[]
+            while (A[] < N[])
+                if (A[] < N[])
                     A[] = A[] + 1
                 else
                     break
@@ -66,7 +66,7 @@ def test_scalar_expr_hoisting_refreshes_while_condition_on_back_edges():
     hoisted, _ = _hoist(
         """
         function f(A, N)
-            while A[] < N[]
+            while (A[] < N[])
                 A[] = A[] + 1
             end
             return A
@@ -129,7 +129,7 @@ def test_scalar_expr_hoisting_records_the_formats_of_new_scalars():
         function f(n, x)
             values = Tensor(n)
             r = arange(3)
-            if x[] < 0.5
+            if (x[] < 0.5)
                 values[0] = 1
             end
             return values

@@ -125,7 +125,7 @@ def test_removes_a_chain_of_dead_statements_across_blocks():
         {Y_}
         {E_}
         X[j] = D[j] + 1.0
-        if n[] > 0
+        if (n[] > 0)
             Y[j] = X[j] * 2.0
         end
         E[j] = D[j]
@@ -134,7 +134,7 @@ def test_removes_a_chain_of_dead_statements_across_blocks():
     ) == _without_creations(
         f"""
         {E_}
-        if n[] > 0
+        if (n[] > 0)
         end
         E[j] = D[j]
         return E
@@ -147,7 +147,7 @@ def test_keeps_statements_read_by_a_later_block():
         {X_}
         {E_}
         X[j] = D[j] + 1.0
-        if n[] > 0
+        if (n[] > 0)
             E[j] = X[j]
         else
             E[j] = D[j]
@@ -162,7 +162,7 @@ def test_keeps_statements_read_around_a_loop():
         {X_}
         {E_}
         X[j] = D[j]
-        while n[] > 0
+        while (n[] > 0)
             E[j] = X[j] + 1.0
             X[j] = E[j] * 2.0
         end

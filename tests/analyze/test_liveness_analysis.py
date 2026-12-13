@@ -73,9 +73,9 @@ def test_initialize_defines_its_alias_and_reads_its_shape():
         """
     )
 
-    initialize, index_assign, _ = function.body.bodies
+    _, initialize, index_assign, _ = function.body.bodies
     assert get_definitions_in_stmt(initialize) == {Alias("B")}
-    assert get_variables_in_stmt(initialize) == {Alias("A"), Alias("n")}
+    assert get_variables_in_stmt(initialize) == {Alias("nA0"), Alias("n")}
     # An index assignment updates the rest of its alias.
     assert get_definitions_in_stmt(index_assign) == {Alias("B")}
     assert get_variables_in_stmt(index_assign) == {Alias("B")}

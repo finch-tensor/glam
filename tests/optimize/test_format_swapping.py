@@ -21,6 +21,8 @@ from glam.ir.core_nodes import (
     SIZE,
 )
 from glam.ir.formats import level_names
+from glam.passes.core_analyze.liveness_analysis import get_variables_in_expr
+from glam.passes.core_optimize.format_swapping import DEFAULT_FORMAT_SWAP_DENSITY
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import nested_statements
 
@@ -36,7 +38,7 @@ function decay(A)
     X = Tensor(nA0, nA1)
     X[k, j] = A[k, j]
     count[] = 51
-    while count[] > 50
+    while (count[] > 50)
         X[k, j] = where(X[k, j] > 1.0, X[k, j] * 0.5, 0.0)
         count[] += X[k, j] != 0.0
     end
@@ -76,7 +78,7 @@ function mask(A, B)
     X = Tensor(nA0, nA1)
     X[k, j] = A[k, j]
     t[] = 0
-    while t[] < 3
+    while (t[] < 3)
         X[k, j] = X[k, j] * B[k, j]
         t[] = t[] + 1
     end
@@ -155,33 +157,60 @@ def test_writes_write_the_buffer_their_estimate_suits():
     assert holder.cond.tns.name.startswith("#X_in_dense")
     assert flag.tns == holder.cond.tns
 
-    # Held densely, the estimate is the fewer of the entries of X, its size,
-    # and those of B, which X mul= B intersects with.
+    # Held densely, the estimate is the fewer of the entries X holds, as
+    # X mul= B updates X in place, those of B, which it intersects with, and
+    # the size of X. The dense buffer is registered, so the entries X holds
+    # are its nnz. The counts of B are loop invariant, so they are made
+    # before the loop.
     sizes = {
         body.tns: body.args
         for body in holder.if_bodies
         if isinstance(body, FunctionCall) and body.name == Literal(SIZE)
     }
-    count, estimate, use_dense, branch = [
+    stored = {
+        body.tns: body.args
+        for body in function.body.bodies
+        if isinstance(body, FunctionCall) and body.name == Literal("stored")
+    }
+    *counts, estimate, use_dense, branch = [
         body
         for body in holder.if_bodies
         if not (isinstance(body, FunctionCall) and body.name == Literal(SIZE))
     ]
-    assert count.name == Literal("stored") and count.args[0] == Alias("B")
-    held, cost = estimate.arg.args[0].args
-    assert held.op == Literal(ffuncs.mul)
-    assert [sizes[extent.tns] for extent in held.args] == [
+    assert [(count.name, count.args) for count in counts] == [
+        (Literal("nnz"), (X, Literal(0))),
+        (Literal("nnz"), (X, Literal(1))),
+    ]
+    assert estimate.arg.op == Literal(ffuncs.min)
+    intersection, size = estimate.arg.args
+    held, cost = intersection.args
+    assert intersection.op == Literal(ffuncs.min)
+    assert held == PointwiseCall(
+        Literal(ffuncs.mul), tuple(Access(count.tns, ()) for count in counts)
+    )
+    assert {stored[alias][0] for alias in get_variables_in_expr(cost)} == {
+        Alias("B")
+    }
+    assert size.op == Literal(ffuncs.mul)
+    assert [sizes[extent.tns] for extent in size.args] == [
         (X, Literal(0)),
         (X, Literal(1)),
     ]
-    assert estimate.arg.op == Literal(ffuncs.min)
     assert use_dense.arg.args[0] == Access(estimate.tns, ())
     assert flag.arg == Access(use_dense.tns, ())
     assert branch.cond == Access(use_dense.tns, ())
 
-    # A dense estimate updates X in place.
-    (write,) = branch.if_bodies
+    # A dense estimate updates X in place, then reads the entries it left
+    # and copies X to the sparse buffer unless enough are.
+    write, *recheck, to_sparse = branch.if_bodies
     assert write.tns == X and write.is_inplace
+    assert [
+        body.args for body in recheck if isinstance(body, FunctionCall)
+        and body.name == Literal("nnz")
+    ] == [(X, Literal(0)), (X, Literal(1))]
+    assert _named(recheck, use_dense.tns.name)
+    (copy,) = to_sparse.if_bodies
+    assert copy.tns.name.startswith("#X_alt") and copy.arg.tns == X
 
     # A sparse one writes the sparse buffer from X, which keeps X there.
     (write,) = branch.else_bodies
@@ -223,7 +252,7 @@ function grow(B, n)
     nB0 = size(B, 0)
     X = Tensor(nB0)
     t[] = 0
-    while t[] < n[]
+    while (t[] < n[])
         X[i] or= B[i]
         t[] = t[] + 1
     end
@@ -290,9 +319,10 @@ def _thresholds(function):
 
 
 @pytest.mark.parametrize(
-    "metadata, expected", (({}, 0.1), ({"format_swap_density": 0.25}, 0.25))
+    "metadata, expected",
+    (({}, DEFAULT_FORMAT_SWAP_DENSITY), ({"format_swap_density": 0.25}, 0.25)),
 )
-def test_the_density_threshold_is_given_or_one_percent(metadata, expected):
+def test_the_density_threshold_is_given_or_the_default(metadata, expected):
     executor = GlamExecutor(
         MASK % f"{DENSE} | {_sparse('SparseList')}",
         metadata=metadata,

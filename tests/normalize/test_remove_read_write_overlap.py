@@ -45,7 +45,7 @@ def test_einsum_reading_its_alias_writes_a_fresh_alias():
         extent.tns, glm.Literal(glm.SIZE), (D, glm.Literal(0))
     )
     assert create == glm.FunctionCall(
-        fresh, glm.Literal(glm.TENSOR), (glm.Access(extent.tns, ()),)
+        fresh, glm.Literal(glm.TENSOR), (extent.tns,)
     )
     assert formats[fresh] == formats[D]
     assert renamed_relax == glm.Einsum(relax.op, fresh, (j,), relax.arg)
@@ -122,7 +122,7 @@ def test_pass_creates_fresh_aliases_right_above_their_writes():
     extent, initialize, relax, copy_back, _ = rewritten.body.bodies
     fresh = relax.tns
     assert initialize == glm.FunctionCall(
-        fresh, glm.Literal(glm.TENSOR), (glm.Access(extent.tns, ()),)
+        fresh, glm.Literal(glm.TENSOR), (extent.tns,)
     )
     # The fresh alias has the format of the alias it replaces.
     assert context.formats[fresh] == context.formats[D]
@@ -131,7 +131,7 @@ def test_pass_creates_fresh_aliases_right_above_their_writes():
 
 def test_pass_creates_fresh_aliases_inside_loops():
     function, formats = _function(
-        "t[] = 0\nwhile t[] < 3\nD[j] min= D[i] + G[i, j]\nt[] = t[] + 1\nend\nreturn D"
+        "t[] = 0\nwhile (t[] < 3)\nD[j] min= D[i] + G[i, j]\nt[] = t[] + 1\nend\nreturn D"
     )
     context = GlamPassContext(function, formats)
     rewritten = RemoveReadWriteOverlapPass().run(function, context)
@@ -155,7 +155,7 @@ def test_fresh_aliases_have_the_alternate_formats_of_the_aliases_they_replace():
     )
     rewritten = RemoveReadWriteOverlapPass().run(function, context)
 
-    _, relax_d, _, _, relax_a, _, _ = rewritten.body.bodies
+    _, _, relax_d, _, _, _, relax_a, _, _ = rewritten.body.bodies
     assert context.alternate_formats[relax_d.tns] == context.alternate_formats[D]
     # A has one format, so its fresh alias has no alternates.
     assert relax_a.tns not in context.alternate_formats

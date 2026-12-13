@@ -26,19 +26,13 @@ from glam.ir.core_nodes import (
 from glam.ir.formats import scalar
 from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import LoopDependenceAnalysisPass
-from glam.passes.core_normalize.normalize_semiring_einsums import (
-    SEMIRING_OPERAND,
-    NormalizeSemiringEinsums,
-)
-from glam.passes.core_optimize.inline_semiring_boolean_operands import (
-    InlineSemiringBooleanOperands,
-)
+from glam.passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from glam.passes.core_optimize.insert_push_pull_traversal import (
     InsertPushPullTraversal,
     einsum_variant_for_order,
-    oriented_perm,
     transpose,
 )
+from glam.passes.core_optimize.semiring_cost import oriented_perm
 from glam.passes.core_optimize.loop_ordering import LOOP_ORDER
 from glam.passes.passes import GlamPassContext, run_pipeline
 from glam.passes.utils import (
@@ -57,7 +51,7 @@ function bfs(G, source)
     level = Tensor(nG0)
     level_idx[] = 1
     fnz_count[] = 1
-    while fnz_count[] > 0
+    while (fnz_count[] > 0)
         level[i] = level[i] | (frontier[i] * level_idx[])
         visited[i] = visited[i] or frontier[i]
         frontier[j] or= frontier[i] and G[i, j] and not visited[j]
@@ -80,24 +74,28 @@ nG0: Scalar(0)
 i, j, k = Index("i"), Index("j"), Index("k")
 B, G, H, T = Alias("B"), Alias("G"), Alias("H"), Alias("T")
 frontier, visited = Alias("frontier"), Alias("visited")
+unvisited = Alias("unvisited")
 VECTOR = "Tensor(Dense(Element(0.0)))"
 MATRIX = "Tensor(Dense(SparseList(Element(0.0))))"
 
 
 def _rewritten(source: str, metadata=None):
-    """The function of source after InlineSemiringBooleanOperands, and its
+    """The function of source after InsertPushPullTraversal, and its
     context."""
-    function, formats = GlamParser().parse_glam(source)
-    context = GlamPassContext(function, formats, metadata=metadata)
+    parser = GlamParser()
+    function, formats = parser.parse_glam(source)
+    context = GlamPassContext(
+        function,
+        formats,
+        metadata=metadata,
+        alternate_formats=parser.alternate_formats,
+    )
     passes = (
         *NORMALIZATION_PIPELINE,
-        LoopAnalysisPass(),
-        LoopDependenceAnalysisPass(),
-        NormalizeSemiringEinsums(),
+        LowerFixpointLoops(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
         InsertPushPullTraversal(),
-        InlineSemiringBooleanOperands(),
     )
     return run_pipeline(passes, function, context), context
 
@@ -142,7 +140,7 @@ def _matrix_program(statement: str, loop_dependent: str = "") -> str:
         B = Tensor(nG0)
         Y = Tensor(nG0)
         t[] = 0
-        while t[] < n[]
+        while (t[] < n[])
             {statement}
             B[i] = Y[i] + 1.0
             {loop_dependent}
@@ -170,13 +168,13 @@ def _sizes(tns, axis):
 
 def _resolved(expression, bodies):
     """expression with each scalar which bodies, nested ones included, bind
-    to a size, or to the cost InlineSemiringBooleanOperands binds a size of
-    an inlined operand to, replaced by what it is bound to."""
+    to a size, or to the extent less the stored count of a negated operand,
+    replaced by what it is bound to."""
     bound = {}
     for body in nested_statements(bodies):
         if isinstance(body, FunctionCall) and body.name == Literal(SIZE):
             bound[body.tns] = _sizes(*body.args)
-        elif isinstance(body, Einsum) and not body.idxs and "_size" in body.tns.name:
+        elif isinstance(body, Einsum) and not body.idxs and "_negated" in body.tns.name:
             bound[body.tns] = body.arg
     return _substitute_bound(expression, bound)
 
@@ -222,97 +220,135 @@ def test_bfs_costs_every_level_by_its_tensors():
     bodies = _loop(function).bodies
     (g_t,) = _transposes(bodies)
     counts = _counts(bodies)
-    assert set(counts) == {(frontier, 0), (visited, 0), (g_t, 1), (G, 1)}
-    unvisited = _sub(_sizes(visited, Literal(0)), counts[visited, 0])
-    pull, push = _defining(bodies, "#push_pull_cost")
-    # Pulling visits the fewer of the unvisited vertices and the rows of the
-    # transpose of G, then the fewer of the frontier and the entries of the
-    # transpose per row.
-    assert _resolved(pull.arg, function.body.bodies) == PointwiseCall(
-        Literal(ffuncs.mul),
-        (
-            _at_least_one(_min(unvisited, _sizes(g_t, Literal(0)))),
-            _at_least_one(_min(counts[frontier, 0], counts[g_t, 1])),
-        ),
-    )
+    assert set(counts) == {
+        (frontier, 0),
+        (unvisited, 0),
+        (G, 0),
+        (G, 1),
+        (g_t, 0),
+        (g_t, 1),
+    }
+    push, pull = _defining(bodies, "#push_pull_cost")
     # Pushing visits the fewer of the frontier and the rows of G, then the
     # fewer of the unvisited vertices and the entries of G per row.
     assert _resolved(push.arg, function.body.bodies) == PointwiseCall(
         Literal(ffuncs.mul),
         (
-            _at_least_one(_min(counts[frontier, 0], _sizes(G, Literal(0)))),
-            _at_least_one(_min(unvisited, counts[G, 1])),
+            _at_least_one(_min(counts[frontier, 0], counts[G, 0])),
+            _at_least_one(_min(counts[G, 1], counts[unvisited, 0])),
+        ),
+    )
+    # Pulling visits the fewer of the rows of the transpose of G and the
+    # unvisited vertices, then the fewer of the frontier and the entries of
+    # the transpose per row.
+    assert _resolved(pull.arg, function.body.bodies) == PointwiseCall(
+        Literal(ffuncs.mul),
+        (
+            _at_least_one(_min(counts[g_t, 0], counts[unvisited, 0])),
+            _at_least_one(_min(counts[frontier, 0], counts[g_t, 1])),
         ),
     )
 
 
-def test_bfs_complement_of_visited_is_inlined():
-    function, context = _rewritten(bfs_prgm)
-    statements = nested_statements(function.body.bodies)
+def test_bfs_complement_of_visited_is_read_in_place():
+    # not visited[j] is an operand of the frontier update itself, so no
+    # statement materializes it.
+    function, _ = _rewritten(DENSE_BFS)
+    bodies = _loop(function).bodies
+    complement = PointwiseCall(Literal(ffuncs.logical_not), (Access(visited, (j,)),))
     assert not any(
-        isinstance(body, Einsum) and body.get_metadata(SEMIRING_OPERAND)
-        for body in statements
+        isinstance(body, Einsum) and body.arg == complement
+        for body in nested_statements(function.body.bodies)
     )
-    assert not any(
-        alias.name.startswith("#semiring_operand") for alias in context.formats
-    )
-    (variant, *_) = _leaves(_loop(function).bodies)
-    unvisited = PointwiseCall(Literal(ffuncs.logical_not), (Access(visited, (j,)),))
-    assert unvisited in variant.arg.args
-
-
-def test_only_sparse_levels_are_counted():
-    function, _ = _rewritten(_matrix_program("Y[i] += B[i] * G[i, j] * H[j, k] * X[k]"))
-    counts = _counts(_loop(function).bodies)
-    assert (H, 1) in counts
-    assert (H, 0) not in counts
+    variants = list(_leaves(bodies))
+    assert len(variants) == 2
+    for variant in variants:
+        assert complement in variant.arg.args
 
 
 def test_bfs_branches_to_the_cheaper_variant():
     function, _ = _rewritten(bfs_prgm)
     bodies = _loop(function).bodies
-    pull, push = _defining(bodies, "#push_pull_cost")
+    push, pull = _defining(bodies, "#push_pull_cost")
     (condition,) = _defining(bodies, "#push_pull_condition")
     assert condition.arg == PointwiseCall(
-        Literal(ffuncs.le), (Access(pull.tns, ()), Access(push.tns, ()))
+        Literal(ffuncs.le), (Access(push.tns, ()), Access(pull.tns, ()))
     )
     branch = next(body for body in bodies if isinstance(body, IfElse))
     assert branch.cond == Access(condition.tns, ())
-    (pulled,) = branch.if_bodies
-    (pushed,) = branch.else_bodies
-    assert pulled.get_metadata(LOOP_ORDER) == (j, i)
-    assert any(a.tns.name.startswith("#G_T") for a in pulled.arg.args[0].args)
+    (pushed,) = branch.if_bodies
+    (pulled,) = branch.else_bodies
     assert pushed.get_metadata(LOOP_ORDER) == (i, j)
     assert Access(G, (i, j)) in pushed.arg.args[0].args
+    assert pulled.get_metadata(LOOP_ORDER) == (j, i)
+    assert any(a.tns.name.startswith("#G_T") for a in pulled.arg.args[0].args)
 
 
 def test_dense_filters_cost_their_extent():
-    # The dense frontier costs its extent too, without counting its entries,
-    # and so does the complement of the dense visited.
-    function, _ = _rewritten(DENSE_BFS)
+    # The complement of the dense visited costs its extent, and its fill,
+    # true, is the identity of and, so it is a union with the intersection
+    # of G, at most the extent of j. The dense frontier is written by the
+    # program, so its count is registered rather than costing its extent.
+    function, context = _rewritten(DENSE_BFS)
     bodies = _loop(function).bodies
-    assert (frontier, 0) not in _counts(bodies)
-    assert (visited, 0) not in _counts(bodies)
-    _, push = _defining(bodies, "#push_pull_cost")
-    assert _resolved(push.arg, function.body.bodies).args[0] == _at_least_one(
-        _min(_sizes(frontier, Literal(0)), _sizes(G, Literal(0)))
+    counts = _counts(bodies)
+    assert (visited, 0) not in counts
+    assert frontier in context.dense_nnz
+    assert visited not in context.dense_nnz
+    push, pull = _defining(bodies, "#push_pull_cost")
+    assert _resolved(push.arg, function.body.bodies) == PointwiseCall(
+        Literal(ffuncs.mul),
+        (
+            _at_least_one(_min(counts[frontier, 0], counts[G, 0])),
+            _at_least_one(
+                _min(
+                    _add(_sizes(visited, Literal(0)), counts[G, 1]),
+                    _sizes(G, Literal(1)),
+                )
+            ),
+        ),
     )
+    # The dense frontier of the innermost loop index filters nothing, so it
+    # costs its size.
+    assert _resolved(pull.arg, function.body.bodies).args[1] == _at_least_one(
+        _min(_sizes(frontier, Literal(0)), counts[_transposes(bodies)[0], 1])
+    )
+
+
+def test_sparse_complement_costs_its_extent_less_its_entries():
+    source = DENSE_BFS.replace(
+        "visited: Tensor(Dense(Element(false)))",
+        "visited: Tensor(SparseByteMap(Element(false)))",
+    )
+    function, _ = _rewritten(source)
+    bodies = _loop(function).bodies
+    counts = _counts(bodies)
+    unvisited_count = _sub(_sizes(visited, Literal(0)), counts[visited, 0])
+    push, _ = _defining(bodies, "#push_pull_cost")
     assert _resolved(push.arg, function.body.bodies).args[1] == _at_least_one(
-        _min(_sizes(visited, Literal(0)), _counts(bodies)[G, 1])
+        _min(_add(unvisited_count, counts[G, 1]), _sizes(G, Literal(1)))
     )
 
 
-def test_other_hoisted_operands_stay_materialized():
-    # 1.0 + B[i] holds 1.0, the identity of *, so it is hoisted and costed as
-    # a dense union operand, and stays computed.
+def test_operands_which_are_not_accesses_keep_the_static_order():
+    # 1.0 + B[i] is neither an access nor a negated one, so the statement is
+    # not a candidate and is left as written.
     function, _ = _rewritten(_matrix_program("Y[i] += (1.0 + B[i]) * G[i, j]"))
     bodies = _loop(function).bodies
-    (hoisted,) = [body for body in bodies if body.get_metadata(SEMIRING_OPERAND)]
-    assert hoisted.arg == PointwiseCall(Literal(ffuncs.add), (Literal(1.0), Access(B, (i,))))
-    assert all(
-        Access(hoisted.tns, (i,)) in variant.arg.args
-        for variant in _leaves(bodies)
-    )
+    assert not any(isinstance(body, IfElse) for body in bodies)
+    assert _defining(bodies, "#push_pull_cost") == []
+    assert Einsum(
+        Literal(ffuncs.add),
+        Alias("Y"),
+        (i,),
+        PointwiseCall(
+            Literal(ffuncs.mul),
+            (
+                PointwiseCall(Literal(ffuncs.add), (Literal(1.0), Access(B, (i,)))),
+                Access(G, (i, j)),
+            ),
+        ),
+    ) in bodies
 
 
 def _add(a, b):
@@ -324,29 +360,31 @@ def _sub(a, b):
 
 
 def test_union_costs_every_level_by_the_sum_of_its_tensors():
-    # The fills, 0.0, are the identity of +, so each level visits the union
-    # of the entries of its tensors, at most the extent of the index.
-    function, _ = _rewritten(_matrix_program("Y[j] += B[i] + G[i, j]"))
+    # The fills, 0.0, are the identity of +, so under min= each level visits
+    # the union of the entries of its tensors, at most the extent of the
+    # index.
+    function, _ = _rewritten(_matrix_program("Y[j] min= B[i] + G[i, j]"))
     bodies = _loop(function).bodies
     (g_t,) = _transposes(bodies)
     counts = _counts(bodies)
-    pull, push = _defining(bodies, "#push_pull_cost")
-    assert _resolved(pull.arg, function.body.bodies) == PointwiseCall(
-        Literal(ffuncs.mul),
-        (
-            _at_least_one(_sizes(g_t, Literal(0))),
-            _at_least_one(
-                _min(_add(_sizes(B, Literal(0)), counts[g_t, 1]), _sizes(B, Literal(0)))
-            ),
-        ),
-    )
+    push, pull = _defining(bodies, "#push_pull_cost")
     assert _resolved(push.arg, function.body.bodies) == PointwiseCall(
         Literal(ffuncs.mul),
         (
             _at_least_one(
-                _min(_add(_sizes(B, Literal(0)), _sizes(G, Literal(0))), _sizes(B, Literal(0)))
+                _min(_add(counts[B, 0], counts[G, 0]), _sizes(B, Literal(0)))
             ),
             _at_least_one(counts[G, 1]),
+        ),
+    )
+    # B is dense and read by the innermost loop, so it costs its size.
+    assert _resolved(pull.arg, function.body.bodies) == PointwiseCall(
+        Literal(ffuncs.mul),
+        (
+            _at_least_one(counts[g_t, 0]),
+            _at_least_one(
+                _min(_add(_sizes(B, Literal(0)), counts[g_t, 1]), _sizes(B, Literal(0)))
+            ),
         ),
     )
 
@@ -372,6 +410,34 @@ def test_executor_matches_numpy_for_unions():
     b = np.zeros(n)
     for _ in range(3):
         b = b.sum() + g.sum(axis=0) + 1.0
+    np.testing.assert_allclose(finch.to_numpy(result), b)
+
+
+def test_executor_matches_numpy_for_min_plus_unions():
+    rng = np.random.default_rng(2)
+    n = 12
+    g = sp.random(n, n, density=0.3, random_state=rng).toarray()
+    source = _matrix_program("Y[j] min= B[i] + G[i, j]").replace(
+        f"Y: {VECTOR}", "Y: Tensor(Dense(Element(Inf)))"
+    )
+    executor = GlamExecutor(source, optimize="all")
+    assert any(
+        isinstance(body, IfElse)
+        for body in nested_statements(executor.core_program.body.bodies)
+    )
+    result = executor(
+        {
+            "G": [_csr(g)],
+            "H": [_csr(g)],
+            "L": [finch.asarray(g)],
+            "X": [finch.asarray(np.zeros(n))],
+            "n": [scalar(3)],
+        }
+    )
+
+    b = np.zeros(n)
+    for _ in range(3):
+        b = (b[:, None] + g).min(axis=0) + 1.0
     np.testing.assert_allclose(finch.to_numpy(result), b)
 
 
@@ -463,7 +529,7 @@ def _tensor_program(loop_dependent: str = "") -> str:
         B = Tensor(nT0)
         Y = Tensor(nT0)
         t[] = 0
-        while t[] < n[]
+        while (t[] < n[])
             Y[i] += B[i] * T[i, j, k] * X[k]
             B[i] = Y[i] + 1.0
             {loop_dependent}

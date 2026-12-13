@@ -151,7 +151,7 @@ def test_propagates_into_branches():
         {X_}
         {E_}
         X[j] = D[j]
-        if n[] > 0
+        if (n[] > 0)
             E[j] = X[j] + 1.0
         else
             E[j] = X[j]
@@ -161,7 +161,7 @@ def test_propagates_into_branches():
     ) == _without_creations(
         f"""
         {E_}
-        if n[] > 0
+        if (n[] > 0)
             E[j] = D[j] + 1.0
         else
             E[j] = D[j]
@@ -176,7 +176,7 @@ def test_does_not_propagate_a_copy_killed_on_one_path():
         {X_}
         {E_}
         X[j] = D[j]
-        if n[] > 0
+        if (n[] > 0)
             D[j] = A[j, j] + 1.0
         end
         E[j] = X[j] + D[j]
@@ -190,7 +190,7 @@ def test_does_not_propagate_a_copy_redefined_in_a_loop():
         {X_}
         {E_}
         X[j] = D[j]
-        while n[] > 0
+        while (n[] > 0)
             E[j] = X[j] + D[j]
             D[j] = E[j] * 2.0
         end

@@ -35,7 +35,7 @@ nA1: Scalar(0)
 """
 
 WHILE = """
-    while count[] > 50
+    while (count[] > 50)
         X[k, j] = where(X[k, j] > 1.0, X[k, j] * 0.5, 0.0)
         count[] += X[k, j] != 0.0
     end
@@ -108,7 +108,7 @@ def test_the_tensors_of_a_fixpoint_loop_are_not_swapped():
 
 def test_tensors_written_at_an_index_are_not_swapped():
     loop = """
-    while count[] > 50
+    while (count[] > 50)
         X[k, j] = where(X[k, j] > 1.0, X[k, j] * 0.5, 0.0)
         X[0, 0] = 1.0
         count[] += X[k, j] != 0.0
@@ -120,10 +120,10 @@ def test_tensors_written_at_an_index_are_not_swapped():
 
 def test_only_the_innermost_loop_writing_a_tensor_swaps_it():
     loop = """
-    while count[] > 50
+    while (count[] > 50)
         X[k, j] = X[k, j] * 0.5
         t[] = 0
-        while t[] < 2
+        while (t[] < 2)
             X[k, j] = where(X[k, j] > 1.0, X[k, j], 0.0)
             t[] = t[] + 1
         end
@@ -144,7 +144,7 @@ function decay(a)
     x = Tensor(na0)
     x[j] = a[j]
     count[] = 51
-    while count[] > 50
+    while (count[] > 50)
         x[j] = where(x[j] > 1.0, x[j] * 0.5, 0.0)
         count[] += x[j] != 0.0
     end

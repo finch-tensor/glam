@@ -50,12 +50,12 @@ def test_lowering_rebuilds_nested_control_flow_from_the_cfg():
             x[] = 0
             y[] = 0
             x[] = 1
-            while flag[]
-                if flag[]
+            while (flag[])
+                if (flag[])
                     x[] = x[] + 1
                     y[] = x[]
                 else
-                    if flag[]
+                    if (flag[])
                         return x
                     end
                     break

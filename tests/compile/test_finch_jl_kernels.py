@@ -1,5 +1,6 @@
 import finch
 import numpy as np
+import pytest
 from finch.algebra import DynamicFill, ffuncs
 
 from glam.compile.assembly_lowerer import AssemblyLowerer
@@ -51,5 +52,8 @@ def test_block_compiler_compiles_blocks_for_dynamic_fills():
     # The argument's fill is bound when the kernel is called.
     assert tuple(compiled.arguments) == (A, B)
     assert 0 in compiled.kernel.dynamic_args
-    result = GlamJuliaModule.from_function(function, ftypes)(argument)
+    (result,) = compiled.kernel(argument, ftypes[B].from_numpy(np.zeros(2)))
     assert finch.to_numpy(result).tolist() == [2.0, 3.0]
+    # Julia modules do not bind dynamic fills, so they reject the kernel.
+    with pytest.raises(NotImplementedError, match="dynamic fills"):
+        GlamJuliaModule.from_function(function, ftypes)

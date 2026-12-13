@@ -40,8 +40,8 @@ def test_parser_builds_control_flow_nodes():
     program, _ = _parse(
         """
         function relax(A, B, M, N)
-            while M[] < N[]
-                if B[i] < A[i]
+            while (M[] < N[])
+                if (B[i] < A[i])
                     B[i] = A[i]
                 else
                     break
@@ -75,7 +75,7 @@ function relax(G, D)
         D_new[j] min= D[i] + G[i, j]
         D[i] min= D_new[i]
         t[] = t[] + 1
-        if t[] > 10
+        if (t[] > 10)
             break
         end
     end
@@ -89,7 +89,7 @@ FIXPOINT_FORMATS = {"G": MATRIX, "D": VECTOR, "D_new": VECTOR, "t": INT}
 def test_parser_builds_fixpoint_loops():
     program, _ = _parse(FIXPOINT_RELAX % "D, t", FIXPOINT_FORMATS)
 
-    _, _, loop, _ = program.body.bodies
+    _, _, _, loop, _ = program.body.bodies
     assert isinstance(loop, FixpointLoop)
     assert loop.tnss == (Alias("D"), Alias("t"))
     assert isinstance(loop.bodies[-1], IfElse)
@@ -101,7 +101,7 @@ def test_parser_infers_the_loop_carried_tensors_of_fixpoint():
 
     # D, D_new and t are created before the loop and both read and written in
     # it, while G is only read.
-    _, _, loop, _ = program.body.bodies
+    _, _, _, loop, _ = program.body.bodies
     assert loop.tnss == (Alias("D"), Alias("D_new"), Alias("t"))
 
 
@@ -153,7 +153,7 @@ def test_parser_rejects_continue():
         _parse(
             """
             function f(N)
-                while N[] > 0
+                while (N[] > 0)
                     continue
                 end
                 return N
@@ -171,7 +171,7 @@ def test_parser_builds_bellman_ford_ir():
             D = Tensor(nG0)
             D[source[]] = 0.0
             t[] = 0
-            while t[] < max_iter[]
+            while (t[] < max_iter[])
                 D[j] min= D[i] + G[i, j]
                 t[] = t[] + 1
             end
@@ -287,7 +287,7 @@ def test_parser_uses_finch_operators_for_equal_and_where_calls():
         {"A": VECTOR, "B": VECTOR, "C": VECTOR},
     )
 
-    _, select, _ = program.body.bodies
+    _, _, select, _ = program.body.bodies
     assert isinstance(select, Einsum)
     assert isinstance(select.arg, PointwiseCall)
     assert select.arg.op.val is ffuncs.where
@@ -309,7 +309,7 @@ def test_parser_reads_true_and_false():
         {"A": VECTOR, "C": "Tensor(Dense(Element(false)))"},
     )
 
-    _, select, _ = program.body.bodies
+    _, _, select, _ = program.body.bodies
     _, if_true, if_false = select.arg.args
     assert (if_true, if_false) == (Literal(True), Literal(False))
 
@@ -330,7 +330,7 @@ def test_parser_ignores_comments():
         {"A": VECTOR, "C": VECTOR},
     )
 
-    assert len(program.body.bodies) == 3
+    assert len(program.body.bodies) == 4
 
 
 def test_parser_reads_names_that_start_with_keywords():
@@ -504,7 +504,7 @@ def test_parser_allows_creating_a_variable_again():
         {"E": VECTOR, "D": VECTOR},
     )
 
-    assert program.body.bodies[0] == program.body.bodies[1]
+    assert program.body.bodies[1] == program.body.bodies[2]
 
 
 def test_parser_warns_of_and_drops_formats_of_uncreated_tensors():
@@ -676,7 +676,7 @@ def test_index_assignments_take_scalar_expressions():
         {"A": VECTOR, "n": INT, "v": FLOAT, "D": VECTOR},
     )
 
-    _, assign, _ = program.body.bodies
+    _, _, assign, _ = program.body.bodies
     assert isinstance(assign, Einsum) and assign.is_store
     (position,) = assign.idxs
     assert isinstance(position, PointwiseCall)
@@ -820,8 +820,7 @@ def test_parser_reads_diagonal_of_a_scalar_expression():
     )
 
     _, diagonal, _ = function.body.bodies
-    n = Access(Alias("nG0"), ())
-    assert diagonal == FunctionCall(Alias("I"), Literal("diagonal"), (n,))
+    assert diagonal == FunctionCall(Alias("I"), Literal("diagonal"), (Alias("nG0"),))
 
 
 @pytest.mark.parametrize(

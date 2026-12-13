@@ -18,13 +18,10 @@ from glam.passes.core_analyze.loop_analysis import LoopAnalysisPass
 from glam.passes.core_analyze.loop_dependence_analysis import (
     LoopDependenceAnalysisPass,
 )
+from glam.passes.core_normalize.lower_fixpoint_loops import LowerFixpointLoops
 from glam.passes.core_optimize.insert_push_pull_traversal import (
     find_push_pull,
     valid_orders,
-)
-from glam.passes.core_normalize.normalize_semiring_einsums import (
-    SEMIRING_OPERAND,
-    NormalizeSemiringEinsums,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
 
@@ -40,9 +37,7 @@ def _analyzed(source: str):
     context = GlamPassContext(function, formats)
     passes = (
         *NORMALIZATION_PIPELINE,
-        LoopAnalysisPass(),
-        LoopDependenceAnalysisPass(),
-        NormalizeSemiringEinsums(),
+        LowerFixpointLoops(),
         LoopAnalysisPass(),
         LoopDependenceAnalysisPass(),
     )
@@ -75,7 +70,7 @@ def _in_loop(statement: str, L: str = MATRIX, G: str = MATRIX) -> str:
         B = Tensor(nG0)
         Y = Tensor(nG0)
         t[] = 0
-        while t[] < n[]
+        while (t[] < n[])
             {statement}
             B[i] = B[i] + 1.0
             L[i, j] = L[i, j] * 2.0
@@ -113,33 +108,56 @@ def test_bfs_frontier_update_runs_in_either_order():
         for body in _loop(function).bodies
         if info.get_orders(body) is not None
     ]
-    assert orders == ((Access(G, (i, j)),), ((j, i), (i, j)))
+    assert orders == ((Access(G, (i, j)),), ((i, j), (j, i)))
 
 
-def test_bfs_frontier_update_hoists_the_complement_of_visited():
-    function, info = _analyzed(bfs_prgm)
-    bodies = _loop(function).bodies
-    (statement,) = [body for body in bodies if info.get_orders(body) is not None]
-    (complement,) = [
-        body for body in bodies if body.get_metadata(SEMIRING_OPERAND)
+BFS_WITH_VISITED = """
+function bfs(G, source)
+    nG0 = size(G, 0)
+    frontier = Tensor(nG0)
+    visited = Tensor(nG0)
+
+    frontier[source[]] = true
+    nonempty[] = true
+    while (nonempty[])
+        visited[i] = visited[i] or frontier[i]
+        frontier[j] or= frontier[i] and G[i, j] and not visited[j]
+        nonempty[] or= frontier[i]
+    end
+    return visited
+end
+
+G: Tensor(Dense(SparseList(Element(false))))
+frontier: Tensor(SparseByteMap(Element(false)))
+visited: Tensor(Dense(Element(false)))
+source: Scalar(0)
+nonempty: Scalar(false)
+nG0: Scalar(0)
+"""
+
+
+def test_bfs_frontier_update_reads_the_complement_of_visited():
+    function, info = _analyzed(BFS_WITH_VISITED)
+    (statement,) = [
+        body for body in _loop(function).bodies if info.get_orders(body) is not None
     ]
-    assert complement.arg == PointwiseCall(
-        Literal(ffuncs.logical_not), (Access(Alias("visited"), (j,)),)
-    )
+    assert info.get_orders(statement) == ((Access(G, (i, j)),), ((i, j), (j, i)))
     # not false is true, the identity of and, so the complement is a union,
     # and the frontier and G, whose fill false annihilates and, intersect.
-    assert info.get_ones(statement) == {Access(complement.tns, (j,))}
+    assert info.get_ones(statement) == {
+        PointwiseCall(Literal(ffuncs.logical_not), (Access(Alias("visited"), (j,)),))
+    }
 
 
 def test_identity_fills_are_a_union():
-    # The fills, 0.0, are the identity of +, so + is a union.
-    function, info = _analyzed(_in_loop("Y[j] += B[i] + G[i, j]"))
+    # The fills, 0.0, are the identity of +, so + is a union under min=.
+    function, info = _analyzed(_in_loop("Y[j] min= B[i] + G[i, j]"))
     (statement,) = [
         body
         for body in _statements(function)
         if isinstance(body, Einsum) and body.tns.name in ("Y", "#Y#0")
     ]
-    assert info.get_orders(statement) == ((Access(G, (i, j)),), ((j, i), (i, j)))
+    assert info.get_orders(statement) == ((Access(G, (i, j)),), ((i, j), (j, i)))
     assert info.get_ones(statement) == {Access(B, (i,)), Access(G, (i, j))}
 
 
@@ -187,9 +205,11 @@ def test_invariant_matrices_beside_a_loop_dependent_one_stay_free():
         ("Y[i] += B[i] * L[i, j]", {}),
         # Only vectors are loop invariant.
         ("Y[i] += B[i] * X[i]", {}),
-        # G's fill, Inf, is neither 1_S of +, 0.0, nor 0_S, as it is not
-        # the identity of +=.
-        ("Y[j] += B[i] + G[i, j]", {"G": "Tensor(Dense(SparseList(Element(Inf))))"}),
+        # + under += is not a semiring.
+        ("Y[j] += B[i] + G[i, j]", {}),
+        # G's fill, 5.0, is neither 1_S of +, 0.0, nor 0_S, Inf, the
+        # identity of min=.
+        ("Y[j] min= B[i] + G[i, j]", {"G": "Tensor(Dense(SparseList(Element(5.0))))"}),
         # The hoisted 2.0 + B[i] holds 2.0, neither 1.0 nor 0.0.
         ("Y[i] += (2.0 + B[i]) * G[i, j]", {}),
         # The loop dependent L fixes i before j, the only order G may take.
@@ -226,7 +246,7 @@ def test_written_tensor_is_visited_in_storage_order():
         nX0 = size(X, 0)
         Y = Tensor(nG0, nH1, nX0)
         t[] = 0
-        while t[] < n[]
+        while (t[] < n[])
             Y[i, j, k] += G[i, l] * H[l, j] * X[k]
             t[] = t[] + 1
         end
@@ -252,7 +272,7 @@ def test_written_tensor_is_visited_in_storage_order():
     # Y is written in storage order, so i, j and k come in that order.
     assert info.get_orders(statement) == (
         (Access(G, (i, l)), Access(H, (l, j))),
-        ((i, j, k, l), (i, j, l, k), (i, l, j, k), (l, i, j, k)),
+        ((i, l, j, k), (i, j, l, k), (i, j, k, l), (l, i, j, k)),
     )
 
 
@@ -265,7 +285,7 @@ def _tensor_program(statement: str, loop_dependent: str = "") -> str:
         B = Tensor(nT0)
         Y = Tensor(nT0)
         t[] = 0
-        while t[] < n[]
+        while (t[] < n[])
             {statement}
             B[i] = Y[i] + 1.0
             {loop_dependent}

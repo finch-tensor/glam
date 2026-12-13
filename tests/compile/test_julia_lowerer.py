@@ -23,9 +23,9 @@ def test_alloc_mirrors_the_constructed_levels():
     ftype = fiber_ftype(("Dense", "SparseList"), False)
 
     assert jl_alloc_str(ftype, ("m", "n")) == (
-        "Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel("
-        "Finch.ElementLevel(false, fill(Bool(false), 0)), n, "
-        "Finch.PlusOneVector(zeros(Int64, m + 1)), Finch.PlusOneVector(Int64[])), m))"
+        "Finch.Tensor(Finch.DenseLevel(Finch.SparseListLevel{Int64}("
+        "Finch.ElementLevel(false, glam_buffer(fill(Bool(false), 0))), n, "
+        "glam_index_buffer(zeros(Int64, m + 1)), glam_index_buffer(Int64[])), m))"
     )
 
 
@@ -34,13 +34,13 @@ def test_alloc_sizes_bytemaps_and_scalars():
     scalar = fiber_ftype((), np.int64(3))
 
     assert jl_alloc_str(bytemap, ("n",)) == (
-        "Finch.Tensor(Finch.SparseByteMapLevel("
-        "Finch.ElementLevel(false, fill(Bool(false), n)), n, "
-        "Finch.PlusOneVector(zeros(Int64, 2)), zeros(Bool, n), "
-        "Finch.PlusOneVector(Int64[])))"
+        "Finch.Tensor(Finch.SparseByteMapLevel{Int64}("
+        "Finch.ElementLevel(false, glam_buffer(fill(Bool(false), n))), n, "
+        "glam_index_buffer(zeros(Int64, 2)), glam_buffer(zeros(Bool, n)), "
+        "glam_index_buffer(Int64[])))"
     )
     assert jl_alloc_str(scalar, ()) == (
-        "Finch.Tensor(Finch.ElementLevel(3, fill(Int64(3), 1)))"
+        "Finch.Tensor(Finch.ElementLevel(3, glam_buffer(fill(Int64(3), 1))))"
     )
 
 
@@ -74,7 +74,7 @@ def test_generator_translates_control_flow():
     assert driver == (
         "function f(G, cond)\n"
         "    local done, _G_T_0\n"
-        "    done = Finch.Tensor(Finch.ElementLevel(false, fill(Bool(false), 1)))\n"
+        "    done = Finch.Tensor(Finch.ElementLevel(false, glam_buffer(fill(Bool(false), 1))))\n"
         "    while cond[]\n"
         "        _G_T_0 = glam_transpose(G, (1, 0,))\n"
         "        if done[]\n"
@@ -104,7 +104,11 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
     vector = fiber_ftype(("Dense",), np.float64(0.0))
     block = OpaqueFinchKernel(
         SimpleNamespace(
-            func_name="k", jl_code="k(A, x) = (x,)", dynamic_args=(), extents=()
+            func_name="k",
+            jl_code="k(A, x) = (x,)",
+            dynamic_args=(),
+            extents=(),
+            declares=(),
         ),
         {A: vector, x: vector},
         (A,),
@@ -123,7 +127,7 @@ def test_kernels_acquire_overwritten_arguments_from_pools_and_release_them():
 
     assert pools == (
         "glam_alloc_1(d1) = Finch.Tensor(Finch.DenseLevel("
-        "Finch.ElementLevel(0.0, Vector{Float64}(undef, d1)), d1))\n"
+        "Finch.ElementLevel(0.0, glam_buffer(Vector{Float64}(undef, d1))), d1))\n"
         "const GLAM_POOL_1 = glam_pool(typeof(glam_alloc_1(1)))\n\n"
     )
     assert driver == (
@@ -146,7 +150,11 @@ def test_kernels_release_displaced_arguments_before_the_call():
     vector = fiber_ftype(("Dense",), np.float64(0.0))
     block = OpaqueFinchKernel(
         SimpleNamespace(
-            func_name="k", jl_code="k(A, x, t) = (t,)", dynamic_args=(), extents=()
+            func_name="k",
+            jl_code="k(A, x, t) = (t,)",
+            dynamic_args=(),
+            extents=(),
+            declares=(),
         ),
         {A: vector, x: vector, t: vector},
         (A, x),
@@ -177,7 +185,11 @@ def test_kernels_release_reallocated_arguments_before_allocating_them():
     vector = fiber_ftype(("Dense",), np.float64(0.0))
     block = OpaqueFinchKernel(
         SimpleNamespace(
-            func_name="k", jl_code="k(A, x) = (x,)", dynamic_args=(), extents=()
+            func_name="k",
+            jl_code="k(A, x) = (x,)",
+            dynamic_args=(),
+            extents=(),
+            declares=(),
         ),
         {A: vector, x: vector},
         (A,),
@@ -205,7 +217,11 @@ def test_kernels_swap_buffers_after_allocating_the_destination():
     vector = fiber_ftype(("Dense",), np.float64(0.0))
     block = OpaqueFinchKernel(
         SimpleNamespace(
-            func_name="k", jl_code="k(D_old, D) = (D, D_old)", dynamic_args=(), extents=()
+            func_name="k",
+            jl_code="k(D_old, D) = (D, D_old)",
+            dynamic_args=(),
+            extents=(),
+            declares=(),
         ),
         {D_old: vector, D: vector},
         (D,),
@@ -235,7 +251,11 @@ def test_kernels_whose_swap_source_is_no_argument_take_its_tensor():
     vector = fiber_ftype(("Dense",), np.float64(0.0))
     block = OpaqueFinchKernel(
         SimpleNamespace(
-            func_name="k", jl_code="k(D_old, t) = (t,)", dynamic_args=(), extents=()
+            func_name="k",
+            jl_code="k(D_old, t) = (t,)",
+            dynamic_args=(),
+            extents=(),
+            declares=(),
         ),
         {D_old: vector, t: vector},
         (D,),

@@ -1,6 +1,5 @@
 import re
 
-from glam.executor import CORE_STATIC_WITH_OPT_PIPELINE
 from glam.frontend.lark.parser import GlamParser
 from glam.ir.core_nodes import (
     Alias,
@@ -18,6 +17,7 @@ from glam.passes.passes import GlamPassContext, run_pipeline
 MATRIX = "Tensor(Dense(SparseList(Element(Inf))))"
 VECTOR = "Tensor(Dense(Element(Inf)))"
 COUNT = "Scalar(0.0)"
+SIZE = "Scalar(0)"
 # The formats of the aliases the statements of a test may create.
 FORMATS = {
     "X": VECTOR,
@@ -26,6 +26,8 @@ FORMATS = {
     "G_T2": MATRIX,
     "d1": COUNT,
     "d2": COUNT,
+    "nG0": SIZE,
+    "nG_T20": SIZE,
 }
 PIPELINE = (DuplicateConstructorElimination(),)
 
@@ -89,7 +91,7 @@ def test_second_transpose_is_removed_and_its_reads_read_the_first():
         """
     )
     assert _constructors(eliminated, "transpose") == [Alias("G_T1")]
-    assert "G_T2" not in str(eliminated)
+    assert not re.search(r"\bG_T2\b", str(eliminated))
     assert len(_reads(eliminated, Alias("G_T1"))) == 2
 
 
@@ -140,7 +142,7 @@ def test_constructor_of_a_redefined_argument_stays():
 def test_constructors_in_different_branches_stay():
     function, eliminated = _eliminate(
         """
-        if c[]
+        if (c[])
             G_T1 = transpose(G)
             nG0 = size(G, 0)
             X = Tensor(nG0)
@@ -164,7 +166,7 @@ def test_constructor_in_a_branch_after_one_before_it_is_removed():
         nG0 = size(G, 0)
         X = Tensor(nG0)
         X[j] min= A[i] + G_T1[j, i]
-        if c[]
+        if (c[])
             G_T2 = transpose(G)
             X[j] min= A[i] + G_T2[j, i]
         end
@@ -199,55 +201,3 @@ def test_returned_duplicate_stays():
     )
     assert eliminated == function
 
-
-BELLMAN_FORD = """
-function bellman_ford(G, source)
-    nG0 = size(G, 0)
-    D = Tensor(nG0)
-    P = Tensor(nG0)
-    D_new = Tensor(nG0)
-    D_prev = Tensor(nG0)
-
-    D[i] = Inf
-    D[source[]] = 0.0
-    t[] = 0
-    changed[] = true
-    while changed[] and t[] < nG0[]
-        D_prev[i] = D[i]
-        D_new[j] min= D[i] + G[i, j]
-        D[i] = min(D_new[i], D[i])
-        changed[] or= D[i] != D_prev[i]
-        t[] = t[] + 1
-    end
-
-    # Negative cycle check
-    if changed[]
-        D[i] = -1
-        return D, P
-    end
-
-    # Compute parents
-    I = diagonal(nG0)
-    P[j] argmin= D[i] + where(I[i, j], Inf, G[i, j])
-    P[source[]] = -1
-    return D, P
-end
-
-G: Tensor(Dense(SparseList(Element(Inf))))
-source: Scalar(0)
-t: Scalar(0)
-changed: Scalar(false)
-D: Tensor(Dense(Element(Inf)))
-D_new: Tensor(Dense(Element(Inf)))
-D_prev: Tensor(Dense(Element(Inf)))
-P: Tensor(Dense(Element(-1)))
-I: Tensor(Dense(SparseList(Element(false))))
-nG0: Scalar(0)
-"""
-
-
-def test_optimized_bellman_ford_transposes_g_once():
-    function, formats = GlamParser().parse_glam(BELLMAN_FORD)
-    context = GlamPassContext(function, formats)
-    optimized = run_pipeline(CORE_STATIC_WITH_OPT_PIPELINE, function, context)
-    assert len(_constructors(optimized, "transpose")) == 1

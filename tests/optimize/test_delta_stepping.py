@@ -17,11 +17,15 @@ from finch.algebra import as_fill, ffuncs
 from glam.ir.core_nodes import Access, Alias, Body, PointwiseCall, IfElse, Index, Literal
 from glam.ir.formats import fiber_ftype, scalar
 from glam.passes.core_optimize.delta_stepping import (
+    DELTA_STEPPING_DELTA,
     find_candidates,
     heavy_condition,
     translation_precondition,
 )
 from glam.passes.passes import GlamPassContext, run_pipeline
+
+# The pass only runs when the user gives delta.
+GIVEN_DELTA = {DELTA_STEPPING_DELTA: 2.0}
 
 SSSP_BASIC = """
 function sssp_basic(G, source)
@@ -130,7 +134,7 @@ def _weights(n: int, p: float, seed: int, negative: bool = False) -> np.ndarray:
 
 def test_sssp_basic_is_rewritten_and_matches():
     base = GlamExecutor(SSSP_BASIC, optimize="")
-    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step")
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", metadata=GIVEN_DELTA)
     # The rewrite runs behind a guard that the weights are non-negative.
     assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
     # (min, +) is a semiring whose zero is the fill of G, so G is split.
@@ -162,7 +166,7 @@ def _sources(sources, n):
 def test_multi_source_sssp_is_rewritten_and_matches():
     base = GlamExecutor(multi_source_sssp_prgm, optimize="")
     delta = GlamExecutor(
-        multi_source_sssp_prgm, optimize="delta-step"
+        multi_source_sssp_prgm, optimize="delta-step", metadata=GIVEN_DELTA
     )
     # The batch index of D leaves the loop a candidate, so it is rewritten
     # and G is split as in single source SSSP.
@@ -187,12 +191,26 @@ def test_multi_source_sssp_is_rewritten_and_matches():
 @pytest.mark.parametrize(
     "metadata", ({}, {"delta_stepping_delta": 0.5}, {"delta_stepping_delta": 100.0})
 )
-def test_sssp_delta_is_given_or_the_mean_weight(metadata):
+def test_sssp_is_rewritten_only_with_a_given_delta(metadata):
     base = GlamExecutor(SSSP_BASIC, optimize="")
     delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", metadata=metadata)
     program = str(delta.core_program)
-    # Without a given delta, it is the mean of the weights of G.
-    assert ("truediv(#total" in program) == (not metadata)
+    # Without a given delta the program is left unchanged, and otherwise
+    # the buckets are as wide as the delta given.
+    assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies) == bool(
+        metadata
+    )
+    given = metadata.get(DELTA_STEPPING_DELTA)
+    definitions = [
+        line.strip()
+        for line in program.splitlines()
+        if line.strip().startswith("#delta")
+    ]
+    if given is None:
+        assert not definitions
+    else:
+        (definition,) = definitions
+        assert definition.endswith(f"[] overwrite= {float(given)}")
     for seed in range(3):
         weights = _weights(30, 0.15, seed)
         expected = _dense(base({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
@@ -201,7 +219,7 @@ def test_sssp_delta_is_given_or_the_mean_weight(metadata):
 
 
 def test_sssp_splits_only_when_some_edge_is_heavy():
-    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step")
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", metadata=GIVEN_DELTA)
     (guarded,) = [s for s in delta.core_program.body.bodies if isinstance(s, IfElse)]
     (branch,) = [s for s in guarded.if_bodies if isinstance(s, IfElse)]
     # When every edge is light the loop runs on G, and otherwise on G_L and G_H.
@@ -210,8 +228,8 @@ def test_sssp_splits_only_when_some_edge_is_heavy():
     assert "#G_L" in str(Body(branch.else_bodies))
 
 
-def test_sssp_without_edges_steps_by_one():
-    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step")
+def test_sssp_without_edges_reaches_only_the_source():
+    delta = GlamExecutor(SSSP_BASIC, optimize="delta-step", metadata=GIVEN_DELTA)
     weights = np.full((5, 5), math.inf)
     actual = _dense(delta({"G": [_csr_inf(weights)], "source": [scalar(0)]}))
     np.testing.assert_allclose(actual, [0.0, math.inf, math.inf, math.inf, math.inf])
@@ -228,7 +246,7 @@ def test_invalid_metadata_is_rejected(metadata):
 
 def test_widest_path_walks_buckets_downwards():
     base = GlamExecutor(WIDEST_PATH, optimize="")
-    delta = GlamExecutor(WIDEST_PATH, optimize="delta-step")
+    delta = GlamExecutor(WIDEST_PATH, optimize="delta-step", metadata=GIVEN_DELTA)
     # min is monotonic without a condition, so there is no guard.
     assert not any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
     assert "sub(#start" in str(delta.core_program)
@@ -272,7 +290,7 @@ function f(G, source)
     D[i] = Inf
     D[source[]] = 0.0
     t[] = 0
-    while t[] < nG0[]
+    while (t[] < nG0[])
         D_new[j] min= D[i] + G[i, j]
         D[i] = min(D_new[i], D[i])
         t[] = t[] + 1
@@ -291,7 +309,7 @@ nG0: Scalar(0)
 
 def test_longest_path_walks_buckets_downwards_behind_a_guard():
     base = GlamExecutor(LONGEST_PATH, optimize="")
-    delta = GlamExecutor(LONGEST_PATH, optimize="delta-step")
+    delta = GlamExecutor(LONGEST_PATH, optimize="delta-step", metadata=GIVEN_DELTA)
     # max is extensive, so x + G must be intensive, which needs G <= 0.
     assert any(isinstance(s, IfElse) for s in delta.core_program.body.bodies)
     assert "#G_H" in str(delta.core_program)

@@ -7,6 +7,7 @@ from finch.symbolic import PostOrderDFS
 from glam.compile.notation_lowerer import NotationLowerer
 from glam.executor import GlamExecutor
 from glam.ir.core_nodes import (
+    SIZE,
     Access,
     Alias,
     PointwiseCall,
@@ -28,15 +29,15 @@ MATRIX = finch.asarray(np.ones((2, 2))).ftype
 
 
 def _lower(*bodies, produces, ftypes):
-    # A fresh alias has the ftype of the alias it replaces, and its creation
-    # is not part of the kernel block.
+    # A fresh alias has the ftype of the alias it replaces, and its creation,
+    # with the extents it is created with, is not part of the kernel block.
     ftypes = dict(ftypes)
+    rewritten = remove_read_write_overlap(bodies, ftypes)
+    for body in rewritten:
+        if isinstance(body, FunctionCall) and body.name == Literal(SIZE):
+            del ftypes[body.tns]
     bodies = order_loops(
-        tuple(
-            body
-            for body in remove_read_write_overlap(bodies, ftypes)
-            if not isinstance(body, FunctionCall)
-        )
+        tuple(body for body in rewritten if not isinstance(body, FunctionCall))
     )
     inits = tuple(reduction_init(body, ftypes) for body in bodies)
     function = NotationLowerer().lower_block(bodies, produces, ftypes, inits)

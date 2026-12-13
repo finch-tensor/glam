@@ -22,9 +22,9 @@ def test_loop_dependent_args_of_nested_loops():
             C[] = 0
             D[] = 0
             C[] = A[]
-            while C[] < N[]
+            while (C[] < N[])
                 D[] = C[] + B[]
-                while D[] < N[]
+                while (D[] < N[])
                     D[] = D[] + C[]
                 end
                 C[] = D[]
