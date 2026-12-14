@@ -17,7 +17,7 @@ dependencies = [
 packages = [{include = "glam", from = "src"}]
 
 [tool.poetry.dependencies]
-finch-tensor = {git = "https://github.com/finch-tensor/finch-tensor.git", rev = "db323b867f53d4ca67026ea73e9d399bcdd39904"}
+finch-tensor = {git = "https://github.com/finch-tensor/finch-tensor.git", tag = "v.0.8.0"}
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
