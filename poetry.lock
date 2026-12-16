@@ -47,10 +47,12 @@ name = "finch-tensor"
 version = "0.8.0"
 description = "Sparse tensor programming in pure-Python."
 optional = false
-python-versions = ">=3.11,<4"
+python-versions = "<4,>=3.11"
 groups = ["main"]
-files = []
-develop = false
+files = [
+    {file = "finch_tensor-0.8.0-py3-none-any.whl", hash = "sha256:ac408e777d8885b14bd4e9f978f0879e268ef9d98a4ca653cedddd87a53238a9"},
+    {file = "finch_tensor-0.8.0.tar.gz", hash = "sha256:429f71b8784dc9315dde130dc7bc0073ffaad89d8c8c599225503bdf1b2b6f16"},
+]
 
 [package.dependencies]
 binsparse = ">=0.1.4,<0.2"
@@ -62,12 +64,6 @@ scipy = ">=1.7,<2"
 
 [package.extras]
 julia = ["juliacall (>=0.9.24,<0.10.0)", "juliapkg (>=0.1.16,<0.2.0)"]
-
-[package.source]
-type = "git"
-url = "https://github.com/finch-tensor/finch-tensor.git"
-reference = "v.0.8.0"
-resolved_reference = "26e01c992652118625e9a4e104ae3bd75a981cd3"
 
 [[package]]
 name = "h5py"
@@ -539,4 +535,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "efa2209f9e764d9d7b83dc57666b0ade5d24fb3d53ee5447d9626c141d7d0b2f"
+content-hash = "a98e23b8724dab57867a7753cc66481d4b73dd15a91ab9dfefed99cc7af451b1"
